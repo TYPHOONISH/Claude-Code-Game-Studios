@@ -16,11 +16,11 @@ OUT = sys.argv[-1]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 SKIN = (0.96, 0.78, 0.66)
-JACKET = (0.24, 0.24, 0.30)
+JACKET = (0.17, 0.16, 0.20)
 PANTS = (0.30, 0.30, 0.40)
 RED = (0.86, 0.12, 0.17)
 GREY = (0.52, 0.52, 0.60)
-HAIR = (0.20, 0.20, 0.27)
+HAIR = (0.15, 0.14, 0.19)
 WHITE = (0.97, 0.97, 0.97)
 
 _mats = {}
@@ -47,7 +47,7 @@ eb = arm.data.edit_bones
 BONES = {  # name: (parent, head, tail)
     "hips": (None, (0, 0, 0.80), (0, 0, 0.98)),
     "chest": ("hips", (0, 0, 0.98), (0, 0, 1.46)),
-    "head": ("chest", (0, 0, 1.46), (0, 0, 2.0)),
+    "head": ("chest", (0, 0, 1.46), (0, 0, 2.2)),
     "thigh_R": ("hips", (0, -0.14, 0.80), (0, -0.14, 0.42)),
     "shin_R": ("thigh_R", (0, -0.14, 0.42), (0, -0.14, 0.05)),
     "thigh_L": ("hips", (0, 0.14, 0.80), (0, 0.14, 0.42)),
@@ -111,39 +111,69 @@ def skin(o, color, bone):
     md.object = arm
 
 
-# legs
+def torus(name, center, major, minor, color, bone, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_torus_add(major_radius=major, minor_radius=minor, major_segments=24, minor_segments=8, location=center, rotation=rot)
+    o = bpy.context.active_object
+    o.name = name
+    bpy.ops.object.shade_smooth()
+    skin(o, color, bone)
+    return o
+
+
+PANTS = (0.22, 0.21, 0.27)
+SHOE_W = (0.93, 0.93, 0.95)
+HOOD = (0.84, 0.84, 0.88)
+SILVER = (0.78, 0.78, 0.85)
+# legs: cargo trousers, white sneakers with red toe and heel
 for side, y in (("R", -0.14), ("L", 0.14)):
-    ellipsoid("thigh_" + side, (0, y, 0.61), (0.14, 0.14, 0.25), PANTS, "thigh_" + side)
-    ellipsoid("shin_" + side, (0, y, 0.25), (0.12, 0.12, 0.22), PANTS, "shin_" + side)
-    ellipsoid("shoe_" + side, (0.09, y, 0.09), (0.26, 0.14, 0.11), RED, "shin_" + side)
-    ellipsoid("sole_" + side, (0.09, y, 0.025), (0.27, 0.145, 0.04), WHITE, "shin_" + side)
-# torso and pack
-ellipsoid("hips", (0, 0, 0.88), (0.22, 0.27, 0.16), PANTS, "hips")
-ellipsoid("belt", (0, 0, 0.93), (0.235, 0.29, 0.06), GREY, "chest")
-ellipsoid("torso", (0, 0, 1.18), (0.25, 0.33, 0.34), JACKET, "chest")
-ellipsoid("collar", (-0.02, 0, 1.48), (0.2, 0.26, 0.1), JACKET, "chest")
-ellipsoid("trim", (0.2, 0, 1.12), (0.07, 0.12, 0.26), RED, "chest")
-ellipsoid("pack", (-0.32, 0, 1.2), (0.15, 0.21, 0.26), GREY, "chest")
-# arms
-for side, y in (("R", -0.34), ("L", 0.34)):
-    ellipsoid("upper_" + side, (0, y, 1.25), (0.1, 0.1, 0.19), JACKET, "upper_" + side)
-    ellipsoid("lower_" + side, (0, y, 0.98), (0.095, 0.095, 0.18), JACKET, "lower_" + side)
-    ellipsoid("cuff_" + side, (0, y, 0.84), (0.11, 0.11, 0.06), RED, "lower_" + side)
-    ellipsoid("hand_" + side, (0, y, 0.77), (0.1, 0.1, 0.1), SKIN, "lower_" + side)
-rounded_box("pistol", (0.03, -0.34, 0.62), (0.09, 0.09, 0.30), (0.35, 0.35, 0.42), "lower_R", 0.025)
-# head
-ellipsoid("head", (0, 0, 1.68), (0.36, 0.36, 0.34), SKIN, "head")
-ellipsoid("neck", (0, 0, 1.46), (0.1, 0.1, 0.1), SKIN, "head")
-ellipsoid("hair_back", (-0.1, 0, 1.78), (0.4, 0.4, 0.34), HAIR, "head")
-ellipsoid("fringe", (0.2, 0, 1.94), (0.22, 0.31, 0.12), HAIR, "head")
-ellipsoid("streak", (0.3, -0.1, 1.9), (0.1, 0.07, 0.17), WHITE, "head", rot=(0, 0.3, 0))
-for k, (cx, cy, cz, r) in enumerate(((-0.1, 0.0, 2.08, 0.16), (-0.3, 0.0, 2.0, 0.15), (-0.43, 0.0, 1.88, 0.14))):
-    cone("spike%d" % k, (cx, cy, cz), r, 0.34, HAIR, "head", (0, math.radians(-30 - 25 * k), 0))
-for side, y in (("R", -1), ("L", 1)):
-    ellipsoid("eye_w_" + side, (0.3, y * 0.17, 1.68), (0.06, 0.07, 0.1), WHITE, "head")
-    ellipsoid("eye_" + side, (0.335, y * 0.17, 1.67), (0.045, 0.055, 0.08), (0.05, 0.05, 0.08), "head")
-    ellipsoid("ear_" + side, (-0.04, y * 0.35, 1.64), (0.06, 0.04, 0.1), SKIN, "head")
-ellipsoid("nose", (0.37, 0.0, 1.6), (0.05, 0.05, 0.05), SKIN, "head")
+    ellipsoid("thigh_" + side, (0, y, 0.61), (0.16, 0.15, 0.26), PANTS, "thigh_" + side)
+    ellipsoid("pocket_" + side, (0, y * 1.75, 0.55), (0.1, 0.05, 0.13), PANTS, "thigh_" + side)
+    ellipsoid("shin_" + side, (0, y, 0.25), (0.14, 0.13, 0.23), PANTS, "shin_" + side)
+    ellipsoid("cuff_leg_" + side, (0, y, 0.12), (0.15, 0.14, 0.05), (0.14, 0.13, 0.17), "shin_" + side)
+    ellipsoid("shoe_" + side, (0.08, y, 0.08), (0.27, 0.15, 0.1), SHOE_W, "shin_" + side)
+    ellipsoid("toe_" + side, (0.27, y, 0.085), (0.1, 0.14, 0.085), RED, "shin_" + side)
+    ellipsoid("heel_" + side, (-0.15, y, 0.09), (0.07, 0.14, 0.07), RED, "shin_" + side)
+    ellipsoid("sole_" + side, (0.08, y, 0.022), (0.285, 0.155, 0.035), (0.8, 0.8, 0.83), "shin_" + side)
+# torso: black jacket, white shirt, big white hood, belt, pack
+ellipsoid("hips", (0, 0, 0.88), (0.23, 0.28, 0.17), PANTS, "hips")
+ellipsoid("belt", (0.02, 0, 0.93), (0.24, 0.3, 0.05), GREY, "chest")
+ellipsoid("buckle", (0.25, 0, 0.93), (0.03, 0.07, 0.045), (0.9, 0.9, 0.95), "chest")
+ellipsoid("torso", (0, 0, 1.18), (0.26, 0.34, 0.35), JACKET, "chest")
+ellipsoid("shirt", (0.22, 0, 1.2), (0.09, 0.17, 0.3), WHITE, "chest")
+ellipsoid("panel_R", (0.2, -0.2, 1.1), (0.09, 0.1, 0.22), RED, "chest")
+ellipsoid("panel_L", (0.2, 0.2, 1.1), (0.09, 0.1, 0.22), RED, "chest")
+torus("hood", (-0.04, 0, 1.46), 0.3, 0.1, HOOD, "chest")
+ellipsoid("hood_back", (-0.22, 0, 1.3), (0.13, 0.3, 0.22), HOOD, "chest")
+ellipsoid("pack", (-0.36, 0, 1.15), (0.14, 0.21, 0.24), GREY, "chest")
+# arms: jacket sleeves, red cuffs, fists
+for side, y in (("R", -0.36), ("L", 0.36)):
+    ellipsoid("upper_" + side, (0, y, 1.25), (0.115, 0.115, 0.2), JACKET, "upper_" + side)
+    ellipsoid("lower_" + side, (0, y, 0.99), (0.105, 0.105, 0.19), JACKET, "lower_" + side)
+    ellipsoid("cuff_" + side, (0, y, 0.84), (0.125, 0.125, 0.075), RED, "lower_" + side)
+    ellipsoid("hand_" + side, (0.01, y, 0.75), (0.115, 0.11, 0.115), SKIN, "lower_" + side)
+rounded_box("pistol", (0.03, -0.36, 0.58), (0.09, 0.09, 0.32), (0.35, 0.35, 0.42), "lower_R", 0.025)
+# head: big, chibi
+ellipsoid("head", (0, 0, 1.72), (0.38, 0.38, 0.36), SKIN, "head")
+ellipsoid("neck", (0, 0, 1.47), (0.1, 0.1, 0.1), SKIN, "head")
+ellipsoid("hair_back", (-0.1, 0, 1.84), (0.43, 0.42, 0.37), HAIR, "head")
+ellipsoid("hair_side_R", (-0.16, -0.3, 1.8), (0.2, 0.12, 0.27), HAIR, "head")
+ellipsoid("hair_side_L", (-0.16, 0.3, 1.8), (0.2, 0.12, 0.27), HAIR, "head")
+ellipsoid("fringe_black", (0.18, 0, 1.99), (0.25, 0.36, 0.13), HAIR, "head")
+ellipsoid("fringe_white", (0.3, -0.04, 1.93), (0.17, 0.2, 0.2), WHITE, "head", rot=(0, 0.35, 0))
+ellipsoid("fringe_white2", (0.24, -0.27, 1.97), (0.12, 0.1, 0.13), WHITE, "head", rot=(0.3, 0.2, 0))
+SPIKES = ((-0.05, 0.0, 2.12, 0.17, -20, HAIR), (-0.28, 0.0, 2.05, 0.16, -55, HAIR), (-0.45, 0.0, 1.9, 0.15, -80, HAIR),
+          (-0.38, -0.2, 1.78, 0.13, -95, HAIR), (0.05, 0.12, 2.14, 0.12, -5, WHITE), (-0.3, 0.2, 2.0, 0.13, -60, HAIR))
+for k, (cx, cy, cz, r, ang, col) in enumerate(SPIKES):
+    cone("spike%d" % k, (cx, cy, cz), r, 0.36, col, "head", (0, math.radians(ang), 0))
+for side, y in (("R", -1), ("L", 1)):          # eyes and glasses sit on the side of the face: the camera sees a profile
+    ellipsoid("eye_w_" + side, (0.27, y * 0.255, 1.7), (0.075, 0.04, 0.095), WHITE, "head")
+    ellipsoid("eye_" + side, (0.3, y * 0.285, 1.69), (0.05, 0.03, 0.07), (0.05, 0.05, 0.08), "head")
+    ellipsoid("brow_" + side, (0.28, y * 0.25, 1.84), (0.1, 0.035, 0.03), HAIR, "head", rot=(0, y * -0.3, 0))
+    torus("glasses_" + side, (0.27, y * 0.285, 1.7), 0.125, 0.017, (0.08, 0.08, 0.1), "head", rot=(math.radians(90), 0, 0))
+    ellipsoid("ear_" + side, (-0.06, y * 0.37, 1.67), (0.065, 0.045, 0.1), SKIN, "head")
+    torus("ring_" + side, (-0.06, y * 0.38, 1.54), 0.055, 0.012, SILVER, "head", rot=(math.radians(90), 0, 0))
+ellipsoid("bridge", (0.37, 0, 1.7), (0.02, 0.1, 0.012), (0.08, 0.08, 0.1), "head")
+ellipsoid("nose", (0.39, 0.0, 1.62), (0.05, 0.05, 0.05), SKIN, "head")
 
 # ---------------------------------------------------------------- animation
 arm.animation_data_create()

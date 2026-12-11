@@ -1,11 +1,73 @@
 {
-  "_note": "Every gameplay number lives here. Values were carried over from the browser prototype (prototypes/vesperrot/config.js); units: px/s there, world units here (1 unit = 80 px).",
-  "hero": { "hp_max": 100, "speed": 3.75, "dash_speed": 12.0, "dash_time": 0.17, "dash_cd": 1.1, "hurt_inv": 0.7 },
-  "pistol": { "dmg": 14, "rate": 0.27, "bullet_speed": 16.0, "range": 12.0 },
-  "walker": { "hp": 30, "speed": 0.9, "dmg": 8, "reach": 0.9, "attack_cd": 0.9 },
-  "combo_window": 2.6,
-  "coin_value": 2,
-  "waves": [ { "walker": 4 }, { "walker": 6 }, { "walker": 8 } ],
-  "spawn_interval": 0.85,
-  "max_alive": 9
+ "_note": "Every gameplay number lives here. Values were carried over from the browser prototype (prototypes/vesperrot/config.js); units: px/s there, world units here (1 unit = 80 px).",
+ "hero": {
+  "hp_max": 100,
+  "speed": 3.75,
+  "dash_speed": 12.0,
+  "dash_time": 0.17,
+  "dash_cd": 1.1,
+  "hurt_inv": 0.7
+ },
+ "pistol": {
+  "dmg": 14,
+  "rate": 0.27,
+  "bullet_speed": 16.0,
+  "range": 12.0,
+  "ammo": -1
+ },
+ "walker": {
+  "hp": 30,
+  "speed": 0.9,
+  "dmg": 8,
+  "reach": 0.9,
+  "attack_cd": 0.9
+ },
+ "combo_window": 2.6,
+ "coin_value": 2,
+ "waves": [
+  {
+   "walker": 4
+  },
+  {
+   "walker": 6
+  },
+  {
+   "walker": 8
+  }
+ ],
+ "spawn_interval": 0.85,
+ "max_alive": 9,
+ "rifle": {
+  "dmg": 9,
+  "rate": 0.09,
+  "bullet_speed": 20.0,
+  "range": 13.0,
+  "ammo": 120
+ },
+ "shotgun": {
+  "dmg": 9,
+  "pellets": 6,
+  "rate": 0.75,
+  "bullet_speed": 14.0,
+  "range": 4.1,
+  "ammo": 24
+ },
+ "katana": {
+  "dmg": 42,
+  "rate": 0.42,
+  "range": 1.7
+ },
+ "grenade": {
+  "dmg": 75,
+  "radius": 2.25,
+  "start": 3,
+  "fuse": 0.85,
+  "throw_speed": 5.0
+ },
+ "loadout_default": [
+  "pistol",
+  "rifle",
+  "katana"
+ ],
+ "loadout_max": 3
 }

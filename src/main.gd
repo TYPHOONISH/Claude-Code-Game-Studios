@@ -40,7 +40,18 @@ var combo := 0
 var combo_t := 0.0
 var best_combo := 0
 var play_time := 0.0
-var mode := "play"          # play | over | win
+var mode := "loadout"       # loadout | play | over | win
+var loadout: Array = []     # up to loadout_max items: pistol rifle shotgun katana grenade
+var sel := "pistol"         # the gun the fire button uses
+var ammo := {}
+var grenades := 0
+var slash_cd := 0.0
+var slash_fx := 0.0
+var slash_node: MeshInstance3D
+var nades: Array = []       # {node, x, y, vx, vy, t}
+var fx: Array = []          # {node, t, life}
+const GUNS := ["pistol", "rifle", "shotgun"]
+const ITEM_NAMES := {"pistol": "Пистолет", "rifle": "Автомат", "shotgun": "Дробовик", "katana": "Катана", "grenade": "Граната"}
 var end_t := 0.0
 
 
@@ -58,7 +69,9 @@ func _ready() -> void:
 	add_child(layer)
 	layer.add_child(ui)
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	loadout = (tuning.loadout_default as Array).duplicate()
 	_start_run()
+	mode = "loadout"
 
 
 func _load_tuning() -> Dictionary:
@@ -171,8 +184,27 @@ func _start_run() -> void:
 		e.node.queue_free()
 	for b in bullets:
 		b.node.queue_free()
+	for n in nades:
+		n.node.queue_free()
+	for f in fx:
+		f.node.queue_free()
+	nades.clear()
+	fx.clear()
 	enemies.clear()
 	bullets.clear()
+	ammo.clear()
+	for g in GUNS:
+		if loadout.has(g):
+			ammo[g] = int(tuning[g].ammo)
+	sel = "pistol"
+	for g in GUNS:
+		if loadout.has(g):
+			sel = g
+			break
+	grenades = int(tuning.grenade.start) if loadout.has("grenade") else 0
+	slash_cd = 0.0
+	if ui != null:
+		ui.consume("tap")
 	var th: Dictionary = tuning.hero
 	hp_max = th.hp_max
 	hp = hp_max
@@ -239,17 +271,23 @@ func dash_pressed() -> bool:
 
 # ---------------------------------------------------------------- the loop (fixed 60 Hz)
 func _physics_process(dt: float) -> void:
+	if mode == "loadout":
+		_loadout_update()
+		_sync_nodes(dt)
+		return
 	if mode != "play":
 		end_t += dt
 		if end_t > 0.6 and (ui.consume("tap") or Input.is_physical_key_pressed(KEY_ENTER)):
 			end_t = 0.0
-			_start_run()
+			mode = "loadout"
 		_sync_nodes(dt)
 		return
 	play_time += dt
 	_hero_update(dt)
 	_wave_update(dt)
 	_bullets_update(dt)
+	_nades_update(dt)
+	_fx_update(dt)
 	_enemies_update(dt)
 	if combo > 0:
 		combo_t -= dt
@@ -294,9 +332,21 @@ func _hero_update(dt: float) -> void:
 	var target := _nearest_enemy()
 	if fire_held() and not target.is_empty():
 		hero_face = 1 if target.x >= hero_x else -1
-	if fire_held() and fire_cd <= 0.0 and dash_t <= 0.0:
-		var p: Dictionary = tuning.pistol
-		fire_cd = p.rate
+	slash_cd = maxf(0.0, slash_cd - dt)
+	for i in range(3):
+		if ui.consume("slot%d" % i):
+			use_slot(i)
+	if fire_held() and fire_cd <= 0.0 and dash_t <= 0.0 and ammo.has(sel) and (ammo[sel] != 0):
+		_shoot(sel)
+
+
+func _shoot(gun: String) -> void:
+	var p: Dictionary = tuning[gun]
+	fire_cd = p.rate
+	if ammo[gun] > 0:
+		ammo[gun] -= 1
+	var n := int(p.get("pellets", 1))
+	for i in range(n):
 		var b := MeshInstance3D.new()
 		b.mesh = _sphere(0.09)
 		var m := StandardMaterial3D.new()
@@ -304,8 +354,121 @@ func _hero_update(dt: float) -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		b.material_override = m
 		add_child(b)
-		bullets.append({"node": b, "x": hero_x + hero_face * 0.9, "v": hero_face * float(p.bullet_speed),
-			"life": float(p.range) / float(p.bullet_speed), "dmg": float(p.dmg)})
+		var v := float(p.bullet_speed) * (1.0 + (rng.randf() - 0.5) * 0.25 if n > 1 else 1.0)
+		bullets.append({"node": b, "x": hero_x + hero_face * 0.9, "y": MUZZLE_Y + ((rng.randf() - 0.5) * 0.5 if n > 1 else 0.0),
+			"v": hero_face * v, "life": float(p.range) / float(p.bullet_speed), "dmg": float(p.dmg)})
+
+
+## Slot i of the bottom row: a gun is selected, the katana swings, the grenade is thrown.
+func use_slot(i: int) -> void:
+	if mode != "play" or i >= loadout.size():
+		return
+	var item: String = loadout[i]
+	if item in GUNS:
+		sel = item
+	elif item == "katana" and slash_cd <= 0.0:
+		_slash()
+	elif item == "grenade" and grenades > 0:
+		grenades -= 1
+		var n := MeshInstance3D.new()
+		n.mesh = _sphere(0.18)
+		n.material_override = _mat(Color(0.3, 0.55, 0.3))
+		add_child(n)
+		nades.append({"node": n, "x": hero_x + hero_face * 0.6, "y": 1.4, "vx": hero_face * float(tuning.grenade.throw_speed),
+			"vy": 4.5, "t": float(tuning.grenade.fuse)})
+
+
+func _slash() -> void:
+	var k: Dictionary = tuning.katana
+	slash_cd = k.rate
+	var target := _nearest_enemy()
+	if not target.is_empty() and absf(target.x - hero_x) < k.range + 1.5:
+		hero_face = 1 if target.x >= hero_x else -1
+	for e in enemies:
+		var dx: float = (e.x - hero_x) * hero_face
+		if e.hp > 0.0 and dx > -0.3 and dx < k.range:
+			_damage(e, k.dmg)
+	var m := MeshInstance3D.new()
+	m.mesh = _box(k.range, 0.12, 0.3)
+	var mm := StandardMaterial3D.new()
+	mm.albedo_color = Color(1, 1, 1)
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.material_override = mm
+	m.position = Vector3(hero_x + hero_face * k.range * 0.5, 1.3, 0.3)
+	add_child(m)
+	fx.append({"node": m, "t": 0.0, "life": 0.14})
+
+
+func _nades_update(dt: float) -> void:
+	var keep: Array = []
+	for g in nades:
+		g.t -= dt
+		g.vy -= 14.0 * dt
+		g.x += g.vx * dt
+		g.y = maxf(0.2, g.y + g.vy * dt)
+		if g.y <= 0.2:
+			g.vx *= 0.9
+			g.vy = 0.0
+		if g.t <= 0.0:
+			_explode(g.x)
+			g.node.queue_free()
+		else:
+			keep.append(g)
+	nades = keep
+
+
+func _explode(x: float) -> void:
+	var gd: Dictionary = tuning.grenade
+	for e in enemies:
+		if e.hp > 0.0 and absf(e.x - x) < gd.radius:
+			_damage(e, gd.dmg)
+	var s := MeshInstance3D.new()
+	s.mesh = _sphere(gd.radius)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.6, 0.15, 0.7)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	s.material_override = m
+	s.position = Vector3(x, 0.9, 0.5)
+	add_child(s)
+	fx.append({"node": s, "t": 0.0, "life": 0.3})
+
+
+func _fx_update(dt: float) -> void:
+	var keep: Array = []
+	for f in fx:
+		f.t += dt
+		if f.t >= f.life:
+			f.node.queue_free()
+		else:
+			keep.append(f)
+	fx = keep
+
+
+func _loadout_update() -> void:
+	for id in ITEM_NAMES:
+		if ui.consume("pick_" + id):
+			if loadout.has(id):
+				loadout.erase(id)
+			elif loadout.size() < int(tuning.loadout_max):
+				loadout.append(id)
+	if ui.consume("go") and not loadout.is_empty():
+		_start_run()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_1: use_slot(0)
+			KEY_2: use_slot(1)
+			KEY_3: use_slot(2)
+			KEY_H:
+				use_slot(loadout.find("katana"))
+			KEY_L:
+				use_slot(loadout.find("grenade"))
+			KEY_ENTER:
+				if mode == "loadout":
+					ui._edges["go"] = true
 
 
 func _wave_update(dt: float) -> void:
@@ -408,7 +571,13 @@ func _sync_nodes(dt: float) -> void:
 	for e in enemies:
 		e.node.position = Vector3(e.x, absf(sin(play_time * 5.0 + e.seed)) * 0.05, 0.0)
 		e.node.rotation_degrees.y = 0.0 if e.face > 0 else 180.0
+	for g in nades:
+		g.node.position = Vector3(g.x, g.y, 0.0)
+	for f in fx:
+		var k: float = f.t / f.life
+		if f.node.mesh is SphereMesh:
+			f.node.scale = Vector3.ONE * (0.4 + k * 0.6)
 	for b in bullets:
-		b.node.position = Vector3(b.x, MUZZLE_Y, 0.0)
+		b.node.position = Vector3(b.x, b.y, 0.0)
 	var target := clampf(hero_x, 8.0, WORLD_W - 8.0)
 	cam.position.x = lerpf(cam.position.x, target, minf(1.0, dt * 6.0))

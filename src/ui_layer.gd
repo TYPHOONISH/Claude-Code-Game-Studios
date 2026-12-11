@@ -9,12 +9,41 @@ var _pointers := {}              # pointer id -> button name ("" if none)
 var _tap := false
 var touch_seen := false
 
-const BUTTONS := {
-	"left": {"c": Vector2(130, 600), "r": 78, "label": "<", "col": Color(0.55, 0.55, 0.65)},
-	"right": {"c": Vector2(330, 600), "r": 78, "label": ">", "col": Color(0.55, 0.55, 0.65)},
-	"fire": {"c": Vector2(1140, 585), "r": 86, "label": "ОГОНЬ", "col": Color(0.88, 0.14, 0.18), "hold": true},
-	"dash": {"c": Vector2(960, 620), "r": 56, "label": "РЫВОК", "col": Color(0.18, 0.88, 0.91)},
-}
+const ITEM_SUB := {"pistol": "без патронов-лимита", "rifle": "быстрая очередь", "shotgun": "залп вблизи", "katana": "удар вблизи", "grenade": "взрыв по площади"}
+const SLOT_W := 170.0
+const SLOT_H := 76.0
+
+
+## The buttons of the current screen. Circles have "c" and "r", rectangles have "rect".
+func _layout() -> Dictionary:
+	var L := {}
+	if main == null:
+		return L
+	if main.mode == "loadout":
+		var i := 0
+		for id in main.ITEM_NAMES:
+			L["pick_" + id] = {"rect": Rect2(58 + i * 236, 230, 220, 170), "label": main.ITEM_NAMES[id], "col": Color(0.55, 0.55, 0.65), "item": id}
+			i += 1
+		L["go"] = {"rect": Rect2(440, 540, 400, 90), "label": "В БОЙ", "col": Color(0.88, 0.14, 0.18)}
+		return L
+	if main.mode != "play":
+		return L
+	L["left"] = {"c": Vector2(105, 585), "r": 72, "label": "<", "col": Color(0.55, 0.55, 0.65)}
+	L["right"] = {"c": Vector2(275, 585), "r": 72, "label": ">", "col": Color(0.55, 0.55, 0.65)}
+	L["dash"] = {"c": Vector2(990, 480), "r": 52, "label": "РЫВОК", "col": Color(0.18, 0.88, 0.91)}
+	var has_gun := false
+	for it in main.loadout:
+		if it in main.GUNS:
+			has_gun = true
+	if has_gun:
+		L["fire"] = {"c": Vector2(1150, 570), "r": 90, "label": "ОГОНЬ", "col": Color(0.88, 0.14, 0.18), "hold": true}
+	var n: int = main.loadout.size()
+	var total := n * SLOT_W + (n - 1) * 10.0
+	for i in range(n):
+		var it: String = main.loadout[i]
+		L["slot%d" % i] = {"rect": Rect2(640.0 - total * 0.5 + i * (SLOT_W + 10.0), 636, SLOT_W, SLOT_H), "label": main.ITEM_NAMES[it],
+			"col": Color(1.0, 0.82, 0.23), "item": it}
+	return L
 
 
 func _ready() -> void:
@@ -37,8 +66,13 @@ func consume(name: String) -> bool:
 
 
 func _button_at(p: Vector2) -> String:
-	for n in BUTTONS:
-		if p.distance_to(BUTTONS[n].c) <= BUTTONS[n].r:
+	var L := _layout()
+	for n in L:
+		var b: Dictionary = L[n]
+		if b.has("rect"):
+			if (b.rect as Rect2).has_point(p):
+				return n
+		elif p.distance_to(b.c) <= b.r:
 			return n
 	return ""
 
@@ -138,11 +172,58 @@ func _draw() -> void:
 		_text("Убито %d · лучшее комбо x%d · монеты %d" % [main.kills, main.best_combo, main.coins], Vector2(640, 330), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("Тап: заново", Vector2(640, 400), 32, Color(1.0, 0.88, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# buttons
-	for n in BUTTONS:
-		var b: Dictionary = BUTTONS[n]
+	var L := _layout()
+	for n in L:
+		var b: Dictionary = L[n]
 		var on: bool = _down.get(n, false)
+		if b.has("rect"):
+			_draw_rect_button(n, b, on)
+			continue
 		draw_circle(b.c, b.r, Color(b.col.r, b.col.g, b.col.b, 0.85 if on else 0.2))
 		draw_arc(b.c, b.r, 0.0, TAU, 48, b.col, 5.0)
 		_text(b.label, b.c + Vector2(0, 10), int(b.r * 0.42), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	if main.mode == "loadout":
+		draw_rect(Rect2(0, 0, 1280, 720), Color(0.08, 0.0, 0.04, 0.82), true)
+		_text("СНАРЯЖЕНИЕ", Vector2(640, 110), 64, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("Выбери до %d предметов (%d/%d)" % [main.tuning.loadout_max, main.loadout.size(), main.tuning.loadout_max], Vector2(640, 170), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		for n in L:
+			var b: Dictionary = L[n]
+			_draw_rect_button(n, b, _down.get(n, false))
+		return
 	if not touch_seen:
-		_text("A/D: ход · J/Пробел: огонь · K: рывок", Vector2(640, 708), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты", Vector2(640, 712), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+
+
+func _draw_rect_button(n: String, b: Dictionary, on: bool) -> void:
+	var r: Rect2 = b.rect
+	var chosen := false
+	var sub := ""
+	var item: String = b.get("item", "")
+	if item != "":
+		if main.mode == "loadout":
+			chosen = main.loadout.has(item)
+			sub = ITEM_SUB[item]
+		else:
+			chosen = main.sel == item
+			if item in main.GUNS:
+				var a: int = main.ammo.get(item, -1)
+				sub = "∞" if a < 0 else str(a)
+			elif item == "grenade":
+				sub = "x%d" % main.grenades
+			else:
+				sub = "удар"
+	var base: Color = b.col
+	var fill := Color(base.r, base.g, base.b, 0.55 if (on or chosen) else 0.18)
+	if n == "go":
+		fill = Color(base.r, base.g, base.b, 0.9 if main.loadout.size() > 0 else 0.25)
+	draw_rect(r, fill, true)
+	draw_rect(r, base if (chosen or n == "go") else Color(base.r, base.g, base.b, 0.5), false, 5.0 if chosen else 3.0)
+	var big := 34 if main.mode == "loadout" or n == "go" else 24
+	var mid := r.position.x + r.size.x * 0.5
+	if sub == "":
+		_text(b.label, Vector2(mid, r.position.y + r.size.y * 0.5 + 12), big, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	else:
+		_text(b.label, Vector2(mid, r.position.y + r.size.y * 0.45), big if main.mode == "loadout" else 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(sub, Vector2(mid, r.position.y + r.size.y * (0.7 if main.mode == "loadout" else 0.82)), 18, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	if chosen and main.mode == "loadout":
+		_text("ВЗЯТО", Vector2(mid, r.position.y + r.size.y - 12), 20, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)

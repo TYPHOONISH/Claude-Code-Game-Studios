@@ -1,0 +1,148 @@
+extends Control
+## HUD and touch controls, drawn in code. One finger per button (touches tracked by index),
+## the mouse works as one more pointer for desktop tests. Buttons live in the 1280x720 screen.
+
+var main: Node3D                 # the game; set by main.gd before this node enters the tree
+var _down := {}                  # button name -> true while a pointer holds it
+var _edges := {}                 # button name -> true until consume() reads it
+var _pointers := {}              # pointer id -> button name ("" if none)
+var _tap := false
+var touch_seen := false
+
+const BUTTONS := {
+	"left": {"c": Vector2(130, 600), "r": 78, "label": "<", "col": Color(0.55, 0.55, 0.65)},
+	"right": {"c": Vector2(330, 600), "r": 78, "label": ">", "col": Color(0.55, 0.55, 0.65)},
+	"fire": {"c": Vector2(1140, 585), "r": 86, "label": "ОГОНЬ", "col": Color(0.88, 0.14, 0.18), "hold": true},
+	"dash": {"c": Vector2(960, 620), "r": 56, "label": "РЫВОК", "col": Color(0.18, 0.88, 0.91)},
+}
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func held(name: String) -> bool:
+	return _down.get(name, false)
+
+
+## True once after a press of an edge button (dash) or an anywhere-tap on the end screens.
+func consume(name: String) -> bool:
+	if name == "tap":
+		var t := _tap
+		_tap = false
+		return t
+	var v: bool = _edges.get(name, false)
+	_edges[name] = false
+	return v
+
+
+func _button_at(p: Vector2) -> String:
+	for n in BUTTONS:
+		if p.distance_to(BUTTONS[n].c) <= BUTTONS[n].r:
+			return n
+	return ""
+
+
+func _press(id: int, p: Vector2) -> void:
+	var b := _button_at(p)
+	_pointers[id] = b
+	if b != "":
+		_down[b] = true
+		_edges[b] = true
+	else:
+		_tap = true
+
+
+func _release(id: int) -> void:
+	var b: String = _pointers.get(id, "")
+	_pointers.erase(id)
+	if b != "":
+		var still := false
+		for k in _pointers:
+			if _pointers[k] == b:
+				still = true
+		_down[b] = still
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		touch_seen = true
+		if event.pressed:
+			_press(event.index, event.position)
+		else:
+			_release(event.index)
+	elif event is InputEventScreenDrag:
+		var b := _button_at(event.position)
+		var old: String = _pointers.get(event.index, "")
+		if b != old:                               # a finger sliding from one button to another
+			_release(event.index)
+			_press(event.index, event.position)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_press(-1, event.position)
+		else:
+			_release(-1)
+
+
+func _process(_dt: float) -> void:
+	queue_redraw()
+
+
+func _text(s: String, pos: Vector2, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, _unused := -1.0) -> void:
+	# centered and right-aligned text: pos.x is the middle (or the right edge); draw in a wide box around it
+	var f := ThemeDB.fallback_font
+	var x := pos.x
+	var w := -1.0
+	if align == HORIZONTAL_ALIGNMENT_CENTER:
+		x = pos.x - 1000.0
+		w = 2000.0
+	elif align == HORIZONTAL_ALIGNMENT_RIGHT:
+		x = pos.x - 2000.0
+		w = 2000.0
+	var p := Vector2(x, pos.y)
+	draw_string_outline(f, p, s, align, w, size, maxi(4, size / 5), Color(0.04, 0.02, 0.03))
+	draw_string(f, p, s, align, w, size, col)
+
+
+func _draw() -> void:
+	if main == null:
+		return
+	# health bar
+	draw_rect(Rect2(24, 22, 320, 26), Color(0, 0, 0, 0.6))
+	draw_rect(Rect2(24, 22, 320.0 * clampf(main.hp / main.hp_max, 0.0, 1.0), 26), Color(0.88, 0.14, 0.18))
+	draw_rect(Rect2(24, 22, 320, 26), Color(0.04, 0.02, 0.03), false, 3.0)
+	_text("HP %d" % ceili(maxf(main.hp, 0.0)), Vector2(32, 44), 20, Color.WHITE)
+	_text("Монеты %d" % main.coins, Vector2(24, 82), 24, Color(1.0, 0.82, 0.23))
+	_text("Убито %d" % main.kills, Vector2(24, 112), 22, Color.WHITE)
+	var secs := int(main.play_time)
+	_text("%d:%02d" % [secs / 60, secs % 60], Vector2(640, 44), 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	var wlabel := "Волна %d/%d" % [maxi(1, mini(main.wave, main.tuning.waves.size())), main.tuning.waves.size()]
+	_text(wlabel, Vector2(640, 76), 22, Color(1.0, 0.6, 0.69), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	if main.combo > 1:
+		_text("КОМБО x%d" % main.combo, Vector2(1250, 52), 36, Color(1.0, 0.88, 0.29), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+		draw_rect(Rect2(1100, 62, 150.0 * clampf(main.combo_t / main.tuning.combo_window, 0.0, 1.0), 6), Color(1.0, 0.88, 0.29))
+	# banners
+	if main.mode == "play" and main.phase == "banner":
+		_text("ВОЛНА %d" % (main.wave + 1), Vector2(640, 250), 76, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		if main.wave == 0:
+			_text("Держи комбо. Не теряй здоровье.", Vector2(640, 320), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	elif main.mode == "play" and main.phase == "gap":
+		_text("Волна отбита!", Vector2(640, 250), 56, Color(0.42, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	elif main.mode == "over":
+		draw_rect(Rect2(0, 0, 1280, 720), Color(0.08, 0.0, 0.04, 0.6))
+		_text("МИССИЯ ПРОВАЛЕНА", Vector2(640, 280), 70, Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("Награды нет. Тап: заново", Vector2(640, 360), 32, Color(1.0, 0.88, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	elif main.mode == "win":
+		draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.0, 0.08, 0.6))
+		_text("СЕКТОР ОЧИЩЕН", Vector2(640, 260), 70, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("Убито %d · лучшее комбо x%d · монеты %d" % [main.kills, main.best_combo, main.coins], Vector2(640, 330), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("Тап: заново", Vector2(640, 400), 32, Color(1.0, 0.88, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	# buttons
+	for n in BUTTONS:
+		var b: Dictionary = BUTTONS[n]
+		var on: bool = _down.get(n, false)
+		draw_circle(b.c, b.r, Color(b.col.r, b.col.g, b.col.b, 0.85 if on else 0.2))
+		draw_arc(b.c, b.r, 0.0, TAU, 48, b.col, 5.0)
+		_text(b.label, b.c + Vector2(0, 10), int(b.r * 0.42), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	if not touch_seen:
+		_text("A/D: ход · J/Пробел: огонь · K: рывок", Vector2(640, 708), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)

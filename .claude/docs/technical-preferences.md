@@ -12,7 +12,7 @@
 
 - **Engine**: Godot 4.7.2
 - **Language**: GDScript
-- **Rendering**: Mobile (3D art, played on one lane like 2D)
+- **Rendering**: Compatibility (works in the browser and on phones; 3D art, played on one lane like 2D)
 - **Physics**: Jolt
 
 ## Input & Platform

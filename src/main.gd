@@ -136,17 +136,7 @@ func _build_world() -> void:
 	cam.position = Vector3(8.0, 2.8, 14.0)
 	cam.current = true
 	add_child(cam)
-	var world := Node3D.new()
-	add_child(world)
-	_part(world, _box(WORLD_W + 20.0, 2.0, 8.0), Vector3(WORLD_W * 0.5, -1.0, 0.0), Color(0.11, 0.06, 0.12))
-	var moon := _part(world, _sphere(2.0), Vector3(20.0, 6.5, -8.0), Color(1.0, 0.16, 0.29))
-	moon.scale = Vector3.ONE
-	for i in range(-2, 20):                   # skyline behind the lane
-		var h := 3.0 + float((i * 7) % 5)
-		_part(world, _box(1.6, h, 1.0), Vector3(i * 2.0 + 0.5, h * 0.5, -4.0), Color(0.16, 0.04, 0.14))
-	for i in range(0, 8):                     # perimeter wall panels with a neon strip
-		_part(world, _box(3.8, 3.0, 0.4), Vector3(i * 4.2 + 1.0, 1.5, -1.8), Color(0.17, 0.09, 0.15))
-		_part(world, _box(3.6, 0.08, 0.1), Vector3(i * 4.2 + 1.0, 2.2, -1.55), Color(1.0, 0.16, 0.35))
+	_build_background()
 	hero = _make_hero()
 	add_child(hero)
 
@@ -195,6 +185,21 @@ func _build_puppet(dir: String, height: float) -> Dictionary:
 		pivot.add_child(_sprite(dir + pname + ".png", Vector2((d.x - pv[0]) * ps_src, -(d.y - pv[1]) * ps_src), ps_src / sc))
 		parts[pname] = {"node": pivot, "base": pivot.position}
 	return {"root": root, "parts": parts, "meta": meta, "ps_src": ps_src}
+
+
+## One wide picture behind the lane; its floor line is put on y = 0 where the hero stands.
+func _build_background() -> void:
+	var bg: Dictionary = tuning.background
+	var sp := Sprite3D.new()
+	sp.texture = load(bg.file)
+	sp.centered = false
+	sp.shaded = false
+	sp.transparent = false
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	var ps: float = float(bg.width) / float(sp.texture.get_width())
+	sp.pixel_size = ps
+	sp.position = Vector3(bg.x, -(sp.texture.get_height() - float(bg.floor_px)) * ps, bg.z)
+	add_child(sp)
 
 
 func _make_hero() -> Node3D:

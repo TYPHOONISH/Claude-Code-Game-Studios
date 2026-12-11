@@ -82,5 +82,12 @@
   "attack_cd": 1.2,
   "hit": 0.9,
   "height": 2.7
+ },
+ "background": {
+  "file": "res://assets/backgrounds/metro_platform.jpg",
+  "width": 32.0,
+  "x": -1.0,
+  "floor_px": 585,
+  "z": -5.0
  }
 }

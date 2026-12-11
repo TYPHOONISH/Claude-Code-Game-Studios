@@ -179,6 +179,7 @@ func _draw() -> void:
 		if b.has("rect"):
 			_draw_rect_button(n, b, on)
 			continue
+		draw_circle(b.c, b.r, Color(0.04, 0.02, 0.05, 0.5))
 		draw_circle(b.c, b.r, Color(b.col.r, b.col.g, b.col.b, 0.85 if on else 0.2))
 		draw_arc(b.c, b.r, 0.0, TAU, 48, b.col, 5.0)
 		_text(b.label, b.c + Vector2(0, 10), int(b.r * 0.42), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
@@ -213,6 +214,7 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool) -> void:
 			elif item == "katana":
 				sub = "ближний бой"
 	var base: Color = b.col
+	draw_rect(r, Color(0.04, 0.02, 0.05, 0.62), true)          # dark backing so labels read over the picture
 	var fill := Color(base.r, base.g, base.b, 0.55 if (on or chosen) else 0.18)
 	if n == "go":
 		fill = Color(base.r, base.g, base.b, 0.9 if main.loadout.size() > 0 else 0.25)

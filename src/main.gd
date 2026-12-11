@@ -51,6 +51,7 @@ var slash_node: MeshInstance3D
 var nades: Array = []       # {node, x, y, vx, vy, t}
 var fx: Array = []          # {node, t, life}
 const GUNS := ["pistol", "rifle", "shotgun"]
+const HELD := ["pistol", "rifle", "shotgun", "katana"]   # items the fire button uses once selected
 const ITEM_NAMES := {"pistol": "Пистолет", "rifle": "Автомат", "shotgun": "Дробовик", "katana": "Катана", "grenade": "Граната"}
 var end_t := 0.0
 
@@ -197,7 +198,7 @@ func _start_run() -> void:
 		if loadout.has(g):
 			ammo[g] = int(tuning[g].ammo)
 	sel = "pistol"
-	for g in GUNS:
+	for g in HELD:
 		if loadout.has(g):
 			sel = g
 			break
@@ -330,14 +331,18 @@ func _hero_update(dt: float) -> void:
 		walk_t += dt
 		hero_face = 1 if a > 0.0 else -1
 	var target := _nearest_enemy()
-	if fire_held() and not target.is_empty():
+	if fire_held() and not target.is_empty() and sel != "katana":
 		hero_face = 1 if target.x >= hero_x else -1
 	slash_cd = maxf(0.0, slash_cd - dt)
 	for i in range(3):
 		if ui.consume("slot%d" % i):
 			use_slot(i)
-	if fire_held() and fire_cd <= 0.0 and dash_t <= 0.0 and ammo.has(sel) and (ammo[sel] != 0):
-		_shoot(sel)
+	if fire_held() and dash_t <= 0.0:
+		if sel == "katana":
+			if slash_cd <= 0.0:
+				_slash()
+		elif fire_cd <= 0.0 and ammo.has(sel) and ammo[sel] != 0:
+			_shoot(sel)
 
 
 func _shoot(gun: String) -> void:
@@ -364,10 +369,8 @@ func use_slot(i: int) -> void:
 	if mode != "play" or i >= loadout.size():
 		return
 	var item: String = loadout[i]
-	if item in GUNS:
+	if item in HELD:
 		sel = item
-	elif item == "katana" and slash_cd <= 0.0:
-		_slash()
 	elif item == "grenade" and grenades > 0:
 		grenades -= 1
 		var n := MeshInstance3D.new()

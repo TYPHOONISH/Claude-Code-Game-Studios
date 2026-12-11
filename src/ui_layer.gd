@@ -33,7 +33,7 @@ func _layout() -> Dictionary:
 	L["dash"] = {"c": Vector2(990, 480), "r": 52, "label": "РЫВОК", "col": Color(0.18, 0.88, 0.91)}
 	var has_gun := false
 	for it in main.loadout:
-		if it in main.GUNS:
+		if it in main.HELD:
 			has_gun = true
 	if has_gun:
 		L["fire"] = {"c": Vector2(1150, 570), "r": 90, "label": "ОГОНЬ", "col": Color(0.88, 0.14, 0.18), "hold": true}
@@ -191,7 +191,7 @@ func _draw() -> void:
 			_draw_rect_button(n, b, _down.get(n, false))
 		return
 	if not touch_seen:
-		_text("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты", Vector2(640, 712), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты", Vector2(640, 104), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 
 
 func _draw_rect_button(n: String, b: Dictionary, on: bool) -> void:
@@ -210,8 +210,8 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool) -> void:
 				sub = "∞" if a < 0 else str(a)
 			elif item == "grenade":
 				sub = "x%d" % main.grenades
-			else:
-				sub = "удар"
+			elif item == "katana":
+				sub = "ближний бой"
 	var base: Color = b.col
 	var fill := Color(base.r, base.g, base.b, 0.55 if (on or chosen) else 0.18)
 	if n == "go":

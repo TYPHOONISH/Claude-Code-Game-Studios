@@ -33,7 +33,7 @@ const TITLE = 'VESPERROT';
 const CONTROLS = [
   'A/D или стрелки: движение влево и вправо',
   'J или Пробел: огонь (автонаведение)',
-  'K: рывок · L: граната · Q/E: смена оружия',
+  'K: рывок · L: граната · H: катана · Q/E: смена оружия',
   'P: пауза · M: звук',
   'На телефоне: стик слева, кнопки справа',
 ];
@@ -198,7 +198,7 @@ function reset() {
   state = {
     t: 0, score: 0, gained: '', kills: 0, coins: 0, combo: 0, comboT: 0, bestCombo: 0, stars: 0,
     hero: { x: 300, y: LANE, f: 1, hp: tune.hp_max, hpMax: tune.hp_max, inv: 0, dash: 0, dashCd: 0, fireCd: 0, wi: 0,
-            swing: 0, moving: 0, walkT: 0, dir: { x: 1, y: 0 }, aim: null },
+            swing: 0, meleeCd: 0, moving: 0, walkT: 0, dir: { x: 1, y: 0 }, aim: null },
     ammo: { rifle: tune.rifle_ammo, shotgun: tune.shotgun_ammo }, gren: tune.grenade_start,
     enemies: [], bullets: [], ebul: [], pickups: [], grens: [], parts: [], floats: [], rings: [], slashes: [],
     wave: 0, phase: 'banner', phaseT: 2.4, queue: [], spawnT: 0, ending: 0, endKind: '', shake: 0, cam: 0,
@@ -325,6 +325,12 @@ function heroUpdate(dt) {
     s.gren--; s.grens.push({ x: h.x + h.f * 20, y: h.y, vx: h.f * 330, age: 0, h0: 150 });
     tone(300, 0.1, 'triangle', 0.2);
   }
+  h.meleeCd = Math.max(0, h.meleeCd - dt);
+  if (ctl && down.has('KeyH') && h.meleeCd <= 0 && h.dash <= 0) { // quick katana cut, whatever weapon is in hand
+    if (target && Math.abs(target.x - h.x) < tune.katana_range + 80) h.f = target.x >= h.x ? 1 : -1;
+    h.meleeCd = tune.katana_rate; slash();
+  }
+  for (let i = 0; i < 4; i++) if (ctl && pressed('Slot' + i) && (WEAPONS[i] !== 'rifle' && WEAPONS[i] !== 'shotgun' || s.ammo[WEAPONS[i]] > 0)) h.wi = i;
   // pickups
   for (const p of s.pickups) {
     p.life -= dt;
@@ -335,6 +341,14 @@ function heroUpdate(dt) {
     }
   }
   s.pickups = s.pickups.filter(p => p.life > 0);
+}
+function slash() { // the katana's cut: the katana weapon and the bottom Katana button both use it
+  const s = state, h = s.hero, dmg = wdmg('katana');
+  h.swing = 0.18; s.slashes.push({ x: h.x, y: h.y - 60, f: h.f, t: 0, max: 0.18 }); sfx.katana();
+  for (const e of s.enemies) {
+    const dx = (e.x - h.x) * h.f;
+    if (dx > -30 && dx < tune.katana_range + e.r && Math.abs(e.y - h.y) < 55) damageEnemy(e, dmg, h.f);
+  }
 }
 function fire(target) {
   const s = state, h = s.hero, w = WEAPONS[h.wi];
@@ -349,14 +363,9 @@ function fire(target) {
     s.ammo.shotgun--;
     for (let i = 0; i < tune.shotgun_pellets; i++) mk(base + (rng() - 0.5) * 0.4, wdmg(w), tune.shotgun_range / 1250, '#ffd27a');
   } else {
-    h.swing = 0.18; const dmg = wdmg(w);
-    s.slashes.push({ x: h.x, y: h.y - 60, f: h.f, t: 0, max: 0.18 });
-    for (const e of s.enemies) {
-      const dx = (e.x - h.x) * h.f;
-      if (dx > -30 && dx < tune.katana_range + e.r && Math.abs(e.y - h.y) < 55) damageEnemy(e, dmg, h.f);
-    }
+    slash();
   }
-  sfx[w]();
+  if (w !== 'katana') sfx[w]();
   if (w !== 'katana') burst(mx, my, 3, '#ffe38a', 160, 0.12, 4);
 }
 
@@ -711,7 +720,7 @@ function drawHeroFull() {
   const s = state, h = s.hero;
   shadow(h.x, h.y, 28);
   if (h.inv > 0 && Math.floor(h.inv * 18) % 2 === 0) ctx.globalAlpha = 0.45;
-  drawHero(h.x, h.y, { t: h.walkT, f: h.f, moving: h.moving, aim: h.aim, weapon: WEAPONS[h.wi], skin: meta.skin, swing: h.swing });
+  drawHero(h.x, h.y, { t: h.walkT, f: h.f, moving: h.moving, aim: h.aim, weapon: h.swing > 0 ? 'katana' : WEAPONS[h.wi], skin: meta.skin, swing: h.swing });
   ctx.globalAlpha = 1;
 }
 function drawPickup(p) {
@@ -737,8 +746,9 @@ function button(code, x, y, r, label, hold, col = '#e0242e') {
   ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = on ? col : 'rgba(20,6,16,.55)'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = col; ctx.stroke();
   otext(label, x, y, Math.max(20, r * (label.length > 3 ? 0.3 : 0.55)), '#fff');
 }
-function rbtn(code, x, y, w, h, label, col = '#e0242e') {
-  areas.push({ x, y, w, h, code });
+function rbtn(code, x, y, w, h, label, col = '#e0242e', hold = false) {
+  areas.push({ x, y, w, h, code, hold });
+  if (hold && down.has(code)) { rp(x, y, w, h, 10); ctx.fillStyle = col; ctx.fill(); }
   rp(x, y, w, h, 10); ctx.fillStyle = 'rgba(20,6,16,.8)'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = col; ctx.stroke();
   text(label, x + w / 2, y + h / 2, 22, '#fff');
 }
@@ -762,22 +772,23 @@ function drawHud() {
   // weapon slots
   WEAPONS.forEach((w, i) => {
     const x = 24 + i * 108, y = 640, on = i === h.wi;
+    areas.push({ x, y, w: 100, h: 62, code: 'Slot' + i });
     rp(x, y, 100, 62, 8); ctx.fillStyle = on ? 'rgba(224,36,46,.55)' : 'rgba(0,0,0,.55)'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = on ? '#fff' : OL; ctx.stroke();
     text(WNAME[w], x + 50, y + 20, 17, '#fff');
     const am = w === 'rifle' || w === 'shotgun' ? Math.floor(s.ammo[w]) : (w === 'pistol' ? '∞' : '');
     text(String(am), x + 50, y + 44, 20, am === 0 ? '#ff5a5a' : '#ffe38a');
   });
-  otext(`Гранаты ${s.gren}`, 470, 660, 20, '#ffb23a', 'left');
-  if (!touchMode) text('A/D: ход · J/Пробел: огонь · K: рывок · L: граната · Q/E: оружие · P: пауза · M: звук', W / 2, H - 12, 15, 'rgba(255,255,255,.55)');
+  rbtn('KeyL', 470, 640, 140, 62, `Граната ${s.gren}`, '#ffb23a');
+  rbtn('KeyH', 622, 640, 140, 62, 'Катана', '#e8eef8', true);
+  if (!touchMode) text('A/D: ход · J/Пробел: огонь · K: рывок · L: граната · H: катана · Q/E: оружие · P: пауза · M: звук', W / 2, H - 12, 15, 'rgba(255,255,255,.55)');
   // mute and pause buttons always on screen
   button('KeyM', W - 48, 40, 26, muted ? 'x' : 'M', false, '#8a8aa0');
   button('KeyP', W - 112, 40, 26, 'II', false, '#8a8aa0');
   if (touchMode) {
     button('KeyJ', 1150, 590, 74, 'ОГОНЬ', true);
     button('KeyK', 1005, 645, 50, 'РЫВОК', false, '#2de0e8');
-    button('KeyL', 1060, 485, 46, 'ГРАНАТА', false, '#ffb23a');
     button('KeyE', 1195, 450, 40, 'СМЕНА', false, '#ffe14a');
-    const o = joyO && joyId !== null ? joyO : { x: 170, y: 590 };
+    const o = joyO && joyId !== null ? joyO : { x: 170, y: 520 };
     ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(o.x, o.y, 80, 0, 7); ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.stroke();
     ctx.beginPath(); ctx.arc(o.x + joy.x * 60, o.y + joy.y * 60, 34, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.globalAlpha = 1;
   }

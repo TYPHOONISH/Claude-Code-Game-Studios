@@ -1,0 +1,12 @@
+; Engine configuration file. Created by /setup-engine for Vesperrot.
+config_version=5
+
+[application]
+
+config/name="Vesperrot"
+config/features=PackedStringArray("4.7", "Mobile")
+; run/main_scene is not set yet: /dev-story or you set it once a scene exists.
+
+[rendering]
+
+renderer/rendering_method="mobile"

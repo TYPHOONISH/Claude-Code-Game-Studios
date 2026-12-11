@@ -7,7 +7,7 @@
   "dash_time": 0.17,
   "dash_cd": 1.1,
   "hurt_inv": 0.7,
-  "model_scale": 1.15
+  "height": 2.5
  },
  "pistol": {
   "dmg": 14,

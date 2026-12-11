@@ -6,7 +6,7 @@ extends Node3D
 const TUNING_PATH := "res://assets/data/tuning.json"
 const OUTLINE_SHADER := preload("res://assets/shaders/outline.gdshader")
 const WORLD_W := 30.0                 # world units; one unit is 80 px of the browser prototype
-const MUZZLE_Y := 1.3
+const MUZZLE_Y := 1.15
 const STEP_NAMES := ["banner", "fight", "gap"]
 
 var tuning: Dictionary = {}
@@ -151,50 +151,56 @@ func _build_world() -> void:
 	add_child(hero)
 
 
-## The hero is a rigged model built by tools/blender/make_hero.py (assets/models/hero/hero_rig.glb):
-## faces +X, 2 units tall, clips idle, run, idle_aim, run_aim and slash.
-const HERO_SCENE := "res://assets/models/hero/hero_rig.glb"
-const LOOPING := ["idle", "run", "idle_aim", "run_aim"]
-var hero_anim: AnimationPlayer
-var outline_cache := {}
+## The hero is a puppet cut from the character picture by tools/make_sprites.py:
+## head, torso, two arms and two legs as Sprite3D parts on pivots, plus one sprite per weapon in the
+## near hand. Positions and pivots come from assets/sprites/hero/parts.json (source-picture pixels).
+const SPRITE_DIR := "res://assets/sprites/hero/"
+const UPPER := ["head", "torso", "front_arm", "rear_arm"]      # parts that bob when the hero moves
+var hero_parts := {}        # name -> {node, base}
+var hero_weapons := {}      # weapon name -> Sprite3D
+var swing_s := 0.0
+var kick := 0.0
 
 
-func _outline_for(t: float) -> ShaderMaterial:
-	if not outline_cache.has(t):
-		var m := ShaderMaterial.new()
-		m.shader = OUTLINE_SHADER
-		m.set_shader_parameter("thickness", t)
-		outline_cache[t] = m
-	return outline_cache[t]
-
-
-## Flat unshaded colours from the model's own materials, black outline on every part that is big enough.
-func _style_model(n: Node) -> void:
-	if n is MeshInstance3D:
-		var mi: MeshInstance3D = n
-		var size := mi.get_aabb().get_longest_axis_size()
-		var th := 0.0 if size < 0.14 else (0.016 if size < 0.35 else (0.03 if size < 0.6 else 0.045))
-		for i in range(mi.mesh.get_surface_count()):
-			var m := (mi.mesh.surface_get_material(i) as StandardMaterial3D).duplicate() as StandardMaterial3D
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			if th > 0.0:
-				m.next_pass = _outline_for(th)
-			mi.set_surface_override_material(i, m)
-	for c in n.get_children():
-		_style_model(c)
+## A sprite whose top-left corner sits at `top_left` (world units, relative to its parent).
+func _sprite(path: String, top_left: Vector2, ps: float) -> Sprite3D:
+	var sp := Sprite3D.new()
+	sp.texture = load(path)
+	sp.centered = false
+	sp.pixel_size = ps
+	# a non-centered Sprite3D grows upward from its origin, so the origin is the bottom-left corner
+	sp.position = Vector3(top_left.x, top_left.y - sp.texture.get_height() * ps, 0.0)
+	sp.shaded = false
+	sp.double_sided = true
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	return sp
 
 
 func _make_hero() -> Node3D:
-	var n := Node3D.new()                       # mirrored with hero_face
-	var model: Node3D = (load(HERO_SCENE) as PackedScene).instantiate()
-	model.scale = Vector3.ONE * float(tuning.hero.model_scale)
-	n.add_child(model)
-	_style_model(model)
-	hero_anim = model.find_child("AnimationPlayer", true, false)
-	for clip in LOOPING:
-		hero_anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-	hero_anim.play("idle")
-	return n
+	var f := FileAccess.open(SPRITE_DIR + "parts.json", FileAccess.READ)
+	var meta: Dictionary = JSON.parse_string(f.get_as_text())
+	var sc: float = meta.scale
+	var bb: Array = meta.bbox
+	var ps_src := float(tuning.hero.height) / float(bb[3] - bb[1])    # world units per source pixel
+	var root := Node3D.new()                                            # mirrored with hero_face
+	for pname in meta.parts:
+		var d: Dictionary = meta.parts[pname]
+		var pv: Array = d.pivot
+		var pivot := Node3D.new()
+		pivot.position = Vector3((pv[0] - meta.feet_x) * ps_src, (bb[3] - pv[1]) * ps_src, float(d.z) * 0.01)
+		root.add_child(pivot)
+		pivot.add_child(_sprite(SPRITE_DIR + pname + ".png", Vector2((d.x - pv[0]) * ps_src, -(d.y - pv[1]) * ps_src), ps_src / sc))
+		hero_parts[pname] = {"node": pivot, "base": pivot.position}
+	var arm: Node3D = hero_parts.front_arm.node
+	var apv: Array = meta.parts.front_arm.pivot
+	for wname in meta.weapons:
+		var w: Dictionary = meta.weapons[wname]
+		var ws := _sprite(SPRITE_DIR + "w_" + wname + ".png",
+			Vector2((meta.fist[0] - w.w * 0.5 - apv[0]) * ps_src, -(meta.fist[1] - 40.0 - apv[1]) * ps_src), ps_src / sc)
+		ws.position.z = -0.005
+		arm.add_child(ws)
+		hero_weapons[wname] = ws
+	return root
 
 
 func _make_walker() -> Node3D:
@@ -379,6 +385,7 @@ func _hero_update(dt: float) -> void:
 func _shoot(gun: String) -> void:
 	var p: Dictionary = tuning[gun]
 	fire_cd = p.rate
+	kick = 1.0
 	if ammo[gun] > 0:
 		ammo[gun] -= 1
 	var n := int(p.get("pellets", 1))
@@ -599,22 +606,38 @@ func _enemies_update(dt: float) -> void:
 
 
 func _animate_hero(dt: float) -> void:
-	var clip := "idle"
+	var k := minf(1.0, dt * 22.0)
+	var swing := sin(walk_t * 11.0) * 0.55 if moving else 0.0
+	swing_s = lerpf(swing_s, swing, k)
+	var bob := absf(cos(walk_t * 11.0)) * 0.045 if moving else sin(play_time * 2.2) * 0.01
+	for pname in UPPER:
+		var p: Dictionary = hero_parts[pname]
+		p.node.position.y = p.base.y + bob
+	hero_parts.near_leg.node.rotation.z = swing_s
+	hero_parts.far_leg.node.rotation.z = -swing_s
+	hero_parts.rear_arm.node.rotation.z = swing_s * 0.8
+	hero_parts.head.node.rotation.z = sin(walk_t * 11.0) * 0.025 if moving else 0.0
+	var aiming := mode == "play" and sel != "katana" and fire_held()
+	kick = maxf(0.0, kick - dt * 9.0)
+	var target := (0.6 if sel == "katana" else 1.25) + swing_s * 0.1
+	if aiming:
+		target = PI * 0.5
+	target -= kick * 0.2
 	if slash_fx > 0.0:
 		slash_fx = maxf(0.0, slash_fx - dt)
-		clip = "slash"
-	else:
-		var aiming := mode == "play" and sel != "katana" and fire_held()
-		clip = ("run" if moving else "idle") + ("_aim" if aiming else "")
-	if hero_anim.current_animation != clip:
-		hero_anim.play(clip, 0.08, 1.4 if clip == "slash" else 1.0)
+		var p := 1.0 - slash_fx / 0.42
+		target = lerpf(0.6, -2.4, p / 0.35) if p < 0.35 else (lerpf(-2.4, 1.7, (p - 0.35) / 0.35) if p < 0.7 else lerpf(1.7, 0.6, (p - 0.7) / 0.3))
+		k = 1.0
+	var arm: Node3D = hero_parts.front_arm.node
+	arm.rotation.z = lerpf(arm.rotation.z, target, k)
+	for wname in hero_weapons:
+		hero_weapons[wname].visible = wname == sel
 
 
 func _sync_nodes(dt: float) -> void:
 	hero.position = Vector3(hero_x, 0.0, 0.0)
 	hero.scale.x = float(hero_face)
 	_animate_hero(dt)
-	hero.position.y = absf(sin(walk_t * 12.0)) * 0.08 if moving else 0.0
 	hero.visible = not (inv > 0.0 and int(inv * 18.0) % 2 == 0)
 	for e in enemies:
 		e.node.position = Vector3(e.x, absf(sin(play_time * 5.0 + e.seed)) * 0.05, 0.0)

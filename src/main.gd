@@ -176,31 +176,42 @@ func _sprite(path: String, top_left: Vector2, ps: float) -> Sprite3D:
 	return sp
 
 
-func _make_hero() -> Node3D:
-	var f := FileAccess.open(SPRITE_DIR + "parts.json", FileAccess.READ)
+## Builds a puppet from <dir>/parts.json: pivots at the joints with a Sprite3D each.
+## Returns {root, parts (name -> {node, base}), meta, ps_src (world units per source pixel)}.
+func _build_puppet(dir: String, height: float) -> Dictionary:
+	var f := FileAccess.open(dir + "parts.json", FileAccess.READ)
 	var meta: Dictionary = JSON.parse_string(f.get_as_text())
 	var sc: float = meta.scale
 	var bb: Array = meta.bbox
-	var ps_src := float(tuning.hero.height) / float(bb[3] - bb[1])    # world units per source pixel
-	var root := Node3D.new()                                            # mirrored with hero_face
+	var ps_src := height / float(bb[3] - bb[1])
+	var root := Node3D.new()
+	var parts := {}
 	for pname in meta.parts:
 		var d: Dictionary = meta.parts[pname]
 		var pv: Array = d.pivot
 		var pivot := Node3D.new()
 		pivot.position = Vector3((pv[0] - meta.feet_x) * ps_src, (bb[3] - pv[1]) * ps_src, float(d.z) * 0.01)
 		root.add_child(pivot)
-		pivot.add_child(_sprite(SPRITE_DIR + pname + ".png", Vector2((d.x - pv[0]) * ps_src, -(d.y - pv[1]) * ps_src), ps_src / sc))
-		hero_parts[pname] = {"node": pivot, "base": pivot.position}
+		pivot.add_child(_sprite(dir + pname + ".png", Vector2((d.x - pv[0]) * ps_src, -(d.y - pv[1]) * ps_src), ps_src / sc))
+		parts[pname] = {"node": pivot, "base": pivot.position}
+	return {"root": root, "parts": parts, "meta": meta, "ps_src": ps_src}
+
+
+func _make_hero() -> Node3D:
+	var pup := _build_puppet(SPRITE_DIR, float(tuning.hero.height))
+	hero_parts = pup.parts
+	var meta: Dictionary = pup.meta
+	var sc: float = meta.scale
 	var arm: Node3D = hero_parts.front_arm.node
 	var apv: Array = meta.parts.front_arm.pivot
 	for wname in meta.weapons:
 		var w: Dictionary = meta.weapons[wname]
 		var ws := _sprite(SPRITE_DIR + "w_" + wname + ".png",
-			Vector2((meta.fist[0] - w.w * 0.5 - apv[0]) * ps_src, -(meta.fist[1] - 40.0 - apv[1]) * ps_src), ps_src / sc)
+			Vector2((meta.fist[0] - w.w * 0.5 - apv[0]) * pup.ps_src, -(meta.fist[1] - 40.0 - apv[1]) * pup.ps_src), pup.ps_src / sc)
 		ws.position.z = -0.005
 		arm.add_child(ws)
 		hero_weapons[wname] = ws
-	return root
+	return pup.root
 
 
 func _make_walker() -> Node3D:
@@ -278,10 +289,17 @@ func _wave_queue(n: int) -> Array:
 func _spawn(kind: String) -> void:
 	var left := rng.randf() < 0.5
 	var x := cam.position.x + (-9.5 if left else 9.5)
-	var node := _make_walker()
-	add_child(node)
 	var d: Dictionary = tuning[kind]
-	enemies.append({"node": node, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp), "cd": 1.0 + rng.randf(),
+	var node: Node3D
+	var parts := {}
+	if kind == "sieve":
+		var pup := _build_puppet("res://assets/sprites/sieve/", float(d.height))
+		node = pup.root
+		parts = pup.parts
+	else:
+		node = _make_walker()
+	add_child(node)
+	enemies.append({"node": node, "parts": parts, "atk": 0.0, "moving": false, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp), "cd": 1.0 + rng.randf(),
 		"face": 1, "flash": 0.0, "kind": kind, "seed": rng.randf() * 10.0})
 
 
@@ -378,7 +396,7 @@ func _hero_update(dt: float) -> void:
 		if sel == "katana":
 			if slash_cd <= 0.0:
 				_slash()
-		elif fire_cd <= 0.0 and ammo.has(sel) and ammo[sel] != 0:
+		elif fire_cd <= 0.0 and ammo.has(sel) and ammo[sel] != 0 and not target.is_empty():
 			_shoot(sel)
 
 
@@ -550,7 +568,7 @@ func _bullets_update(dt: float) -> void:
 		b.x += b.v * dt
 		b.life -= dt
 		for e in enemies:
-			if e.hp > 0.0 and absf(b.x - e.x) < 0.6:
+			if e.hp > 0.0 and absf(b.x - e.x) < float(tuning[e.kind].get("hit", 0.6)):
 				_damage(e, b.dmg)
 				b.life = 0.0
 				break
@@ -582,10 +600,12 @@ func _enemies_update(dt: float) -> void:
 		e.cd = maxf(0.0, e.cd - dt)
 		var dx: float = hero_x - e.x
 		e.face = 1 if dx >= 0.0 else -1
-		if absf(dx) > d.reach * 0.8:
+		e.moving = absf(dx) > d.reach * 0.8
+		if e.moving:
 			e.x += float(sign(dx)) * d.speed * dt
 		if absf(dx) < d.reach and e.cd <= 0.0:
 			e.cd = d.attack_cd
+			e.atk = 0.4
 			if inv <= 0.0 and dash_t <= 0.0:
 				hp -= d.dmg
 				inv = tuning.hero.hurt_inv
@@ -603,6 +623,25 @@ func _enemies_update(dt: float) -> void:
 		else:
 			e.node.queue_free()
 	enemies = alive
+
+
+## The "Решето" mutant: the picture faces left, shuffles on both legs and swipes with both arms.
+func _animate_puppet_enemy(e: Dictionary, dt: float) -> void:
+	var ps: Dictionary = e.parts
+	e.node.scale.x = -float(e.face)
+	var ph: float = play_time * 4.0 + e.seed
+	var swing := sin(ph) * 0.3 if e.moving else 0.0
+	ps.left_leg.node.rotation.z = swing
+	ps.right_leg.node.rotation.z = -swing
+	ps.left_arm.node.rotation.z = -swing * 0.8
+	ps.right_arm.node.rotation.z = swing * 0.8
+	ps.head.node.position.y = ps.head.base.y + sin(ph * 2.0) * 0.03
+	ps.head.node.rotation.z = sin(ph) * 0.04
+	if e.atk > 0.0:
+		e.atk = maxf(0.0, e.atk - dt)
+		var reach := -sin((1.0 - e.atk / 0.4) * PI) * 1.3
+		ps.left_arm.node.rotation.z = reach
+		ps.right_arm.node.rotation.z = reach
 
 
 func _animate_hero(dt: float) -> void:
@@ -641,7 +680,10 @@ func _sync_nodes(dt: float) -> void:
 	hero.visible = not (inv > 0.0 and int(inv * 18.0) % 2 == 0)
 	for e in enemies:
 		e.node.position = Vector3(e.x, absf(sin(play_time * 5.0 + e.seed)) * 0.05, 0.0)
-		e.node.rotation_degrees.y = 0.0 if e.face > 0 else 180.0
+		if e.parts.is_empty():
+			e.node.rotation_degrees.y = 0.0 if e.face > 0 else 180.0
+		else:
+			_animate_puppet_enemy(e, dt)
 	for g in nades:
 		g.node.position = Vector3(g.x, g.y, 0.0)
 	for f in fx:

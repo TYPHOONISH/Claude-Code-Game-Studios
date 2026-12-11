@@ -31,7 +31,7 @@ const PIXEL = false;
 const FONT = 'sans-serif';
 const TITLE = 'VESPERROT';
 const CONTROLS = [
-  'WASD / стрелки: движение',
+  'A/D или стрелки: движение влево и вправо',
   'J или Пробел: огонь (автонаведение)',
   'K: рывок · L: граната · Q/E: смена оружия',
   'P: пауза · M: звук',
@@ -166,7 +166,7 @@ const sfx = {
 };
 
 // ---- Game data ------------------------------------------------------------------------
-const WORLD = 2400, Y0 = 490, Y1 = 655; // world width and the walkable band of the ground
+const WORLD = 2400, LANE = 585, Y0 = LANE - 8, Y1 = LANE + 8; // one lane: the hero moves left and right only; enemies keep a few px of depth
 const WEAPONS = ['pistol', 'rifle', 'shotgun', 'katana'];
 const WNAME = { pistol: 'Пистолет', rifle: 'Автомат', shotgun: 'Дробовик', katana: 'Катана' };
 const SKINS = [
@@ -197,7 +197,7 @@ function reset() {
   seed = Number(params.get('seed')) || CONFIG.seed;
   state = {
     t: 0, score: 0, gained: '', kills: 0, coins: 0, combo: 0, comboT: 0, bestCombo: 0, stars: 0,
-    hero: { x: 300, y: 570, f: 1, hp: tune.hp_max, hpMax: tune.hp_max, inv: 0, dash: 0, dashCd: 0, fireCd: 0, wi: 0,
+    hero: { x: 300, y: LANE, f: 1, hp: tune.hp_max, hpMax: tune.hp_max, inv: 0, dash: 0, dashCd: 0, fireCd: 0, wi: 0,
             swing: 0, moving: 0, walkT: 0, dir: { x: 1, y: 0 }, aim: null },
     ammo: { rifle: tune.rifle_ammo, shotgun: tune.shotgun_ammo }, gren: tune.grenade_start,
     enemies: [], bullets: [], ebul: [], pickups: [], grens: [], parts: [], floats: [], rings: [], slashes: [],
@@ -295,17 +295,17 @@ function heroUpdate(dt) {
   h.fireCd = Math.max(0, h.fireCd - dt); h.swing = Math.max(0, h.swing - dt); h.dash = Math.max(0, h.dash - dt);
   const ctl = s.ending <= 0;
   let mx = ctl ? (down.has('ArrowRight') || down.has('KeyD') ? 1 : 0) - (down.has('ArrowLeft') || down.has('KeyA') ? 1 : 0) + joy.x : 0;
-  let my = ctl ? (down.has('ArrowDown') || down.has('KeyS') ? 1 : 0) - (down.has('ArrowUp') || down.has('KeyW') ? 1 : 0) + joy.y : 0;
+  let my = 0; // no vertical movement: the game plays on one line
   const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
   h.moving = ml > 0.1 ? 1 : 0;
   if (ctl && (pressed('KeyK') || pressed('ShiftLeft') || pressed('ShiftRight')) && h.dashCd <= 0 && h.dash <= 0) {
-    h.dash = tune.dash_time; h.dashCd = tune.dash_cd; h.dir = ml > 0.1 ? { x: mx / ml, y: my / ml } : { x: h.f, y: 0 }; sfx.dash();
+    h.dash = tune.dash_time; h.dashCd = tune.dash_cd; h.dir = { x: Math.abs(mx) > 0.1 ? Math.sign(mx) : h.f, y: 0 }; sfx.dash();
   }
   if (h.dash > 0) {
-    h.x += h.dir.x * tune.dash_speed * STEP; h.y += h.dir.y * tune.dash_speed * 0.6 * STEP;
+    h.x += h.dir.x * tune.dash_speed * STEP;
     if (rng() < 0.7) s.parts.push({ x: h.x, y: h.y - 50, vx: 0, vy: 0, life: 0.25, max: 0.25, c: '#fff', size: 14 });
-  } else { h.x += mx * tune.speed * STEP; h.y += my * tune.speed * 0.7 * STEP; }
-  h.x = clamp(h.x, 40, WORLD - 40); h.y = clamp(h.y, Y0, Y1);
+  } else { h.x += mx * tune.speed * STEP; }
+  h.x = clamp(h.x, 40, WORLD - 40); h.y = LANE;
   if (h.moving) h.walkT += dt;
   if (ctl && Math.abs(mx) > 0.2) h.f = Math.sign(mx);
   // weapons
@@ -368,8 +368,8 @@ function enemyUpdate(e, dt) {
   const sp = tune[e.kind + '_speed'], dmg = tune[e.kind + '_dmg'] * diff();
   const toward = () => { e.f = dx >= 0 ? 1 : -1; };
   const walkTo = (v, ax = 1) => {
-    if (dist > 1) { e.x += dx / dist * v * dt * ax; e.y += dy / dist * v * dt * 0.7; }
-    e.y = clamp(e.y, Y0 - 10, Y1 + 10);
+    if (Math.abs(dx) > 1) e.x += Math.sign(dx) * v * dt * ax;
+    
   };
   const touch = (reach, ycap) => Math.abs(dx) < reach + 14 && Math.abs(dy) < ycap;
   const ellipseHit = (x, y, R) => { const ex = (h.x - x) / R, ey = (h.y - y) / (R * 0.38); return ex * ex + ey * ey < 1; };
@@ -378,9 +378,9 @@ function enemyUpdate(e, dt) {
     if (touch(e.reach, 30) && e.cd <= 0) { hurtHero(dmg); e.cd = 0.9; }
   } else if (e.kind === 'sieve') {
     toward(); e.lungeT -= dt;
-    if (e.lunge > 0) { e.lunge -= dt; e.x += Math.sign(e.dir) * sp * 3.3 * dt; e.y += Math.sign(dy) * Math.min(Math.abs(dy), 120 * dt); }
+    if (e.lunge > 0) { e.lunge -= dt; e.x += Math.sign(e.dir) * sp * 3.3 * dt; }
     else {
-      walkTo(sp); e.y += Math.sin(s.t * 5 + e.seed) * 40 * dt;
+      walkTo(sp);
       if (e.lungeT <= 0 && dist < 420) { e.lunge = 0.38; e.lungeT = 1.8 + rng() * 1.5; e.dir = dx >= 0 ? 1 : -1; tone(900, 0.08, 'sawtooth', 0.12); }
     }
     if (touch(e.reach, 30) && e.cd <= 0) { hurtHero(dmg); e.cd = 0.7; }
@@ -400,8 +400,7 @@ function enemyUpdate(e, dt) {
   } else if (e.kind === 'thread') {
     toward();
     if (dist < 280) walkTo(-sp, 1); else if (dist > 400) walkTo(sp);
-    else e.y += Math.sin(s.t * 2 + e.seed) * 30 * dt;
-    e.y = clamp(e.y, Y0, Y1);
+    
     if (e.cd <= 0 && dist < 650) {
       e.cd = 1.9; const c = ecenter(e), a = Math.atan2(h.y - 55 - c.y, h.x - c.x);
       s.ebul.push({ x: c.x, y: c.y, vx: Math.cos(a) * 360, vy: Math.sin(a) * 360, dmg, life: 2.5 });
@@ -425,7 +424,7 @@ function enemyUpdate(e, dt) {
       }
     } else if (e.st === 'cwind') { e.stT -= dt; if (e.stT <= 0) { e.st = 'charge'; e.stT = 0.75; } }
     else if (e.st === 'charge') {
-      e.stT -= dt; e.x += e.dir * 540 * dt; e.y += Math.sign(dy) * Math.min(Math.abs(dy), 60 * dt);
+      e.stT -= dt; e.x += e.dir * 540 * dt;
       if (touch(e.reach, 40) && e.cd2 !== s.t) { if (hurtHero(dmg)) e.cd2 = s.t; }
       if (e.stT <= 0) { e.st = 'walk'; e.cd = 1.4; }
     }
@@ -506,7 +505,7 @@ function playUpdate(dt) {
   for (let i = 0; i < s.enemies.length; i++) for (let j = i + 1; j < s.enemies.length; j++) {
     const a = s.enemies[i], b = s.enemies[j]; if (a.dead || b.dead) continue;
     const dx = b.x - a.x, dy = (b.y - a.y) * 1.6, d = Math.hypot(dx, dy), m = (a.r + b.r) * 0.7;
-    if (d < m && d > 0.1) { const p = (m - d) * 0.5 * 0.5; a.x -= dx / d * p; b.x += dx / d * p; a.y -= dy / d * p / 1.6; b.y += dy / d * p / 1.6; }
+    if (d < m && d > 0.1) { const p = (m - d) * 0.5 * 0.5; a.x -= Math.sign(dx) * p * 2; b.x += Math.sign(dx) * p * 2;  }
   }
   s.enemies = s.enemies.filter(e => !e.dead);
   // fx
@@ -769,7 +768,7 @@ function drawHud() {
     text(String(am), x + 50, y + 44, 20, am === 0 ? '#ff5a5a' : '#ffe38a');
   });
   otext(`Гранаты ${s.gren}`, 470, 660, 20, '#ffb23a', 'left');
-  if (!touchMode) text('WASD: ход · J/Пробел: огонь · K: рывок · L: граната · Q/E: оружие · P: пауза · M: звук', W / 2, H - 12, 15, 'rgba(255,255,255,.55)');
+  if (!touchMode) text('A/D: ход · J/Пробел: огонь · K: рывок · L: граната · Q/E: оружие · P: пауза · M: звук', W / 2, H - 12, 15, 'rgba(255,255,255,.55)');
   // mute and pause buttons always on screen
   button('KeyM', W - 48, 40, 26, muted ? 'x' : 'M', false, '#8a8aa0');
   button('KeyP', W - 112, 40, 26, 'II', false, '#8a8aa0');

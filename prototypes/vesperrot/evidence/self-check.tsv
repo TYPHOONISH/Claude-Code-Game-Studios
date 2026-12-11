@@ -1,29 +1,28 @@
-time	2026-12-11 11:26:31
+time	2026-12-11 11:33:54
 keep	lines	0	pinned	0
-briefword	2D	unlisted
-checklist	L1	unlisted	-	Look: 2D, всё нарисовано жирным чёрным контуром. Герой чёрно-бело-красный, мутанты розово-малиновые, скины фиолетово-бирюзовые. Фоны: лаборатория, станция метро, периметр с вышками под багровой луной. Подпись стиля: неоновое багровое небо. *(inferred (strong), по концепт-артам)*	
-checklist	L2	unlisted	-	References: Zombie Diary 2: Evolution (миссии по картам, бонус за здоровье, улучшения, навыки, достижения). Не копия: берём только структуру. Арты в папке Drive «VESPERROT».	
-checklist	L3	unlisted	-	View: 2D · Camera: боковая, горизонтальный скролл.	
-checklist	F1	unlisted	-	Герой: движение, стрельба, рывок, граната, смена оружия на мобильном управлении	
-checklist	F2	unlisted	-	Обычные зомби и три мутанта: «Решето» (быстрый), «Краснух» (зона), «Нитевод» (стадии повреждений)	
-checklist	F3	unlisted	-	Миссия сектора: волны, таймер, комбо и босс	
-checklist	F4	unlisted	-	Оценка миссии звёздами (здоровье, время, комбо)	
-checklist	F5	unlisted	-	Оружие: пистолет, автомат, дробовик, катана и улучшение за монеты	
-checklist	F6	unlisted	-	Скины: надеть готовый скин на оружие или героя (косметика)	
-checklist	S1	unlisted	-	улучшение оружия · thin stand-in *(guessed)*	
-checklist	S2	unlisted	-	монеты · thin stand-in *(guessed)*	
-checklist	S3	unlisted	-	оценка миссии звёздами · thin stand-in *(guessed)*	
-checklist	S4	unlisted	-	скины · thin stand-in *(guessed)*	
-checklist	M1	unlisted	-	Герой выходит на станцию метро.	
-checklist	M2	unlisted	-	Подсвеченная кнопка ведёт к стрельбе, обычные зомби идут по одному, потом по двое.	
-checklist	M3	unlisted	-	К концу минуты выбегает «Решето» (быстрый мутант), и игрок впервые использует рывок и перезарядку.	
-checklist	M4	unlisted	-	*(guessed)*	
-checklist	C1	unlisted	-	Первые 30 секунд лёгкие.	
-checklist	C2	unlisted	-	С третьей волны приходят вперемешку «Решето» и «Краснух» (удар по земле по области).	
-checklist	C3	unlisted	-	Потеря всего здоровья провалит миссию без награды.	
-checklist	C4	unlisted	-	Дальше добавляются новые мутанты и босс сектора.	
-checklist	C5	unlisted	-	*(guessed)*	
-conflict	монеты	thin stand-in	F5	Оружие: пистолет, автомат, дробовик, катана и улучшение за монеты
+briefword	2D	shown	evidence/figures.png
+checklist	L1	broken	evidence/figures.png	Look: 2D, всё нарисовано жирным чёрным контуром. Герой чёрно-бело-красный, мутанты розово-малиновые, скины фиолетово-бирюзовые. Фоны: лаборатория, станция метро, периметр с вышками под багровой луной. Подпись стиля: неоновое багровое небо. *(inferred (strong), по концепт-артам)*	контур, цвета героя/мутантов/скинов есть; фоны: только периметр под багровой луной (index.html:649), лаборатории и метро нет
+checklist	L2	pass	evidence/nearest-game.txt	References: Zombie Diary 2: Evolution (миссии по картам, бонус за здоровье, улучшения, навыки, достижения). Не копия: берём только структуру. Арты в папке Drive «VESPERROT».	берётся только структура, не копия
+checklist	L3	pass	evidence/play.png	View: 2D · Camera: боковая, горизонтальный скролл.	вид сбоку, горизонтальный скролл (index.html:649)
+checklist	F1	not_assessed	index.html:776	Герой: движение, стрельба, рывок, граната, смена оружия на мобильном управлении	кнопки и стик на сенсорном экране написаны, но никто не играл на телефоне; клавиатура проверена кнопками check
+checklist	F2	pass	evidence/figures.png	Обычные зомби и три мутанта: «Решето» (быстрый), «Краснух» (зона), «Нитевод» (стадии повреждений)	ходок, три мутанта, у «Нитевода» четыре стадии (index.html:609)
+checklist	F3	pass	index.html:438	Миссия сектора: волны, таймер, комбо и босс	5 волн, таймер, комбо, босс
+checklist	F4	pass	index.html:460	Оценка миссии звёздами (здоровье, время, комбо)	звёзды за здоровье, время, комбо на экране итогов
+checklist	F5	pass	index.html:338	Оружие: пистолет, автомат, дробовик, катана	4 вида оружия (стрельба, дробь, удар катаной)
+checklist	F6	pass	index.html:171	Скины: надеть готовый скин на оружие или героя (косметика)	4 скина, смена на экране итогов; влияют на цвет оружия
+checklist	S1	pass	index.html:796	улучшение оружия · thin stand-in *(guessed)*	улучшение урона за монеты
+checklist	S2	pass	index.html:271	монеты · thin stand-in *(guessed)*	монеты за убийства
+checklist	S3	pass	index.html:460	оценка миссии звёздами · thin stand-in *(guessed)*	звёзды
+checklist	S4	pass	index.html:171	скины · thin stand-in *(guessed)*	скины: цвет оружия
+checklist	M1	missing	evidence/play.png	Герой выходит на станцию метро.	старт на периметре, не на станции метро
+checklist	M2	missing	index.html:745	Подсвеченная кнопка ведёт к стрельбе, обычные зомби идут по одному, потом по двое.	подсвеченной кнопки стрельбы нет; зомби идут группами по волнам
+checklist	M3	broken	index.html:362	К концу минуты выбегает «Решето» (быстрый мутант), и игрок впервые использует рывок и перезарядку.	«Решето» приходит с третьей волны, рывок есть, перезарядки нет
+checklist	M4	not_assessed	-	*(guessed)*	нет текста в брифе
+checklist	C1	pass	index.html:184	Первые 30 секунд лёгкие.	первая волна 4 ходока
+checklist	C2	pass	index.html:184	С третьей волны приходят вперемешку «Решето» и «Краснух» (удар по земле по области).	«Решето» с 3 волны, «Краснух» с 4, удар по области (index.html:386)
+checklist	C3	pass	index.html:460	Потеря всего здоровья провалит миссию без награды.	потеря здоровья: миссия провалена, награды нет
+checklist	C4	pass	index.html:409	Дальше добавляются новые мутанты и босс сектора.	новые мутанты и босс
+checklist	C5	not_assessed	-	*(guessed)*	нет текста в брифе
 browser	HeadlessChrome/158.0.0.0
 scene	play	0	title
 scene	play	1	play
@@ -34,8 +33,8 @@ digits	log	bold 22px sans-serif	tabular	0
 digits	log	bold 20px sans-serif	tabular	0
 digits	log	20px sans-serif	tabular	0
 digits	log	bold 74px sans-serif	tabular	0
-measure	step-time	play	0.021	1.300	190
-lane	play	stop	3.2	73
+measure	step-time	play	0.024	2.300	190
+lane	play	stop	3.2	82
 uncaught	play	0
 text	play	canvas	-31,387,127,404	31.5	6.53	outside	СЕКТОР 07/A-3
 text	play	canvas	849,387,1007,404	31.5	6.53	inside	СЕКТОР 07/A-3
@@ -52,9 +51,9 @@ text	play	canvas	252,652,328,669	24.0	20.02	inside	Дробовик
 text	play	canvas	280,676,301,690	28.5	15.83	inside	24
 text	play	canvas	372,653,426,666	24.0	20.02	inside	Катана
 text	play	canvas	471,652,571,671	28.5	11.25	inside	Гранаты 3
-text	play	canvas	345,701,935,716	22.5	6.13	inside	WASD: ход · J/Пробел: огонь · K: рывок · L: граната · Q/E: о
-text	play	canvas	1227,35,1236,43	16.5	20.23	inside	M
-text	play	canvas	1165,35,1171,43	16.5	20.23	inside	II
+text	play	canvas	355,701,925,716	22.5	6.13	inside	A/D: ход · J/Пробел: огонь · K: рывок · L: граната · Q/E: ор
+text	play	canvas	1225,32,1240,46	28.5	20.23	inside	M
+text	play	canvas	1163,32,1173,46	28.5	20.23	inside	II
 screen	play	drawn
 shot	play	prototypes/vesperrot/evidence/play.png
 responds	changed	4

@@ -151,16 +151,11 @@ func _build_world() -> void:
 	add_child(hero)
 
 
-## The hero is a model made in Blender (assets/models/hero/hero.glb): 61 parts, no skeleton, Z-up,
-## facing -Y, one arm on the +X side. Parts are regrouped under hip and shoulder pivots so the legs
-## and the arm can swing; the whole model is turned to Y-up, faced to +X and mirrored so the arm
-## is on the camera side.
-const HERO_LEGS_L := ["L_sneaker_red", "L_sneaker_toe", "L_sole", "L_lace_0", "L_lace_1", "L_cargo_leg", "L_knee_panel", "L_cargo_pocket", "L_pocket_flap"]
-const HERO_LEGS_R := ["R_sneaker_red", "R_sneaker_toe", "R_sole", "R_lace_0", "R_lace_1", "R_cargo_leg", "R_knee_panel", "R_cargo_pocket", "R_pocket_flap"]
-const HERO_ARM := ["upper_sleeve", "fore_sleeve", "red_cuff", "hand", "thumb"]
-var hero_leg_l: Node3D
-var hero_leg_r: Node3D
-var hero_arm: Node3D
+## The hero is a rigged model built by tools/blender/make_hero.py (assets/models/hero/hero_rig.glb):
+## faces +X, 2 units tall, clips idle, run, idle_aim, run_aim and slash.
+const HERO_SCENE := "res://assets/models/hero/hero_rig.glb"
+const LOOPING := ["idle", "run", "idle_aim", "run_aim"]
+var hero_anim: AnimationPlayer
 var outline_cache := {}
 
 
@@ -173,14 +168,14 @@ func _outline_for(t: float) -> ShaderMaterial:
 	return outline_cache[t]
 
 
+## Flat unshaded colours from the model's own materials, black outline on every part that is big enough.
 func _style_model(n: Node) -> void:
 	if n is MeshInstance3D:
 		var mi: MeshInstance3D = n
 		var size := mi.get_aabb().get_longest_axis_size()
-		var th := 0.0 if size < 0.12 else (0.012 if size < 0.3 else (0.025 if size < 0.6 else 0.04))
+		var th := 0.0 if size < 0.14 else (0.016 if size < 0.35 else (0.03 if size < 0.6 else 0.045))
 		for i in range(mi.mesh.get_surface_count()):
 			var m := (mi.mesh.surface_get_material(i) as StandardMaterial3D).duplicate() as StandardMaterial3D
-			m.vertex_color_use_as_albedo = true
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			if th > 0.0:
 				m.next_pass = _outline_for(th)
@@ -189,40 +184,16 @@ func _style_model(n: Node) -> void:
 		_style_model(c)
 
 
-func _pivot(world: Node3D, pos: Vector3, names: Array) -> Node3D:
-	var p := Node3D.new()
-	p.position = pos
-	world.add_child(p)
-	for nm in names:
-		var part: Node3D = world.get_node(nm)
-		world.remove_child(part)
-		p.add_child(part)
-		part.position = -pos
-	return p
-
-
 func _make_hero() -> Node3D:
 	var n := Node3D.new()                       # mirrored with hero_face
-	var yaw := Node3D.new()
-	yaw.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	yaw.scale = Vector3.ONE * float(tuning.hero.model_scale)
-	n.add_child(yaw)
-	var orient := Node3D.new()                  # Z-up to Y-up
-	orient.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	yaw.add_child(orient)
-	var flip := Node3D.new()                    # arm to the camera side
-	flip.scale = Vector3(-1.0, 1.0, 1.0)
-	orient.add_child(flip)
-	var inst: Node3D = (load("res://assets/models/hero/hero.glb") as PackedScene).instantiate()
-	var world: Node3D = inst.get_node("world")
-	inst.remove_child(world)
-	inst.free()
-	flip.add_child(world)
-	_style_model(world)
-	hero_leg_l = _pivot(world, Vector3(-0.27, 0.0, 1.1), HERO_LEGS_L)
-	hero_leg_r = _pivot(world, Vector3(0.27, 0.0, 1.1), HERO_LEGS_R)
-	hero_arm = _pivot(world, Vector3(0.6, 0.0, 1.85), HERO_ARM)
-	_part(hero_arm, _box(0.12, 0.14, 0.5), Vector3(0.06, -0.04, -1.15), Color(0.55, 0.55, 0.62)).position += Vector3(0.0, 0.0, 0.0)
+	var model: Node3D = (load(HERO_SCENE) as PackedScene).instantiate()
+	model.scale = Vector3.ONE * float(tuning.hero.model_scale)
+	n.add_child(model)
+	_style_model(model)
+	hero_anim = model.find_child("AnimationPlayer", true, false)
+	for clip in LOOPING:
+		hero_anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	hero_anim.play("idle")
 	return n
 
 
@@ -444,7 +415,7 @@ func use_slot(i: int) -> void:
 func _slash() -> void:
 	var k: Dictionary = tuning.katana
 	slash_cd = k.rate
-	slash_fx = 0.2
+	slash_fx = 0.42
 	var target := _nearest_enemy()
 	if not target.is_empty() and absf(target.x - hero_x) < k.range + 1.5:
 		hero_face = 1 if target.x >= hero_x else -1
@@ -628,16 +599,15 @@ func _enemies_update(dt: float) -> void:
 
 
 func _animate_hero(dt: float) -> void:
-	var swing := sin(walk_t * 11.0) * 0.75 if moving else 0.0
-	hero_leg_l.rotation.x = lerpf(hero_leg_l.rotation.x, -swing, minf(1.0, dt * 25.0))
-	hero_leg_r.rotation.x = lerpf(hero_leg_r.rotation.x, swing, minf(1.0, dt * 25.0))
-	var target := -0.2 + swing * 0.35
-	if mode == "play" and sel != "katana" and fire_held():
-		target = -1.5
+	var clip := "idle"
 	if slash_fx > 0.0:
 		slash_fx = maxf(0.0, slash_fx - dt)
-		target = -2.7 + 2.3 * (1.0 - slash_fx / 0.2)
-	hero_arm.rotation.x = lerpf(hero_arm.rotation.x, target, minf(1.0, dt * 22.0))
+		clip = "slash"
+	else:
+		var aiming := mode == "play" and sel != "katana" and fire_held()
+		clip = ("run" if moving else "idle") + ("_aim" if aiming else "")
+	if hero_anim.current_animation != clip:
+		hero_anim.play(clip, 0.08, 1.4 if clip == "slash" else 1.0)
 
 
 func _sync_nodes(dt: float) -> void:

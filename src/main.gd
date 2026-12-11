@@ -151,18 +151,78 @@ func _build_world() -> void:
 	add_child(hero)
 
 
+## The hero is a model made in Blender (assets/models/hero/hero.glb): 61 parts, no skeleton, Z-up,
+## facing -Y, one arm on the +X side. Parts are regrouped under hip and shoulder pivots so the legs
+## and the arm can swing; the whole model is turned to Y-up, faced to +X and mirrored so the arm
+## is on the camera side.
+const HERO_LEGS_L := ["L_sneaker_red", "L_sneaker_toe", "L_sole", "L_lace_0", "L_lace_1", "L_cargo_leg", "L_knee_panel", "L_cargo_pocket", "L_pocket_flap"]
+const HERO_LEGS_R := ["R_sneaker_red", "R_sneaker_toe", "R_sole", "R_lace_0", "R_lace_1", "R_cargo_leg", "R_knee_panel", "R_cargo_pocket", "R_pocket_flap"]
+const HERO_ARM := ["upper_sleeve", "fore_sleeve", "red_cuff", "hand", "thumb"]
+var hero_leg_l: Node3D
+var hero_leg_r: Node3D
+var hero_arm: Node3D
+var outline_cache := {}
+
+
+func _outline_for(t: float) -> ShaderMaterial:
+	if not outline_cache.has(t):
+		var m := ShaderMaterial.new()
+		m.shader = OUTLINE_SHADER
+		m.set_shader_parameter("thickness", t)
+		outline_cache[t] = m
+	return outline_cache[t]
+
+
+func _style_model(n: Node) -> void:
+	if n is MeshInstance3D:
+		var mi: MeshInstance3D = n
+		var size := mi.get_aabb().get_longest_axis_size()
+		var th := 0.0 if size < 0.12 else (0.012 if size < 0.3 else (0.025 if size < 0.6 else 0.04))
+		for i in range(mi.mesh.get_surface_count()):
+			var m := (mi.mesh.surface_get_material(i) as StandardMaterial3D).duplicate() as StandardMaterial3D
+			m.vertex_color_use_as_albedo = true
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			if th > 0.0:
+				m.next_pass = _outline_for(th)
+			mi.set_surface_override_material(i, m)
+	for c in n.get_children():
+		_style_model(c)
+
+
+func _pivot(world: Node3D, pos: Vector3, names: Array) -> Node3D:
+	var p := Node3D.new()
+	p.position = pos
+	world.add_child(p)
+	for nm in names:
+		var part: Node3D = world.get_node(nm)
+		world.remove_child(part)
+		p.add_child(part)
+		part.position = -pos
+	return p
+
+
 func _make_hero() -> Node3D:
-	var n := Node3D.new()
-	_part(n, _capsule(0.38, 1.3), Vector3(0, 1.0, 0), Color(0.18, 0.18, 0.22))            # jacket
-	_part(n, _box(0.8, 0.12, 0.6), Vector3(0, 0.95, 0), Color(0.55, 0.55, 0.6))            # grey band
-	_part(n, _sphere(0.42), Vector3(0, 1.85, 0), Color(0.96, 0.84, 0.75))                   # head
-	_part(n, _sphere(0.45), Vector3(-0.04, 2.0, -0.04), Color(0.09, 0.09, 0.11), Vector3(1.0, 0.6, 1.0))  # hair
-	_part(n, _box(0.12, 0.3, 0.1), Vector3(0.12, 2.15, 0.2), Color(0.97, 0.97, 0.97))      # white streak
-	_part(n, _box(0.3, 0.12, 0.6), Vector3(0.12, 0.08, 0), Color(0.88, 0.14, 0.18))        # shoes
-	_part(n, _box(0.3, 0.12, 0.6), Vector3(-0.12, 0.08, 0), Color(0.88, 0.14, 0.18))
-	_part(n, _box(0.28, 0.7, 0.5), Vector3(-0.5, 1.1, 0), Color(0.3, 0.3, 0.36))           # backpack
-	_part(n, _box(0.7, 0.14, 0.14), Vector3(0.55, 1.2, 0), Color(0.55, 0.55, 0.62))        # pistol
-	_part(n, _box(0.2, 0.2, 0.2), Vector3(0.35, 1.2, 0), Color(0.88, 0.14, 0.18))          # red cuff
+	var n := Node3D.new()                       # mirrored with hero_face
+	var yaw := Node3D.new()
+	yaw.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	yaw.scale = Vector3.ONE * float(tuning.hero.model_scale)
+	n.add_child(yaw)
+	var orient := Node3D.new()                  # Z-up to Y-up
+	orient.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	yaw.add_child(orient)
+	var flip := Node3D.new()                    # arm to the camera side
+	flip.scale = Vector3(-1.0, 1.0, 1.0)
+	orient.add_child(flip)
+	var inst: Node3D = (load("res://assets/models/hero/hero.glb") as PackedScene).instantiate()
+	var world: Node3D = inst.get_node("world")
+	inst.remove_child(world)
+	inst.free()
+	flip.add_child(world)
+	_style_model(world)
+	hero_leg_l = _pivot(world, Vector3(-0.27, 0.0, 1.1), HERO_LEGS_L)
+	hero_leg_r = _pivot(world, Vector3(0.27, 0.0, 1.1), HERO_LEGS_R)
+	hero_arm = _pivot(world, Vector3(0.6, 0.0, 1.85), HERO_ARM)
+	_part(hero_arm, _box(0.12, 0.14, 0.5), Vector3(0.06, -0.04, -1.15), Color(0.55, 0.55, 0.62)).position += Vector3(0.0, 0.0, 0.0)
 	return n
 
 
@@ -384,6 +444,7 @@ func use_slot(i: int) -> void:
 func _slash() -> void:
 	var k: Dictionary = tuning.katana
 	slash_cd = k.rate
+	slash_fx = 0.2
 	var target := _nearest_enemy()
 	if not target.is_empty() and absf(target.x - hero_x) < k.range + 1.5:
 		hero_face = 1 if target.x >= hero_x else -1
@@ -566,9 +627,23 @@ func _enemies_update(dt: float) -> void:
 	enemies = alive
 
 
+func _animate_hero(dt: float) -> void:
+	var swing := sin(walk_t * 11.0) * 0.75 if moving else 0.0
+	hero_leg_l.rotation.x = lerpf(hero_leg_l.rotation.x, -swing, minf(1.0, dt * 25.0))
+	hero_leg_r.rotation.x = lerpf(hero_leg_r.rotation.x, swing, minf(1.0, dt * 25.0))
+	var target := -0.2 + swing * 0.35
+	if mode == "play" and sel != "katana" and fire_held():
+		target = -1.5
+	if slash_fx > 0.0:
+		slash_fx = maxf(0.0, slash_fx - dt)
+		target = -2.7 + 2.3 * (1.0 - slash_fx / 0.2)
+	hero_arm.rotation.x = lerpf(hero_arm.rotation.x, target, minf(1.0, dt * 22.0))
+
+
 func _sync_nodes(dt: float) -> void:
 	hero.position = Vector3(hero_x, 0.0, 0.0)
-	hero.rotation_degrees.y = 0.0 if hero_face > 0 else 180.0
+	hero.scale.x = float(hero_face)
+	_animate_hero(dt)
 	hero.position.y = absf(sin(walk_t * 12.0)) * 0.08 if moving else 0.0
 	hero.visible = not (inv > 0.0 and int(inv * 18.0) % 2 == 0)
 	for e in enemies:

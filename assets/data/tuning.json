@@ -6,7 +6,8 @@
   "dash_speed": 12.0,
   "dash_time": 0.17,
   "dash_cd": 1.1,
-  "hurt_inv": 0.7
+  "hurt_inv": 0.7,
+  "model_scale": 0.75
  },
  "pistol": {
   "dmg": 14,

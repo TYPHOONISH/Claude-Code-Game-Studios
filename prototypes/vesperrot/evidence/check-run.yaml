@@ -1,0 +1,135 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/158.0.0.0"
+time: "2026-12-11 11:26:31"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: fail
+    why: broken
+    evidence: "evidence/figures.png"
+    item: "Look: 2D, всё нарисовано жирным чёрным контуром. Герой чёрно-бело-красный, мутанты розово-малиновые, скины фиолетово-бирюзовые. Фоны: лаборатория, станция метро, периметр с вышками под багровой луной. Подпись стиля: неоновое багровое небо. *(inferred (strong), по концепт-артам)*"
+  - id: L2
+    result: pass
+    evidence: "evidence/nearest-game.txt"
+    item: "References: Zombie Diary 2: Evolution (миссии по картам, бонус за здоровье, улучшения, навыки, достижения). Не копия: берём только структуру. Арты в папке Drive «VESPERROT»."
+  - id: L3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "View: 2D · Camera: боковая, горизонтальный скролл."
+  - id: F1
+    result: not_run
+    mark: not assessed
+    why: "кнопки и стик на сенсорном экране написаны, но никто не играл на телефоне; клавиатура проверена кнопками check"
+    evidence: "index.html:776"
+    item: "Герой: движение, стрельба, рывок, граната, смена оружия на мобильном управлении"
+  - id: F2
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Обычные зомби и три мутанта: «Решето» (быстрый), «Краснух» (зона), «Нитевод» (стадии повреждений)"
+  - id: F3
+    result: pass
+    evidence: "index.html:438"
+    item: "Миссия сектора: волны, таймер, комбо и босс"
+  - id: F4
+    result: pass
+    evidence: "index.html:460"
+    item: "Оценка миссии звёздами (здоровье, время, комбо)"
+  - id: F5
+    result: pass
+    evidence: "index.html:338"
+    item: "Оружие: пистолет, автомат, дробовик, катана"
+  - id: F6
+    result: pass
+    evidence: "index.html:171"
+    item: "Скины: надеть готовый скин на оружие или героя (косметика)"
+  - id: S1
+    result: pass
+    evidence: "index.html:796"
+    item: "улучшение оружия · thin stand-in *(guessed)*"
+  - id: S2
+    result: pass
+    evidence: "index.html:271"
+    item: "монеты · thin stand-in *(guessed)*"
+  - id: S3
+    result: pass
+    evidence: "index.html:460"
+    item: "оценка миссии звёздами · thin stand-in *(guessed)*"
+  - id: S4
+    result: pass
+    evidence: "index.html:171"
+    item: "скины · thin stand-in *(guessed)*"
+  - id: M1
+    result: fail
+    why: missing
+    evidence: "evidence/play.png"
+    item: "Герой выходит на станцию метро."
+  - id: M2
+    result: fail
+    why: missing
+    evidence: "index.html:745"
+    item: "Подсвеченная кнопка ведёт к стрельбе, обычные зомби идут по одному, потом по двое."
+  - id: M3
+    result: fail
+    why: broken
+    evidence: "index.html:362"
+    item: "К концу минуты выбегает «Решето» (быстрый мутант), и игрок впервые использует рывок и перезарядку."
+  - id: M4
+    result: not_run
+    mark: not assessed
+    why: "нет текста в брифе"
+    item: "*(guessed)*"
+  - id: C1
+    result: pass
+    evidence: "index.html:184"
+    item: "Первые 30 секунд лёгкие."
+  - id: C2
+    result: pass
+    evidence: "index.html:184"
+    item: "С третьей волны приходят вперемешку «Решето» и «Краснух» (удар по земле по области)."
+  - id: C3
+    result: pass
+    evidence: "index.html:460"
+    item: "Потеря всего здоровья провалит миссию без награды."
+  - id: C4
+    result: pass
+    evidence: "index.html:409"
+    item: "Дальше добавляются новые мутанты и босс сектора."
+  - id: C5
+    result: not_run
+    mark: not assessed
+    why: "нет текста в брифе"
+    item: "*(guessed)*"
+measures:
+  - id: step-time
+    value: 1.300
+    unit: ms
+    by: browser
+    detail: "mean 0.021 ms, slowest 1.300 ms, 190 steps"

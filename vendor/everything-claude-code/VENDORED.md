@@ -1,0 +1,1 @@
+Source: https://github.com/affaan-m/everything-claude-code @ 4adeee6 (copied 2026-12-11). Reference copy only — not loaded by Claude Code. CLAUDE.md renamed to ECC-CLAUDE.md so it is not picked up as project instructions.

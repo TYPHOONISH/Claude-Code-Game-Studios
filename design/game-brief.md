@@ -60,6 +60,7 @@
 - монеты · thin stand-in *(guessed)*
 - оценка миссии звёздами · thin stand-in *(guessed)*
 - скины · thin stand-in *(guessed)*
+- снаряжение: до трёх предметов на миссию, включая катану и гранаты · in the slice *(you said)*
 - дерево навыков героя (фиолетовая шкала) · later *(guessed)*
 - достижения · later *(guessed)*
 - кристаллы и магазин · later *(guessed)*

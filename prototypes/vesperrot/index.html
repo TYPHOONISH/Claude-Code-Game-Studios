@@ -186,20 +186,26 @@ const WAVES = [
   { walker: 4 }, { walker: 6 }, { walker: 5, sieve: 2 },
   { walker: 4, sieve: 3, brute: 1 }, { walker: 4, sieve: 2, thread: 2, brute: 1 },
 ];
-const meta = { coins: 0, lvl: { pistol: 0, rifle: 0, shotgun: 0, katana: 0 }, owned: [true, false, false, false], skin: 0, mission: 1, sel: 1 };
+const ITEMS = ['pistol', 'rifle', 'shotgun', 'katana', 'grenade']; // what can go in the loadout: at most three
+const MAXLOAD = 3;
+const meta = { loadout: ['pistol', 'rifle', 'katana'], back: 'title', coins: 0, lvl: { pistol: 0, rifle: 0, shotgun: 0, katana: 0 }, owned: [true, false, false, false], skin: 0, mission: 1, sel: 1 };
 let scene, state;
 const wdmg = w => tune[w + '_dmg'] * (1 + tune.upgrade_gain * meta.lvl[w]);
 const upCost = w => Math.round(tune.upgrade_cost * (meta.lvl[w] + 1));
 const diff = () => 1 + 0.15 * (meta.mission - 1);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+let loadMsg = '';
+const inLoad = k => meta.loadout.includes(k);
+const guns = () => ['pistol', 'rifle', 'shotgun'].filter(inLoad);
+function firstGun() { const g = guns()[0]; return g ? WEAPONS.indexOf(g) : 3; } // no gun in the loadout: the katana is in hand
 function reset() {
   seed = Number(params.get('seed')) || CONFIG.seed;
   state = {
     t: 0, score: 0, gained: '', kills: 0, coins: 0, combo: 0, comboT: 0, bestCombo: 0, stars: 0,
-    hero: { x: 300, y: LANE, f: 1, hp: tune.hp_max, hpMax: tune.hp_max, inv: 0, dash: 0, dashCd: 0, fireCd: 0, wi: 0,
+    hero: { x: 300, y: LANE, f: 1, hp: tune.hp_max, hpMax: tune.hp_max, inv: 0, dash: 0, dashCd: 0, fireCd: 0, wi: firstGun(),
             swing: 0, meleeCd: 0, moving: 0, walkT: 0, dir: { x: 1, y: 0 }, aim: null },
-    ammo: { rifle: tune.rifle_ammo, shotgun: tune.shotgun_ammo }, gren: tune.grenade_start,
+    ammo: { rifle: tune.rifle_ammo, shotgun: tune.shotgun_ammo }, gren: inLoad('grenade') ? tune.grenade_start : 0,
     enemies: [], bullets: [], ebul: [], pickups: [], grens: [], parts: [], floats: [], rings: [], slashes: [],
     wave: 0, phase: 'banner', phaseT: 2.4, queue: [], spawnT: 0, ending: 0, endKind: '', shake: 0, cam: 0,
     hurtFlash: 0, nextId: 1, bossAdds: false, breakdown: null,
@@ -313,7 +319,7 @@ function heroUpdate(dt) {
     const dir = pressed('KeyQ') ? -1 : 1;
     for (let i = 1; i <= 4; i++) {
       const w = WEAPONS[(h.wi + dir * i + 8) % 4];
-      if ((w !== 'rifle' && w !== 'shotgun') || s.ammo[w] > 0) { h.wi = WEAPONS.indexOf(w); break; }
+      if (guns().includes(w) && ((w !== 'rifle' && w !== 'shotgun') || s.ammo[w] > 0)) { h.wi = WEAPONS.indexOf(w); break; }
     }
   }
   const fireHeld = ctl && (down.has('KeyJ') || down.has('Space'));
@@ -321,16 +327,16 @@ function heroUpdate(dt) {
   h.aim = null;
   if (fireHeld && target) { h.f = target.x >= h.x ? 1 : -1; const c = ecenter(target); h.aim = Math.atan2(c.y - (h.y - 62), c.x - h.x); }
   if (fireHeld && h.fireCd <= 0 && h.dash <= 0) fire(target);
-  if (ctl && (pressed('KeyL') || pressed('KeyG')) && s.gren > 0) {
+  if (ctl && (pressed('KeyL') || pressed('KeyG')) && inLoad('grenade') && s.gren > 0) {
     s.gren--; s.grens.push({ x: h.x + h.f * 20, y: h.y, vx: h.f * 330, age: 0, h0: 150 });
     tone(300, 0.1, 'triangle', 0.2);
   }
   h.meleeCd = Math.max(0, h.meleeCd - dt);
-  if (ctl && down.has('KeyH') && h.meleeCd <= 0 && h.dash <= 0) { // quick katana cut, whatever weapon is in hand
+  if (ctl && inLoad('katana') && down.has('KeyH') && h.meleeCd <= 0 && h.dash <= 0) { // quick katana cut, whatever weapon is in hand
     if (target && Math.abs(target.x - h.x) < tune.katana_range + 80) h.f = target.x >= h.x ? 1 : -1;
     h.meleeCd = tune.katana_rate; slash();
   }
-  for (let i = 0; i < 4; i++) if (ctl && pressed('Slot' + i) && (WEAPONS[i] !== 'rifle' && WEAPONS[i] !== 'shotgun' || s.ammo[WEAPONS[i]] > 0)) h.wi = i;
+  for (let i = 0; i < 4; i++) if (ctl && pressed('Slot' + i) && inLoad(WEAPONS[i]) && (WEAPONS[i] !== 'rifle' && WEAPONS[i] !== 'shotgun' || s.ammo[WEAPONS[i]] > 0)) h.wi = i;
   // pickups
   for (const p of s.pickups) {
     p.life -= dt;
@@ -352,7 +358,7 @@ function slash() { // the katana's cut: the katana weapon and the bottom Katana 
 }
 function fire(target) {
   const s = state, h = s.hero, w = WEAPONS[h.wi];
-  if ((w === 'rifle' || w === 'shotgun') && s.ammo[w] <= 0) { sfx.empty(); h.wi = 0; h.fireCd = 0.2; return; }
+  if ((w === 'rifle' || w === 'shotgun') && s.ammo[w] <= 0) { sfx.empty(); h.wi = guns().includes('pistol') ? 0 : firstGun(); h.fireCd = 0.2; return; }
   h.fireCd = tune[w + '_rate'];
   const mx = h.x + h.f * 34, my = h.y - 62;
   const base = target ? Math.atan2(ecenter(target).y - my, ecenter(target).x - mx) : (h.f > 0 ? 0 : Math.PI);
@@ -770,19 +776,20 @@ function drawHud() {
   const bs = s.enemies.find(e => e.kind === 'boss');
   if (bs) { rp(W / 2 - 260, 100, 520, 18, 6); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fill(); rp(W / 2 - 260, 100, 520 * Math.max(0, bs.hp / bs.max), 18, 6); ctx.fillStyle = '#c82a8a'; ctx.fill(); rp(W / 2 - 260, 100, 520, 18, 6); ctx.strokeStyle = OL; ctx.lineWidth = 4; ctx.stroke(); text(KINDS.boss.name, W / 2, 128, 18, '#fff'); }
   // the bottom row: five equal big buttons, centred and all clickable; the three guns select, Katana cuts, Grenade throws
-  const BW = 150, BH = 72, GAP = 10, BX = (W - (5 * BW + 4 * GAP)) / 2, BY = 628;
-  const bottom = [
-    { code: 'Slot0', name: 'Пистолет', sub: '∞', on: h.wi === 0 }, { code: 'Slot1', name: 'Автомат', sub: Math.floor(s.ammo.rifle), on: h.wi === 1 },
-    { code: 'Slot2', name: 'Дробовик', sub: Math.floor(s.ammo.shotgun), on: h.wi === 2 },
-    { code: 'KeyH', name: 'Катана', sub: 'удар', hold: true, col: '#e8eef8', on: down.has('KeyH') || h.swing > 0 },
-    { code: 'KeyL', name: 'Граната', sub: s.gren, col: '#ffb23a', on: false },
-  ];
+  const BW = 190, BH = 76, GAP = 12, n = meta.loadout.length, BX = (W - (n * BW + (n - 1) * GAP)) / 2, BY = 624;
+  const bottom = meta.loadout.map(k => ({
+    pistol: { code: 'Slot0', name: 'Пистолет', sub: '∞', on: h.wi === 0 },
+    rifle: { code: 'Slot1', name: 'Автомат', sub: Math.floor(s.ammo.rifle), on: h.wi === 1 },
+    shotgun: { code: 'Slot2', name: 'Дробовик', sub: Math.floor(s.ammo.shotgun), on: h.wi === 2 },
+    katana: { code: 'KeyH', name: 'Катана', sub: 'удар', hold: true, col: '#e8eef8', on: down.has('KeyH') || h.swing > 0 },
+    grenade: { code: 'KeyL', name: 'Граната', sub: s.gren, col: '#ffb23a', on: false },
+  }[k]));
   bottom.forEach((b, i) => {
     const x = BX + i * (BW + GAP), c = b.col || '#e0242e';
     areas.push({ x, y: BY, w: BW, h: BH, code: b.code, hold: b.hold });
     rp(x, BY, BW, BH, 10); ctx.fillStyle = b.on ? 'rgba(224,36,46,.6)' : 'rgba(14,4,12,.75)'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = b.on ? '#fff' : c; ctx.stroke();
-    text(b.name, x + BW / 2, BY + 24, 24, '#fff');
-    text(String(b.sub), x + BW / 2, BY + 52, 22, b.sub === 0 ? '#ff5a5a' : '#ffe38a');
+    text(b.name, x + BW / 2, BY + 26, 26, '#fff');
+    text(String(b.sub), x + BW / 2, BY + 55, 24, b.sub === 0 ? '#ff5a5a' : '#ffe38a');
   });
   if (!touchMode) text('A/D: ход · J/Пробел: огонь · K: рывок · L: граната · H: катана · Q/E: оружие · P: пауза · M: звук', W / 2, H - 9, 15, 'rgba(255,255,255,.55)');
   // mute and pause buttons always on screen
@@ -846,8 +853,42 @@ const scenes = {
       text('Vesperrot: фигуры', W / 2, 40, 32, '#fff');
     },
   },
+  loadout: {
+    update() {
+      ITEMS.forEach((k, i) => {
+        if (!pressed('Digit' + (i + 1))) return;
+        const at = meta.loadout.indexOf(k);
+        if (at >= 0) { if (meta.loadout.length > 1) { meta.loadout.splice(at, 1); sfx.pick(); } else sfx.empty(); }
+        else if (meta.loadout.length < MAXLOAD) { meta.loadout.push(k); meta.loadout.sort((a, b) => ITEMS.indexOf(a) - ITEMS.indexOf(b)); sfx.pick(); }
+        else { sfx.empty(); loadMsg = 'Максимум три: сначала сними другое'; }
+      });
+      if (pressed('Enter') || pressed('Escape')) scene = meta.back;
+    },
+    draw() {
+      areas = []; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#12000f'); g.addColorStop(1, '#4a0a2e'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      otext('СНАРЯЖЕНИЕ', W / 2, 70, 60, '#ff3a5a');
+      text(`Выбери до ${MAXLOAD} предметов: они будут на кнопках внизу (${meta.loadout.length}/${MAXLOAD})`, W / 2, 130, 26, '#fff');
+      const NAMES = { pistol: 'Пистолет', rifle: 'Автомат', shotgun: 'Дробовик', katana: 'Катана', grenade: 'Граната' };
+      const INFO = { pistol: 'бесконечные патроны', rifle: 'быстрая очередь', shotgun: 'дробь вблизи', katana: 'удар вблизи', grenade: 'взрыв по области' };
+      const CW = 220, CH = 250, GP = 16, X0 = (W - (5 * CW + 4 * GP)) / 2;
+      ITEMS.forEach((k, i) => {
+        const x = X0 + i * (CW + GP), y = 190, on = inLoad(k);
+        areas.push({ x, y, w: CW, h: CH, code: 'Digit' + (i + 1) });
+        rp(x, y, CW, CH, 14); ctx.fillStyle = on ? 'rgba(224,36,46,.55)' : 'rgba(14,4,12,.8)'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = on ? '#fff' : '#6a3a5a'; ctx.stroke();
+        otext(NAMES[k], x + CW / 2, y + 46, 30, '#fff');
+        text(INFO[k], x + CW / 2, y + 100, 18, '#e8d8f0');
+        if (WEAPONS.includes(k)) text(`ур. ${meta.lvl[k]}`, x + CW / 2, y + 150, 24, '#ffe38a');
+        otext(on ? '✓ ВЗЯТО' : `[${i + 1}] взять`, x + CW / 2, y + 205, 26, on ? '#6bff9a' : '#ccc');
+      });
+      if (loadMsg) text(loadMsg, W / 2, 480, 24, '#ffb23a');
+      rbtn('Enter', W / 2 - 160, 540, 320, 70, 'Готово [Enter]', '#6bff9a');
+    },
+  },
   title: {
-    update() { if (pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; } },
+    update() {
+      if (pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; }
+      else if (pressed('KeyL')) { meta.back = 'title'; loadMsg = ''; scene = 'loadout'; }
+    },
     draw() {
       areas = []; clear('#12000f');
       const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#12000f'); g.addColorStop(1, '#5a0a30'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -860,7 +901,8 @@ const scenes = {
       otext(TITLE, W / 2, 120, 110, '#ff3a5a');
       otext('Сектор 07/A-3 закрыт. Выживи.', W / 2, 200, 30, '#fff');
       CONTROLS.forEach((c, i) => otext(c, W / 2, 300 + i * 38, 24, '#e8d8f0'));
-      otext('Enter / тап: начать', W / 2, 520, 34, '#ffe14a');
+      otext('Enter / тап: начать', W / 2, 500, 34, '#ffe14a');
+      rbtn('KeyL', W / 2 - 150, 560, 300, 60, 'Снаряжение [L]', '#2de0e8');
     },
   },
   play: {
@@ -884,6 +926,7 @@ const scenes = {
   results: {
     update() {
       menuUpdate();
+      if (pressed('KeyL')) { meta.back = 'results'; loadMsg = ''; scene = 'loadout'; return; }
       if (pressed('Enter')) { meta.mission++; reset(); scene = 'play'; }
     },
     draw() {
@@ -895,8 +938,8 @@ const scenes = {
       text(`Время ${Math.floor(state.t)} с · убито ${state.kills} · комбо x${state.bestCombo} · счёт ${state.score}`, W / 2, 245, 24, '#e8d8f0');
       text(state.gained, W / 2, 285, 26, '#ffd23a');
       shopDraw();
-      otext('Enter / тап: следующая миссия (чуть сложнее)', W / 2, 650, 28, '#ffe14a');
-      areas.push({ x: 0, y: 610, w: W, h: 90, code: 'Enter' });
+      otext('Enter / тап: следующая миссия (чуть сложнее)', W / 2, 660, 28, '#ffe14a');
+      rbtn('KeyL', W - 330, 20, 300, 56, 'Снаряжение [L]', '#2de0e8');
     },
   },
 };

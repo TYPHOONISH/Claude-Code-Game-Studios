@@ -40,10 +40,12 @@ var combo := 0
 var combo_t := 0.0
 var best_combo := 0
 var play_time := 0.0
-var mode := "title"         # title | missions | loadout | play | over | win
+var mode := "title"         # title | missions | armory | loadout | play | over | win
 const SAVE_PATH := "user://vesperrot.cfg"
 var total_coins := 0        # saved wallet
 var stars_best := {}        # mission id -> best star count (saved)
+var upgrades := {}          # item id or "armor" -> level (saved)
+const ARMORY_IDS := ["pistol", "rifle", "shotgun", "katana", "grenade", "armor"]
 var cur_mission := 0
 var cur_waves: Array = []
 var bg_node: Sprite3D
@@ -61,6 +63,9 @@ const GUNS := ["pistol", "rifle", "shotgun"]
 const HELD := ["pistol", "rifle", "shotgun", "katana"]   # items the fire button uses once selected
 const ITEM_NAMES := {"pistol": "Пистолет", "rifle": "Автомат", "shotgun": "Дробовик", "katana": "Катана", "grenade": "Граната"}
 var end_t := 0.0
+var shake := 0.0             # screen shake, 0..1
+var gibs: Array = []         # blood bits {node, x, y, vx, vy, t}
+var sfx: Node
 
 
 func _ready() -> void:
@@ -77,6 +82,8 @@ func _ready() -> void:
 	add_child(layer)
 	layer.add_child(ui)
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sfx = load("res://src/sfx.gd").new()
+	add_child(sfx)
 	loadout = (tuning.loadout_default as Array).duplicate()
 	_load_save()
 	_set_mission(0)
@@ -91,13 +98,37 @@ func _load_save() -> void:
 		return
 	total_coins = int(cf.get_value("wallet", "coins", 0))
 	stars_best = cf.get_value("progress", "stars", {})
+	upgrades = cf.get_value("progress", "upgrades", {})
 
 
 func _write_save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("wallet", "coins", total_coins)
 	cf.set_value("progress", "stars", stars_best)
+	cf.set_value("progress", "upgrades", upgrades)
 	cf.save(SAVE_PATH)
+
+
+func upgrade_level(id: String) -> int:
+	return int(upgrades.get(id, 0))
+
+
+## Damage multiplier of an item from its armory level.
+func dmg_mult(id: String) -> float:
+	return 1.0 + float(tuning.armory.dmg_per_level) * upgrade_level(id)
+
+
+func upgrade_cost(id: String) -> int:
+	return int(tuning.armory.cost_base) * (upgrade_level(id) + 1)
+
+
+func buy_upgrade(id: String) -> bool:
+	if upgrade_level(id) >= int(tuning.armory.max_level) or total_coins < upgrade_cost(id):
+		return false
+	total_coins -= upgrade_cost(id)
+	upgrades[id] = upgrade_level(id) + 1
+	_write_save()
+	return true
 
 
 func mission_unlocked(i: int) -> bool:
@@ -122,6 +153,7 @@ func _finish(win: bool) -> void:
 	var id: String = tuning.missions[cur_mission].id
 	stars_best[id] = maxi(n, int(stars_best.get(id, 0)))
 	_write_save()
+	sfx.play("win" if win else "lose")
 	result = {"win": win, "stars": n, "gain": gain, "hp_ok": hp_ok, "combo_ok": combo_ok}
 	mode = "win" if win else "over"
 	end_t = 0.0
@@ -295,6 +327,10 @@ func _start_run() -> void:
 		n.node.queue_free()
 	for f in fx:
 		f.node.queue_free()
+	for g in gibs:
+		g.node.queue_free()
+	gibs.clear()
+	shake = 0.0
 	nades.clear()
 	fx.clear()
 	enemies.clear()
@@ -312,8 +348,9 @@ func _start_run() -> void:
 	slash_cd = 0.0
 	if ui != null:
 		ui.consume("tap")
+		ui.tap_sound = false
 	var th: Dictionary = tuning.hero
-	hp_max = th.hp_max
+	hp_max = float(th.hp_max) + float(tuning.armory.hp_per_level) * upgrade_level("armor")
 	hp = hp_max
 	hero_x = 3.0
 	hero_face = 1
@@ -350,18 +387,23 @@ func _spawn(kind: String) -> void:
 	var d: Dictionary = tuning[kind]
 	var node: Node3D
 	var parts := {}
+	var tone := Color.WHITE
 	if kind == "sieve" or kind == "boss":
 		var pup := _build_puppet("res://assets/sprites/sieve/", float(d.height))
 		node = pup.root
 		parts = pup.parts
 		if kind == "boss":                       # the progenitor: a bigger, blood-red sieve
-			for pn in parts:
-				(parts[pn].node.get_child(0) as Sprite3D).modulate = Color(1.0, 0.5, 0.5)
+			tone = Color(1.0, 0.5, 0.5)
+			_tint(parts, tone)
 	else:
-		node = _make_walker()
+		var wp := _build_puppet("res://assets/sprites/walker/", float(d.get("height", 2.3)))
+		node = wp.root
+		parts = wp.parts
+		tone = Color.from_hsv(rng.randf_range(0.2, 0.42), rng.randf_range(0.0, 0.25), rng.randf_range(0.8, 1.0))
+		_tint(parts, tone)
 	add_child(node)
 	enemies.append({"node": node, "parts": parts, "atk": 0.0, "moving": false, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp), "hpmax": float(d.hp), "cd": 1.0 + rng.randf(),
-		"face": 1, "flash": 0.0, "kind": kind, "seed": rng.randf() * 10.0})
+		"face": 1, "flash": 0.0, "tone": tone, "lit": false, "kind": kind, "seed": rng.randf() * 10.0})
 
 
 # ---------------------------------------------------------------- input helpers
@@ -388,7 +430,7 @@ func dash_pressed() -> bool:
 
 # ---------------------------------------------------------------- the loop (fixed 60 Hz)
 func _physics_process(dt: float) -> void:
-	if mode in ["title", "missions", "loadout"]:
+	if mode in ["title", "missions", "loadout", "armory"]:
 		_menu_update()
 		_sync_nodes(dt)
 		return
@@ -468,6 +510,7 @@ func _shoot(gun: String) -> void:
 	kick = 1.0
 	if ammo[gun] > 0:
 		ammo[gun] -= 1
+	sfx.play("shotgun" if gun == "shotgun" else ("rifle" if gun == "rifle" else "shot"))
 	var n := int(p.get("pellets", 1))
 	for i in range(n):
 		var b := MeshInstance3D.new()
@@ -479,7 +522,7 @@ func _shoot(gun: String) -> void:
 		add_child(b)
 		var v := float(p.bullet_speed) * (1.0 + (rng.randf() - 0.5) * 0.25 if n > 1 else 1.0)
 		bullets.append({"node": b, "x": hero_x + hero_face * 0.9, "y": MUZZLE_Y + ((rng.randf() - 0.5) * 0.5 if n > 1 else 0.0),
-			"v": hero_face * v, "life": float(p.range) / float(p.bullet_speed), "dmg": float(p.dmg)})
+			"v": hero_face * v, "life": float(p.range) / float(p.bullet_speed), "dmg": float(p.dmg) * dmg_mult(gun)})
 
 
 ## Slot i of the bottom row: a gun is selected, the katana swings, the grenade is thrown.
@@ -503,13 +546,14 @@ func _slash() -> void:
 	var k: Dictionary = tuning.katana
 	slash_cd = k.rate
 	slash_fx = 0.42
+	sfx.play("slash")
 	var target := _nearest_enemy()
 	if not target.is_empty() and absf(target.x - hero_x) < k.range + 1.5:
 		hero_face = 1 if target.x >= hero_x else -1
 	for e in enemies:
 		var dx: float = (e.x - hero_x) * hero_face
 		if e.hp > 0.0 and dx > -0.3 and dx < k.range:
-			_damage(e, k.dmg)
+			_damage(e, float(k.dmg) * dmg_mult("katana"))
 	var m := MeshInstance3D.new()
 	m.mesh = _box(k.range, 0.12, 0.3)
 	var mm := StandardMaterial3D.new()
@@ -540,10 +584,12 @@ func _nades_update(dt: float) -> void:
 
 
 func _explode(x: float) -> void:
+	sfx.play("boom")
+	shake = 1.0
 	var gd: Dictionary = tuning.grenade
 	for e in enemies:
 		if e.hp > 0.0 and absf(e.x - x) < gd.radius:
-			_damage(e, gd.dmg)
+			_damage(e, float(gd.dmg) * dmg_mult("grenade"))
 	var s := MeshInstance3D.new()
 	s.mesh = _sphere(gd.radius)
 	var m := StandardMaterial3D.new()
@@ -556,7 +602,32 @@ func _explode(x: float) -> void:
 	fx.append({"node": s, "t": 0.0, "life": 0.3})
 
 
+func _blood(x: float, y: float, n: int) -> void:
+	for i in range(n):
+		var q := MeshInstance3D.new()
+		q.mesh = _box(0.09, 0.09, 0.02)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.75, 0.08, 0.14)
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		q.material_override = m
+		q.position = Vector3(x, y, 0.4)
+		add_child(q)
+		gibs.append({"node": q, "x": x, "y": y, "vx": rng.randf_range(-3.0, 3.0), "vy": rng.randf_range(1.0, 4.5), "t": 0.0})
+
+
 func _fx_update(dt: float) -> void:
+	var gk: Array = []
+	for g in gibs:
+		g.t += dt
+		g.vy -= 14.0 * dt
+		g.x += g.vx * dt
+		g.y += g.vy * dt
+		if g.t > 0.8 or g.y < 0.0:
+			g.node.queue_free()
+		else:
+			g.node.position = Vector3(g.x, g.y, 0.4)
+			gk.append(g)
+	gibs = gk
 	var keep: Array = []
 	for f in fx:
 		f.t += dt
@@ -568,9 +639,21 @@ func _fx_update(dt: float) -> void:
 
 
 func _menu_update() -> void:
+	if ui.tap_sound:
+		ui.tap_sound = false
+		sfx.play("click")
 	if mode == "title":
 		if ui.consume("play"):
 			mode = "missions"
+		if ui.consume("armory"):
+			mode = "armory"
+		return
+	if mode == "armory":
+		if ui.consume("back"):
+			mode = "title"
+		for id in ARMORY_IDS:
+			if ui.consume("up_" + id) and buy_upgrade(id):
+				sfx.play("win")
 		return
 	if mode == "missions":
 		if ui.consume("back"):
@@ -665,7 +748,10 @@ func _damage(e: Dictionary, d: float) -> void:
 	e.hp -= d
 	e.flash = 0.08
 	e.x += float(sign(e.x - hero_x)) * 0.15
+	_blood(e.x, 1.2 if e.kind != "boss" else 2.2, 5 if e.hp > 0.0 else 14)
+	sfx.play("hit" if e.hp > 0.0 else "kill")
 	if e.hp <= 0.0:
+		shake = maxf(shake, 0.35 if e.kind != "boss" else 1.0)
 		kills += 1
 		combo += 1
 		combo_t = tuning.combo_window
@@ -689,6 +775,9 @@ func _enemies_update(dt: float) -> void:
 			if inv <= 0.0 and dash_t <= 0.0:
 				hp -= d.dmg
 				inv = tuning.hero.hurt_inv
+				sfx.play("hurt")
+				shake = maxf(shake, 0.6)
+				_blood(hero_x, 1.1, 8)
 	for i in range(enemies.size()):
 		for j in range(i + 1, enemies.size()):
 			var gap: float = enemies[j].x - enemies[i].x
@@ -708,6 +797,9 @@ func _enemies_update(dt: float) -> void:
 ## The "Решето" mutant: the picture faces left, shuffles on both legs and swipes with both arms.
 func _animate_puppet_enemy(e: Dictionary, dt: float) -> void:
 	var ps: Dictionary = e.parts
+	if ps.has("front_arm"):
+		_animate_zombie(e, dt)
+		return
 	e.node.scale.x = -float(e.face)
 	var ph: float = play_time * 4.0 + e.seed
 	var swing := sin(ph) * 0.3 if e.moving else 0.0
@@ -722,6 +814,33 @@ func _animate_puppet_enemy(e: Dictionary, dt: float) -> void:
 		var reach := -sin((1.0 - e.atk / 0.4) * PI) * 1.3
 		ps.left_arm.node.rotation.z = reach
 		ps.right_arm.node.rotation.z = reach
+
+
+## Walker: the hero's cut-out parts, tinted; arms stretched out, a shuffling gait, a lunge when it bites.
+func _tint(parts: Dictionary, c: Color) -> void:
+	for pn in parts:
+		(parts[pn].node.get_child(0) as Sprite3D).modulate = c
+
+
+func _animate_zombie(e: Dictionary, dt: float) -> void:
+	var ps: Dictionary = e.parts
+	e.node.scale.x = float(e.face)
+	var ph: float = play_time * 5.0 + e.seed
+	var swing := sin(ph) * 0.4 if e.moving else 0.0
+	ps.near_leg.node.rotation.z = swing
+	ps.far_leg.node.rotation.z = -swing
+	var raise := 1.35 + sin(ph * 0.7) * 0.12
+	ps.front_arm.node.rotation.z = raise
+	ps.rear_arm.node.rotation.z = raise - 0.25 + sin(ph) * 0.1
+	ps.head.node.position.y = ps.head.base.y + sin(ph * 2.0) * 0.03
+	ps.head.node.rotation.z = -0.18 + sin(ph) * 0.05
+	ps.torso.node.rotation.z = -0.1
+	if e.atk > 0.0:
+		e.atk = maxf(0.0, e.atk - dt)
+		var k: float = sin((1.0 - e.atk / 0.4) * PI)
+		ps.front_arm.node.rotation.z = raise + k * 0.5
+		ps.rear_arm.node.rotation.z = raise + k * 0.4
+		ps.torso.node.rotation.z = -0.1 + k * 0.3
 
 
 func _animate_hero(dt: float) -> void:
@@ -764,6 +883,10 @@ func _sync_nodes(dt: float) -> void:
 			e.node.rotation_degrees.y = 0.0 if e.face > 0 else 180.0
 		else:
 			_animate_puppet_enemy(e, dt)
+			var lit: bool = e.flash > 0.0
+			if lit != e.lit:
+				e.lit = lit
+				_tint(e.parts, Color(2.2, 1.7, 1.7) if lit else e.tone)
 	for g in nades:
 		g.node.position = Vector3(g.x, g.y, 0.0)
 	for f in fx:
@@ -774,3 +897,6 @@ func _sync_nodes(dt: float) -> void:
 		b.node.position = Vector3(b.x, b.y, 0.0)
 	var target := clampf(hero_x, 8.0, WORLD_W - 8.0)
 	cam.position.x = lerpf(cam.position.x, target, minf(1.0, dt * 6.0))
+	shake = maxf(0.0, shake - dt * 3.0)
+	cam.position.y = 2.8 + sin(play_time * 90.0) * shake * 0.12
+	cam.position.x += cos(play_time * 70.0) * shake * 0.1

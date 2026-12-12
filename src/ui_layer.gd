@@ -8,6 +8,7 @@ var _edges := {}                 # button name -> true until consume() reads it
 var _pointers := {}              # pointer id -> button name ("" if none)
 var _tap := false
 var touch_seen := false
+var tap_sound := false          # set on any button press; main plays a click
 
 const ITEM_SUB := {"pistol": "без патронов-лимита", "rifle": "быстрая очередь", "shotgun": "залп вблизи", "katana": "удар вблизи", "grenade": "взрыв по площади"}
 const SLOT_W := 170.0
@@ -20,7 +21,14 @@ func _layout() -> Dictionary:
 	if main == null:
 		return L
 	if main.mode == "title":
-		L["play"] = {"rect": Rect2(440, 470, 400, 100), "label": "ИГРАТЬ", "col": Color(0.88, 0.14, 0.18)}
+		L["play"] = {"rect": Rect2(440, 450, 400, 100), "label": "ИГРАТЬ", "col": Color(0.88, 0.14, 0.18)}
+		L["armory"] = {"rect": Rect2(440, 575, 400, 80), "label": "ОРУЖЕЙНАЯ", "col": Color(1.0, 0.82, 0.23)}
+		return L
+	if main.mode == "armory":
+		for k in range(main.ARMORY_IDS.size()):
+			var id: String = main.ARMORY_IDS[k]
+			L["up_" + id] = {"rect": Rect2(60 + (k % 3) * 400, 160 + (k / 3) * 215, 380, 195), "label": "", "col": Color(1.0, 0.82, 0.23)}
+		L["back"] = {"rect": Rect2(40, 610, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
 		return L
 	if main.mode == "missions":
 		for i in range(main.tuning.missions.size()):
@@ -94,6 +102,7 @@ func _press(id: int, p: Vector2) -> void:
 	var b := _button_at(p)
 	_pointers[id] = b
 	if b != "":
+		tap_sound = true
 		_down[b] = true
 		_edges[b] = true
 	else:
@@ -159,6 +168,9 @@ func _draw() -> void:
 		return
 	if main.mode == "missions":
 		_draw_missions()
+		return
+	if main.mode == "armory":
+		_draw_armory()
 		return
 	# health bar
 	draw_rect(Rect2(24, 22, 320, 26), Color(0, 0, 0, 0.6))
@@ -266,7 +278,7 @@ func _draw_title() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.05, 0.55))
 	_text("VESPERROT", Vector2(640, 250), 118, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("Зомби не спят. Ты тоже.", Vector2(640, 320), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_text("Монеты: %d" % main.total_coins, Vector2(640, 410), 30, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("Монеты: %d" % main.total_coins, Vector2(640, 400), 30, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var L := _layout()
 	for n in L:
 		_draw_rect_button(n, L[n], _down.get(n, false))
@@ -310,3 +322,35 @@ func _draw_results() -> void:
 		_text(rows[k][0], Vector2(480, 236 + k * 62), 32, Color.WHITE if rows[k][1] else Color(1, 1, 1, 0.45))
 	_text("Убито %d · лучшее комбо x%d · %d:%02d" % [main.kills, main.best_combo, int(main.play_time) / 60, int(main.play_time) % 60], Vector2(640, 450), 26, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("+%d монет" % main.result.get("gain", 0) + ("" if win else " (за поражение — четверть)"), Vector2(640, 510), 34, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+
+
+func _draw_armory() -> void:
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.06, 0.0, 0.05, 0.88))
+	_text("ОРУЖЕЙНАЯ", Vector2(640, 100), 64, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("Монеты: %d" % main.total_coins, Vector2(1250, 60), 28, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+	var L := _layout()
+	var mx: int = int(main.tuning.armory.max_level)
+	for n in L:
+		var b: Dictionary = L[n]
+		if not n.begins_with("up_"):
+			_draw_rect_button(n, b, _down.get(n, false))
+			continue
+		var id: String = n.substr(3)
+		var r: Rect2 = b.rect
+		var lv: int = main.upgrade_level(id)
+		var can: bool = lv < mx and main.total_coins >= main.upgrade_cost(id)
+		draw_rect(r, Color(0.04, 0.02, 0.05, 0.9))
+		draw_rect(r, Color(1.0, 0.82, 0.23, 0.9 if can else 0.25), false, 4.0 if can else 2.0)
+		var mid := r.position.x + r.size.x * 0.5
+		var nm: String = "Броня" if id == "armor" else main.ITEM_NAMES[id]
+		_text(nm, Vector2(mid, r.position.y + 52), 38, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		var eff := ""
+		if id == "armor":
+			eff = "Здоровье +%d" % int(main.tuning.armory.hp_per_level * lv)
+		else:
+			eff = "Урон +%d%%" % int(main.tuning.armory.dmg_per_level * lv * 100.0)
+		_text(eff, Vector2(mid, r.position.y + 90), 24, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		for k in range(mx):
+			draw_rect(Rect2(mid - mx * 20 + k * 40 + 4, r.position.y + 108, 32, 14), Color(1.0, 0.82, 0.23) if k < lv else Color(0.2, 0.18, 0.22))
+		var cost := "МАКСИМУМ" if lv >= mx else "Улучшить: %d" % main.upgrade_cost(id)
+		_text(cost, Vector2(mid, r.position.y + 168), 28, Color(1.0, 0.82, 0.23) if can else Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 0.0)

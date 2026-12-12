@@ -144,5 +144,11 @@
     }
    ]
   }
- ]
+ ],
+ "armory": {
+  "cost_base": 40,
+  "max_level": 5,
+  "dmg_per_level": 0.2,
+  "hp_per_level": 15
+ }
 }

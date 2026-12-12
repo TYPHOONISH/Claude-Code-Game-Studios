@@ -21,8 +21,9 @@ func _layout() -> Dictionary:
 	if main == null:
 		return L
 	if main.mode == "title":
-		L["play"] = {"rect": Rect2(440, 450, 400, 100), "label": "ИГРАТЬ", "col": Color(0.88, 0.14, 0.18)}
-		L["armory"] = {"rect": Rect2(440, 575, 400, 80), "label": "ОРУЖЕЙНАЯ", "col": Color(1.0, 0.82, 0.23)}
+		L["play"] = {"rect": Rect2(440, 420, 400, 90), "label": "МИССИИ", "col": Color(0.88, 0.14, 0.18)}
+		L["rogue"] = {"rect": Rect2(440, 520, 400, 80), "label": "РОГАЛИК", "col": Color(0.7, 0.3, 1.0)}
+		L["armory"] = {"rect": Rect2(440, 610, 400, 80), "label": "ОРУЖЕЙНАЯ", "col": Color(1.0, 0.82, 0.23)}
 		return L
 	if main.mode == "armory":
 		for k in range(main.ARMORY_IDS.size()):
@@ -35,9 +36,13 @@ func _layout() -> Dictionary:
 			L["mission_%d" % i] = {"rect": Rect2(120 + i * 550, 190, 490, 270), "label": "", "col": Color(0.88, 0.14, 0.18)}
 		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
 		return L
+	if main.mode == "perk":
+		for i in range(main.perk_choices.size()):
+			L["perk_%d" % i] = {"rect": Rect2(110 + i * 370, 230, 340, 260), "label": "", "col": Color(0.7, 0.3, 1.0)}
+		return L
 	if main.mode == "over" or main.mode == "win":
 		L["retry"] = {"rect": Rect2(300, 580, 310, 90), "label": "ЕЩЁ РАЗ", "col": Color(0.88, 0.14, 0.18)}
-		L["menu"] = {"rect": Rect2(670, 580, 310, 90), "label": "МИССИИ", "col": Color(0.55, 0.55, 0.65)}
+		L["menu"] = {"rect": Rect2(670, 580, 310, 90), "label": "МЕНЮ" if main.rogue else "МИССИИ", "col": Color(0.55, 0.55, 0.65)}
 		return L
 	if main.mode == "loadout":
 		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
@@ -181,7 +186,7 @@ func _draw() -> void:
 	_text("Убито %d" % main.kills, Vector2(24, 112), 22, Color.WHITE)
 	var secs := int(main.play_time)
 	_text("%d:%02d" % [secs / 60, secs % 60], Vector2(640, 44), 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	var wlabel := "Волна %d/%d" % [maxi(1, mini(main.wave, main.cur_waves.size())), main.cur_waves.size()]
+	var wlabel := "Волна %d (рекорд %d)" % [main.wave, main.rogue_best] if main.rogue else "Волна %d/%d" % [maxi(1, mini(main.wave, main.cur_waves.size())), main.cur_waves.size()]
 	_text(wlabel, Vector2(640, 76), 22, Color(1.0, 0.6, 0.69), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	if main.combo > 1:
 		_text("КОМБО x%d" % main.combo, Vector2(1250, 52), 36, Color(1.0, 0.88, 0.29), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
@@ -194,14 +199,21 @@ func _draw() -> void:
 			_text("ПРАРОДИТЕЛЬ", Vector2(640, 138), 22, Color(1.0, 0.6, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# banners
 	if main.mode == "play" and main.phase == "banner":
-		var last: bool = main.wave + 1 >= main.cur_waves.size() and main.cur_waves[main.cur_waves.size() - 1].has("boss")
-		_text("БОСС" if main.wave + 1 == main.cur_waves.size() and last else "ВОЛНА %d" % (main.wave + 1), Vector2(640, 250), 76, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		var boss_next: bool
+		if main.rogue:
+			boss_next = (main.wave + 1) % int(main.tuning.rogue.boss_every) == 0
+		else:
+			boss_next = main.wave + 1 == main.cur_waves.size() and main.cur_waves[main.cur_waves.size() - 1].has("boss")
+		_text("БОСС" if boss_next else "ВОЛНА %d" % (main.wave + 1), Vector2(640, 250), 76, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if main.wave == 0:
 			_text("Держи комбо. Не теряй здоровье.", Vector2(640, 320), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	elif main.mode == "play" and main.phase == "gap":
 		_text("Волна отбита!", Vector2(640, 250), 56, Color(0.42, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	elif main.mode == "over" or main.mode == "win":
 		_draw_results()
+	if main.mode == "perk":
+		_draw_perks()
+		return
 	# buttons
 	var L := _layout()
 	for n in L:
@@ -222,7 +234,7 @@ func _draw() -> void:
 			var b: Dictionary = L[n]
 			_draw_rect_button(n, b, _down.get(n, false))
 		return
-	if not touch_seen:
+	if not touch_seen and main.mode == "play":
 		_text("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты", Vector2(640, 104), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 
 
@@ -313,6 +325,14 @@ func _draw_missions() -> void:
 
 
 func _draw_results() -> void:
+	if main.result.get("rogue", false):
+		draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.06, 0.78))
+		_text("ТЫ ПАЛ", Vector2(640, 150), 76, Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("Дошёл до волны %d" % main.result.wave, Vector2(640, 250), 48, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("Рекорд: волна %d" % main.rogue_best, Vector2(640, 310), 32, Color(0.8, 0.5, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("Убито %d · лучшее комбо x%d" % [main.kills, main.best_combo], Vector2(640, 380), 28, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("+%d монет" % main.result.gain, Vector2(640, 470), 36, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		return
 	var win: bool = main.result.get("win", false)
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.06, 0.72))
 	_text("СЕКТОР ОЧИЩЕН" if win else "МИССИЯ ПРОВАЛЕНА", Vector2(640, 130), 70, Color(1.0, 0.82, 0.23) if win else Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
@@ -354,3 +374,22 @@ func _draw_armory() -> void:
 			draw_rect(Rect2(mid - mx * 20 + k * 40 + 4, r.position.y + 108, 32, 14), Color(1.0, 0.82, 0.23) if k < lv else Color(0.2, 0.18, 0.22))
 		var cost := "МАКСИМУМ" if lv >= mx else "Улучшить: %d" % main.upgrade_cost(id)
 		_text(cost, Vector2(mid, r.position.y + 168), 28, Color(1.0, 0.82, 0.23) if can else Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+
+
+func _draw_perks() -> void:
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.08, 0.8))
+	_text("ВОЛНА %d ПРОЙДЕНА" % main.wave, Vector2(640, 110), 56, Color(0.8, 0.5, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("Выбери улучшение", Vector2(640, 170), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	var L := _layout()
+	for n in L:
+		var r: Rect2 = L[n].rect
+		var id: String = main.perk_choices[int(n.substr(5))]
+		var info: Array = main.PERKS[id]
+		draw_rect(r, Color(0.04, 0.02, 0.05, 0.92))
+		draw_rect(r, Color(0.7, 0.3, 1.0, 0.95 if _down.get(n, false) else 0.6), false, 4.0)
+		var mid := r.position.x + r.size.x * 0.5
+		_text(info[0], Vector2(mid, r.position.y + 90), 44, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(info[1], Vector2(mid, r.position.y + 160), 22, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		var have: int = int(main.perks.get(id, 0))
+		if have > 0:
+			_text("уже взято: %d" % have, Vector2(mid, r.position.y + 220), 20, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)

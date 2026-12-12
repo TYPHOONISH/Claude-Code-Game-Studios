@@ -46,6 +46,18 @@ var total_coins := 0        # saved wallet
 var stars_best := {}        # mission id -> best star count (saved)
 var upgrades := {}          # item id or "armor" -> level (saved)
 const ARMORY_IDS := ["pistol", "rifle", "shotgun", "katana", "grenade", "armor"]
+var rogue := false          # endless mode: generated waves, a perk after each wave
+var rogue_best := 0         # best wave reached (saved)
+var perks := {}             # perk id -> times taken (this run)
+var perk_choices: Array = []
+const PERKS := {
+	"dmg": ["Ярость", "+25% урона всем оружием"],
+	"speed": ["Резвость", "+12% скорости бега"],
+	"heal": ["Аптечка", "Лечит 45 HP"],
+	"maxhp": ["Крепость", "+20 к макс. HP и лечение 20"],
+	"combo": ["Хладнокровие", "Комбо дольше на 1 с"],
+	"coins": ["Мародёр", "+50% монет за убийства"],
+}
 var cur_mission := 0
 var cur_waves: Array = []
 var bg_node: Sprite3D
@@ -99,6 +111,7 @@ func _load_save() -> void:
 	total_coins = int(cf.get_value("wallet", "coins", 0))
 	stars_best = cf.get_value("progress", "stars", {})
 	upgrades = cf.get_value("progress", "upgrades", {})
+	rogue_best = int(cf.get_value("progress", "rogue_best", 0))
 
 
 func _write_save() -> void:
@@ -106,6 +119,7 @@ func _write_save() -> void:
 	cf.set_value("wallet", "coins", total_coins)
 	cf.set_value("progress", "stars", stars_best)
 	cf.set_value("progress", "upgrades", upgrades)
+	cf.set_value("progress", "rogue_best", rogue_best)
 	cf.save(SAVE_PATH)
 
 
@@ -115,7 +129,40 @@ func upgrade_level(id: String) -> int:
 
 ## Damage multiplier of an item from its armory level.
 func dmg_mult(id: String) -> float:
-	return 1.0 + float(tuning.armory.dmg_per_level) * upgrade_level(id)
+	return (1.0 + float(tuning.armory.dmg_per_level) * upgrade_level(id)) * (1.0 + 0.25 * int(perks.get("dmg", 0)))
+
+
+## The wave definition: authored for missions, generated for the endless mode.
+func wave_def(n: int) -> Dictionary:
+	if not rogue:
+		return cur_waves[n - 1]
+	var r: Dictionary = tuning.rogue
+	var d := {"walker": int(r.walker_base + r.walker_per_wave * n)}
+	if n >= int(r.sieve_from):
+		d["sieve"] = (n - 1) / 2
+	if n % int(r.boss_every) == 0:
+		d["boss"] = 1
+	return d
+
+
+func is_last_wave() -> bool:
+	return not rogue and wave >= cur_waves.size()
+
+
+func _offer_perks() -> void:
+	var ids := PERKS.keys()
+	ids.shuffle()
+	perk_choices = ids.slice(0, 3)
+	mode = "perk"
+
+
+func _take_perk(id: String) -> void:
+	perks[id] = int(perks.get(id, 0)) + 1
+	match id:
+		"heal": hp = minf(hp_max, hp + 45.0)
+		"maxhp":
+			hp_max += 20.0
+			hp = minf(hp_max, hp + 20.0)
 
 
 func upgrade_cost(id: String) -> int:
@@ -144,6 +191,16 @@ func _set_mission(i: int) -> void:
 
 ## Closes a run: stars by three conditions, coins into the saved wallet.
 func _finish(win: bool) -> void:
+	if rogue:
+		var g := int(coins * float(tuning.rogue.coin_frac))
+		total_coins += g
+		rogue_best = maxi(rogue_best, wave)
+		_write_save()
+		sfx.play("lose")
+		result = {"win": false, "rogue": true, "wave": wave, "gain": g}
+		mode = "over"
+		end_t = 0.0
+		return
 	var st: Dictionary = tuning.stars
 	var hp_ok := win and hp >= hp_max * float(st.hp_frac)
 	var combo_ok := win and best_combo >= int(st.combo)
@@ -350,6 +407,7 @@ func _start_run() -> void:
 		ui.consume("tap")
 		ui.tap_sound = false
 	var th: Dictionary = tuning.hero
+	perks.clear()
 	hp_max = float(th.hp_max) + float(tuning.armory.hp_per_level) * upgrade_level("armor")
 	hp = hp_max
 	hero_x = 3.0
@@ -374,7 +432,7 @@ func _start_run() -> void:
 
 func _wave_queue(n: int) -> Array:
 	var q: Array = []
-	var def: Dictionary = cur_waves[n - 1]
+	var def: Dictionary = wave_def(n)
 	for kind in def:
 		for i in int(def[kind]):
 			q.append(kind)
@@ -388,6 +446,7 @@ func _spawn(kind: String) -> void:
 	var node: Node3D
 	var parts := {}
 	var tone := Color.WHITE
+	var hmul := 1.0 + (float(tuning.rogue.hp_growth) * (wave - 1) if rogue else 0.0)
 	if kind == "sieve" or kind == "boss":
 		var pup := _build_puppet("res://assets/sprites/sieve/", float(d.height))
 		node = pup.root
@@ -402,7 +461,7 @@ func _spawn(kind: String) -> void:
 		tone = Color.from_hsv(rng.randf_range(0.2, 0.42), rng.randf_range(0.0, 0.25), rng.randf_range(0.8, 1.0))
 		_tint(parts, tone)
 	add_child(node)
-	enemies.append({"node": node, "parts": parts, "atk": 0.0, "moving": false, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp), "hpmax": float(d.hp), "cd": 1.0 + rng.randf(),
+	enemies.append({"node": node, "parts": parts, "atk": 0.0, "moving": false, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp) * hmul, "hpmax": float(d.hp) * hmul, "cd": 1.0 + rng.randf(),
 		"face": 1, "flash": 0.0, "tone": tone, "lit": false, "kind": kind, "seed": rng.randf() * 10.0})
 
 
@@ -430,7 +489,7 @@ func dash_pressed() -> bool:
 
 # ---------------------------------------------------------------- the loop (fixed 60 Hz)
 func _physics_process(dt: float) -> void:
-	if mode in ["title", "missions", "loadout", "armory"]:
+	if mode in ["title", "missions", "loadout", "armory", "perk"]:
 		_menu_update()
 		_sync_nodes(dt)
 		return
@@ -440,7 +499,7 @@ func _physics_process(dt: float) -> void:
 			if ui.consume("retry") or Input.is_physical_key_pressed(KEY_ENTER):
 				_start_run()
 			elif ui.consume("menu"):
-				mode = "missions"
+				mode = "title" if rogue else "missions"
 		_sync_nodes(dt)
 		return
 	play_time += dt
@@ -484,7 +543,7 @@ func _hero_update(dt: float) -> void:
 	if dash_t > 0.0:
 		hero_x += float(hero_face) * th.dash_speed * dt
 	else:
-		hero_x += a * th.speed * dt
+		hero_x += a * th.speed * (1.0 + 0.12 * int(perks.get("speed", 0))) * dt
 	hero_x = clampf(hero_x, 0.8, WORLD_W - 0.8)
 	if moving:
 		walk_t += dt
@@ -642,8 +701,20 @@ func _menu_update() -> void:
 	if ui.tap_sound:
 		ui.tap_sound = false
 		sfx.play("click")
+	if mode == "perk":
+		for i in range(perk_choices.size()):
+			if ui.consume("perk_%d" % i):
+				_take_perk(perk_choices[i])
+				sfx.play("win")
+				mode = "play"
+		return
 	if mode == "title":
+		if ui.consume("rogue"):
+			rogue = true
+			_set_mission(rng.randi() % tuning.missions.size())
+			mode = "loadout"
 		if ui.consume("play"):
+			rogue = false
 			mode = "missions"
 		if ui.consume("armory"):
 			mode = "armory"
@@ -664,7 +735,7 @@ func _menu_update() -> void:
 				mode = "loadout"
 		return
 	if ui.consume("back"):
-		mode = "missions"
+		mode = "title" if rogue else "missions"
 		return
 	for id in ITEM_NAMES:
 		if ui.consume("pick_" + id):
@@ -698,7 +769,7 @@ func _wave_update(dt: float) -> void:
 			phase_t -= dt
 			if phase_t <= 0.0:
 				wave += 1
-				if wave > cur_waves.size():
+				if not rogue and wave > cur_waves.size():
 					_win()
 					return
 				queue = _wave_queue(wave)
@@ -710,11 +781,14 @@ func _wave_update(dt: float) -> void:
 				_spawn(queue.pop_back())
 				spawn_t = tuning.spawn_interval
 			if queue.is_empty() and enemies.is_empty():
-				if wave >= cur_waves.size():
+				if is_last_wave():
 					_win()
 					return
 				phase = "gap"
 				phase_t = 2.4
+				if rogue:
+					phase_t = float(tuning.rogue.gap)
+					_offer_perks()
 		"gap":
 			phase_t -= dt
 			if phase_t <= 0.0:
@@ -754,9 +828,9 @@ func _damage(e: Dictionary, d: float) -> void:
 		shake = maxf(shake, 0.35 if e.kind != "boss" else 1.0)
 		kills += 1
 		combo += 1
-		combo_t = tuning.combo_window
+		combo_t = float(tuning.combo_window) + int(perks.get("combo", 0))
 		best_combo = maxi(best_combo, combo)
-		coins += int(tuning.coin_value) * (1 + combo / 5) * int(tuning[e.kind].get("coin_mult", 1))
+		coins += int(round(int(tuning.coin_value) * (1 + combo / 5) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
 
 
 func _enemies_update(dt: float) -> void:

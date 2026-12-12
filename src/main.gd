@@ -82,6 +82,8 @@ var owned := {}             # bought items and skins (saved)
 var skin := {}              # item -> equipped skin id (saved)
 var end_t := 0.0
 var shake := 0.0             # screen shake, 0..1
+var floaters: Array = []      # damage numbers {node, t, life}
+var dying: Array = []         # enemies falling over before they vanish
 var spits: Array = []         # thread globs {node, x, v, dmg, life}
 var gibs: Array = []         # blood bits {node, x, y, vx, vy, t}
 var sfx: Node
@@ -466,6 +468,12 @@ func _start_run() -> void:
 	for g in gibs:
 		g.node.queue_free()
 	gibs.clear()
+	for f in floaters:
+		f.node.queue_free()
+	floaters.clear()
+	for e in dying:
+		e.node.queue_free()
+	dying.clear()
 	for sp in spits:
 		sp.node.queue_free()
 	spits.clear()
@@ -565,7 +573,7 @@ func _spawn(kind: String) -> void:
 		_tint(parts, tone)
 	add_child(node)
 	enemies.append({"node": node, "parts": parts, "atk": 0.0, "moving": false, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp) * hmul, "hpmax": float(d.hp) * hmul, "cd": 1.0 + rng.randf(),
-		"face": 1, "flash": 0.0, "tone": tone, "lit": false, "slam": 0.0, "tele": null, "kind": kind, "seed": rng.randf() * 10.0})
+		"face": 1, "flash": 0.0, "tone": tone, "lit": false, "slam": 0.0, "tele": null, "phase2": false, "kind": kind, "seed": rng.randf() * 10.0})
 
 
 # ---------------------------------------------------------------- input helpers
@@ -600,6 +608,7 @@ func _physics_process(dt: float) -> void:
 		_sync_nodes(dt)
 		return
 	if mode != "play":
+		_fx_update(dt)
 		end_t += dt
 		if end_t > 0.5:
 			if ui.consume("retry") or Input.is_physical_key_pressed(KEY_ENTER):
@@ -788,7 +797,46 @@ func _blood(x: float, y: float, n: int) -> void:
 		gibs.append({"node": q, "x": x, "y": y, "vx": rng.randf_range(-3.0, 3.0), "vy": rng.randf_range(1.0, 4.5), "t": 0.0})
 
 
+## A number or word that floats up from a hit and fades.
+func _floater(x: float, y: float, text: String, col: Color) -> void:
+	if floaters.size() > 24:
+		return
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = 64
+	l.pixel_size = 0.012
+	l.outline_size = 14
+	l.modulate = col
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.position = Vector3(x + rng.randf_range(-0.3, 0.3), y, 1.0)
+	add_child(l)
+	floaters.append({"node": l, "t": 0.0, "life": 0.7})
+
+
 func _fx_update(dt: float) -> void:
+	var fk: Array = []
+	for f in floaters:
+		f.t += dt
+		if f.t >= f.life:
+			f.node.queue_free()
+		else:
+			f.node.position.y += 1.6 * dt
+			(f.node as Label3D).modulate.a = 1.0 - f.t / f.life
+			fk.append(f)
+	floaters = fk
+	var dk: Array = []
+	for e in dying:
+		e.t += dt
+		var k: float = e.t / 0.5
+		if k >= 1.0:
+			e.node.queue_free()
+		else:
+			e.node.rotation.z = -e.dir * 1.3 * minf(k * 2.0, 1.0)
+			e.node.position.x += e.dir * 1.2 * dt
+			_tint(e.parts, Color(e.tone.r, e.tone.g, e.tone.b, 1.0 - k))
+			dk.append(e)
+	dying = dk
 	var gk: Array = []
 	for g in gibs:
 		g.t += dt
@@ -962,6 +1010,16 @@ func _damage(e: Dictionary, d: float) -> void:
 	e.flash = 0.08
 	e.x += float(sign(e.x - hero_x)) * 0.15
 	_blood(e.x, 1.2 if e.kind != "boss" else 2.2, 5 if e.hp > 0.0 else 14)
+	_floater(e.x, 2.2 if e.kind != "boss" else 4.2, str(int(round(d))), Color(1.0, 0.9, 0.3) if e.hp > 0.0 else Color(1.0, 0.4, 0.3))
+	if e.kind == "boss" and not e.phase2 and e.hp > 0.0 and e.hp < e.hpmax * 0.5:
+		e.phase2 = true                          # the progenitor enrages and calls its brood
+		e.tone = Color(1.0, 0.3, 0.3)
+		_tint(e.parts, e.tone)
+		shake = 1.0
+		sfx.play("boom")
+		for k in range(3):
+			_spawn("walker" if k < 2 else "runner")
+		_floater(e.x, 5.0, "ЯРОСТЬ!", Color(1.0, 0.3, 0.5))
 	sfx.play("hit" if e.hp > 0.0 else "kill")
 	if e.hp <= 0.0:
 		shake = maxf(shake, 0.35 if e.kind != "boss" else 1.0)
@@ -1092,7 +1150,9 @@ func _enemies_update(dt: float) -> void:
 		else:
 			if e.tele != null:
 				e.tele.queue_free()
-			e.node.queue_free()
+			e.t = 0.0
+			e.dir = float(sign(e.x - hero_x)) if e.x != hero_x else 1.0
+			dying.append(e)
 	enemies = alive
 
 

@@ -104,3 +104,14 @@
 - Прототип в браузере остаётся доступной по ссылке версией для проверки боя, пока нет сборки на Godot. *(inferred)*
 
 - Герой пока в 2D: картинка героя разрезана на части (голова, тело, две руки, две ноги) и анимируется кукольно (`tools/make_sprites.py`, `assets/sprites/hero/`). 3D-версия из Blender (`tools/blender/make_hero.py`) осталась как заготовка: нормальная 3D-модель нужна из генератора.
+
+## Status log (autonomous build, Dec 2026)
+
+Built in Godot 4.7.2 and published as a web artifact for phone play:
+- Flow: title -> missions (4, unlocked in order, 3 stars each) -> loadout (max 3 of 7 items) -> run -> results; Armory (upgrades, unlocks, skins); Roguelike mode (endless waves, perk after each wave, best wave saved).
+- Star rules: win, HP >= 40%, combo x8. Wallet, stars, upgrades, skins, best wave saved in user:// (ConfigFile).
+- Missions: Platform (waves + boss), Train car (waves + boss), Siege (survive 75 s), Purge (kill 40).
+- Enemies: Walker (tinted hero puppet), Runner (fast), Sieve (puppet), Nitevod M-07 (ranged, 4 damage states), Krasnukh M-04 (slow brute, ground slam), Progenitor (boss = big red Sieve).
+- Weapons: pistol, rifle, shotgun, katana, grenade, minigun*, plasma rifle* (* bought in the Armory); skins: katana "Waves", minigun "Octopus". Real art from the user's Drive concept folders.
+- All tuning lives in `assets/data/tuning.json`. Art tools: `tools/make_sprites.py`, `make_sieve_sprites.py`, `make_weapon_art.py`, `make_mutant_art.py`.
+- Open: balance by player feedback, real art for the Runner and Progenitor, more backgrounds, hero skins, tests (`/test-setup`), PROCEED/PIVOT/KILL verdict.

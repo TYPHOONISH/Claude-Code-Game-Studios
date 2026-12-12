@@ -288,5 +288,12 @@
   "states": [
    "res://assets/sprites/mutants/krasnukh.png"
   ]
+ },
+ "loot": {
+  "drop": 0.12,
+  "medkit_share": 0.5,
+  "heal": 25,
+  "ammo_frac": 0.3,
+  "life": 12.0
  }
 }

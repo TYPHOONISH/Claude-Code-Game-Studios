@@ -91,6 +91,7 @@ var shake := 0.0             # screen shake, 0..1
 var floaters: Array = []      # damage numbers {node, t, life}
 var dying: Array = []         # enemies falling over before they vanish
 var spits: Array = []         # thread globs {node, x, v, dmg, life}
+var loot: Array = []         # pickups {node, x, kind, t}
 var gibs: Array = []         # blood bits {node, x, y, vx, vy, t}
 var sfx: Node
 
@@ -500,6 +501,9 @@ func _start_run() -> void:
 	for sp in spits:
 		sp.node.queue_free()
 	spits.clear()
+	for l in loot:
+		l.node.queue_free()
+	loot.clear()
 	shake = 0.0
 	nades.clear()
 	fx.clear()
@@ -657,6 +661,7 @@ func _physics_process(dt: float) -> void:
 	_fx_update(dt)
 	_enemies_update(dt)
 	_spits_update(dt)
+	_loot_update(dt)
 	if combo > 0:
 		combo_t -= dt
 		if combo_t <= 0.0:
@@ -1063,6 +1068,7 @@ func _damage(e: Dictionary, d: float) -> void:
 		combo += 1
 		combo_t = float(tuning.combo_window) + int(perks.get("combo", 0))
 		best_combo = maxi(best_combo, combo)
+		_drop_loot(e)
 		coins += int(round(int(tuning.coin_value) * (1 + combo / 5) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
 
 
@@ -1325,3 +1331,46 @@ func _sync_nodes(dt: float) -> void:
 	shake = maxf(0.0, shake - dt * 3.0)
 	cam.position.y = 2.8 + sin(play_time * 90.0) * shake * 0.12
 	cam.position.x += cos(play_time * 70.0) * shake * 0.1
+
+
+## Chance of a medkit or ammo crate when a zombie dies (tuning.loot).
+func _drop_loot(e: Dictionary) -> void:
+	var lt: Dictionary = tuning.loot
+	var chance := float(lt.drop) * (4.0 if e.kind == "boss" or e.kind == "krasnukh" else 1.0)
+	if randf() > chance:
+		return
+	var kind := "medkit" if randf() < float(lt.medkit_share) else "ammo"
+	var n := MeshInstance3D.new()
+	n.mesh = _box(0.5, 0.4, 0.4)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.9, 0.15, 0.2) if kind == "medkit" else Color(0.95, 0.75, 0.2)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	n.material_override = m
+	var lx := clampf(float(e.x), 1.0, WORLD_W - 1.0)
+	n.position = Vector3(lx, 0.3, 0.6)
+	add_child(n)
+	loot.append({"node": n, "x": lx, "kind": kind, "t": 0.0})
+
+
+## Bobbing pickups; walk over one to take it, they vanish after a while.
+func _loot_update(dt: float) -> void:
+	var lt: Dictionary = tuning.loot
+	for l in loot.duplicate():
+		l.t += dt
+		l.node.position.y = 0.3 + 0.08 * sin(l.t * 5.0)
+		var gone: bool = l.t > float(lt.life)
+		if absf(l.x - hero_x) < 0.8 and not gone:
+			if l.kind == "medkit":
+				hp = minf(hp + float(lt.heal), hp_max)
+				_floater(l.x, 2.2, "+%d HP" % int(lt.heal), Color(0.4, 1.0, 0.5))
+			else:
+				for g in ammo.keys():
+					if int(ammo[g]) >= 0:
+						ammo[g] = int(ammo[g]) + int(ceil(float(tuning[g].ammo) * float(lt.ammo_frac)))
+				grenades += 1 if loadout.has("grenade") else 0
+				_floater(l.x, 2.2, "ПАТРОНЫ", Color(1.0, 0.85, 0.3))
+			sfx.play("click")
+			gone = true
+		if gone:
+			l.node.queue_free()
+			loot.erase(l)

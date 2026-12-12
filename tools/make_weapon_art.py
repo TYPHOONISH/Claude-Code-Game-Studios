@@ -22,6 +22,14 @@ SPEC = {
     "minigun_octo": (D + "1797110492878-l58z0c.png", 640, (520, 620), "weapons"),
     "katana_wave":  (D + "1797110508876-bwsit2.png", 600, (320, 350), "weapons"),
 }
+# Skins from the CONCEPT ART folder: grip placed at the same fraction of the picture as the base weapon.
+SKINS = {
+    "rifle_kraken":   ("1796984930204-7i69ul.png", "rifle"),
+    "rifle_kitty":    ("1796984930822-9esvts.png", "rifle"),
+    "plasma_abyss":   ("1796984931529-jeipbu.png", "plasma"),
+    "shotgun_bolt":   ("1796984932350-mqp2wr.png", "shotgun"),
+    "katana_abyss":   ("1796984932791-by3176.png", "katana"),
+}
 
 
 def cut(path):
@@ -37,6 +45,17 @@ def cut(path):
     out.putalpha(Image.fromarray(alpha))
     return out
 
+
+def _skin_spec(f, base):
+    bf, blen, bgrip, _ = SPEC[base]
+    bb = cut(bf).getbbox()
+    fx, fy = (bgrip[0] - bb[0]) / (bb[2] - bb[0]), (bgrip[1] - bb[1]) / (bb[3] - bb[1])
+    nb = cut(D + f).getbbox()
+    return (D + f, blen, (round(nb[0] + fx * (nb[2] - nb[0])), round(nb[1] + fy * (nb[3] - nb[1]))), "weapons")
+
+
+for sid, (f, base) in SKINS.items():
+    SPEC[sid] = _skin_spec(f, base)
 
 meta = {}
 for wid, (f, length, grip, where) in SPEC.items():

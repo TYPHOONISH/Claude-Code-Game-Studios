@@ -257,6 +257,31 @@
    "name": "Золото",
    "cost": 400,
    "dir": "res://assets/sprites/hero_gold/"
+  },
+  "rifle_kraken": {
+   "item": "rifle",
+   "name": "Кракен",
+   "cost": 300
+  },
+  "rifle_kitty": {
+   "item": "rifle",
+   "name": "Котик",
+   "cost": 250
+  },
+  "shotgun_bolt": {
+   "item": "shotgun",
+   "name": "Молния",
+   "cost": 300
+  },
+  "plasma_abyss": {
+   "item": "plasma",
+   "name": "Бездна",
+   "cost": 350
+  },
+  "katana_abyss": {
+   "item": "katana",
+   "name": "Щупальца",
+   "cost": 300
   }
  },
  "runner": {

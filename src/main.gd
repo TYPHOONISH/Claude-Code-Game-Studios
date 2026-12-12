@@ -47,7 +47,7 @@ var stars_best := {}        # mission id -> best star count (saved)
 var upgrades := {}          # item id or "armor" -> level (saved)
 const ARMORY_TABS := [
 	["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor"],
-	["katana_wave", "minigun_octo", "hero_neon", "hero_toxic", "hero_gold"],
+	["rifle_kraken", "rifle_kitty", "shotgun_bolt", "plasma_abyss", "katana_wave", "katana_abyss", "minigun_octo", "hero_neon", "hero_toxic", "hero_gold"],
 ]
 const ARMORY_IDS := ["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor", "katana_wave", "minigun_octo", "hero_neon", "hero_toxic", "hero_gold"]
 var armory_tab := 0

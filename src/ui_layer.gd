@@ -33,7 +33,7 @@ func _layout() -> Dictionary:
 		L["tab1"] = {"rect": Rect2(650, 112, 320, 60), "label": "СКИНЫ", "col": Color(1.0, 0.82, 0.23), "tab": 1}
 		var ids: Array = main.ARMORY_TABS[main.armory_tab]
 		for k in range(ids.size()):
-			L["up_" + ids[k]] = {"rect": Rect2(30 + (k % 5) * 244, 190 + (k / 5) * 215, 232, 200), "label": "", "col": Color(1.0, 0.82, 0.23)}
+			L["up_" + ids[k]] = {"rect": Rect2(30 + (k % 5) * 244, 184 + (k / 5) * 206, 232, 196), "label": "", "col": Color(1.0, 0.82, 0.23)}
 		L["back"] = {"rect": Rect2(40, 610, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
 		return L
 	if main.mode == "missions":

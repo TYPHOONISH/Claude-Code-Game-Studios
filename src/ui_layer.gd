@@ -24,6 +24,7 @@ func _layout() -> Dictionary:
 		L["play"] = {"rect": Rect2(440, 420, 400, 90), "label": "МИССИИ", "col": Color(0.88, 0.14, 0.18)}
 		L["rogue"] = {"rect": Rect2(440, 520, 400, 80), "label": "РОГАЛИК", "col": Color(0.7, 0.3, 1.0)}
 		L["armory"] = {"rect": Rect2(440, 610, 400, 80), "label": "ОРУЖЕЙНАЯ", "col": Color(1.0, 0.82, 0.23)}
+		L["mute"] = {"rect": Rect2(1040, 24, 216, 56), "label": "ЗВУК: ВЫКЛ" if main.muted else "ЗВУК: ВКЛ", "col": Color(0.42, 0.75, 0.25)}
 		return L
 	if main.mode == "armory":
 		L["tab0"] = {"rect": Rect2(310, 112, 320, 60), "label": "ОРУЖИЕ", "col": Color(1.0, 0.82, 0.23), "tab": 0}
@@ -212,7 +213,12 @@ func _draw() -> void:
 	draw_circle(Vector2(36, 104), 11, Color(1.0, 0.82, 0.23))
 	draw_arc(Vector2(36, 104), 11, 0.0, TAU, 20, Color(0.7, 0.5, 0.1), 3.0)
 	_text("%d" % main.coins, Vector2(56, 112), 26, Color(1.0, 0.82, 0.23))
-	_text("Убито %d" % main.kills, Vector2(24, 146), 22, Color.WHITE)
+	var zh: Texture2D = load("res://assets/sprites/walker/head.png")
+	if zh != null:
+		draw_texture_rect(zh, Rect2(20, 124, 40, 40), false)
+	var kl := "%d/%d" % [main.kills, main.goal_target] if main.goal == "kills" and not main.rogue else "%d" % main.kills
+	_text(kl, Vector2(66, 156), 26, Color.WHITE)
+	_draw_weapon_slot()
 	var secs := int(main.play_time)
 	_text("%d:%02d" % [secs / 60, secs % 60], Vector2(640, 44), 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var wlabel := ""
@@ -479,3 +485,28 @@ func _draw_howto() -> void:
 	var L := _layout()
 	for n in L:
 		_draw_rect_button(n, L[n], _down.get(n, false))
+
+
+## Texture for a loadout item's HUD icon, honouring skins; null for items without art.
+func _item_icon(item: String) -> Texture2D:
+	var art: String = main.art_for(item)
+	for p in ["res://assets/sprites/weapons/%s.png" % art, "res://assets/sprites/hero/w_%s.png" % art, "res://assets/sprites/hero/w_%s.png" % item]:
+		if ResourceLoader.exists(p):
+			return load(p)
+	return null
+
+
+## Top-right slot: the held weapon's picture and its ammo, framed in gold.
+func _draw_weapon_slot() -> void:
+	var r := Rect2(1130, 14, 130, 96)
+	draw_rect(r, Color(0.05, 0.03, 0.06, 0.6))
+	draw_rect(r, Color(1.0, 0.72, 0.1), false, 4.0)
+	var tex := _item_icon(main.sel)
+	if tex != null:
+		var sz := tex.get_size()
+		var k := minf(112.0 / sz.y, 64.0 / sz.x)
+		draw_set_transform(r.get_center() + Vector2(0, -6), -PI / 2.0, Vector2(k, k))
+		draw_texture(tex, -sz / 2.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var a: int = main.ammo.get(main.sel, -1)
+	_text("∞" if a < 0 else "%d" % a, Vector2(1252, 104), 22, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)

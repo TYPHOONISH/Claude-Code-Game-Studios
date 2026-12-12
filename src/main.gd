@@ -877,6 +877,17 @@ func _fx_update(dt: float) -> void:
 		g.vy -= 14.0 * dt
 		g.x += g.vx * dt
 		g.y += g.vy * dt
+		if g.has("stay"):                       # gore chunk: bounces once, then lies on the floor
+			if g.y < 0.08:
+				g.y = 0.08
+				g.vx *= 0.5
+				g.vy = absf(g.vy) * 0.3 if absf(g.vy) > 2.0 else 0.0
+			if g.t > float(g.stay):
+				g.node.queue_free()
+			else:
+				g.node.position = Vector3(g.x, g.y, 0.45)
+				gk.append(g)
+			continue
 		if g.t > 0.8 or g.y < 0.0:
 			g.node.queue_free()
 		else:
@@ -931,6 +942,10 @@ func _menu_update() -> void:
 			mode = "missions"
 		if ui.consume("armory"):
 			mode = "armory"
+		if ui.consume("mute"):
+			muted = not muted
+			sfx.muted = muted
+			_write_save()
 		return
 	if mode == "armory":
 		if ui.consume("back"):
@@ -1069,6 +1084,7 @@ func _damage(e: Dictionary, d: float) -> void:
 		combo_t = float(tuning.combo_window) + int(perks.get("combo", 0))
 		best_combo = maxi(best_combo, combo)
 		_drop_loot(e)
+		_gore(e.x, 3 if e.kind == "boss" or e.kind == "krasnukh" else 2)
 		coins += int(round(int(tuning.coin_value) * (1 + combo / 5) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
 
 
@@ -1374,3 +1390,36 @@ func _loot_update(dt: float) -> void:
 		if gone:
 			l.node.queue_free()
 			loot.erase(l)
+
+
+## Cartoon gore on a kill: eyeballs and limb bits fly out and lie on the floor for a while.
+func _gore(x: float, n: int) -> void:
+	for i in range(n):
+		var q := MeshInstance3D.new()
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		if i % 2 == 0:
+			var sp := SphereMesh.new()
+			sp.radius = 0.11
+			sp.height = 0.22
+			q.mesh = sp
+			m.albedo_color = Color(0.95, 0.93, 0.9)
+			var pupil := MeshInstance3D.new()
+			var pm := SphereMesh.new()
+			pm.radius = 0.05
+			pm.height = 0.1
+			pupil.mesh = pm
+			var pmat := StandardMaterial3D.new()
+			pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			pmat.albedo_color = Color(0.6, 0.05, 0.1)
+			pupil.material_override = pmat
+			pupil.position = Vector3(0.0, 0.0, 0.08)
+			q.add_child(pupil)
+		else:
+			q.mesh = _box(0.32, 0.1, 0.08)
+			m.albedo_color = Color(0.45, 0.55, 0.42)
+			q.rotation.z = rng.randf_range(-1.0, 1.0)
+		q.material_override = m
+		q.position = Vector3(x, 1.2, 0.45)
+		add_child(q)
+		gibs.append({"node": q, "x": x, "y": 1.2, "vx": rng.randf_range(-2.5, 2.5), "vy": rng.randf_range(3.0, 5.5), "t": 0.0, "stay": float(tuning.get("gore_life", 4.0))})

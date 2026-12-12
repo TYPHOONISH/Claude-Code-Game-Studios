@@ -45,7 +45,12 @@ const SAVE_PATH := "user://vesperrot.cfg"
 var total_coins := 0        # saved wallet
 var stars_best := {}        # mission id -> best star count (saved)
 var upgrades := {}          # item id or "armor" -> level (saved)
-const ARMORY_IDS := ["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor", "katana_wave", "minigun_octo"]
+const ARMORY_TABS := [
+	["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor"],
+	["katana_wave", "minigun_octo", "hero_neon", "hero_toxic", "hero_gold"],
+]
+const ARMORY_IDS := ["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor", "katana_wave", "minigun_octo", "hero_neon", "hero_toxic", "hero_gold"]
+var armory_tab := 0
 var rogue := false          # endless mode: generated waves, a perk after each wave
 var rogue_best := 0         # best wave reached (saved)
 var perks := {}             # perk id -> times taken (this run)
@@ -108,6 +113,8 @@ func _ready() -> void:
 	add_child(sfx)
 	loadout = (tuning.loadout_default as Array).duplicate()
 	_load_save()
+	if skin.has("hero"):
+		_apply_hero_skin()
 	_set_mission(0)
 	_start_run()
 	mode = "title"
@@ -165,6 +172,8 @@ func armory_act(id: String) -> bool:
 		else:
 			skin[it] = id
 		_write_save()
+		if it == "hero":
+			_apply_hero_skin()
 		return true
 	if not is_owned(id):
 		var c := int(tuning[id].cost)
@@ -411,8 +420,19 @@ func _build_background(bg: Dictionary) -> void:
 	bg_node = sp
 
 
+## Swaps the hero for the equipped colour skin (or the default look).
+func _apply_hero_skin() -> void:
+	var old := hero
+	hero_weapons.clear()
+	hero = _make_hero()
+	add_child(hero)
+	old.queue_free()
+
+
 func _make_hero() -> Node3D:
-	var pup := _build_puppet(SPRITE_DIR, float(tuning.hero.height))
+	var sk: String = skin.get("hero", "")
+	var dir: String = tuning.skins[sk].dir if sk != "" and tuning.skins.has(sk) else SPRITE_DIR
+	var pup := _build_puppet(dir, float(tuning.hero.height))
 	hero_parts = pup.parts
 	var meta: Dictionary = pup.meta
 	var sc: float = meta.scale
@@ -910,7 +930,11 @@ func _menu_update() -> void:
 	if mode == "armory":
 		if ui.consume("back"):
 			mode = "title"
-		for id in ARMORY_IDS:
+		if ui.consume("tab0"):
+			armory_tab = 0
+		if ui.consume("tab1"):
+			armory_tab = 1
+		for id in ARMORY_TABS[armory_tab]:
 			if ui.consume("up_" + id) and armory_act(id):
 				sfx.play("win")
 		return

@@ -225,6 +225,24 @@
    "item": "minigun",
    "name": "Осьминог",
    "cost": 350
+  },
+  "hero_neon": {
+   "item": "hero",
+   "name": "Неон",
+   "cost": 250,
+   "dir": "res://assets/sprites/hero_neon/"
+  },
+  "hero_toxic": {
+   "item": "hero",
+   "name": "Токсик",
+   "cost": 250,
+   "dir": "res://assets/sprites/hero_toxic/"
+  },
+  "hero_gold": {
+   "item": "hero",
+   "name": "Золото",
+   "cost": 400,
+   "dir": "res://assets/sprites/hero_gold/"
   }
  },
  "runner": {

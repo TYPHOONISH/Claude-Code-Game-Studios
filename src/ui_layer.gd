@@ -26,9 +26,11 @@ func _layout() -> Dictionary:
 		L["armory"] = {"rect": Rect2(440, 610, 400, 80), "label": "ОРУЖЕЙНАЯ", "col": Color(1.0, 0.82, 0.23)}
 		return L
 	if main.mode == "armory":
-		for k in range(main.ARMORY_IDS.size()):
-			var id: String = main.ARMORY_IDS[k]
-			L["up_" + id] = {"rect": Rect2(30 + (k % 5) * 244, 150 + (k / 5) * 215, 232, 200), "label": "", "col": Color(1.0, 0.82, 0.23)}
+		L["tab0"] = {"rect": Rect2(310, 112, 320, 60), "label": "ОРУЖИЕ", "col": Color(1.0, 0.82, 0.23), "tab": 0}
+		L["tab1"] = {"rect": Rect2(650, 112, 320, 60), "label": "СКИНЫ", "col": Color(1.0, 0.82, 0.23), "tab": 1}
+		var ids: Array = main.ARMORY_TABS[main.armory_tab]
+		for k in range(ids.size()):
+			L["up_" + ids[k]] = {"rect": Rect2(30 + (k % 5) * 244, 190 + (k / 5) * 215, 232, 200), "label": "", "col": Color(1.0, 0.82, 0.23)}
 		L["back"] = {"rect": Rect2(40, 610, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
 		return L
 	if main.mode == "missions":
@@ -371,12 +373,18 @@ func _draw_results() -> void:
 
 func _draw_armory() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0.06, 0.0, 0.05, 0.88))
-	_text("ОРУЖЕЙНАЯ", Vector2(640, 100), 64, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("ОРУЖЕЙНАЯ", Vector2(640, 90), 56, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("Монеты: %d" % main.total_coins, Vector2(1250, 60), 28, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
 	var L := _layout()
 	var mx: int = int(main.tuning.armory.max_level)
 	for n in L:
 		var b: Dictionary = L[n]
+		if n.begins_with("tab"):
+			var on_tab: bool = main.armory_tab == int(b.tab)
+			draw_rect(b.rect, Color(0.04, 0.02, 0.05, 0.9))
+			draw_rect(b.rect, b.col if on_tab else Color(b.col.r, b.col.g, b.col.b, 0.3), false, 4.0 if on_tab else 2.0)
+			_text(b.label, Vector2(b.rect.position.x + b.rect.size.x * 0.5, b.rect.position.y + 40), 30, Color.WHITE if on_tab else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			continue
 		if not n.begins_with("up_"):
 			_draw_rect_button(n, b, _down.get(n, false))
 			continue
@@ -393,7 +401,7 @@ func _draw_armory() -> void:
 		if is_skin:
 			var sd: Dictionary = main.tuning.skins[id]
 			nm = sd.name
-			sub = "Скин: " + main.ITEM_NAMES[sd.item].to_lower()
+			sub = "Скин героя" if sd.item == "hero" else "Скин: " + main.ITEM_NAMES[sd.item].to_lower()
 			if have:
 				var worn: bool = main.skin.get(sd.item, "") == id
 				act = "Снять" if worn else "Надеть"

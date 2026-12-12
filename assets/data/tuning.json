@@ -240,6 +240,55 @@
     "floor_px": 660,
     "z": -5.0
    }
+  },
+  {
+   "id": "checkpoint",
+   "name": "Блокпост",
+   "sub": "Прорвись через заслон",
+   "bg": {
+    "file": "res://assets/backgrounds/street.jpg",
+    "width": 34.0,
+    "x": -2.0,
+    "floor_px": 650,
+    "z": -5.0
+   },
+   "waves": [
+    {
+     "walker": 7,
+     "runner": 3
+    },
+    {
+     "walker": 7,
+     "selfie": 3,
+     "sieve": 2
+    },
+    {
+     "walker": 8,
+     "hooded": 2,
+     "spitter": 2,
+     "runner": 3
+    },
+    {
+     "walker": 6,
+     "krasnukh": 2,
+     "hooded": 1,
+     "boss": 1
+    }
+   ]
+  },
+  {
+   "id": "street",
+   "name": "Улица",
+   "sub": "Убей 60 заражённых",
+   "goal": "kills",
+   "target": 60,
+   "bg": {
+    "file": "res://assets/backgrounds/street.jpg",
+    "width": 34.0,
+    "x": -2.0,
+    "floor_px": 650,
+    "z": -5.0
+   }
   }
  ],
  "armory": {

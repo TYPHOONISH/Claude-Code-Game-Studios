@@ -40,7 +40,14 @@ var combo := 0
 var combo_t := 0.0
 var best_combo := 0
 var play_time := 0.0
-var mode := "loadout"       # loadout | play | over | win
+var mode := "title"         # title | missions | loadout | play | over | win
+const SAVE_PATH := "user://vesperrot.cfg"
+var total_coins := 0        # saved wallet
+var stars_best := {}        # mission id -> best star count (saved)
+var cur_mission := 0
+var cur_waves: Array = []
+var bg_node: Sprite3D
+var result := {}            # filled when a run ends: win, stars, gain, hp_ok, combo_ok
 var loadout: Array = []     # up to loadout_max items: pistol rifle shotgun katana grenade
 var sel := "pistol"         # the gun the fire button uses
 var ammo := {}
@@ -71,8 +78,53 @@ func _ready() -> void:
 	layer.add_child(ui)
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	loadout = (tuning.loadout_default as Array).duplicate()
+	_load_save()
+	_set_mission(0)
 	_start_run()
-	mode = "loadout"
+	mode = "title"
+
+
+## Wallet and best stars survive restarts (user:// is browser storage on the web build).
+func _load_save() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SAVE_PATH) != OK:
+		return
+	total_coins = int(cf.get_value("wallet", "coins", 0))
+	stars_best = cf.get_value("progress", "stars", {})
+
+
+func _write_save() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("wallet", "coins", total_coins)
+	cf.set_value("progress", "stars", stars_best)
+	cf.save(SAVE_PATH)
+
+
+func mission_unlocked(i: int) -> bool:
+	return i == 0 or int(stars_best.get(tuning.missions[i - 1].id, 0)) >= 1
+
+
+func _set_mission(i: int) -> void:
+	cur_mission = i
+	var m: Dictionary = tuning.missions[i]
+	cur_waves = m.waves
+	_build_background(m.bg)
+
+
+## Closes a run: stars by three conditions, coins into the saved wallet.
+func _finish(win: bool) -> void:
+	var st: Dictionary = tuning.stars
+	var hp_ok := win and hp >= hp_max * float(st.hp_frac)
+	var combo_ok := win and best_combo >= int(st.combo)
+	var n := (1 if win else 0) + (1 if hp_ok else 0) + (1 if combo_ok else 0)
+	var gain := coins if win else int(coins * float(tuning.death_coin_frac))
+	total_coins += gain
+	var id: String = tuning.missions[cur_mission].id
+	stars_best[id] = maxi(n, int(stars_best.get(id, 0)))
+	_write_save()
+	result = {"win": win, "stars": n, "gain": gain, "hp_ok": hp_ok, "combo_ok": combo_ok}
+	mode = "win" if win else "over"
+	end_t = 0.0
 
 
 func _load_tuning() -> Dictionary:
@@ -136,7 +188,6 @@ func _build_world() -> void:
 	cam.position = Vector3(8.0, 2.8, 14.0)
 	cam.current = true
 	add_child(cam)
-	_build_background()
 	hero = _make_hero()
 	add_child(hero)
 
@@ -188,8 +239,9 @@ func _build_puppet(dir: String, height: float) -> Dictionary:
 
 
 ## One wide picture behind the lane; its floor line is put on y = 0 where the hero stands.
-func _build_background() -> void:
-	var bg: Dictionary = tuning.background
+func _build_background(bg: Dictionary) -> void:
+	if bg_node != null:
+		bg_node.queue_free()
 	var sp := Sprite3D.new()
 	sp.texture = load(bg.file)
 	sp.centered = false
@@ -200,6 +252,7 @@ func _build_background() -> void:
 	sp.pixel_size = ps
 	sp.position = Vector3(bg.x, -(sp.texture.get_height() - float(bg.floor_px)) * ps, bg.z)
 	add_child(sp)
+	bg_node = sp
 
 
 func _make_hero() -> Node3D:
@@ -284,7 +337,7 @@ func _start_run() -> void:
 
 func _wave_queue(n: int) -> Array:
 	var q: Array = []
-	var def: Dictionary = tuning.waves[n - 1]
+	var def: Dictionary = cur_waves[n - 1]
 	for kind in def:
 		for i in int(def[kind]):
 			q.append(kind)
@@ -297,14 +350,17 @@ func _spawn(kind: String) -> void:
 	var d: Dictionary = tuning[kind]
 	var node: Node3D
 	var parts := {}
-	if kind == "sieve":
+	if kind == "sieve" or kind == "boss":
 		var pup := _build_puppet("res://assets/sprites/sieve/", float(d.height))
 		node = pup.root
 		parts = pup.parts
+		if kind == "boss":                       # the progenitor: a bigger, blood-red sieve
+			for pn in parts:
+				(parts[pn].node.get_child(0) as Sprite3D).modulate = Color(1.0, 0.5, 0.5)
 	else:
 		node = _make_walker()
 	add_child(node)
-	enemies.append({"node": node, "parts": parts, "atk": 0.0, "moving": false, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp), "cd": 1.0 + rng.randf(),
+	enemies.append({"node": node, "parts": parts, "atk": 0.0, "moving": false, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp), "hpmax": float(d.hp), "cd": 1.0 + rng.randf(),
 		"face": 1, "flash": 0.0, "kind": kind, "seed": rng.randf() * 10.0})
 
 
@@ -332,15 +388,17 @@ func dash_pressed() -> bool:
 
 # ---------------------------------------------------------------- the loop (fixed 60 Hz)
 func _physics_process(dt: float) -> void:
-	if mode == "loadout":
-		_loadout_update()
+	if mode in ["title", "missions", "loadout"]:
+		_menu_update()
 		_sync_nodes(dt)
 		return
 	if mode != "play":
 		end_t += dt
-		if end_t > 0.6 and (ui.consume("tap") or Input.is_physical_key_pressed(KEY_ENTER)):
-			end_t = 0.0
-			mode = "loadout"
+		if end_t > 0.5:
+			if ui.consume("retry") or Input.is_physical_key_pressed(KEY_ENTER):
+				_start_run()
+			elif ui.consume("menu"):
+				mode = "missions"
 		_sync_nodes(dt)
 		return
 	play_time += dt
@@ -355,8 +413,7 @@ func _physics_process(dt: float) -> void:
 		if combo_t <= 0.0:
 			combo = 0
 	if hp <= 0.0:
-		mode = "over"
-		end_t = 0.0
+		_finish(false)
 	_sync_nodes(dt)
 
 
@@ -510,7 +567,22 @@ func _fx_update(dt: float) -> void:
 	fx = keep
 
 
-func _loadout_update() -> void:
+func _menu_update() -> void:
+	if mode == "title":
+		if ui.consume("play"):
+			mode = "missions"
+		return
+	if mode == "missions":
+		if ui.consume("back"):
+			mode = "title"
+		for i in range(tuning.missions.size()):
+			if ui.consume("mission_%d" % i) and mission_unlocked(i):
+				_set_mission(i)
+				mode = "loadout"
+		return
+	if ui.consume("back"):
+		mode = "missions"
+		return
 	for id in ITEM_NAMES:
 		if ui.consume("pick_" + id):
 			if loadout.has(id):
@@ -532,8 +604,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_L:
 				use_slot(loadout.find("grenade"))
 			KEY_ENTER:
-				if mode == "loadout":
-					ui._edges["go"] = true
+				match mode:
+					"title": ui._edges["play"] = true
+					"loadout": ui._edges["go"] = true
 
 
 func _wave_update(dt: float) -> void:
@@ -542,7 +615,7 @@ func _wave_update(dt: float) -> void:
 			phase_t -= dt
 			if phase_t <= 0.0:
 				wave += 1
-				if wave > tuning.waves.size():
+				if wave > cur_waves.size():
 					_win()
 					return
 				queue = _wave_queue(wave)
@@ -554,6 +627,9 @@ func _wave_update(dt: float) -> void:
 				_spawn(queue.pop_back())
 				spawn_t = tuning.spawn_interval
 			if queue.is_empty() and enemies.is_empty():
+				if wave >= cur_waves.size():
+					_win()
+					return
 				phase = "gap"
 				phase_t = 2.4
 		"gap":
@@ -564,8 +640,7 @@ func _wave_update(dt: float) -> void:
 
 
 func _win() -> void:
-	mode = "win"
-	end_t = 0.0
+	_finish(true)
 
 
 func _bullets_update(dt: float) -> void:
@@ -595,7 +670,7 @@ func _damage(e: Dictionary, d: float) -> void:
 		combo += 1
 		combo_t = tuning.combo_window
 		best_combo = maxi(best_combo, combo)
-		coins += int(tuning.coin_value) * (1 + combo / 5)
+		coins += int(tuning.coin_value) * (1 + combo / 5) * int(tuning[e.kind].get("coin_mult", 1))
 
 
 func _enemies_update(dt: float) -> void:

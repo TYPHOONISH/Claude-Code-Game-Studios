@@ -26,19 +26,6 @@
  },
  "combo_window": 2.6,
  "coin_value": 2,
- "waves": [
-  {
-   "walker": 4
-  },
-  {
-   "walker": 5,
-   "sieve": 1
-  },
-  {
-   "walker": 5,
-   "sieve": 2
-  }
- ],
  "spawn_interval": 0.85,
  "max_alive": 9,
  "rifle": {
@@ -83,11 +70,79 @@
   "hit": 0.9,
   "height": 2.7
  },
- "background": {
-  "file": "res://assets/backgrounds/metro_platform.jpg",
-  "width": 32.0,
-  "x": -1.0,
-  "floor_px": 585,
-  "z": -5.0
- }
+ "boss": {
+  "hp": 520,
+  "speed": 0.62,
+  "dmg": 24,
+  "reach": 2.0,
+  "attack_cd": 1.5,
+  "hit": 1.5,
+  "height": 4.4,
+  "coin_mult": 10
+ },
+ "stars": {
+  "hp_frac": 0.4,
+  "combo": 8
+ },
+ "death_coin_frac": 0.25,
+ "missions": [
+  {
+   "id": "metro_platform",
+   "name": "Платформа",
+   "sub": "Станция «Северная»",
+   "bg": {
+    "file": "res://assets/backgrounds/metro_platform.jpg",
+    "width": 32.0,
+    "x": -1.0,
+    "floor_px": 585,
+    "z": -5.0
+   },
+   "waves": [
+    {
+     "walker": 4
+    },
+    {
+     "walker": 5,
+     "sieve": 1
+    },
+    {
+     "walker": 5,
+     "sieve": 2
+    },
+    {
+     "boss": 1
+    }
+   ]
+  },
+  {
+   "id": "metro_train",
+   "name": "Вагон",
+   "sub": "Заражённый состав",
+   "bg": {
+    "file": "res://assets/backgrounds/metro_train.jpg",
+    "width": 34.0,
+    "x": -2.0,
+    "floor_px": 800,
+    "z": -5.0
+   },
+   "waves": [
+    {
+     "walker": 6
+    },
+    {
+     "walker": 6,
+     "sieve": 2
+    },
+    {
+     "walker": 8,
+     "sieve": 3
+    },
+    {
+     "walker": 6,
+     "sieve": 3,
+     "boss": 1
+    }
+   ]
+  }
+ ]
 }

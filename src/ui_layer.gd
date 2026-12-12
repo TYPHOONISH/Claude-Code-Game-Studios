@@ -19,7 +19,20 @@ func _layout() -> Dictionary:
 	var L := {}
 	if main == null:
 		return L
+	if main.mode == "title":
+		L["play"] = {"rect": Rect2(440, 470, 400, 100), "label": "ИГРАТЬ", "col": Color(0.88, 0.14, 0.18)}
+		return L
+	if main.mode == "missions":
+		for i in range(main.tuning.missions.size()):
+			L["mission_%d" % i] = {"rect": Rect2(120 + i * 550, 190, 490, 270), "label": "", "col": Color(0.88, 0.14, 0.18)}
+		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
+		return L
+	if main.mode == "over" or main.mode == "win":
+		L["retry"] = {"rect": Rect2(300, 580, 310, 90), "label": "ЕЩЁ РАЗ", "col": Color(0.88, 0.14, 0.18)}
+		L["menu"] = {"rect": Rect2(670, 580, 310, 90), "label": "МИССИИ", "col": Color(0.55, 0.55, 0.65)}
+		return L
 	if main.mode == "loadout":
+		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
 		var i := 0
 		for id in main.ITEM_NAMES:
 			L["pick_" + id] = {"rect": Rect2(58 + i * 236, 230, 220, 170), "label": main.ITEM_NAMES[id], "col": Color(0.55, 0.55, 0.65), "item": id}
@@ -141,6 +154,12 @@ func _text(s: String, pos: Vector2, size: int, col: Color, align := HORIZONTAL_A
 func _draw() -> void:
 	if main == null:
 		return
+	if main.mode == "title":
+		_draw_title()
+		return
+	if main.mode == "missions":
+		_draw_missions()
+		return
 	# health bar
 	draw_rect(Rect2(24, 22, 320, 26), Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(24, 22, 320.0 * clampf(main.hp / main.hp_max, 0.0, 1.0), 26), Color(0.88, 0.14, 0.18))
@@ -150,27 +169,27 @@ func _draw() -> void:
 	_text("Убито %d" % main.kills, Vector2(24, 112), 22, Color.WHITE)
 	var secs := int(main.play_time)
 	_text("%d:%02d" % [secs / 60, secs % 60], Vector2(640, 44), 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	var wlabel := "Волна %d/%d" % [maxi(1, mini(main.wave, main.tuning.waves.size())), main.tuning.waves.size()]
+	var wlabel := "Волна %d/%d" % [maxi(1, mini(main.wave, main.cur_waves.size())), main.cur_waves.size()]
 	_text(wlabel, Vector2(640, 76), 22, Color(1.0, 0.6, 0.69), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	if main.combo > 1:
 		_text("КОМБО x%d" % main.combo, Vector2(1250, 52), 36, Color(1.0, 0.88, 0.29), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
 		draw_rect(Rect2(1100, 62, 150.0 * clampf(main.combo_t / main.tuning.combo_window, 0.0, 1.0), 6), Color(1.0, 0.88, 0.29))
+	for e in main.enemies:
+		if e.kind == "boss":
+			draw_rect(Rect2(340, 100, 600, 18), Color(0, 0, 0, 0.65))
+			draw_rect(Rect2(340, 100, 600.0 * clampf(e.hp / e.hpmax, 0.0, 1.0), 18), Color(0.75, 0.1, 0.55))
+			draw_rect(Rect2(340, 100, 600, 18), Color(0.04, 0.02, 0.03), false, 3.0)
+			_text("ПРАРОДИТЕЛЬ", Vector2(640, 138), 22, Color(1.0, 0.6, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# banners
 	if main.mode == "play" and main.phase == "banner":
-		_text("ВОЛНА %d" % (main.wave + 1), Vector2(640, 250), 76, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		var last: bool = main.wave + 1 >= main.cur_waves.size() and main.cur_waves[main.cur_waves.size() - 1].has("boss")
+		_text("БОСС" if main.wave + 1 == main.cur_waves.size() and last else "ВОЛНА %d" % (main.wave + 1), Vector2(640, 250), 76, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if main.wave == 0:
 			_text("Держи комбо. Не теряй здоровье.", Vector2(640, 320), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	elif main.mode == "play" and main.phase == "gap":
 		_text("Волна отбита!", Vector2(640, 250), 56, Color(0.42, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	elif main.mode == "over":
-		draw_rect(Rect2(0, 0, 1280, 720), Color(0.08, 0.0, 0.04, 0.6))
-		_text("МИССИЯ ПРОВАЛЕНА", Vector2(640, 280), 70, Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text("Награды нет. Тап: заново", Vector2(640, 360), 32, Color(1.0, 0.88, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	elif main.mode == "win":
-		draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.0, 0.08, 0.6))
-		_text("СЕКТОР ОЧИЩЕН", Vector2(640, 260), 70, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text("Убито %d · лучшее комбо x%d · монеты %d" % [main.kills, main.best_combo, main.coins], Vector2(640, 330), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text("Тап: заново", Vector2(640, 400), 32, Color(1.0, 0.88, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	elif main.mode == "over" or main.mode == "win":
+		_draw_results()
 	# buttons
 	var L := _layout()
 	for n in L:
@@ -216,11 +235,11 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool) -> void:
 	var base: Color = b.col
 	draw_rect(r, Color(0.04, 0.02, 0.05, 0.62), true)          # dark backing so labels read over the picture
 	var fill := Color(base.r, base.g, base.b, 0.55 if (on or chosen) else 0.18)
-	if n == "go":
+	if n == "go" or n == "play" or n == "retry":
 		fill = Color(base.r, base.g, base.b, 0.9 if main.loadout.size() > 0 else 0.25)
 	draw_rect(r, fill, true)
-	draw_rect(r, base if (chosen or n == "go") else Color(base.r, base.g, base.b, 0.5), false, 5.0 if chosen else 3.0)
-	var big := 34 if main.mode == "loadout" or n == "go" else 24
+	draw_rect(r, base if (chosen or n in ["go", "play", "retry"]) else Color(base.r, base.g, base.b, 0.5), false, 5.0 if chosen else 3.0)
+	var big := 34 if main.mode != "play" else 24
 	var mid := r.position.x + r.size.x * 0.5
 	if sub == "":
 		_text(b.label, Vector2(mid, r.position.y + r.size.y * 0.5 + 12), big, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
@@ -229,3 +248,65 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool) -> void:
 		_text(sub, Vector2(mid, r.position.y + r.size.y * (0.7 if main.mode == "loadout" else 0.82)), 18, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	if chosen and main.mode == "loadout":
 		_text("ВЗЯТО", Vector2(mid, r.position.y + r.size.y - 12), 20, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+
+
+## A five-point star as a filled polygon (the fallback font has no star glyph).
+func _star(c: Vector2, r: float, on: bool) -> void:
+	var pts := PackedVector2Array()
+	for i in range(10):
+		var a := -PI * 0.5 + i * PI / 5.0
+		var rr := r if i % 2 == 0 else r * 0.45
+		pts.append(c + Vector2(cos(a), sin(a)) * rr)
+	draw_colored_polygon(pts, Color(1.0, 0.82, 0.23) if on else Color(0.2, 0.18, 0.22, 0.9))
+	pts.append(pts[0])
+	draw_polyline(pts, Color(0.04, 0.02, 0.03), 3.0)
+
+
+func _draw_title() -> void:
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.05, 0.55))
+	_text("VESPERROT", Vector2(640, 250), 118, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("Зомби не спят. Ты тоже.", Vector2(640, 320), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("Монеты: %d" % main.total_coins, Vector2(640, 410), 30, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	var L := _layout()
+	for n in L:
+		_draw_rect_button(n, L[n], _down.get(n, false))
+
+
+func _draw_missions() -> void:
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.06, 0.0, 0.05, 0.8))
+	_text("МИССИИ", Vector2(640, 110), 64, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("Монеты: %d" % main.total_coins, Vector2(1250, 60), 28, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+	var L := _layout()
+	for n in L:
+		var b: Dictionary = L[n]
+		if not n.begins_with("mission_"):
+			_draw_rect_button(n, b, _down.get(n, false))
+			continue
+		var i := int(n.substr(8))
+		var m: Dictionary = main.tuning.missions[i]
+		var open: bool = main.mission_unlocked(i)
+		var r: Rect2 = b.rect
+		draw_rect(r, Color(0.04, 0.02, 0.05, 0.85))
+		draw_rect(r, Color(0.88, 0.14, 0.18, 0.5 if open else 0.12), true if _down.get(n, false) else false, 4.0)
+		var mid := r.position.x + r.size.x * 0.5
+		_text("СЕКТОР %d" % (i + 1), Vector2(mid, r.position.y + 60), 24, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(m.name, Vector2(mid, r.position.y + 125), 58, Color.WHITE if open else Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(m.sub, Vector2(mid, r.position.y + 168), 24, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		if open:
+			var got: int = int(main.stars_best.get(m.id, 0))
+			for k in range(3):
+				_star(Vector2(mid - 70 + k * 70, r.position.y + 222), 28, k < got)
+		else:
+			_text("Закрыто: пройди предыдущий сектор", Vector2(mid, r.position.y + 230), 22, Color(1, 0.6, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+
+
+func _draw_results() -> void:
+	var win: bool = main.result.get("win", false)
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.06, 0.72))
+	_text("СЕКТОР ОЧИЩЕН" if win else "МИССИЯ ПРОВАЛЕНА", Vector2(640, 130), 70, Color(1.0, 0.82, 0.23) if win else Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	var rows := [["Победа", win], ["HP не ниже %d%%" % int(main.tuning.stars.hp_frac * 100), main.result.get("hp_ok", false)], ["Комбо x%d" % int(main.tuning.stars.combo), main.result.get("combo_ok", false)]]
+	for k in range(3):
+		_star(Vector2(430, 225 + k * 62), 24, rows[k][1])
+		_text(rows[k][0], Vector2(480, 236 + k * 62), 32, Color.WHITE if rows[k][1] else Color(1, 1, 1, 0.45))
+	_text("Убито %d · лучшее комбо x%d · %d:%02d" % [main.kills, main.best_combo, int(main.play_time) / 60, int(main.play_time) % 60], Vector2(640, 450), 26, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("+%d монет" % main.result.get("gain", 0) + ("" if win else " (за поражение — четверть)"), Vector2(640, 510), 34, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)

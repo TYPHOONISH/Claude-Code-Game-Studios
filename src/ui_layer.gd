@@ -16,6 +16,8 @@ const SLOT_H := 76.0
 
 
 ## The buttons of the current screen. Circles have "c" and "r", rectangles have "rect".
+const ZOMBIE_ICON := preload("res://assets/sprites/mutants/walker.png")
+
 func _layout() -> Dictionary:
 	var L := {}
 	if main == null:
@@ -213,9 +215,9 @@ func _draw() -> void:
 	draw_circle(Vector2(36, 104), 11, Color(1.0, 0.82, 0.23))
 	draw_arc(Vector2(36, 104), 11, 0.0, TAU, 20, Color(0.7, 0.5, 0.1), 3.0)
 	_text("%d" % main.coins, Vector2(56, 112), 26, Color(1.0, 0.82, 0.23))
-	var zh: Texture2D = load("res://assets/sprites/walker/head.png")
+	var zh: Texture2D = ZOMBIE_ICON
 	if zh != null:
-		draw_texture_rect(zh, Rect2(20, 124, 40, 40), false)
+		draw_texture_rect_region(zh, Rect2(18, 122, 44, 44), Rect2(10, 0, 250, 250))
 	var kl := "%d/%d" % [main.kills, main.goal_target] if main.goal == "kills" and not main.rogue else "%d" % main.kills
 	_text(kl, Vector2(66, 156), 26, Color.WHITE)
 	_draw_weapon_slot()

@@ -32,7 +32,8 @@ def save(im, name):
     im.resize((w, H), Image.LANCZOS).save(OUT + name)
 
 
-sheet = D + "1797111433370-s2t5nf.png"        # Нитевод, four damage states
-for i, b in enumerate([(0, 100, 390, 520), (390, 100, 770, 520), (770, 100, 1160, 520), (1160, 100, 1536, 520)]):
+if __name__ == "__main__":
+  sheet = D + "1797111433370-s2t5nf.png"        # Нитевод, four damage states
+  for i, b in enumerate([(0, 100, 390, 520), (390, 100, 770, 520), (770, 100, 1160, 520), (1160, 100, 1536, 520)]):
     save(grabcut(sheet, b, (8, 8, b[2] - b[0] - 16, b[3] - b[1] - 16)), "nitevod_%d.png" % i)
-save(grabcut(D + "1797111433124-pr2p18.png", (0, 120, 620, 920), (10, 10, 600, 780)), "krasnukh.png")
+  save(grabcut(D + "1797111433124-pr2p18.png", (0, 120, 620, 920), (10, 10, 600, 780)), "krasnukh.png")

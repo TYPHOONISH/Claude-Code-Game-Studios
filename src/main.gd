@@ -210,6 +210,10 @@ func wave_def(n: int) -> Dictionary:
 		d["spitter"] = (n - 1) / 3
 	if n >= int(r.krasnukh_from):
 		d["krasnukh"] = 1 + (n - int(r.krasnukh_from)) / 4
+	if n >= int(r.get("selfie_from", 99)):
+		d["selfie"] = n / 2
+	if n >= int(r.get("hooded_from", 99)):
+		d["hooded"] = (n - 1) / 3
 	if n % int(r.boss_every) == 0:
 		d["boss"] = 1
 	return d
@@ -564,7 +568,7 @@ func _spawn(kind: String) -> void:
 	var parts := {}
 	var tone := Color.WHITE
 	var hmul := 1.0 + (float(tuning.rogue.hp_growth) * (wave - 1) if endless() else 0.0)
-	if kind == "sieve" or kind == "boss":
+	if kind == "boss":
 		var pup := _build_puppet("res://assets/sprites/sieve/", float(d.height))
 		node = pup.root
 		parts = pup.parts

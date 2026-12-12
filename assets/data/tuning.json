@@ -139,13 +139,15 @@
     {
      "walker": 8,
      "sieve": 3,
-     "spitter": 2
+     "spitter": 2,
+     "krasnukh": 1
     },
     {
      "walker": 6,
      "sieve": 3,
      "boss": 1,
-     "spitter": 2
+     "spitter": 2,
+     "krasnukh": 1
     }
    ]
   },
@@ -193,7 +195,8 @@
   "coin_frac": 0.6,
   "gap": 1.0,
   "runner_from": 2,
-  "spitter_from": 3
+  "spitter_from": 3,
+  "krasnukh_from": 4
  },
  "minigun": {
   "dmg": 6,
@@ -232,18 +235,40 @@
   "attack_cd": 0.7,
   "hit": 0.6,
   "height": 2.1,
-  "name": "Краснух"
+  "name": "Бегун"
  },
  "spitter": {
-  "hp": 45,
+  "hp": 55,
   "speed": 0.8,
   "dmg": 9,
   "reach": 0.0,
   "attack_cd": 2.2,
-  "hit": 0.8,
+  "hit": 0.9,
   "height": 2.5,
   "range": 6.5,
   "spit_speed": 6.5,
-  "name": "Нитевод"
+  "name": "Нитевод",
+  "states": [
+   "res://assets/sprites/mutants/nitevod_0.png",
+   "res://assets/sprites/mutants/nitevod_1.png",
+   "res://assets/sprites/mutants/nitevod_2.png",
+   "res://assets/sprites/mutants/nitevod_3.png"
+  ]
+ },
+ "krasnukh": {
+  "hp": 300,
+  "speed": 0.55,
+  "dmg": 30,
+  "reach": 2.2,
+  "attack_cd": 2.8,
+  "hit": 1.2,
+  "height": 3.5,
+  "slam_radius": 2.7,
+  "windup": 0.75,
+  "coin_mult": 4,
+  "name": "Краснух",
+  "states": [
+   "res://assets/sprites/mutants/krasnukh.png"
+  ]
  }
 }

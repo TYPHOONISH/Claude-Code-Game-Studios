@@ -189,6 +189,8 @@ func wave_def(n: int) -> Dictionary:
 		d["runner"] = n / 2
 	if n >= int(r.spitter_from):
 		d["spitter"] = (n - 1) / 3
+	if n >= int(r.krasnukh_from):
+		d["krasnukh"] = 1 + (n - int(r.krasnukh_from)) / 4
 	if n % int(r.boss_every) == 0:
 		d["boss"] = 1
 	return d
@@ -448,6 +450,8 @@ func _make_walker() -> Node3D:
 # ---------------------------------------------------------------- run control
 func _start_run() -> void:
 	for e in enemies:
+		if e.tele != null:
+			e.tele.queue_free()
 		e.node.queue_free()
 	for b in bullets:
 		b.node.queue_free()
@@ -521,16 +525,31 @@ func _spawn(kind: String) -> void:
 	var parts := {}
 	var tone := Color.WHITE
 	var hmul := 1.0 + (float(tuning.rogue.hp_growth) * (wave - 1) if endless() else 0.0)
-	if kind == "sieve" or kind == "boss" or kind == "spitter":
+	if kind == "sieve" or kind == "boss":
 		var pup := _build_puppet("res://assets/sprites/sieve/", float(d.height))
 		node = pup.root
 		parts = pup.parts
-		if kind == "spitter":                    # the threadweaver: a bluish sieve that keeps its distance
-			tone = Color(0.55, 0.7, 1.1)
-			_tint(parts, tone)
 		if kind == "boss":                       # the progenitor: a bigger, blood-red sieve
 			tone = Color(1.0, 0.5, 0.5)
 			_tint(parts, tone)
+	elif d.has("states"):                        # single-picture mutants with damage states
+		var tex: Array = []
+		for sp_path in d.states:
+			tex.append(load(sp_path))
+		var pivot := Node3D.new()
+		var spr := Sprite3D.new()
+		spr.texture = tex[0]
+		spr.centered = false
+		spr.shaded = false
+		spr.double_sided = true
+		spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		var th: float = float(d.height)
+		spr.pixel_size = th / tex[0].get_height()
+		spr.position = Vector3(-tex[0].get_width() * spr.pixel_size * 0.5, 0.0, 0.0)
+		pivot.add_child(spr)
+		node = Node3D.new()
+		node.add_child(pivot)
+		parts = {"spr": {"node": pivot, "base": pivot.position, "sprite": spr, "tex": tex}}
 	else:
 		var wp := _build_puppet("res://assets/sprites/walker/", float(d.get("height", 2.3)))
 		node = wp.root
@@ -542,7 +561,7 @@ func _spawn(kind: String) -> void:
 		_tint(parts, tone)
 	add_child(node)
 	enemies.append({"node": node, "parts": parts, "atk": 0.0, "moving": false, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp) * hmul, "hpmax": float(d.hp) * hmul, "cd": 1.0 + rng.randf(),
-		"face": 1, "flash": 0.0, "tone": tone, "lit": false, "kind": kind, "seed": rng.randf() * 10.0})
+		"face": 1, "flash": 0.0, "tone": tone, "lit": false, "slam": 0.0, "tele": null, "kind": kind, "seed": rng.randf() * 10.0})
 
 
 # ---------------------------------------------------------------- input helpers
@@ -921,6 +940,31 @@ func _damage(e: Dictionary, d: float) -> void:
 		coins += int(round(int(tuning.coin_value) * (1 + combo / 5) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
 
 
+## A red strip on the floor warning where a slam will land.
+func _telegraph(x: float, radius: float) -> MeshInstance3D:
+	var q := MeshInstance3D.new()
+	q.mesh = _box(radius * 2.0, 0.05, 0.9)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.1, 0.15, 0.4)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	q.material_override = m
+	q.position = Vector3(x, 0.04, 0.5)
+	add_child(q)
+	return q
+
+
+func _slam(e: Dictionary, d: Dictionary) -> void:
+	if e.tele != null:
+		e.tele.queue_free()
+		e.tele = null
+	sfx.play("boom")
+	shake = 1.0
+	_blood(e.x, 0.2, 10)
+	if absf(hero_x - e.x) < float(d.slam_radius):
+		_hurt(float(d.dmg))
+
+
 ## Damage to the hero (ignored while invulnerable or dashing).
 func _hurt(dmg: float) -> void:
 	if inv > 0.0 or dash_t > 0.0:
@@ -980,6 +1024,21 @@ func _enemies_update(dt: float) -> void:
 				e.atk = 0.4
 				_spit(e, float(d.spit_speed), float(d.dmg))
 			continue
+		if d.has("slam_radius"):                 # Краснух: stops, rises, and slams the ground in an area
+			if e.slam > 0.0:
+				e.moving = false
+				e.slam -= dt
+				if e.slam <= 0.0:
+					_slam(e, d)
+				continue
+			e.moving = absf(dx) > d.reach * 0.8
+			if e.moving:
+				e.x += float(sign(dx)) * d.speed * dt
+			elif e.cd <= 0.0:
+				e.slam = float(d.windup)
+				e.cd = d.attack_cd
+				e.tele = _telegraph(e.x, float(d.slam_radius))
+			continue
 		e.moving = absf(dx) > d.reach * 0.8
 		if e.moving:
 			e.x += float(sign(dx)) * d.speed * dt
@@ -999,6 +1058,8 @@ func _enemies_update(dt: float) -> void:
 		if e.hp > 0.0:
 			alive.append(e)
 		else:
+			if e.tele != null:
+				e.tele.queue_free()
 			e.node.queue_free()
 	enemies = alive
 
@@ -1006,6 +1067,9 @@ func _enemies_update(dt: float) -> void:
 ## The "Решето" mutant: the picture faces left, shuffles on both legs and swipes with both arms.
 func _animate_puppet_enemy(e: Dictionary, dt: float) -> void:
 	var ps: Dictionary = e.parts
+	if ps.has("spr"):
+		_animate_sprite_enemy(e, dt)
+		return
 	if ps.has("front_arm"):
 		_animate_zombie(e, dt)
 		return
@@ -1023,6 +1087,30 @@ func _animate_puppet_enemy(e: Dictionary, dt: float) -> void:
 		var reach := -sin((1.0 - e.atk / 0.4) * PI) * 1.3
 		ps.left_arm.node.rotation.z = reach
 		ps.right_arm.node.rotation.z = reach
+
+
+## Single-picture mutants: sway and squash walk, damage state by health, a rise-and-drop for the slam.
+func _animate_sprite_enemy(e: Dictionary, dt: float) -> void:
+	var ps: Dictionary = e.parts.spr
+	var piv: Node3D = ps.node
+	e.node.scale.x = -float(e.face)
+	var ph: float = play_time * 4.0 + e.seed
+	var tex: Array = ps.tex
+	var st := mini(tex.size() - 1, int((1.0 - clampf(e.hp / e.hpmax, 0.0, 1.0)) * tex.size()))
+	if (ps.sprite as Sprite3D).texture != tex[st]:
+		(ps.sprite as Sprite3D).texture = tex[st]
+	var sq := sin(ph * 2.0) * 0.03 if e.moving else sin(ph) * 0.012
+	piv.scale = Vector3(1.0 - sq, 1.0 + sq, 1.0)
+	piv.rotation.z = sin(ph) * 0.05 if e.moving else 0.0
+	piv.position.y = 0.0
+	if e.slam > 0.0:                              # windup: rise and lean back, then drop
+		var w: float = float(tuning[e.kind].windup)
+		var k: float = 1.0 - e.slam / w
+		piv.position.y = sin(minf(k, 0.85) / 0.85 * PI * 0.5) * 0.5
+		piv.rotation.z = -0.25 * k
+	elif e.atk > 0.0:
+		e.atk = maxf(0.0, e.atk - dt)
+		piv.rotation.z = sin((1.0 - e.atk / 0.4) * PI) * 0.18
 
 
 ## Walker: the hero's cut-out parts, tinted; arms stretched out, a shuffling gait, a lunge when it bites.

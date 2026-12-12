@@ -33,7 +33,7 @@ func _layout() -> Dictionary:
 		return L
 	if main.mode == "missions":
 		for i in range(main.tuning.missions.size()):
-			L["mission_%d" % i] = {"rect": Rect2(120 + i * 550, 190, 490, 270), "label": "", "col": Color(0.88, 0.14, 0.18)}
+			L["mission_%d" % i] = {"rect": Rect2(120 + (i % 2) * 550, 150 + (i / 2) * 225, 490, 205), "label": "", "col": Color(0.88, 0.14, 0.18)}
 		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
 		return L
 	if main.mode == "perk":
@@ -188,7 +188,15 @@ func _draw() -> void:
 	_text("Убито %d" % main.kills, Vector2(24, 112), 22, Color.WHITE)
 	var secs := int(main.play_time)
 	_text("%d:%02d" % [secs / 60, secs % 60], Vector2(640, 44), 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	var wlabel := "Волна %d (рекорд %d)" % [main.wave, main.rogue_best] if main.rogue else "Волна %d/%d" % [maxi(1, mini(main.wave, main.cur_waves.size())), main.cur_waves.size()]
+	var wlabel := ""
+	if main.rogue:
+		wlabel = "Волна %d (рекорд %d)" % [main.wave, main.rogue_best]
+	elif main.goal == "survive":
+		wlabel = "Продержись: ещё %d с" % maxi(0, int(ceil(main.goal_target - main.play_time)))
+	elif main.goal == "kills":
+		wlabel = "Убито %d/%d" % [main.kills, main.goal_target]
+	else:
+		wlabel = "Волна %d/%d" % [maxi(1, mini(main.wave, main.cur_waves.size())), main.cur_waves.size()]
 	_text(wlabel, Vector2(640, 76), 22, Color(1.0, 0.6, 0.69), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	if main.combo > 1:
 		_text("КОМБО x%d" % main.combo, Vector2(1250, 52), 36, Color(1.0, 0.88, 0.29), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
@@ -202,7 +210,7 @@ func _draw() -> void:
 	# banners
 	if main.mode == "play" and main.phase == "banner":
 		var boss_next: bool
-		if main.rogue:
+		if main.endless():
 			boss_next = (main.wave + 1) % int(main.tuning.rogue.boss_every) == 0
 		else:
 			boss_next = main.wave + 1 == main.cur_waves.size() and main.cur_waves[main.cur_waves.size() - 1].has("boss")
@@ -315,15 +323,15 @@ func _draw_missions() -> void:
 		draw_rect(r, Color(0.04, 0.02, 0.05, 0.85))
 		draw_rect(r, Color(0.88, 0.14, 0.18, 0.5 if open else 0.12), true if _down.get(n, false) else false, 4.0)
 		var mid := r.position.x + r.size.x * 0.5
-		_text("СЕКТОР %d" % (i + 1), Vector2(mid, r.position.y + 60), 24, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text(m.name, Vector2(mid, r.position.y + 125), 58, Color.WHITE if open else Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text(m.sub, Vector2(mid, r.position.y + 168), 24, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("СЕКТОР %d" % (i + 1), Vector2(mid, r.position.y + 38), 22, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(m.name, Vector2(mid, r.position.y + 96), 50, Color.WHITE if open else Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(m.sub, Vector2(mid, r.position.y + 132), 24, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if open:
 			var got: int = int(main.stars_best.get(m.id, 0))
 			for k in range(3):
-				_star(Vector2(mid - 70 + k * 70, r.position.y + 222), 28, k < got)
+				_star(Vector2(mid - 60 + k * 60, r.position.y + 170), 22, k < got)
 		else:
-			_text("Закрыто: пройди предыдущий сектор", Vector2(mid, r.position.y + 230), 22, Color(1, 0.6, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text("Закрыто: пройди предыдущий сектор", Vector2(mid, r.position.y + 180), 22, Color(1, 0.6, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 
 
 func _draw_results() -> void:

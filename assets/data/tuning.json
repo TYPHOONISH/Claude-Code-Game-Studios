@@ -143,6 +143,34 @@
      "boss": 1
     }
    ]
+  },
+  {
+   "id": "siege",
+   "name": "Осада",
+   "sub": "Продержись 75 секунд",
+   "goal": "survive",
+   "target": 75,
+   "bg": {
+    "file": "res://assets/backgrounds/metro_platform.jpg",
+    "width": 32.0,
+    "x": -1.0,
+    "floor_px": 585,
+    "z": -5.0
+   }
+  },
+  {
+   "id": "purge",
+   "name": "Зачистка",
+   "sub": "Убей 40 заражённых",
+   "goal": "kills",
+   "target": 40,
+   "bg": {
+    "file": "res://assets/backgrounds/metro_train.jpg",
+    "width": 34.0,
+    "x": -2.0,
+    "floor_px": 800,
+    "z": -5.0
+   }
   }
  ],
  "armory": {

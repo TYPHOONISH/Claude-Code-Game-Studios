@@ -60,6 +60,8 @@ const PERKS := {
 }
 var cur_mission := 0
 var cur_waves: Array = []
+var goal := "waves"         # waves | survive | kills
+var goal_target := 0
 var bg_node: Sprite3D
 var result := {}            # filled when a run ends: win, stars, gain, hp_ok, combo_ok
 var loadout: Array = []     # up to loadout_max items: pistol rifle shotgun katana grenade
@@ -176,7 +178,7 @@ func dmg_mult(id: String) -> float:
 
 ## The wave definition: authored for missions, generated for the endless mode.
 func wave_def(n: int) -> Dictionary:
-	if not rogue:
+	if not endless():
 		return cur_waves[n - 1]
 	var r: Dictionary = tuning.rogue
 	var d := {"walker": int(r.walker_base + r.walker_per_wave * n)}
@@ -187,8 +189,13 @@ func wave_def(n: int) -> Dictionary:
 	return d
 
 
+## True when waves are generated without end (roguelike, survive and kill-count missions).
+func endless() -> bool:
+	return rogue or goal != "waves"
+
+
 func is_last_wave() -> bool:
-	return not rogue and wave >= cur_waves.size()
+	return not endless() and wave >= cur_waves.size()
 
 
 func _offer_perks() -> void:
@@ -227,7 +234,9 @@ func mission_unlocked(i: int) -> bool:
 func _set_mission(i: int) -> void:
 	cur_mission = i
 	var m: Dictionary = tuning.missions[i]
-	cur_waves = m.waves
+	cur_waves = m.get("waves", [])
+	goal = m.get("goal", "waves")
+	goal_target = int(m.get("target", 0))
 	_build_background(m.bg)
 
 
@@ -503,7 +512,7 @@ func _spawn(kind: String) -> void:
 	var node: Node3D
 	var parts := {}
 	var tone := Color.WHITE
-	var hmul := 1.0 + (float(tuning.rogue.hp_growth) * (wave - 1) if rogue else 0.0)
+	var hmul := 1.0 + (float(tuning.rogue.hp_growth) * (wave - 1) if endless() else 0.0)
 	if kind == "sieve" or kind == "boss":
 		var pup := _build_puppet("res://assets/sprites/sieve/", float(d.height))
 		node = pup.root
@@ -570,6 +579,9 @@ func _physics_process(dt: float) -> void:
 		combo_t -= dt
 		if combo_t <= 0.0:
 			combo = 0
+	if not rogue and ((goal == "survive" and play_time >= goal_target) or (goal == "kills" and kills >= goal_target)):
+		_win()
+		return
 	if hp <= 0.0:
 		_finish(false)
 	_sync_nodes(dt)
@@ -827,7 +839,7 @@ func _wave_update(dt: float) -> void:
 			phase_t -= dt
 			if phase_t <= 0.0:
 				wave += 1
-				if not rogue and wave > cur_waves.size():
+				if not endless() and wave > cur_waves.size():
 					_win()
 					return
 				queue = _wave_queue(wave)

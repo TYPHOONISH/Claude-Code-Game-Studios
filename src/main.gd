@@ -58,6 +58,7 @@ const PERKS := {
 	"combo": ["Хладнокровие", "Комбо дольше на 1 с"],
 	"coins": ["Мародёр", "+50% монет за убийства"],
 }
+var muted := false          # sound off (saved)
 var cur_mission := 0
 var cur_waves: Array = []
 var goal := "waves"         # waves | survive | kills
@@ -120,6 +121,8 @@ func _load_save() -> void:
 	rogue_best = int(cf.get_value("progress", "rogue_best", 0))
 	owned = cf.get_value("progress", "owned", {})
 	skin = cf.get_value("progress", "skin", {})
+	muted = cf.get_value("settings", "muted", false)
+	sfx.muted = muted
 
 
 func _write_save() -> void:
@@ -130,6 +133,7 @@ func _write_save() -> void:
 	cf.set_value("progress", "rogue_best", rogue_best)
 	cf.set_value("progress", "owned", owned)
 	cf.set_value("progress", "skin", skin)
+	cf.set_value("settings", "muted", muted)
 	cf.save(SAVE_PATH)
 
 
@@ -588,6 +592,9 @@ func dash_pressed() -> bool:
 
 # ---------------------------------------------------------------- the loop (fixed 60 Hz)
 func _physics_process(dt: float) -> void:
+	if mode == "pause":
+		_pause_update()
+		return
 	if mode in ["title", "missions", "loadout", "armory", "perk"]:
 		_menu_update()
 		_sync_nodes(dt)
@@ -600,6 +607,9 @@ func _physics_process(dt: float) -> void:
 			elif ui.consume("menu"):
 				mode = "title" if rogue else "missions"
 		_sync_nodes(dt)
+		return
+	if ui.consume("pause"):
+		mode = "pause"
 		return
 	play_time += dt
 	_hero_update(dt)
@@ -801,6 +811,23 @@ func _fx_update(dt: float) -> void:
 	fx = keep
 
 
+## Pause: resume, leave the run (no reward), toggle sound. Also entered when the window loses focus.
+func _pause_update() -> void:
+	if ui.consume("resume"):
+		mode = "play"
+	elif ui.consume("quit"):
+		mode = "title" if rogue else "missions"
+	elif ui.consume("mute"):
+		muted = not muted
+		sfx.muted = muted
+		_write_save()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "play":
+		mode = "pause"
+
+
 func _menu_update() -> void:
 	if ui.tap_sound:
 		ui.tap_sound = false
@@ -857,6 +884,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_1: use_slot(0)
 			KEY_2: use_slot(1)
 			KEY_3: use_slot(2)
+			KEY_ESCAPE, KEY_P:
+				if mode == "play":
+					mode = "pause"
+				elif mode == "pause":
+					mode = "play"
 			KEY_H:
 				use_slot(loadout.find("katana"))
 			KEY_L:

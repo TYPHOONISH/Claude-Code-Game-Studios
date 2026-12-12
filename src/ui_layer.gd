@@ -54,8 +54,14 @@ func _layout() -> Dictionary:
 			i += 1
 		L["go"] = {"rect": Rect2(440, 540, 400, 90), "label": "В БОЙ", "col": Color(0.88, 0.14, 0.18)}
 		return L
+	if main.mode == "pause":
+		L["resume"] = {"rect": Rect2(440, 250, 400, 90), "label": "ПРОДОЛЖИТЬ", "col": Color(0.88, 0.14, 0.18)}
+		L["mute"] = {"rect": Rect2(440, 360, 400, 80), "label": "Звук: выкл" if main.muted else "Звук: вкл", "col": Color(1.0, 0.82, 0.23)}
+		L["quit"] = {"rect": Rect2(440, 460, 400, 80), "label": "В МЕНЮ (без награды)", "col": Color(0.55, 0.55, 0.65)}
+		return L
 	if main.mode != "play":
 		return L
+	L["pause"] = {"rect": Rect2(360, 14, 70, 56), "label": "II", "col": Color(0.55, 0.55, 0.65)}
 	L["left"] = {"c": Vector2(105, 585), "r": 72, "label": "<", "col": Color(0.55, 0.55, 0.65)}
 	L["right"] = {"c": Vector2(275, 585), "r": 72, "label": ">", "col": Color(0.55, 0.55, 0.65)}
 	L["dash"] = {"c": Vector2(990, 480), "r": 52, "label": "РЫВОК", "col": Color(0.18, 0.88, 0.91)}
@@ -224,6 +230,9 @@ func _draw() -> void:
 	if main.mode == "perk":
 		_draw_perks()
 		return
+	if main.mode == "pause":
+		draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.0, 0.06, 0.75))
+		_text("ПАУЗА", Vector2(640, 190), 70, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# buttons
 	var L := _layout()
 	for n in L:

@@ -38,7 +38,7 @@ func _layout() -> Dictionary:
 		return L
 	if main.mode == "missions":
 		for i in range(main.tuning.missions.size()):
-			L["mission_%d" % i] = {"rect": Rect2(28 + (i % 4) * 309, 150 + (i / 4) * 225, 297, 205), "label": "", "col": Color(0.88, 0.14, 0.18)}
+			L["mission_%d" % i] = {"rect": Rect2(28 + (i % 4) * 309, 118 + (i / 4) * 160, 297, 150), "label": "", "col": Color(0.88, 0.14, 0.18)}
 		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
 		return L
 	if main.mode == "perk":
@@ -347,7 +347,7 @@ func _draw_title() -> void:
 
 func _draw_missions() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0.06, 0.0, 0.05, 0.8))
-	_text("МИССИИ", Vector2(640, 110), 64, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("МИССИИ", Vector2(640, 90), 54, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("Монеты: %d" % main.total_coins, Vector2(1250, 60), 28, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
 	var L := _layout()
 	for n in L:
@@ -362,15 +362,15 @@ func _draw_missions() -> void:
 		draw_rect(r, Color(0.04, 0.02, 0.05, 0.85))
 		draw_rect(r, Color(0.88, 0.14, 0.18, 0.5 if open else 0.12), true if _down.get(n, false) else false, 4.0)
 		var mid := r.position.x + r.size.x * 0.5
-		_text("СЕКТОР %d" % (i + 1), Vector2(mid, r.position.y + 38), 22, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text(m.name, Vector2(mid, r.position.y + 94), 40, Color.WHITE if open else Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text(m.sub, Vector2(mid, r.position.y + 132), 20, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("СЕКТОР %d" % (i + 1), Vector2(mid, r.position.y + 26), 17, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(m.name, Vector2(mid, r.position.y + 66), 34, Color.WHITE if open else Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(m.sub, Vector2(mid, r.position.y + 94), 18, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if open:
 			var got: int = int(main.stars_best.get(m.id, 0))
 			for k in range(3):
-				_star(Vector2(mid - 60 + k * 60, r.position.y + 170), 22, k < got)
+				_star(Vector2(mid - 50 + k * 50, r.position.y + 124), 17, k < got)
 		else:
-			_text("Пройди прошлый сектор", Vector2(mid, r.position.y + 180), 22, Color(1, 0.6, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text("Пройди прошлый сектор", Vector2(mid, r.position.y + 130), 19, Color(1, 0.6, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 
 
 func _draw_results() -> void:

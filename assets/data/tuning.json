@@ -289,6 +289,58 @@
     "floor_px": 650,
     "z": -5.0
    }
+  },
+  {
+   "id": "halloween",
+   "name": "Хэллоуин",
+   "sub": "Ночь тыкв",
+   "bg": {
+    "file": "res://assets/backgrounds/pumpkins.jpg",
+    "width": 34.0,
+    "x": -2.0,
+    "floor_px": 640,
+    "z": -5.0
+   },
+   "waves": [
+    {
+     "walker": 8,
+     "selfie": 3,
+     "runner": 2
+    },
+    {
+     "walker": 8,
+     "hooded": 2,
+     "sieve": 2,
+     "runner": 3
+    },
+    {
+     "walker": 9,
+     "hooded": 2,
+     "spitter": 3,
+     "selfie": 3
+    },
+    {
+     "walker": 8,
+     "krasnukh": 2,
+     "hooded": 2,
+     "spitter": 2,
+     "boss": 1
+    }
+   ]
+  },
+  {
+   "id": "pumpkins",
+   "name": "Тыквы",
+   "sub": "Продержись 120 секунд",
+   "goal": "survive",
+   "target": 120,
+   "bg": {
+    "file": "res://assets/backgrounds/pumpkins.jpg",
+    "width": 34.0,
+    "x": -2.0,
+    "floor_px": 640,
+    "z": -5.0
+   }
   }
  ],
  "armory": {

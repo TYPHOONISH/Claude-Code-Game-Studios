@@ -190,6 +190,56 @@
     "floor_px": 800,
     "z": -5.0
    }
+  },
+  {
+   "id": "cemetery",
+   "name": "Кладбище",
+   "sub": "Могилы открыты",
+   "bg": {
+    "file": "res://assets/backgrounds/cemetery.jpg",
+    "width": 34.0,
+    "x": -2.0,
+    "floor_px": 660,
+    "z": -5.0
+   },
+   "waves": [
+    {
+     "walker": 6,
+     "selfie": 2
+    },
+    {
+     "walker": 6,
+     "hooded": 1,
+     "runner": 3,
+     "selfie": 2
+    },
+    {
+     "walker": 7,
+     "sieve": 2,
+     "hooded": 2,
+     "spitter": 2
+    },
+    {
+     "walker": 6,
+     "hooded": 2,
+     "krasnukh": 1,
+     "boss": 1
+    }
+   ]
+  },
+  {
+   "id": "fullmoon",
+   "name": "Полнолуние",
+   "sub": "Продержись 90 секунд",
+   "goal": "survive",
+   "target": 90,
+   "bg": {
+    "file": "res://assets/backgrounds/cemetery.jpg",
+    "width": 34.0,
+    "x": -2.0,
+    "floor_px": 660,
+    "z": -5.0
+   }
   }
  ],
  "armory": {

@@ -38,7 +38,7 @@ func _layout() -> Dictionary:
 		return L
 	if main.mode == "missions":
 		for i in range(main.tuning.missions.size()):
-			L["mission_%d" % i] = {"rect": Rect2(120 + (i % 2) * 550, 150 + (i / 2) * 225, 490, 205), "label": "", "col": Color(0.88, 0.14, 0.18)}
+			L["mission_%d" % i] = {"rect": Rect2(40 + (i % 3) * 410, 150 + (i / 3) * 225, 390, 205), "label": "", "col": Color(0.88, 0.14, 0.18)}
 		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
 		return L
 	if main.mode == "perk":
@@ -370,7 +370,7 @@ func _draw_missions() -> void:
 			for k in range(3):
 				_star(Vector2(mid - 60 + k * 60, r.position.y + 170), 22, k < got)
 		else:
-			_text("Закрыто: пройди предыдущий сектор", Vector2(mid, r.position.y + 180), 22, Color(1, 0.6, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text("Закрыто: пройди прошлый", Vector2(mid, r.position.y + 180), 22, Color(1, 0.6, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 
 
 func _draw_results() -> void:

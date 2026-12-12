@@ -10,7 +10,7 @@ var _tap := false
 var touch_seen := false
 var tap_sound := false          # set on any button press; main plays a click
 
-const ITEM_SUB := {"pistol": "без патронов-лимита", "rifle": "быстрая очередь", "shotgun": "залп вблизи", "katana": "удар вблизи", "grenade": "взрыв по площади"}
+const ITEM_SUB := {"pistol": "без патронов-лимита", "rifle": "быстрая очередь", "shotgun": "залп вблизи", "katana": "удар вблизи", "grenade": "взрыв по площади", "minigun": "шквал огня", "plasma": "пробивает врагов"}
 const SLOT_W := 170.0
 const SLOT_H := 76.0
 
@@ -28,7 +28,7 @@ func _layout() -> Dictionary:
 	if main.mode == "armory":
 		for k in range(main.ARMORY_IDS.size()):
 			var id: String = main.ARMORY_IDS[k]
-			L["up_" + id] = {"rect": Rect2(60 + (k % 3) * 400, 160 + (k / 3) * 215, 380, 195), "label": "", "col": Color(1.0, 0.82, 0.23)}
+			L["up_" + id] = {"rect": Rect2(30 + (k % 5) * 244, 150 + (k / 5) * 215, 232, 200), "label": "", "col": Color(1.0, 0.82, 0.23)}
 		L["back"] = {"rect": Rect2(40, 610, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
 		return L
 	if main.mode == "missions":
@@ -48,7 +48,9 @@ func _layout() -> Dictionary:
 		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
 		var i := 0
 		for id in main.ITEM_NAMES:
-			L["pick_" + id] = {"rect": Rect2(58 + i * 236, 230, 220, 170), "label": main.ITEM_NAMES[id], "col": Color(0.55, 0.55, 0.65), "item": id}
+			var rx: float = 168.0 + i * 236.0 if i < 4 else 286.0 + (i - 4) * 236.0
+			var ry := 195.0 if i < 4 else 365.0
+			L["pick_" + id] = {"rect": Rect2(rx, ry, 220, 150), "label": main.ITEM_NAMES[id], "col": Color(0.55, 0.55, 0.65), "item": id}
 			i += 1
 		L["go"] = {"rect": Rect2(440, 540, 400, 90), "label": "В БОЙ", "col": Color(0.88, 0.14, 0.18)}
 		return L
@@ -246,7 +248,7 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool) -> void:
 	if item != "":
 		if main.mode == "loadout":
 			chosen = main.loadout.has(item)
-			sub = ITEM_SUB[item]
+			sub = ITEM_SUB[item] if main.is_owned(item) else "закрыто (оружейная)"
 		else:
 			chosen = main.sel == item
 			if item in main.GUNS:
@@ -357,23 +359,44 @@ func _draw_armory() -> void:
 			continue
 		var id: String = n.substr(3)
 		var r: Rect2 = b.rect
+		var mid := r.position.x + r.size.x * 0.5
+		var is_skin: bool = main.tuning.skins.has(id)
+		var have: bool = main.is_owned(id)
 		var lv: int = main.upgrade_level(id)
-		var can: bool = lv < mx and main.total_coins >= main.upgrade_cost(id)
+		var nm := ""
+		var sub := ""
+		var act := ""
+		var can := false
+		if is_skin:
+			var sd: Dictionary = main.tuning.skins[id]
+			nm = sd.name
+			sub = "Скин: " + main.ITEM_NAMES[sd.item].to_lower()
+			if have:
+				var worn: bool = main.skin.get(sd.item, "") == id
+				act = "Снять" if worn else "Надеть"
+				can = true
+			else:
+				act = "Купить: %d" % int(sd.cost)
+				can = main.total_coins >= int(sd.cost)
+		elif not have:
+			nm = main.ITEM_NAMES[id]
+			sub = "Закрыто"
+			var c: int = int(main.tuning[id].cost)
+			act = "Купить: %d" % c
+			can = main.total_coins >= c
+		else:
+			nm = "Броня" if id == "armor" else main.ITEM_NAMES[id]
+			sub = "Здоровье +%d" % int(main.tuning.armory.hp_per_level * lv) if id == "armor" else "Урон +%d%%" % int(main.tuning.armory.dmg_per_level * lv * 100.0)
+			can = lv < mx and main.total_coins >= main.upgrade_cost(id)
+			act = ("Улучшить: %d" % main.upgrade_cost(id)) if lv < mx else "МАКС"
 		draw_rect(r, Color(0.04, 0.02, 0.05, 0.9))
 		draw_rect(r, Color(1.0, 0.82, 0.23, 0.9 if can else 0.25), false, 4.0 if can else 2.0)
-		var mid := r.position.x + r.size.x * 0.5
-		var nm: String = "Броня" if id == "armor" else main.ITEM_NAMES[id]
-		_text(nm, Vector2(mid, r.position.y + 52), 38, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		var eff := ""
-		if id == "armor":
-			eff = "Здоровье +%d" % int(main.tuning.armory.hp_per_level * lv)
-		else:
-			eff = "Урон +%d%%" % int(main.tuning.armory.dmg_per_level * lv * 100.0)
-		_text(eff, Vector2(mid, r.position.y + 90), 24, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		for k in range(mx):
-			draw_rect(Rect2(mid - mx * 20 + k * 40 + 4, r.position.y + 108, 32, 14), Color(1.0, 0.82, 0.23) if k < lv else Color(0.2, 0.18, 0.22))
-		var cost := "МАКСИМУМ" if lv >= mx else "Улучшить: %d" % main.upgrade_cost(id)
-		_text(cost, Vector2(mid, r.position.y + 168), 28, Color(1.0, 0.82, 0.23) if can else Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(nm, Vector2(mid, r.position.y + 48), 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(sub, Vector2(mid, r.position.y + 84), 20, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		if have and not is_skin:
+			for k in range(mx):
+				draw_rect(Rect2(mid - mx * 18 + k * 36 + 4, r.position.y + 104, 28, 12), Color(1.0, 0.82, 0.23) if k < lv else Color(0.2, 0.18, 0.22))
+		_text(act, Vector2(mid, r.position.y + 168), 24, Color(1.0, 0.82, 0.23) if can else Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 
 
 func _draw_perks() -> void:

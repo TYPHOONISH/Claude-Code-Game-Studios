@@ -45,7 +45,7 @@ const SAVE_PATH := "user://vesperrot.cfg"
 var total_coins := 0        # saved wallet
 var stars_best := {}        # mission id -> best star count (saved)
 var upgrades := {}          # item id or "armor" -> level (saved)
-const ARMORY_IDS := ["pistol", "rifle", "shotgun", "katana", "grenade", "armor"]
+const ARMORY_IDS := ["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor", "katana_wave", "minigun_octo"]
 var rogue := false          # endless mode: generated waves, a perk after each wave
 var rogue_best := 0         # best wave reached (saved)
 var perks := {}             # perk id -> times taken (this run)
@@ -71,9 +71,12 @@ var slash_fx := 0.0
 var slash_node: MeshInstance3D
 var nades: Array = []       # {node, x, y, vx, vy, t}
 var fx: Array = []          # {node, t, life}
-const GUNS := ["pistol", "rifle", "shotgun"]
-const HELD := ["pistol", "rifle", "shotgun", "katana"]   # items the fire button uses once selected
-const ITEM_NAMES := {"pistol": "Пистолет", "rifle": "Автомат", "shotgun": "Дробовик", "katana": "Катана", "grenade": "Граната"}
+const GUNS := ["pistol", "rifle", "shotgun", "minigun", "plasma"]
+const HELD := ["pistol", "rifle", "shotgun", "minigun", "plasma", "katana"]   # items the fire button uses once selected
+const ITEM_NAMES := {"pistol": "Пистолет", "rifle": "Автомат", "shotgun": "Дробовик", "katana": "Катана", "grenade": "Граната", "minigun": "Миниган", "plasma": "Плазмаган"}
+const BASE_OWNED := ["pistol", "rifle", "shotgun", "katana", "grenade"]
+var owned := {}             # bought items and skins (saved)
+var skin := {}              # item -> equipped skin id (saved)
 var end_t := 0.0
 var shake := 0.0             # screen shake, 0..1
 var gibs: Array = []         # blood bits {node, x, y, vx, vy, t}
@@ -112,6 +115,8 @@ func _load_save() -> void:
 	stars_best = cf.get_value("progress", "stars", {})
 	upgrades = cf.get_value("progress", "upgrades", {})
 	rogue_best = int(cf.get_value("progress", "rogue_best", 0))
+	owned = cf.get_value("progress", "owned", {})
+	skin = cf.get_value("progress", "skin", {})
 
 
 func _write_save() -> void:
@@ -120,7 +125,44 @@ func _write_save() -> void:
 	cf.set_value("progress", "stars", stars_best)
 	cf.set_value("progress", "upgrades", upgrades)
 	cf.set_value("progress", "rogue_best", rogue_best)
+	cf.set_value("progress", "owned", owned)
+	cf.set_value("progress", "skin", skin)
 	cf.save(SAVE_PATH)
+
+
+func is_owned(id: String) -> bool:
+	return id == "armor" or BASE_OWNED.has(id) or owned.get(id, false)
+
+
+## The art id of an item: its equipped skin, or the item itself.
+func art_for(item: String) -> String:
+	return skin.get(item, item)
+
+
+## Armory card action: unlock a locked item or skin, equip an owned skin, otherwise upgrade.
+func armory_act(id: String) -> bool:
+	if tuning.skins.has(id):
+		var it: String = tuning.skins[id].item
+		if not is_owned(id):
+			if total_coins < int(tuning.skins[id].cost):
+				return false
+			total_coins -= int(tuning.skins[id].cost)
+			owned[id] = true
+		if skin.get(it, "") == id:
+			skin.erase(it)
+		else:
+			skin[it] = id
+		_write_save()
+		return true
+	if not is_owned(id):
+		var c := int(tuning[id].cost)
+		if total_coins < c:
+			return false
+		total_coins -= c
+		owned[id] = true
+		_write_save()
+		return true
+	return buy_upgrade(id)
 
 
 func upgrade_level(id: String) -> int:
@@ -359,6 +401,20 @@ func _make_hero() -> Node3D:
 		ws.position.z = -0.005
 		arm.add_child(ws)
 		hero_weapons[wname] = ws
+	# extra weapon art (new guns and skins) from the user's concept folder
+	var wf := FileAccess.open("res://assets/sprites/weapons/weapons.json", FileAccess.READ)
+	var extra: Dictionary = JSON.parse_string(wf.get_as_text())
+	for wid in extra:
+		if hero_weapons.has(wid):
+			continue
+		var w2: Dictionary = extra[wid]
+		var g2: Array = w2.grip
+		var ws2 := _sprite("res://assets/sprites/weapons/" + wid + ".png",
+			Vector2((meta.fist[0] - g2[0] - apv[0]) * pup.ps_src, -(meta.fist[1] - g2[1] - apv[1]) * pup.ps_src), pup.ps_src / sc / float(w2.res))
+		ws2.position.z = -0.005
+		ws2.visible = false
+		arm.add_child(ws2)
+		hero_weapons[wid] = ws2
 	return pup.root
 
 
@@ -570,19 +626,20 @@ func _shoot(gun: String) -> void:
 	kick = 1.0
 	if ammo[gun] > 0:
 		ammo[gun] -= 1
-	sfx.play("shotgun" if gun == "shotgun" else ("rifle" if gun == "rifle" else "shot"))
+	sfx.play("shotgun" if gun == "shotgun" else ("rifle" if gun in ["rifle", "minigun", "plasma"] else "shot"))
 	var n := int(p.get("pellets", 1))
 	for i in range(n):
 		var b := MeshInstance3D.new()
 		b.mesh = _sphere(0.09)
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(1.0, 0.95, 0.66)
+		m.albedo_color = Color(1.0, 0.35, 1.0) if gun == "plasma" else Color(1.0, 0.95, 0.66)
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		b.material_override = m
 		add_child(b)
 		var v := float(p.bullet_speed) * (1.0 + (rng.randf() - 0.5) * 0.25 if n > 1 else 1.0)
 		bullets.append({"node": b, "x": hero_x + hero_face * 0.9, "y": MUZZLE_Y + ((rng.randf() - 0.5) * 0.5 if n > 1 else 0.0),
-			"v": hero_face * v, "life": float(p.range) / float(p.bullet_speed), "dmg": float(p.dmg) * dmg_mult(gun)})
+			"v": hero_face * v, "life": float(p.range) / float(p.bullet_speed), "dmg": float(p.dmg) * dmg_mult(gun),
+			"pierce": int(p.get("pierce", 1)), "hit": []})
 
 
 ## Slot i of the bottom row: a gun is selected, the katana swings, the grenade is thrown.
@@ -724,7 +781,7 @@ func _menu_update() -> void:
 		if ui.consume("back"):
 			mode = "title"
 		for id in ARMORY_IDS:
-			if ui.consume("up_" + id) and buy_upgrade(id):
+			if ui.consume("up_" + id) and armory_act(id):
 				sfx.play("win")
 		return
 	if mode == "missions":
@@ -742,7 +799,7 @@ func _menu_update() -> void:
 		if ui.consume("pick_" + id):
 			if loadout.has(id):
 				loadout.erase(id)
-			elif loadout.size() < int(tuning.loadout_max):
+			elif loadout.size() < int(tuning.loadout_max) and is_owned(id):
 				loadout.append(id)
 	if ui.consume("go") and not loadout.is_empty():
 		_start_run()
@@ -806,10 +863,13 @@ func _bullets_update(dt: float) -> void:
 		b.x += b.v * dt
 		b.life -= dt
 		for e in enemies:
-			if e.hp > 0.0 and absf(b.x - e.x) < float(tuning[e.kind].get("hit", 0.6)):
+			if e.hp > 0.0 and not b.hit.has(e) and absf(b.x - e.x) < float(tuning[e.kind].get("hit", 0.6)):
 				_damage(e, b.dmg)
-				b.life = 0.0
-				break
+				b.hit.append(e)
+				b.pierce -= 1
+				if b.pierce <= 0:
+					b.life = 0.0
+					break
 	var keep: Array = []
 	for b in bullets:
 		if b.life > 0.0:
@@ -944,7 +1004,7 @@ func _animate_hero(dt: float) -> void:
 	var arm: Node3D = hero_parts.front_arm.node
 	arm.rotation.z = lerpf(arm.rotation.z, target, k)
 	for wname in hero_weapons:
-		hero_weapons[wname].visible = wname == sel
+		hero_weapons[wname].visible = wname == art_for(sel)
 
 
 func _sync_nodes(dt: float) -> void:

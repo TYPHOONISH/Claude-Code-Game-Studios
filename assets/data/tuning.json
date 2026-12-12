@@ -159,5 +159,34 @@
   "hp_growth": 0.08,
   "coin_frac": 0.6,
   "gap": 1.0
+ },
+ "minigun": {
+  "dmg": 6,
+  "rate": 0.06,
+  "bullet_speed": 20,
+  "range": 12,
+  "ammo": 300,
+  "cost": 300
+ },
+ "plasma": {
+  "dmg": 24,
+  "rate": 0.22,
+  "bullet_speed": 18,
+  "range": 13,
+  "ammo": 80,
+  "cost": 250,
+  "pierce": 3
+ },
+ "skins": {
+  "katana_wave": {
+   "item": "katana",
+   "name": "Волны",
+   "cost": 200
+  },
+  "minigun_octo": {
+   "item": "minigun",
+   "name": "Осьминог",
+   "cost": 350
+  }
  }
 }

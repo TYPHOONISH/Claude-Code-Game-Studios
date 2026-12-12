@@ -193,13 +193,26 @@ func _draw() -> void:
 	if main.mode == "armory":
 		_draw_armory()
 		return
-	# health bar
-	draw_rect(Rect2(24, 22, 320, 26), Color(0, 0, 0, 0.6))
-	draw_rect(Rect2(24, 22, 320.0 * clampf(main.hp / main.hp_max, 0.0, 1.0), 26), Color(0.88, 0.14, 0.18))
-	draw_rect(Rect2(24, 22, 320, 26), Color(0.04, 0.02, 0.03), false, 3.0)
-	_text("HP %d" % ceili(maxf(main.hp, 0.0)), Vector2(32, 44), 20, Color.WHITE)
-	_text("Монеты %d" % main.coins, Vector2(24, 82), 24, Color(1.0, 0.82, 0.23))
-	_text("Убито %d" % main.kills, Vector2(24, 112), 22, Color.WHITE)
+	# health bar: round hero portrait + slanted bar (arcade HUD layout)
+	var frac := clampf(main.hp / main.hp_max, 0.0, 1.0)
+	var x0 := 84.0
+	var w := 260.0
+	var slant := 22.0
+	draw_colored_polygon(PackedVector2Array([Vector2(x0, 20), Vector2(x0 + w + slant, 20), Vector2(x0 + w, 52), Vector2(x0, 52)]), Color(0, 0, 0, 0.6))
+	if frac > 0.0:
+		var fw := w * frac
+		draw_colored_polygon(PackedVector2Array([Vector2(x0, 22), Vector2(x0 + fw + slant * 0.9, 22), Vector2(x0 + fw, 50), Vector2(x0, 50)]), Color(0.88, 0.14, 0.18))
+	draw_polyline(PackedVector2Array([Vector2(x0, 20), Vector2(x0 + w + slant, 20), Vector2(x0 + w, 52), Vector2(x0, 52), Vector2(x0, 20)]), Color(0.96, 0.9, 0.92), 3.0)
+	draw_circle(Vector2(50, 50), 38, Color(0.55, 0.08, 0.2))
+	var head: Texture2D = load("res://assets/sprites/hero/head.png")
+	if head != null:
+		draw_texture_rect(head, Rect2(18, 14, 64, 64), false)
+	draw_arc(Vector2(50, 50), 38, 0.0, TAU, 40, Color(0.96, 0.9, 0.92), 4.0)
+	_text("HP %d" % ceili(maxf(main.hp, 0.0)), Vector2(x0 + 14, 44), 20, Color.WHITE)
+	draw_circle(Vector2(36, 104), 11, Color(1.0, 0.82, 0.23))
+	draw_arc(Vector2(36, 104), 11, 0.0, TAU, 20, Color(0.7, 0.5, 0.1), 3.0)
+	_text("%d" % main.coins, Vector2(56, 112), 26, Color(1.0, 0.82, 0.23))
+	_text("Убито %d" % main.kills, Vector2(24, 146), 22, Color.WHITE)
 	var secs := int(main.play_time)
 	_text("%d:%02d" % [secs / 60, secs % 60], Vector2(640, 44), 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var wlabel := ""
@@ -213,8 +226,9 @@ func _draw() -> void:
 		wlabel = "Волна %d/%d" % [maxi(1, mini(main.wave, main.cur_waves.size())), main.cur_waves.size()]
 	_text(wlabel, Vector2(640, 76), 22, Color(1.0, 0.6, 0.69), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	if main.combo > 1:
-		_text("КОМБО x%d" % main.combo, Vector2(1250, 52), 36, Color(1.0, 0.88, 0.29), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
-		draw_rect(Rect2(1100, 62, 150.0 * clampf(main.combo_t / main.tuning.combo_window, 0.0, 1.0), 6), Color(1.0, 0.88, 0.29))
+		_text("%d" % main.combo, Vector2(24, 232), 54, Color(0.95, 0.12, 0.16))
+		_text("КОМБО", Vector2(24, 262), 30, Color(0.95, 0.12, 0.16))
+		draw_rect(Rect2(24, 270, 120.0 * clampf(main.combo_t / main.tuning.combo_window, 0.0, 1.0), 6), Color(0.95, 0.12, 0.16))
 	for e in main.enemies:
 		if e.kind == "boss":
 			draw_rect(Rect2(340, 100, 600, 18), Color(0, 0, 0, 0.65))

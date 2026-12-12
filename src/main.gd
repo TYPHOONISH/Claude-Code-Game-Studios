@@ -353,8 +353,9 @@ func _make_hero() -> Node3D:
 	var apv: Array = meta.parts.front_arm.pivot
 	for wname in meta.weapons:
 		var w: Dictionary = meta.weapons[wname]
+		var grip: Array = w.get("grip", [w.w * 0.5, 40.0])
 		var ws := _sprite(SPRITE_DIR + "w_" + wname + ".png",
-			Vector2((meta.fist[0] - w.w * 0.5 - apv[0]) * pup.ps_src, -(meta.fist[1] - 40.0 - apv[1]) * pup.ps_src), pup.ps_src / sc)
+			Vector2((meta.fist[0] - grip[0] - apv[0]) * pup.ps_src, -(meta.fist[1] - grip[1] - apv[1]) * pup.ps_src), pup.ps_src / sc / float(w.get("res", 1.0)))
 		ws.position.z = -0.005
 		arm.add_child(ws)
 		hero_weapons[wname] = ws

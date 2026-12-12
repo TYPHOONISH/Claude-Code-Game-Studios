@@ -81,6 +81,7 @@ var owned := {}             # bought items and skins (saved)
 var skin := {}              # item -> equipped skin id (saved)
 var end_t := 0.0
 var shake := 0.0             # screen shake, 0..1
+var spits: Array = []         # thread globs {node, x, v, dmg, life}
 var gibs: Array = []         # blood bits {node, x, y, vx, vy, t}
 var sfx: Node
 
@@ -184,6 +185,10 @@ func wave_def(n: int) -> Dictionary:
 	var d := {"walker": int(r.walker_base + r.walker_per_wave * n)}
 	if n >= int(r.sieve_from):
 		d["sieve"] = (n - 1) / 2
+	if n >= int(r.runner_from):
+		d["runner"] = n / 2
+	if n >= int(r.spitter_from):
+		d["spitter"] = (n - 1) / 3
 	if n % int(r.boss_every) == 0:
 		d["boss"] = 1
 	return d
@@ -453,6 +458,9 @@ func _start_run() -> void:
 	for g in gibs:
 		g.node.queue_free()
 	gibs.clear()
+	for sp in spits:
+		sp.node.queue_free()
+	spits.clear()
 	shake = 0.0
 	nades.clear()
 	fx.clear()
@@ -513,10 +521,13 @@ func _spawn(kind: String) -> void:
 	var parts := {}
 	var tone := Color.WHITE
 	var hmul := 1.0 + (float(tuning.rogue.hp_growth) * (wave - 1) if endless() else 0.0)
-	if kind == "sieve" or kind == "boss":
+	if kind == "sieve" or kind == "boss" or kind == "spitter":
 		var pup := _build_puppet("res://assets/sprites/sieve/", float(d.height))
 		node = pup.root
 		parts = pup.parts
+		if kind == "spitter":                    # the threadweaver: a bluish sieve that keeps its distance
+			tone = Color(0.55, 0.7, 1.1)
+			_tint(parts, tone)
 		if kind == "boss":                       # the progenitor: a bigger, blood-red sieve
 			tone = Color(1.0, 0.5, 0.5)
 			_tint(parts, tone)
@@ -524,7 +535,10 @@ func _spawn(kind: String) -> void:
 		var wp := _build_puppet("res://assets/sprites/walker/", float(d.get("height", 2.3)))
 		node = wp.root
 		parts = wp.parts
-		tone = Color.from_hsv(rng.randf_range(0.2, 0.42), rng.randf_range(0.0, 0.25), rng.randf_range(0.8, 1.0))
+		if kind == "runner":                     # the redrunner: a fast, reddish walker
+			tone = Color(1.1, 0.5, 0.42)
+		else:
+			tone = Color.from_hsv(rng.randf_range(0.2, 0.42), rng.randf_range(0.0, 0.25), rng.randf_range(0.8, 1.0))
 		_tint(parts, tone)
 	add_child(node)
 	enemies.append({"node": node, "parts": parts, "atk": 0.0, "moving": false, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp) * hmul, "hpmax": float(d.hp) * hmul, "cd": 1.0 + rng.randf(),
@@ -575,6 +589,7 @@ func _physics_process(dt: float) -> void:
 	_nades_update(dt)
 	_fx_update(dt)
 	_enemies_update(dt)
+	_spits_update(dt)
 	if combo > 0:
 		combo_t -= dt
 		if combo_t <= 0.0:
@@ -906,6 +921,46 @@ func _damage(e: Dictionary, d: float) -> void:
 		coins += int(round(int(tuning.coin_value) * (1 + combo / 5) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
 
 
+## Damage to the hero (ignored while invulnerable or dashing).
+func _hurt(dmg: float) -> void:
+	if inv > 0.0 or dash_t > 0.0:
+		return
+	hp -= dmg
+	inv = tuning.hero.hurt_inv
+	sfx.play("hurt")
+	shake = maxf(shake, 0.6)
+	_blood(hero_x, 1.1, 8)
+
+
+## A glob of thread the Нитевод spits toward the hero.
+func _spit(e: Dictionary, speed: float, dmg: float) -> void:
+	var b := MeshInstance3D.new()
+	b.mesh = _sphere(0.16)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.55, 0.9, 1.0)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	b.material_override = m
+	b.position = Vector3(e.x, 1.5, 0.3)
+	add_child(b)
+	spits.append({"node": b, "x": e.x, "v": float(sign(hero_x - e.x)) * speed, "dmg": dmg, "life": 3.0})
+
+
+func _spits_update(dt: float) -> void:
+	var keep: Array = []
+	for sp in spits:
+		sp.x += sp.v * dt
+		sp.life -= dt
+		sp.node.position.x = sp.x
+		if absf(sp.x - hero_x) < 0.45 and inv <= 0.0 and dash_t <= 0.0:
+			_hurt(sp.dmg)
+			sp.life = 0.0
+		if sp.life > 0.0:
+			keep.append(sp)
+		else:
+			sp.node.queue_free()
+	spits = keep
+
+
 func _enemies_update(dt: float) -> void:
 	for e in enemies:
 		var d: Dictionary = tuning[e.kind]
@@ -913,18 +968,25 @@ func _enemies_update(dt: float) -> void:
 		e.cd = maxf(0.0, e.cd - dt)
 		var dx: float = hero_x - e.x
 		e.face = 1 if dx >= 0.0 else -1
+		var rng_d: float = float(d.get("range", 0.0))
+		if rng_d > 0.0:                          # ranged: come into range, back off when crowded, spit
+			e.moving = absf(dx) > rng_d * 0.85 or absf(dx) < rng_d * 0.4
+			if absf(dx) > rng_d * 0.85:
+				e.x += float(sign(dx)) * d.speed * dt
+			elif absf(dx) < rng_d * 0.4:
+				e.x -= float(sign(dx)) * d.speed * dt
+			if absf(dx) < rng_d and e.cd <= 0.0:
+				e.cd = d.attack_cd
+				e.atk = 0.4
+				_spit(e, float(d.spit_speed), float(d.dmg))
+			continue
 		e.moving = absf(dx) > d.reach * 0.8
 		if e.moving:
 			e.x += float(sign(dx)) * d.speed * dt
 		if absf(dx) < d.reach and e.cd <= 0.0:
 			e.cd = d.attack_cd
 			e.atk = 0.4
-			if inv <= 0.0 and dash_t <= 0.0:
-				hp -= d.dmg
-				inv = tuning.hero.hurt_inv
-				sfx.play("hurt")
-				shake = maxf(shake, 0.6)
-				_blood(hero_x, 1.1, 8)
+			_hurt(float(d.dmg))
 	for i in range(enemies.size()):
 		for j in range(i + 1, enemies.size()):
 			var gap: float = enemies[j].x - enemies[i].x
@@ -972,7 +1034,7 @@ func _tint(parts: Dictionary, c: Color) -> void:
 func _animate_zombie(e: Dictionary, dt: float) -> void:
 	var ps: Dictionary = e.parts
 	e.node.scale.x = float(e.face)
-	var ph: float = play_time * 5.0 + e.seed
+	var ph: float = play_time * (9.0 if e.kind == "runner" else 5.0) + e.seed
 	var swing := sin(ph) * 0.4 if e.moving else 0.0
 	ps.near_leg.node.rotation.z = swing
 	ps.far_leg.node.rotation.z = -swing

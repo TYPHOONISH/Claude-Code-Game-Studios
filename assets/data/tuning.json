@@ -103,11 +103,13 @@
     },
     {
      "walker": 5,
-     "sieve": 1
+     "sieve": 1,
+     "runner": 2
     },
     {
      "walker": 5,
-     "sieve": 2
+     "sieve": 2,
+     "runner": 3
     },
     {
      "boss": 1
@@ -131,16 +133,19 @@
     },
     {
      "walker": 6,
-     "sieve": 2
+     "sieve": 2,
+     "runner": 3
     },
     {
      "walker": 8,
-     "sieve": 3
+     "sieve": 3,
+     "spitter": 2
     },
     {
      "walker": 6,
      "sieve": 3,
-     "boss": 1
+     "boss": 1,
+     "spitter": 2
     }
    ]
   },
@@ -186,7 +191,9 @@
   "boss_every": 5,
   "hp_growth": 0.08,
   "coin_frac": 0.6,
-  "gap": 1.0
+  "gap": 1.0,
+  "runner_from": 2,
+  "spitter_from": 3
  },
  "minigun": {
   "dmg": 6,
@@ -216,5 +223,27 @@
    "name": "Осьминог",
    "cost": 350
   }
+ },
+ "runner": {
+  "hp": 22,
+  "speed": 2.3,
+  "dmg": 7,
+  "reach": 0.9,
+  "attack_cd": 0.7,
+  "hit": 0.6,
+  "height": 2.1,
+  "name": "Краснух"
+ },
+ "spitter": {
+  "hp": 45,
+  "speed": 0.8,
+  "dmg": 9,
+  "reach": 0.0,
+  "attack_cd": 2.2,
+  "hit": 0.8,
+  "height": 2.5,
+  "range": 6.5,
+  "spit_speed": 6.5,
+  "name": "Нитевод"
  }
 }

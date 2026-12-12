@@ -58,6 +58,7 @@ const PERKS := {
 	"combo": ["Хладнокровие", "Комбо дольше на 1 с"],
 	"coins": ["Мародёр", "+50% монет за убийства"],
 }
+var tutorial_done := false  # first-run how-to shown (saved)
 var muted := false          # sound off (saved)
 var cur_mission := 0
 var cur_waves: Array = []
@@ -124,6 +125,7 @@ func _load_save() -> void:
 	owned = cf.get_value("progress", "owned", {})
 	skin = cf.get_value("progress", "skin", {})
 	muted = cf.get_value("settings", "muted", false)
+	tutorial_done = cf.get_value("settings", "tutorial_done", false)
 	sfx.muted = muted
 
 
@@ -136,6 +138,7 @@ func _write_save() -> void:
 	cf.set_value("progress", "owned", owned)
 	cf.set_value("progress", "skin", skin)
 	cf.set_value("settings", "muted", muted)
+	cf.set_value("settings", "tutorial_done", tutorial_done)
 	cf.save(SAVE_PATH)
 
 
@@ -603,6 +606,12 @@ func _physics_process(dt: float) -> void:
 	if mode == "pause":
 		_pause_update()
 		return
+	if mode == "howto":
+		if ui.consume("ok"):
+			tutorial_done = true
+			_write_save()
+			_start_run()
+		return
 	if mode in ["title", "missions", "loadout", "armory", "perk"]:
 		_menu_update()
 		_sync_nodes(dt)
@@ -923,7 +932,10 @@ func _menu_update() -> void:
 			elif loadout.size() < int(tuning.loadout_max) and is_owned(id):
 				loadout.append(id)
 	if ui.consume("go") and not loadout.is_empty():
-		_start_run()
+		if tutorial_done:
+			_start_run()
+		else:
+			mode = "howto"
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -54,6 +54,9 @@ func _layout() -> Dictionary:
 			i += 1
 		L["go"] = {"rect": Rect2(440, 540, 400, 90), "label": "В БОЙ", "col": Color(0.88, 0.14, 0.18)}
 		return L
+	if main.mode == "howto":
+		L["ok"] = {"rect": Rect2(440, 590, 400, 90), "label": "ПОНЯТНО", "col": Color(0.88, 0.14, 0.18)}
+		return L
 	if main.mode == "pause":
 		L["resume"] = {"rect": Rect2(440, 250, 400, 90), "label": "ПРОДОЛЖИТЬ", "col": Color(0.88, 0.14, 0.18)}
 		L["mute"] = {"rect": Rect2(440, 360, 400, 80), "label": "Звук: выкл" if main.muted else "Звук: вкл", "col": Color(1.0, 0.82, 0.23)}
@@ -182,6 +185,9 @@ func _draw() -> void:
 	if main.mode == "missions":
 		_draw_missions()
 		return
+	if main.mode == "howto":
+		_draw_howto()
+		return
 	if main.mode == "armory":
 		_draw_armory()
 		return
@@ -278,10 +284,10 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool) -> void:
 	var base: Color = b.col
 	draw_rect(r, Color(0.04, 0.02, 0.05, 0.62), true)          # dark backing so labels read over the picture
 	var fill := Color(base.r, base.g, base.b, 0.55 if (on or chosen) else 0.18)
-	if n == "go" or n == "play" or n == "retry":
+	if n in ["go", "play", "retry", "ok", "resume"]:
 		fill = Color(base.r, base.g, base.b, 0.9 if main.loadout.size() > 0 else 0.25)
 	draw_rect(r, fill, true)
-	draw_rect(r, base if (chosen or n in ["go", "play", "retry"]) else Color(base.r, base.g, base.b, 0.5), false, 5.0 if chosen else 3.0)
+	draw_rect(r, base if (chosen or n in ["go", "play", "retry", "ok", "resume"]) else Color(base.r, base.g, base.b, 0.5), false, 5.0 if chosen else 3.0)
 	var big := 34 if main.mode != "play" else 24
 	var mid := r.position.x + r.size.x * 0.5
 	if sub == "":
@@ -433,3 +439,21 @@ func _draw_perks() -> void:
 		var have: int = int(main.perks.get(id, 0))
 		if have > 0:
 			_text("уже взято: %d" % have, Vector2(mid, r.position.y + 220), 20, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+
+
+func _draw_howto() -> void:
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.06, 0.9))
+	_text("КАК ИГРАТЬ", Vector2(640, 110), 64, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	var lines := [
+		["< >", "Бегай влево и вправо. Вверх и вниз нельзя."],
+		["ОГОНЬ", "Герой сам целится. Держи кнопку: стреляет или бьёт катаной."],
+		["Слоты", "Нижние кнопки: смена оружия. Граната бросается сразу."],
+		["РЫВОК", "Короткая неуязвимость. Спасает от ударов и плевков."],
+		["Звёзды", "Победа, HP не ниже 40% и комбо x8. Монеты идут в оружейную."],
+	]
+	for k in range(lines.size()):
+		_text(lines[k][0], Vector2(300, 215 + k * 68), 32, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+		_text(lines[k][1], Vector2(330, 215 + k * 68), 26, Color.WHITE)
+	var L := _layout()
+	for n in L:
+		_draw_rect_button(n, L[n], _down.get(n, false))

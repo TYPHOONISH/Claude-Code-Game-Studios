@@ -38,6 +38,8 @@ var phase := "banner"
 var phase_t := 2.2
 var kills := 0
 var coins := 0
+var bark_t := 0.0          # seconds until the hero may speak again
+var low_hp_said := false
 var gems := 0              # blue crystals found this run
 var total_gems := 0        # saved wallet
 var total_xp := 0          # saved player experience; the level is derived from it
@@ -567,6 +569,8 @@ func _start_run() -> void:
 	kills = 0
 	coins = 0
 	gems = 0
+	bark_t = 0.0
+	low_hp_said = false
 	combo = 0
 	combo_t = 0.0
 	best_combo = 0
@@ -593,6 +597,7 @@ func _spawn(kind: String) -> void:
 	var tone := Color.WHITE
 	var hmul := 1.0 + (float(tuning.rogue.hp_growth) * (wave - 1) if endless() else 0.0)
 	if kind == "boss":
+		_bark("boss", true)
 		var pup := _build_puppet("res://assets/sprites/sieve/", float(d.height))
 		node = pup.root
 		parts = pup.parts
@@ -690,6 +695,10 @@ func _physics_process(dt: float) -> void:
 	_enemies_update(dt)
 	_spits_update(dt)
 	_loot_update(dt)
+	bark_t = maxf(0.0, bark_t - dt)
+	if not low_hp_said and hp < hp_max * float(tuning.barks.low_hp_frac):
+		low_hp_said = true
+		_bark("low_hp", true)
 	if combo > 0:
 		combo_t -= dt
 		if combo_t <= 0.0:
@@ -1121,6 +1130,8 @@ func _damage(e: Dictionary, d: float) -> void:
 		combo += 1
 		combo_t = float(tuning.combo_window) + int(perks.get("combo", 0))
 		best_combo = maxi(best_combo, combo)
+		if combo == int(tuning.barks.combo_at):
+			_bark("combo")
 		_drop_loot(e)
 		_drop_gems(e)
 		_gore(e.x, 3 if e.kind == "boss" or e.kind == "krasnukh" else 2)
@@ -1416,6 +1427,7 @@ func _loot_update(dt: float) -> void:
 		var gone: bool = l.t > float(lt.life)
 		if absf(l.x - hero_x) < 0.8 and not gone:
 			if l.kind == "medkit":
+				_bark("medkit")
 				hp = minf(hp + float(lt.heal), hp_max)
 				_floater(l.x, 2.2, "+%d HP" % int(lt.heal), Color(0.4, 1.0, 0.5))
 			else:
@@ -1503,3 +1515,14 @@ func _grant_xp(amount: int) -> Dictionary:
 func cam_half_w() -> float:
 	var vs := get_viewport().get_visible_rect().size
 	return CAM_SIZE * vs.x / vs.y * 0.5
+
+
+## The hero says a short line (tuning.barks) over his head; one at a time unless forced.
+func _bark(kind: String, force := false) -> void:
+	if bark_t > 0.0 and not force:
+		return
+	var lines: Array = tuning.barks.get(kind, [])
+	if lines.is_empty():
+		return
+	bark_t = float(tuning.barks.cooldown)
+	_floater(hero_x, 3.6, String(lines[rng.randi() % lines.size()]), Color(1.0, 1.0, 0.85))

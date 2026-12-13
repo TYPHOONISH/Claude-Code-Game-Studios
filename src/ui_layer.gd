@@ -376,6 +376,9 @@ func _draw_missions() -> void:
 	_top_bar(14.0)
 	var pages: int = (main.tuning.missions.size() + main.MISSIONS_PER_PAGE - 1) / main.MISSIONS_PER_PAGE
 	_text("%d / %d" % [main.mission_page + 1, pages], Vector2(640, 648), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	var sm: Dictionary = main.tuning.missions[main.mission_sel]
+	if main.mission_unlocked(main.mission_sel):
+		_text(sm.brief, Vector2(640, 556), 24, Color(1, 1, 1, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var L := _layout()
 	for n in L:
 		var b: Dictionary = L[n]
@@ -441,6 +444,8 @@ func _draw_results() -> void:
 	var win: bool = main.result.get("win", false)
 	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.05, 0.0, 0.06, 0.72))
 	_text("СЕКТОР ОЧИЩЕН" if win else "МИССИЯ ПРОВАЛЕНА", Vector2(640, 130), 70, Color(1.0, 0.82, 0.23) if win else Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	if win:
+		_text("«%s»" % String(main.tuning.missions[main.cur_mission].get("win", "")), Vector2(640, 180), 26, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var rows := [["Победа", win], ["HP не ниже %d%%" % int(main.tuning.stars.hp_frac * 100), main.result.get("hp_ok", false)], ["Комбо x%d" % int(main.tuning.stars.combo), main.result.get("combo_ok", false)]]
 	for k in range(3):
 		_star(Vector2(430, 225 + k * 62), 24, rows[k][1])

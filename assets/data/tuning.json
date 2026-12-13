@@ -364,7 +364,7 @@
   }
  ],
  "armory": {
-  "cost_base": 40,
+  "cost_base": 150,
   "max_level": 5,
   "dmg_per_level": 0.2,
   "hp_per_level": 15
@@ -415,44 +415,44 @@
    "item": "hero",
    "name": "Неон",
    "dir": "res://assets/sprites/hero_neon/",
-   "gems": 3
+   "gems": 20
   },
   "hero_toxic": {
    "item": "hero",
    "name": "Токсик",
    "dir": "res://assets/sprites/hero_toxic/",
-   "gems": 3
+   "gems": 20
   },
   "hero_gold": {
    "item": "hero",
    "name": "Золото",
    "dir": "res://assets/sprites/hero_gold/",
-   "gems": 6
+   "gems": 40
   },
   "rifle_kraken": {
    "item": "rifle",
    "name": "Кракен",
-   "cost": 300
+   "cost": 1000
   },
   "rifle_kitty": {
    "item": "rifle",
    "name": "Котик",
-   "cost": 250
+   "cost": 1000
   },
   "shotgun_bolt": {
    "item": "shotgun",
    "name": "Молния",
-   "cost": 300
+   "cost": 1000
   },
   "plasma_abyss": {
    "item": "plasma",
    "name": "Бездна",
-   "cost": 350
+   "cost": 1000
   },
   "katana_abyss": {
    "item": "katana",
    "name": "Щупальца",
-   "cost": 300
+   "cost": 1000
   }
  },
  "runner": {
@@ -534,11 +534,11 @@
   ]
  },
  "gems": {
-  "drop": 0.05,
+  "drop": 0.02,
   "big_kinds": {
-   "hooded": 1,
-   "krasnukh": 2,
-   "boss": 4
+   "hooded": 0,
+   "krasnukh": 1,
+   "boss": 3
   }
  },
  "xp": {
@@ -546,7 +546,7 @@
   "win_bonus": 60,
   "per_star": 30,
   "level_base": 120,
-  "level_growth": 1.25,
+  "level_growth": 1.18,
   "level_gems": 1
  },
  "barks": {

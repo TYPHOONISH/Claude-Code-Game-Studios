@@ -8,6 +8,7 @@ var _edges := {}                 # button name -> true until consume() reads it
 var _pointers := {}              # pointer id -> button name ("" if none)
 var _tap := false
 var touch_seen := false
+var _ox := 0.0                   # left offset that centres the 1280x720 screen on wider phones
 var tap_sound := false          # set on any button press; main plays a click
 
 const ITEM_SUB := {"pistol": "без патронов-лимита", "rifle": "быстрая очередь", "shotgun": "залп вблизи", "katana": "удар вблизи", "grenade": "взрыв по площади", "minigun": "шквал огня", "plasma": "пробивает врагов"}
@@ -129,7 +130,7 @@ func _button_at(p: Vector2) -> String:
 
 
 func _press(id: int, p: Vector2) -> void:
-	var b := _button_at(p)
+	var b := _button_at(p - Vector2(_ox, 0.0))
 	_pointers[id] = b
 	if b != "":
 		tap_sound = true
@@ -158,7 +159,7 @@ func _input(event: InputEvent) -> void:
 		else:
 			_release(event.index)
 	elif event is InputEventScreenDrag:
-		var b := _button_at(event.position)
+		var b := _button_at(event.position - Vector2(_ox, 0.0))
 		var old: String = _pointers.get(event.index, "")
 		if b != old:                               # a finger sliding from one button to another
 			_release(event.index)
@@ -193,6 +194,8 @@ func _text(s: String, pos: Vector2, size: int, col: Color, align := HORIZONTAL_A
 func _draw() -> void:
 	if main == null:
 		return
+	_ox = maxf(0.0, (get_viewport_rect().size.x - 1280.0) * 0.5)
+	draw_set_transform(Vector2(_ox, 0.0), 0.0, Vector2.ONE)
 	if main.mode == "title":
 		_draw_title()
 		return
@@ -272,7 +275,7 @@ func _draw() -> void:
 		_draw_perks()
 		return
 	if main.mode == "pause":
-		draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.0, 0.06, 0.75))
+		draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.04, 0.0, 0.06, 0.75))
 		_text("ПАУЗА", Vector2(640, 190), 70, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# buttons
 	var L := _layout()
@@ -287,7 +290,7 @@ func _draw() -> void:
 		draw_arc(b.c, b.r, 0.0, TAU, 48, b.col, 5.0)
 		_text(b.label, b.c + Vector2(0, 10), int(b.r * 0.42), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	if main.mode == "loadout":
-		draw_rect(Rect2(0, 0, 1280, 720), Color(0.08, 0.0, 0.04, 0.82), true)
+		draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.08, 0.0, 0.04, 0.82), true)
 		_text("СНАРЯЖЕНИЕ", Vector2(640, 110), 64, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("Выбери до %d предметов (%d/%d)" % [main.tuning.loadout_max, main.loadout.size(), main.tuning.loadout_max], Vector2(640, 170), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		for n in L:
@@ -346,7 +349,13 @@ func _star(c: Vector2, r: float, on: bool) -> void:
 	draw_polyline(pts, Color(0.04, 0.02, 0.03), 3.0)
 
 
+func _side_fill(col: Color) -> void:
+	draw_rect(Rect2(-_ox - 2, 0, _ox + 2, 720), col)
+	draw_rect(Rect2(1280, 0, _ox + 2, 720), col)
+
+
 func _draw_title() -> void:
+	_side_fill(Color(0.1, 0.05, 0.25))
 	draw_texture_rect(TITLE_ART, Rect2(0, 0, 1280, 720), false)
 	_top_bar(14.0, 350.0)
 	_text("Звук: выкл" if main.muted else "Звук: вкл", Vector2(681, 690), 22, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
@@ -357,9 +366,10 @@ func _draw_title() -> void:
 
 
 func _draw_missions() -> void:
+	_side_fill(Color(0.1, 0.05, 0.22))
 	var bgt: Texture2D = _bg_tex("res://assets/backgrounds/pumpkins.jpg")
 	draw_texture_rect_region(bgt, Rect2(0, 0, 1280, 720), Rect2(0, 0, bgt.get_width(), bgt.get_width() * 9.0 / 16.0))
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0.06, 0.0, 0.1, 0.45))
+	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.06, 0.0, 0.1, 0.45))
 	draw_colored_polygon(PackedVector2Array([Vector2(380, 56), Vector2(900, 56), Vector2(920, 100), Vector2(900, 144), Vector2(380, 144), Vector2(360, 100)]), Color(0.55, 0.07, 0.2))
 	draw_polyline(PackedVector2Array([Vector2(380, 56), Vector2(900, 56), Vector2(920, 100), Vector2(900, 144), Vector2(380, 144), Vector2(360, 100), Vector2(380, 56)]), Color(0.96, 0.9, 0.92), 3.0)
 	_text("ВЫБОР МИССИИ", Vector2(640, 118), 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
@@ -418,7 +428,7 @@ func _lock(c: Vector2, r: float) -> void:
 
 func _draw_results() -> void:
 	if main.result.get("rogue", false):
-		draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.06, 0.78))
+		draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.05, 0.0, 0.06, 0.78))
 		_text("ТЫ ПАЛ", Vector2(640, 150), 76, Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("Дошёл до волны %d" % main.result.wave, Vector2(640, 250), 48, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("Рекорд: волна %d" % main.rogue_best, Vector2(640, 310), 32, Color(0.8, 0.5, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
@@ -429,7 +439,7 @@ func _draw_results() -> void:
 		_draw_xp_result(Vector2(640, 560))
 		return
 	var win: bool = main.result.get("win", false)
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.06, 0.72))
+	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.05, 0.0, 0.06, 0.72))
 	_text("СЕКТОР ОЧИЩЕН" if win else "МИССИЯ ПРОВАЛЕНА", Vector2(640, 130), 70, Color(1.0, 0.82, 0.23) if win else Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var rows := [["Победа", win], ["HP не ниже %d%%" % int(main.tuning.stars.hp_frac * 100), main.result.get("hp_ok", false)], ["Комбо x%d" % int(main.tuning.stars.combo), main.result.get("combo_ok", false)]]
 	for k in range(3):
@@ -443,7 +453,7 @@ func _draw_results() -> void:
 
 
 func _draw_armory() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0.06, 0.0, 0.05, 0.88))
+	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.06, 0.0, 0.05, 0.88))
 	_text("ОРУЖЕЙНАЯ", Vector2(640, 90), 56, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("Монеты: %d" % main.total_coins, Vector2(1250, 60), 28, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
 	_gem(Vector2(1010, 50), 13)
@@ -508,7 +518,7 @@ func _draw_armory() -> void:
 
 
 func _draw_perks() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.08, 0.8))
+	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.05, 0.0, 0.08, 0.8))
 	_text("ВОЛНА %d ПРОЙДЕНА" % main.wave, Vector2(640, 110), 56, Color(0.8, 0.5, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("Выбери улучшение", Vector2(640, 170), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var L := _layout()
@@ -527,7 +537,7 @@ func _draw_perks() -> void:
 
 
 func _draw_howto() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.06, 0.9))
+	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.05, 0.0, 0.06, 0.9))
 	_text("КАК ИГРАТЬ", Vector2(640, 110), 64, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var lines := [
 		["< >", "Бегай влево и вправо. Вверх и вниз нельзя."],
@@ -562,9 +572,9 @@ func _draw_weapon_slot() -> void:
 	if tex != null:
 		var sz := tex.get_size()
 		var k := minf(112.0 / sz.y, 64.0 / sz.x)
-		draw_set_transform(r.get_center() + Vector2(0, -6), -PI / 2.0, Vector2(k, k))
+		draw_set_transform(r.get_center() + Vector2(_ox, -6), -PI / 2.0, Vector2(k, k))
 		draw_texture(tex, -sz / 2.0)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		draw_set_transform(Vector2(_ox, 0.0), 0.0, Vector2.ONE)
 	var a: int = main.ammo.get(main.sel, -1)
 	_text("∞" if a < 0 else "%d" % a, Vector2(1252, 104), 22, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
 

@@ -8,7 +8,6 @@ const OUTLINE_SHADER := preload("res://assets/shaders/outline.gdshader")
 const WORLD_W := 24.0                 # world units; one unit is 80 px of the browser prototype
 const CAM_SIZE := 7.2                 # visible height in world units (hero ~1/3 of the screen)
 const CAM_Y := 2.3
-const CAM_HALF_W := CAM_SIZE * 16.0 / 9.0 * 0.5
 const MUZZLE_Y := 1.32
 const STEP_NAMES := ["banner", "fight", "gap"]
 
@@ -379,7 +378,7 @@ func _build_world() -> void:
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = CAM_SIZE
-	cam.position = Vector3(CAM_HALF_W, CAM_Y, 14.0)
+	cam.position = Vector3(cam_half_w(), CAM_Y, 14.0)
 	cam.current = true
 	add_child(cam)
 	hero = _make_hero()
@@ -587,7 +586,7 @@ func _wave_queue(n: int) -> Array:
 
 func _spawn(kind: String) -> void:
 	var left := rng.randf() < 0.5
-	var x := cam.position.x + (-(CAM_HALF_W + 1.2) if left else CAM_HALF_W + 1.2)
+	var x := cam.position.x + (-(cam_half_w() + 1.2) if left else cam_half_w() + 1.2)
 	var d: Dictionary = tuning[kind]
 	var node: Node3D
 	var parts := {}
@@ -1382,7 +1381,7 @@ func _sync_nodes(dt: float) -> void:
 			f.node.scale = Vector3.ONE * (0.4 + k * 0.6)
 	for b in bullets:
 		b.node.position = Vector3(b.x, b.y, 0.0)
-	var target := clampf(hero_x, CAM_HALF_W, WORLD_W - CAM_HALF_W)
+	var target := clampf(hero_x, cam_half_w(), WORLD_W - cam_half_w())
 	cam.position.x = lerpf(cam.position.x, target, minf(1.0, dt * 6.0))
 	shake = maxf(0.0, shake - dt * 3.0)
 	cam.position.y = CAM_Y + sin(play_time * 90.0) * shake * 0.12
@@ -1498,3 +1497,9 @@ func _grant_xp(amount: int) -> Dictionary:
 	var ups: int = level_info(total_xp).level - before
 	total_gems += ups * int(tuning.xp.level_gems)
 	return {"xp": amount, "ups": ups}
+
+
+## Half the visible world width: the camera is orthographic with a fixed height, so wider phones see more.
+func cam_half_w() -> float:
+	var vs := get_viewport().get_visible_rect().size
+	return CAM_SIZE * vs.x / vs.y * 0.5

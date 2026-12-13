@@ -394,20 +394,20 @@
   "hero_neon": {
    "item": "hero",
    "name": "Неон",
-   "cost": 250,
-   "dir": "res://assets/sprites/hero_neon/"
+   "dir": "res://assets/sprites/hero_neon/",
+   "gems": 3
   },
   "hero_toxic": {
    "item": "hero",
    "name": "Токсик",
-   "cost": 250,
-   "dir": "res://assets/sprites/hero_toxic/"
+   "dir": "res://assets/sprites/hero_toxic/",
+   "gems": 3
   },
   "hero_gold": {
    "item": "hero",
    "name": "Золото",
-   "cost": 400,
-   "dir": "res://assets/sprites/hero_gold/"
+   "dir": "res://assets/sprites/hero_gold/",
+   "gems": 6
   },
   "rifle_kraken": {
    "item": "rifle",
@@ -512,5 +512,13 @@
   "states": [
    "res://assets/sprites/mutants/selfie.png"
   ]
+ },
+ "gems": {
+  "drop": 0.05,
+  "big_kinds": {
+   "hooded": 1,
+   "krasnukh": 2,
+   "boss": 4
+  }
  }
 }

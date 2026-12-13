@@ -218,6 +218,8 @@ func _draw() -> void:
 	var zh: Texture2D = ZOMBIE_ICON
 	if zh != null:
 		draw_texture_rect_region(zh, Rect2(18, 122, 44, 44), Rect2(10, 0, 250, 250))
+	_gem(Vector2(112, 190), 12)
+	_text("%d" % main.gems, Vector2(132, 198), 24, Color(0.45, 0.8, 1.0))
 	var kl := "%d/%d" % [main.kills, main.goal_target] if main.goal == "kills" and not main.rogue else "%d" % main.kills
 	_text(kl, Vector2(66, 156), 26, Color.WHITE)
 	_draw_weapon_slot()
@@ -339,7 +341,9 @@ func _draw_title() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.05, 0.55))
 	_text("VESPERROT", Vector2(640, 250), 118, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("Зомби не спят. Ты тоже.", Vector2(640, 320), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_text("Монеты: %d" % main.total_coins, Vector2(640, 400), 30, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("Монеты: %d" % main.total_coins, Vector2(560, 400), 30, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_gem(Vector2(722, 390), 13)
+	_text("%d" % main.total_gems, Vector2(742, 400), 30, Color(0.45, 0.8, 1.0))
 	var L := _layout()
 	for n in L:
 		_draw_rect_button(n, L[n], _down.get(n, false))
@@ -381,6 +385,8 @@ func _draw_results() -> void:
 		_text("Рекорд: волна %d" % main.rogue_best, Vector2(640, 310), 32, Color(0.8, 0.5, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("Убито %d · лучшее комбо x%d" % [main.kills, main.best_combo], Vector2(640, 380), 28, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("+%d монет" % main.result.gain, Vector2(640, 470), 36, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		if int(main.result.get("gems", 0)) > 0:
+			_text("+%d кристаллов" % int(main.result.gems), Vector2(640, 520), 30, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		return
 	var win: bool = main.result.get("win", false)
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.06, 0.72))
@@ -391,12 +397,16 @@ func _draw_results() -> void:
 		_text(rows[k][0], Vector2(480, 236 + k * 62), 32, Color.WHITE if rows[k][1] else Color(1, 1, 1, 0.45))
 	_text("Убито %d · лучшее комбо x%d · %d:%02d" % [main.kills, main.best_combo, int(main.play_time) / 60, int(main.play_time) % 60], Vector2(640, 450), 26, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("+%d монет" % main.result.get("gain", 0) + ("" if win else " (за поражение — четверть)"), Vector2(640, 510), 34, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	if int(main.result.get("gems", 0)) > 0:
+		_text("+%d кристаллов" % int(main.result.gems), Vector2(640, 550), 30, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 
 
 func _draw_armory() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0.06, 0.0, 0.05, 0.88))
 	_text("ОРУЖЕЙНАЯ", Vector2(640, 90), 56, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("Монеты: %d" % main.total_coins, Vector2(1250, 60), 28, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+	_gem(Vector2(1010, 50), 13)
+	_text("%d" % main.total_gems, Vector2(1030, 60), 28, Color(0.45, 0.8, 1.0))
 	var L := _layout()
 	var mx: int = int(main.tuning.armory.max_level)
 	for n in L:
@@ -429,8 +439,12 @@ func _draw_armory() -> void:
 				act = "Снять" if worn else "Надеть"
 				can = true
 			else:
-				act = "Купить: %d" % int(sd.cost)
-				can = main.total_coins >= int(sd.cost)
+				if sd.has("gems"):
+					act = "Купить: %d кр." % int(sd.gems)
+					can = main.total_gems >= int(sd.gems)
+				else:
+					act = "Купить: %d" % int(sd.cost)
+					can = main.total_coins >= int(sd.cost)
 		elif not have:
 			nm = main.ITEM_NAMES[id]
 			sub = "Закрыто"
@@ -512,3 +526,11 @@ func _draw_weapon_slot() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var a: int = main.ammo.get(main.sel, -1)
 	_text("∞" if a < 0 else "%d" % a, Vector2(1252, 104), 22, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+
+
+## A blue crystal icon (a faceted diamond) centred at c.
+func _gem(c: Vector2, r: float) -> void:
+	var pts := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, -r * 0.2), c + Vector2(0, r), c + Vector2(-r * 0.8, -r * 0.2)])
+	draw_colored_polygon(pts, Color(0.25, 0.65, 1.0))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, -r * 0.2), c + Vector2(0, -r * 0.1), c + Vector2(-r * 0.8, -r * 0.2)]), Color(0.6, 0.88, 1.0))
+	draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color(0.04, 0.1, 0.25), 2.0)

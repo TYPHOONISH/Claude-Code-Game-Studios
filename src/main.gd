@@ -39,6 +39,8 @@ var phase := "banner"
 var phase_t := 2.2
 var kills := 0
 var coins := 0
+var gems := 0              # blue crystals found this run
+var total_gems := 0        # saved wallet
 var combo := 0
 var combo_t := 0.0
 var best_combo := 0
@@ -130,6 +132,7 @@ func _load_save() -> void:
 	if cf.load(SAVE_PATH) != OK:
 		return
 	total_coins = int(cf.get_value("wallet", "coins", 0))
+	total_gems = int(cf.get_value("wallet", "gems", 0))
 	stars_best = cf.get_value("progress", "stars", {})
 	upgrades = cf.get_value("progress", "upgrades", {})
 	rogue_best = int(cf.get_value("progress", "rogue_best", 0))
@@ -143,6 +146,7 @@ func _load_save() -> void:
 func _write_save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("wallet", "coins", total_coins)
+	cf.set_value("wallet", "gems", total_gems)
 	cf.set_value("progress", "stars", stars_best)
 	cf.set_value("progress", "upgrades", upgrades)
 	cf.set_value("progress", "rogue_best", rogue_best)
@@ -167,9 +171,15 @@ func armory_act(id: String) -> bool:
 	if tuning.skins.has(id):
 		var it: String = tuning.skins[id].item
 		if not is_owned(id):
-			if total_coins < int(tuning.skins[id].cost):
-				return false
-			total_coins -= int(tuning.skins[id].cost)
+			var sk: Dictionary = tuning.skins[id]
+			if sk.has("gems"):
+				if total_gems < int(sk.gems):
+					return false
+				total_gems -= int(sk.gems)
+			else:
+				if total_coins < int(sk.cost):
+					return false
+				total_coins -= int(sk.cost)
 			owned[id] = true
 		if skin.get(it, "") == id:
 			skin.erase(it)
@@ -278,10 +288,11 @@ func _finish(win: bool) -> void:
 	if rogue:
 		var g := int(coins * float(tuning.rogue.coin_frac))
 		total_coins += g
+		total_gems += gems
 		rogue_best = maxi(rogue_best, wave)
 		_write_save()
 		sfx.play("lose")
-		result = {"win": false, "rogue": true, "wave": wave, "gain": g}
+		result = {"win": false, "rogue": true, "wave": wave, "gain": g, "gems": gems}
 		mode = "over"
 		end_t = 0.0
 		return
@@ -291,11 +302,12 @@ func _finish(win: bool) -> void:
 	var n := (1 if win else 0) + (1 if hp_ok else 0) + (1 if combo_ok else 0)
 	var gain := coins if win else int(coins * float(tuning.death_coin_frac))
 	total_coins += gain
+	total_gems += gems
 	var id: String = tuning.missions[cur_mission].id
 	stars_best[id] = maxi(n, int(stars_best.get(id, 0)))
 	_write_save()
 	sfx.play("win" if win else "lose")
-	result = {"win": win, "stars": n, "gain": gain, "hp_ok": hp_ok, "combo_ok": combo_ok}
+	result = {"win": win, "stars": n, "gain": gain, "gems": gems, "hp_ok": hp_ok, "combo_ok": combo_ok}
 	mode = "win" if win else "over"
 	end_t = 0.0
 
@@ -546,6 +558,7 @@ func _start_run() -> void:
 	phase_t = 2.2
 	kills = 0
 	coins = 0
+	gems = 0
 	combo = 0
 	combo_t = 0.0
 	best_combo = 0
@@ -1091,6 +1104,7 @@ func _damage(e: Dictionary, d: float) -> void:
 		combo_t = float(tuning.combo_window) + int(perks.get("combo", 0))
 		best_combo = maxi(best_combo, combo)
 		_drop_loot(e)
+		_drop_gems(e)
 		_gore(e.x, 3 if e.kind == "boss" or e.kind == "krasnukh" else 2)
 		coins += int(round(int(tuning.coin_value) * (1 + combo / 5) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
 
@@ -1430,3 +1444,14 @@ func _gore(x: float, n: int) -> void:
 		q.position = Vector3(x, 1.2, 0.45)
 		add_child(q)
 		gibs.append({"node": q, "x": x, "y": 1.2, "vx": rng.randf_range(-2.5, 2.5), "vy": rng.randf_range(3.0, 5.5), "t": 0.0, "stay": float(tuning.get("gore_life", 4.0))})
+
+
+## Blue crystals: a small chance from any zombie, guaranteed from the big ones (tuning.gems).
+func _drop_gems(e: Dictionary) -> void:
+	var gd: Dictionary = tuning.gems
+	var n := int(gd.big_kinds.get(e.kind, 0))
+	if n == 0 and randf() < float(gd.drop):
+		n = 1
+	if n > 0:
+		gems += n
+		_floater(e.x, 3.0, "+%d кристалл" % n if n == 1 else "+%d кристалла" % n, Color(0.45, 0.8, 1.0))

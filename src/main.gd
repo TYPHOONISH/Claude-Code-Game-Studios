@@ -5,8 +5,11 @@ extends Node3D
 
 const TUNING_PATH := "res://assets/data/tuning.json"
 const OUTLINE_SHADER := preload("res://assets/shaders/outline.gdshader")
-const WORLD_W := 30.0                 # world units; one unit is 80 px of the browser prototype
-const MUZZLE_Y := 1.15
+const WORLD_W := 24.0                 # world units; one unit is 80 px of the browser prototype
+const CAM_SIZE := 7.2                 # visible height in world units (hero ~1/3 of the screen)
+const CAM_Y := 2.3
+const CAM_HALF_W := CAM_SIZE * 16.0 / 9.0 * 0.5
+const MUZZLE_Y := 1.32
 const STEP_NAMES := ["banner", "fight", "gap"]
 
 var tuning: Dictionary = {}
@@ -354,8 +357,8 @@ func _build_world() -> void:
 	add_child(env)
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 9.0
-	cam.position = Vector3(8.0, 2.8, 14.0)
+	cam.size = CAM_SIZE
+	cam.position = Vector3(CAM_HALF_W, CAM_Y, 14.0)
 	cam.current = true
 	add_child(cam)
 	hero = _make_hero()
@@ -562,7 +565,7 @@ func _wave_queue(n: int) -> Array:
 
 func _spawn(kind: String) -> void:
 	var left := rng.randf() < 0.5
-	var x := cam.position.x + (-9.5 if left else 9.5)
+	var x := cam.position.x + (-(CAM_HALF_W + 1.2) if left else CAM_HALF_W + 1.2)
 	var d: Dictionary = tuning[kind]
 	var node: Node3D
 	var parts := {}
@@ -594,7 +597,7 @@ func _spawn(kind: String) -> void:
 		node.add_child(pivot)
 		parts = {"spr": {"node": pivot, "base": pivot.position, "sprite": spr, "tex": tex}}
 	else:
-		var wp := _build_puppet("res://assets/sprites/walker/", float(d.get("height", 2.3)))
+		var wp := _build_puppet("res://assets/sprites/walker/", float(d.get("height", 2.65)))
 		node = wp.root
 		parts = wp.parts
 		if kind == "runner":                     # the redrunner: a fast, reddish walker
@@ -1346,10 +1349,10 @@ func _sync_nodes(dt: float) -> void:
 			f.node.scale = Vector3.ONE * (0.4 + k * 0.6)
 	for b in bullets:
 		b.node.position = Vector3(b.x, b.y, 0.0)
-	var target := clampf(hero_x, 8.0, WORLD_W - 8.0)
+	var target := clampf(hero_x, CAM_HALF_W, WORLD_W - CAM_HALF_W)
 	cam.position.x = lerpf(cam.position.x, target, minf(1.0, dt * 6.0))
 	shake = maxf(0.0, shake - dt * 3.0)
-	cam.position.y = 2.8 + sin(play_time * 90.0) * shake * 0.12
+	cam.position.y = CAM_Y + sin(play_time * 90.0) * shake * 0.12
 	cam.position.x += cos(play_time * 70.0) * shake * 0.1
 
 

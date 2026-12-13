@@ -80,15 +80,15 @@ func _layout() -> Dictionary:
 	if main.mode != "play":
 		return L
 	L["pause"] = {"rect": Rect2(360, 14, 70, 56), "label": "II", "col": Color(0.55, 0.55, 0.65)}
-	L["left"] = {"c": Vector2(105, 585), "r": 72, "label": "<", "col": Color(0.55, 0.55, 0.65)}
-	L["right"] = {"c": Vector2(275, 585), "r": 72, "label": ">", "col": Color(0.55, 0.55, 0.65)}
-	L["dash"] = {"c": Vector2(990, 480), "r": 52, "label": "РЫВОК", "col": Color(0.18, 0.88, 0.91)}
+	L["left"] = {"c": Vector2(105 - _ox * 0.85, 585), "r": 72, "label": "<", "col": Color(0.55, 0.55, 0.65)}
+	L["right"] = {"c": Vector2(275 - _ox * 0.85, 585), "r": 72, "label": ">", "col": Color(0.55, 0.55, 0.65)}
+	L["dash"] = {"c": Vector2(990 + _ox * 0.85, 480), "r": 52, "label": "РЫВОК", "col": Color(0.18, 0.88, 0.91)}
 	var has_gun := false
 	for it in main.loadout:
 		if it in main.HELD:
 			has_gun = true
 	if has_gun:
-		L["fire"] = {"c": Vector2(1150, 570), "r": 90, "label": "ОГОНЬ", "col": Color(0.88, 0.14, 0.18), "hold": true}
+		L["fire"] = {"c": Vector2(1150 + _ox * 0.85, 570), "r": 90, "label": "ОГОНЬ", "col": Color(0.88, 0.14, 0.18), "hold": true}
 	var n: int = main.loadout.size()
 	var total := n * SLOT_W + (n - 1) * 10.0
 	for i in range(n):

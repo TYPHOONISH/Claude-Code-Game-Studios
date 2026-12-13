@@ -490,6 +490,7 @@ func _make_hero() -> Node3D:
 		ws2.visible = false
 		arm.add_child(ws2)
 		hero_weapons[wid] = ws2
+	_add_shadow(pup.root, float(tuning.hero.height) * 0.5)
 	return pup.root
 
 
@@ -588,6 +589,35 @@ func _wave_queue(n: int) -> Array:
 	return q
 
 
+var _shadow_tex: GradientTexture2D
+
+## A soft dark blob on the ground under a character; child of its node so it follows.
+func _add_shadow(node: Node3D, width: float) -> void:
+	if _shadow_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(0, 0, 0, 0.75))
+		g.set_color(1, Color(0, 0, 0, 0.0))
+		_shadow_tex = GradientTexture2D.new()
+		_shadow_tex.gradient = g
+		_shadow_tex.fill = GradientTexture2D.FILL_RADIAL
+		_shadow_tex.fill_from = Vector2(0.5, 0.5)
+		_shadow_tex.fill_to = Vector2(1.0, 0.5)
+		_shadow_tex.width = 64
+		_shadow_tex.height = 64
+	var q := MeshInstance3D.new()
+	var m := QuadMesh.new()
+	m.size = Vector2(width, width * 0.35)
+	q.mesh = m
+	q.rotation_degrees = Vector3(-90, 0, 0)
+	q.position = Vector3(0, 0.03, 0.05)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _shadow_tex
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	q.material_override = mat
+	node.add_child(q)
+
+
 func _spawn(kind: String) -> void:
 	var left := rng.randf() < 0.5
 	var x := cam.position.x + (-(cam_half_w() + 1.2) if left else cam_half_w() + 1.2)
@@ -631,6 +661,7 @@ func _spawn(kind: String) -> void:
 		else:
 			tone = Color.from_hsv(rng.randf_range(0.2, 0.42), rng.randf_range(0.0, 0.25), rng.randf_range(0.8, 1.0))
 		_tint(parts, tone)
+	_add_shadow(node, float(d.get("height", 2.4)) * 0.55)
 	add_child(node)
 	enemies.append({"node": node, "parts": parts, "atk": 0.0, "moving": false, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp) * hmul, "hpmax": float(d.hp) * hmul, "cd": 1.0 + rng.randf(),
 		"face": 1, "flash": 0.0, "tone": tone, "lit": false, "slam": 0.0, "tele": null, "phase2": false, "kind": kind, "seed": rng.randf() * 10.0})
@@ -764,6 +795,15 @@ func _shoot(gun: String) -> void:
 		ammo[gun] -= 1
 	sfx.play("shotgun" if gun == "shotgun" else ("rifle" if gun in ["rifle", "minigun", "plasma"] else "shot"))
 	var n := int(p.get("pellets", 1))
+	var fl := MeshInstance3D.new()
+	fl.mesh = _sphere(0.22)
+	var flm := StandardMaterial3D.new()
+	flm.albedo_color = Color(1.0, 0.85, 0.4)
+	flm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fl.material_override = flm
+	fl.position = Vector3(hero_x + hero_face * 0.85, MUZZLE_Y, 0.5)
+	add_child(fl)
+	fx.append({"node": fl, "t": 0.0, "life": 0.06})
 	for i in range(n):
 		var b := MeshInstance3D.new()
 		b.mesh = _sphere(0.09)
@@ -1135,7 +1175,7 @@ func _damage(e: Dictionary, d: float) -> void:
 		_drop_loot(e)
 		_drop_gems(e)
 		_gore(e.x, 3 if e.kind == "boss" or e.kind == "krasnukh" else 2)
-		coins += int(round(int(tuning.coin_value) * (1 + combo / 5) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
+		coins += int(round(int(tuning.coin_value) * (1 + mini(combo / 5, int(tuning.get("combo_cap", 4)) - 1)) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
 
 
 ## A red strip on the floor warning where a slam will land.

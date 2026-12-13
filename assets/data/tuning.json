@@ -29,6 +29,7 @@
   "height": 2.64
  },
  "combo_window": 2.6,
+ "combo_cap": 4,
  "coin_value": 2,
  "spawn_interval": 0.85,
  "max_alive": 9,

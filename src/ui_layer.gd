@@ -18,15 +18,18 @@ const SLOT_H := 76.0
 ## The buttons of the current screen. Circles have "c" and "r", rectangles have "rect".
 const ZOMBIE_ICON := preload("res://assets/sprites/mutants/walker.png")
 
+const TITLE_ART := preload("res://assets/ui/title.jpg")
+
 func _layout() -> Dictionary:
 	var L := {}
 	if main == null:
 		return L
 	if main.mode == "title":
-		L["play"] = {"rect": Rect2(440, 420, 400, 90), "label": "МИССИИ", "col": Color(0.88, 0.14, 0.18)}
-		L["rogue"] = {"rect": Rect2(440, 520, 400, 80), "label": "РОГАЛИК", "col": Color(0.7, 0.3, 1.0)}
-		L["armory"] = {"rect": Rect2(440, 610, 400, 80), "label": "ОРУЖЕЙНАЯ", "col": Color(1.0, 0.82, 0.23)}
-		L["mute"] = {"rect": Rect2(1040, 24, 216, 56), "label": "ЗВУК: ВЫКЛ" if main.muted else "ЗВУК: ВКЛ", "col": Color(0.42, 0.75, 0.25)}
+		# the menu picture has the buttons painted on it; these are invisible hit areas over them
+		L["play"] = {"rect": Rect2(467, 329, 421, 107), "label": "", "col": Color.WHITE, "hidden": true}
+		L["armory"] = {"rect": Rect2(478, 452, 406, 88), "label": "", "col": Color.WHITE, "hidden": true}
+		L["mute"] = {"rect": Rect2(478, 559, 406, 92), "label": "", "col": Color.WHITE, "hidden": true}
+		L["rogue"] = {"rect": Rect2(1010, 20, 250, 60), "label": "РОГАЛИК", "col": Color(0.7, 0.3, 1.0)}
 		return L
 	if main.mode == "armory":
 		L["tab0"] = {"rect": Rect2(310, 112, 320, 60), "label": "ОРУЖИЕ", "col": Color(1.0, 0.82, 0.23), "tab": 0}
@@ -338,15 +341,15 @@ func _star(c: Vector2, r: float, on: bool) -> void:
 
 
 func _draw_title() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.05, 0.55))
-	_text("VESPERROT", Vector2(640, 250), 118, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_text("Зомби не спят. Ты тоже.", Vector2(640, 320), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_text("Монеты: %d" % main.total_coins, Vector2(560, 400), 30, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_gem(Vector2(722, 390), 13)
-	_text("%d" % main.total_gems, Vector2(742, 400), 30, Color(0.45, 0.8, 1.0))
+	draw_texture_rect(TITLE_ART, Rect2(0, 0, 1280, 720), false)
+	_text("Монеты: %d" % main.total_coins, Vector2(30, 40), 26, Color(1.0, 0.82, 0.23))
+	_gem(Vector2(40, 66), 12)
+	_text("%d" % main.total_gems, Vector2(60, 76), 26, Color(0.45, 0.8, 1.0))
+	_text("Звук: выкл" if main.muted else "Звук: вкл", Vector2(681, 690), 22, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var L := _layout()
 	for n in L:
-		_draw_rect_button(n, L[n], _down.get(n, false))
+		if not L[n].get("hidden", false):
+			_draw_rect_button(n, L[n], _down.get(n, false))
 
 
 func _draw_missions() -> void:

@@ -41,6 +41,7 @@ var kills := 0
 var coins := 0
 var gems := 0              # blue crystals found this run
 var total_gems := 0        # saved wallet
+var total_xp := 0          # saved player experience; the level is derived from it
 var combo := 0
 var combo_t := 0.0
 var best_combo := 0
@@ -136,6 +137,7 @@ func _load_save() -> void:
 		return
 	total_coins = int(cf.get_value("wallet", "coins", 0))
 	total_gems = int(cf.get_value("wallet", "gems", 0))
+	total_xp = int(cf.get_value("wallet", "xp", 0))
 	stars_best = cf.get_value("progress", "stars", {})
 	upgrades = cf.get_value("progress", "upgrades", {})
 	rogue_best = int(cf.get_value("progress", "rogue_best", 0))
@@ -150,6 +152,7 @@ func _write_save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("wallet", "coins", total_coins)
 	cf.set_value("wallet", "gems", total_gems)
+	cf.set_value("wallet", "xp", total_xp)
 	cf.set_value("progress", "stars", stars_best)
 	cf.set_value("progress", "upgrades", upgrades)
 	cf.set_value("progress", "rogue_best", rogue_best)
@@ -291,11 +294,12 @@ func _finish(win: bool) -> void:
 	if rogue:
 		var g := int(coins * float(tuning.rogue.coin_frac))
 		total_coins += g
+		var xr := _grant_xp(kills * int(tuning.xp.per_kill) + wave * int(tuning.xp.per_kill) * 3)
 		total_gems += gems
 		rogue_best = maxi(rogue_best, wave)
 		_write_save()
 		sfx.play("lose")
-		result = {"win": false, "rogue": true, "wave": wave, "gain": g, "gems": gems}
+		result = {"win": false, "rogue": true, "wave": wave, "gain": g, "gems": gems, "xp": xr.xp, "level_up": xr.ups}
 		mode = "over"
 		end_t = 0.0
 		return
@@ -305,12 +309,14 @@ func _finish(win: bool) -> void:
 	var n := (1 if win else 0) + (1 if hp_ok else 0) + (1 if combo_ok else 0)
 	var gain := coins if win else int(coins * float(tuning.death_coin_frac))
 	total_coins += gain
+	var xw := (int(tuning.xp.win_bonus) + n * int(tuning.xp.per_star)) if win else 0
+	var xr := _grant_xp(kills * int(tuning.xp.per_kill) + xw)
 	total_gems += gems
 	var id: String = tuning.missions[cur_mission].id
 	stars_best[id] = maxi(n, int(stars_best.get(id, 0)))
 	_write_save()
 	sfx.play("win" if win else "lose")
-	result = {"win": win, "stars": n, "gain": gain, "gems": gems, "hp_ok": hp_ok, "combo_ok": combo_ok}
+	result = {"win": win, "stars": n, "gain": gain, "gems": gems, "xp": xr.xp, "level_up": xr.ups, "hp_ok": hp_ok, "combo_ok": combo_ok}
 	mode = "win" if win else "over"
 	end_t = 0.0
 
@@ -1468,3 +1474,27 @@ func _drop_gems(e: Dictionary) -> void:
 	if n > 0:
 		gems += n
 		_floater(e.x, 3.0, "+%d кристалл" % n if n == 1 else "+%d кристалла" % n, Color(0.45, 0.8, 1.0))
+
+
+## XP needed to climb from `level` to the next one (tuning.xp).
+func xp_for_level(level: int) -> int:
+	return int(round(float(tuning.xp.level_base) * pow(float(tuning.xp.level_growth), level - 1)))
+
+
+## The player level for a total XP: {level, into (XP inside the level), need (XP for the next)}.
+func level_info(xp: int) -> Dictionary:
+	var lv := 1
+	var left := xp
+	while left >= xp_for_level(lv):
+		left -= xp_for_level(lv)
+		lv += 1
+	return {"level": lv, "into": left, "need": xp_for_level(lv)}
+
+
+## Adds XP to the wallet and pays a crystal for every level gained. Returns {xp, ups}.
+func _grant_xp(amount: int) -> Dictionary:
+	var before: int = level_info(total_xp).level
+	total_xp += amount
+	var ups: int = level_info(total_xp).level - before
+	total_gems += ups * int(tuning.xp.level_gems)
+	return {"xp": amount, "ups": ups}

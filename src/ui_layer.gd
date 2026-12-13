@@ -348,9 +348,7 @@ func _star(c: Vector2, r: float, on: bool) -> void:
 
 func _draw_title() -> void:
 	draw_texture_rect(TITLE_ART, Rect2(0, 0, 1280, 720), false)
-	_text("Монеты: %d" % main.total_coins, Vector2(30, 40), 26, Color(1.0, 0.82, 0.23))
-	_gem(Vector2(40, 66), 12)
-	_text("%d" % main.total_gems, Vector2(60, 76), 26, Color(0.45, 0.8, 1.0))
+	_top_bar(14.0, 350.0)
 	_text("Звук: выкл" if main.muted else "Звук: вкл", Vector2(681, 690), 22, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var L := _layout()
 	for n in L:
@@ -365,7 +363,7 @@ func _draw_missions() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(380, 56), Vector2(900, 56), Vector2(920, 100), Vector2(900, 144), Vector2(380, 144), Vector2(360, 100)]), Color(0.55, 0.07, 0.2))
 	draw_polyline(PackedVector2Array([Vector2(380, 56), Vector2(900, 56), Vector2(920, 100), Vector2(900, 144), Vector2(380, 144), Vector2(360, 100), Vector2(380, 56)]), Color(0.96, 0.9, 0.92), 3.0)
 	_text("ВЫБОР МИССИИ", Vector2(640, 118), 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_text("Монеты: %d" % main.total_coins, Vector2(1250, 40), 24, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+	_top_bar(14.0)
 	var pages: int = (main.tuning.missions.size() + main.MISSIONS_PER_PAGE - 1) / main.MISSIONS_PER_PAGE
 	_text("%d / %d" % [main.mission_page + 1, pages], Vector2(640, 648), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var L := _layout()
@@ -428,6 +426,7 @@ func _draw_results() -> void:
 		_text("+%d монет" % main.result.gain, Vector2(640, 470), 36, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if int(main.result.get("gems", 0)) > 0:
 			_text("+%d кристаллов" % int(main.result.gems), Vector2(640, 520), 30, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_draw_xp_result(Vector2(640, 560))
 		return
 	var win: bool = main.result.get("win", false)
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0.05, 0.0, 0.06, 0.72))
@@ -439,7 +438,8 @@ func _draw_results() -> void:
 	_text("Убито %d · лучшее комбо x%d · %d:%02d" % [main.kills, main.best_combo, int(main.play_time) / 60, int(main.play_time) % 60], Vector2(640, 450), 26, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("+%d монет" % main.result.get("gain", 0) + ("" if win else " (за поражение — четверть)"), Vector2(640, 510), 34, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	if int(main.result.get("gems", 0)) > 0:
-		_text("+%d кристаллов" % int(main.result.gems), Vector2(640, 550), 30, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("+%d кристаллов" % int(main.result.gems), Vector2(640, 540), 26, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_draw_xp_result(Vector2(640, 568))
 
 
 func _draw_armory() -> void:
@@ -575,3 +575,33 @@ func _gem(c: Vector2, r: float) -> void:
 	draw_colored_polygon(pts, Color(0.25, 0.65, 1.0))
 	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, -r * 0.2), c + Vector2(0, -r * 0.1), c + Vector2(-r * 0.8, -r * 0.2)]), Color(0.6, 0.88, 1.0))
 	draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color(0.04, 0.1, 0.25), 2.0)
+
+
+## Level badge, XP bar, coins and crystals along the top (as in the map mock-up).
+func _top_bar(y: float, money_x := 980.0) -> void:
+	var li: Dictionary = main.level_info(main.total_xp)
+	var c := Vector2(48, y + 24)
+	draw_circle(c, 26, Color(0.95, 0.7, 0.1))
+	draw_circle(c, 21, Color(0.12, 0.08, 0.16))
+	_text("%d" % li.level, c + Vector2(0, 11), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	var bar := Rect2(82, y + 14, 230, 20)
+	draw_rect(bar, Color(0, 0, 0, 0.65))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(li.into) / float(li.need), bar.size.y)), Color(0.95, 0.7, 0.1))
+	draw_rect(bar, Color(0.96, 0.9, 0.92), false, 2.0)
+	_text("%d / %d XP" % [li.into, li.need], Vector2(197, y + 31), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	draw_circle(Vector2(money_x, y + 24), 14, Color(1.0, 0.82, 0.23))
+	_text("%d" % main.total_coins, Vector2(money_x + 22, y + 34), 26, Color(1.0, 0.82, 0.23))
+	_gem(Vector2(money_x + 150, y + 24), 14)
+	_text("%d" % main.total_gems, Vector2(money_x + 172, y + 34), 26, Color(0.45, 0.8, 1.0))
+
+
+## "+XP" and a level-up line on a results screen, centred on c.
+func _draw_xp_result(c: Vector2) -> void:
+	var xp: int = int(main.result.get("xp", 0))
+	if xp <= 0:
+		return
+	var ups: int = int(main.result.get("level_up", 0))
+	var t := "+%d XP" % xp
+	if ups > 0:
+		t += "  ·  УРОВЕНЬ %d!  +%d кр." % [main.level_info(main.total_xp).level, ups * int(main.tuning.xp.level_gems)]
+	_text(t, c, 26, Color(1.0, 0.8, 0.3), HORIZONTAL_ALIGNMENT_CENTER, 0.0)

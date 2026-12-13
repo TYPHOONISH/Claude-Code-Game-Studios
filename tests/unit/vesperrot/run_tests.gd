@@ -24,6 +24,7 @@ func _initialize() -> void:
 	_test_unlocks_and_costs(game)
 	_test_stars(game)
 	_test_endless_flag(game)
+	_test_levels(game)
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -100,3 +101,19 @@ func _test_endless_flag(g: Node3D) -> void:
 	g.goal = "survive"
 	check(g.endless(), "survive mission generates waves")
 	g.goal = "waves"
+
+
+func _test_levels(g: Node3D) -> void:
+	var l1: Dictionary = g.level_info(0)
+	check(l1.level == 1 and l1.into == 0, "zero XP is level 1")
+	var need1: int = g.xp_for_level(1)
+	check(g.level_info(need1 - 1).level == 1, "one XP short stays level 1")
+	check(g.level_info(need1).level == 2 and g.level_info(need1).into == 0, "exact XP reaches level 2")
+	check(g.xp_for_level(5) > g.xp_for_level(4), "levels get more expensive")
+	var xp0: int = g.total_xp
+	var gems0: int = g.total_gems
+	g.total_xp = 0
+	var r: Dictionary = g._grant_xp(need1)
+	check(r.ups == 1 and g.total_gems == gems0 + int(g.tuning.xp.level_gems), "a level-up pays crystals")
+	g.total_xp = xp0
+	g.total_gems = gems0

@@ -56,6 +56,9 @@ const ARMORY_TABS := [
 ]
 const ARMORY_IDS := ["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor", "katana_wave", "minigun_octo", "hero_neon", "hero_toxic", "hero_gold"]
 var armory_tab := 0
+var mission_sel := 0       # mission highlighted on the select screen
+var mission_page := 0      # page of four on the select screen
+const MISSIONS_PER_PAGE := 4
 var rogue := false          # endless mode: generated waves, a perk after each wave
 var rogue_best := 0         # best wave reached (saved)
 var perks := {}             # perk id -> times taken (this run)
@@ -981,10 +984,20 @@ func _menu_update() -> void:
 	if mode == "missions":
 		if ui.consume("back"):
 			mode = "title"
+		var pages: int = (tuning.missions.size() + MISSIONS_PER_PAGE - 1) / MISSIONS_PER_PAGE
+		if ui.consume("mprev"):
+			mission_page = (mission_page + pages - 1) % pages
+		if ui.consume("mnext"):
+			mission_page = (mission_page + 1) % pages
 		for i in range(tuning.missions.size()):
 			if ui.consume("mission_%d" % i) and mission_unlocked(i):
-				_set_mission(i)
-				mode = "loadout"
+				if mission_sel == i:                 # a second tap on the chosen card starts it
+					_set_mission(i)
+					mode = "loadout"
+				mission_sel = i
+		if ui.consume("mstart") and mission_unlocked(mission_sel):
+			_set_mission(mission_sel)
+			mode = "loadout"
 		return
 	if ui.consume("back"):
 		mode = "title" if rogue else "missions"

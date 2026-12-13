@@ -40,9 +40,15 @@ func _layout() -> Dictionary:
 		L["back"] = {"rect": Rect2(40, 610, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
 		return L
 	if main.mode == "missions":
-		for i in range(main.tuning.missions.size()):
-			L["mission_%d" % i] = {"rect": Rect2(28 + (i % 4) * 309, 118 + (i / 4) * 160, 297, 150), "label": "", "col": Color(0.88, 0.14, 0.18)}
-		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
+		var first: int = main.mission_page * main.MISSIONS_PER_PAGE
+		for k in range(main.MISSIONS_PER_PAGE):
+			var i := first + k
+			if i < main.tuning.missions.size():
+				L["mission_%d" % i] = {"rect": Rect2(34 + k * 303, 170, 290, 340), "label": "", "col": Color(0.88, 0.14, 0.18)}
+		L["back"] = {"rect": Rect2(40, 590, 260, 90), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
+		L["mprev"] = {"rect": Rect2(470, 600, 90, 70), "label": "<", "col": Color(0.55, 0.55, 0.65)}
+		L["mnext"] = {"rect": Rect2(720, 600, 90, 70), "label": ">", "col": Color(0.55, 0.55, 0.65)}
+		L["mstart"] = {"rect": Rect2(940, 590, 300, 90), "label": "НАЧАТЬ", "col": Color(1.0, 0.72, 0.1)}
 		return L
 	if main.mode == "perk":
 		for i in range(main.perk_choices.size()):
@@ -313,10 +319,10 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool) -> void:
 	var base: Color = b.col
 	draw_rect(r, Color(0.04, 0.02, 0.05, 0.62), true)          # dark backing so labels read over the picture
 	var fill := Color(base.r, base.g, base.b, 0.55 if (on or chosen) else 0.18)
-	if n in ["go", "play", "retry", "ok", "resume"]:
+	if n in ["go", "play", "retry", "ok", "resume", "mstart"]:
 		fill = Color(base.r, base.g, base.b, 0.9 if main.loadout.size() > 0 else 0.25)
 	draw_rect(r, fill, true)
-	draw_rect(r, base if (chosen or n in ["go", "play", "retry", "ok", "resume"]) else Color(base.r, base.g, base.b, 0.5), false, 5.0 if chosen else 3.0)
+	draw_rect(r, base if (chosen or n in ["go", "play", "retry", "ok", "resume", "mstart"]) else Color(base.r, base.g, base.b, 0.5), false, 5.0 if chosen else 3.0)
 	var big := 34 if main.mode != "play" else 24
 	var mid := r.position.x + r.size.x * 0.5
 	if sub == "":
@@ -353,31 +359,63 @@ func _draw_title() -> void:
 
 
 func _draw_missions() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0.06, 0.0, 0.05, 0.8))
-	_text("МИССИИ", Vector2(640, 90), 54, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_text("Монеты: %d" % main.total_coins, Vector2(1250, 60), 28, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+	var bgt: Texture2D = _bg_tex("res://assets/backgrounds/pumpkins.jpg")
+	draw_texture_rect_region(bgt, Rect2(0, 0, 1280, 720), Rect2(0, 0, bgt.get_width(), bgt.get_width() * 9.0 / 16.0))
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.06, 0.0, 0.1, 0.45))
+	draw_colored_polygon(PackedVector2Array([Vector2(380, 56), Vector2(900, 56), Vector2(920, 100), Vector2(900, 144), Vector2(380, 144), Vector2(360, 100)]), Color(0.55, 0.07, 0.2))
+	draw_polyline(PackedVector2Array([Vector2(380, 56), Vector2(900, 56), Vector2(920, 100), Vector2(900, 144), Vector2(380, 144), Vector2(360, 100), Vector2(380, 56)]), Color(0.96, 0.9, 0.92), 3.0)
+	_text("ВЫБОР МИССИИ", Vector2(640, 118), 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("Монеты: %d" % main.total_coins, Vector2(1250, 40), 24, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+	var pages: int = (main.tuning.missions.size() + main.MISSIONS_PER_PAGE - 1) / main.MISSIONS_PER_PAGE
+	_text("%d / %d" % [main.mission_page + 1, pages], Vector2(640, 648), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var L := _layout()
 	for n in L:
 		var b: Dictionary = L[n]
 		if not n.begins_with("mission_"):
+			if n == "mstart" and not main.mission_unlocked(main.mission_sel):
+				continue
 			_draw_rect_button(n, b, _down.get(n, false))
 			continue
 		var i := int(n.substr(8))
 		var m: Dictionary = main.tuning.missions[i]
 		var open: bool = main.mission_unlocked(i)
+		var chosen: bool = main.mission_sel == i
 		var r: Rect2 = b.rect
-		draw_rect(r, Color(0.04, 0.02, 0.05, 0.85))
-		draw_rect(r, Color(0.88, 0.14, 0.18, 0.5 if open else 0.12), true if _down.get(n, false) else false, 4.0)
-		var mid := r.position.x + r.size.x * 0.5
-		_text("СЕКТОР %d" % (i + 1), Vector2(mid, r.position.y + 26), 17, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text(m.name, Vector2(mid, r.position.y + 66), 34, Color.WHITE if open else Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text(m.sub, Vector2(mid, r.position.y + 94), 18, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		if open:
-			var got: int = int(main.stars_best.get(m.id, 0))
-			for k in range(3):
-				_star(Vector2(mid - 50 + k * 50, r.position.y + 124), 17, k < got)
+		draw_rect(r, Color(0.1, 0.07, 0.14))
+		# the picture: a slice of this mission's own background
+		var tex: Texture2D = _bg_tex(m.bg.file)
+		var th := Rect2(r.position + Vector2(10, 82), Vector2(r.size.x - 20, r.size.y - 124))
+		var sh: float = tex.get_height() * 0.92
+		var sw: float = sh * th.size.x / th.size.y
+		draw_texture_rect_region(tex, th, Rect2(tex.get_width() * 0.12, tex.get_height() * 0.04, sw, sh))
+		if not open:
+			draw_rect(th, Color(0.02, 0.0, 0.06, 0.55))
+			_lock(th.get_center(), 34)
 		else:
-			_text("Пройди прошлый сектор", Vector2(mid, r.position.y + 130), 19, Color(1, 0.6, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			var got: int = int(main.stars_best.get(m.id, 0))
+			draw_rect(Rect2(th.position.x, th.end.y - 34, th.size.x, 34), Color(0, 0, 0, 0.5))
+			for k in range(3):
+				_star(Vector2(th.get_center().x - 44 + k * 44, th.end.y - 17), 13, k < got)
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 78)), Color(0.18, 0.13, 0.2))
+		_text("%d. %s" % [i + 1, m.name], Vector2(r.get_center().x, r.position.y + 48), 26, Color.WHITE if open else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(m.sub, Vector2(r.get_center().x, r.end.y - 12), 17, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		draw_rect(r, Color(1.0, 0.78, 0.15) if chosen else Color(0.7, 0.68, 0.76), false, 6.0 if chosen else 3.0)
+
+
+var _bg_cache := {}
+
+
+func _bg_tex(path: String) -> Texture2D:
+	if not _bg_cache.has(path):
+		_bg_cache[path] = load(path)
+	return _bg_cache[path]
+
+
+## A padlock icon centred at c.
+func _lock(c: Vector2, r: float) -> void:
+	draw_arc(c + Vector2(0, -r * 0.15), r * 0.55, PI, TAU, 16, Color(0.85, 0.85, 0.9), 6.0)
+	draw_rect(Rect2(c + Vector2(-r * 0.8, -r * 0.15), Vector2(r * 1.6, r * 1.2)), Color(0.85, 0.85, 0.9))
+	draw_circle(c + Vector2(0, r * 0.4), r * 0.2, Color(0.2, 0.18, 0.25))
 
 
 func _draw_results() -> void:

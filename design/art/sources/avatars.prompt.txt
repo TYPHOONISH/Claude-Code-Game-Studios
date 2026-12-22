@@ -1,0 +1,5 @@
+STYLE: exactly the style of the attached hero of my 2D mobile zombie shooter.
+TASK: a sheet of 8 square avatar portraits in a strict 4 by 2 grid of equal squares that touch the edges of their cells, each a head-and-shoulders bust in front of its own flat dark coloured backdrop with a simple halftone, separated by black gaps. All of them show faces large.
+Row 1, the SAME hero as in the attached picture (black messy hair with one white streak, dark hoodie jacket, small dark mark on the cheek, earring, tired eyes, NO glasses): 1) normal look on crimson, 2) neon skin: cyan and magenta clothes and hair streak on dark blue, 3) toxic skin: acid green streak and clothes on black, 4) gold skin: golden streak, gold and black clothes on dark violet.
+Row 2: 5) zombie builder in a yellow hard hat, 6) zombie gravedigger in a black top hat, 7) zombie with an acid green throat in a yellow hazmat hood, 8) the boss: huge purple mutant king with a crown of rusty rails.
+No text.

@@ -77,7 +77,7 @@
   "attack_cd": 1.2,
   "hit": 0.9,
   "height": 3.1,
-  "name": "Решето"
+  "name": "Каска"
  },
  "boss": {
   "hp": 520,
@@ -476,8 +476,7 @@
   "height": 2.88,
   "range": 6.5,
   "spit_speed": 6.5,
-  "name": "Нитевод",
-  "damage_states": 4
+  "name": "Плевун"
  },
  "krasnukh": {
   "hp": 300,
@@ -490,7 +489,7 @@
   "slam_radius": 2.7,
   "windup": 0.75,
   "coin_mult": 4,
-  "name": "Краснух"
+  "name": "Мясник"
  },
  "loot": {
   "drop": 0.12,
@@ -508,7 +507,7 @@
   "hit": 1.0,
   "height": 3.45,
   "coin_mult": 2,
-  "name": "Плакальщик"
+  "name": "Могильщик"
  },
  "gems": {
   "drop": 0.02,

@@ -317,8 +317,8 @@ func _draw_light() -> void:
 	for s in main.spits:
 		var p := at(s.x, 1.5 + 0.06 * sin(clock * 12.0))
 		for i in range(6):
-			_dot(light, p + Vector2(-signf(s.v) * i * 13.0, 7.0 * sin(clock * 16.0 - i * 0.9)), 27.0 - i * 3.6, Color(0.35, 0.8, 1.0, 0.6 - i * 0.08))
-		_dot(light, p, 14.0, Color(1, 1, 1, 1))
+			_dot(light, p + Vector2(-signf(s.v) * i * 13.0, 7.0 * sin(clock * 16.0 - i * 0.9)), 27.0 - i * 3.6, Color(0.45, 1.0, 0.1, 0.6 - i * 0.08))
+		_dot(light, p, 14.0, Color(0.95, 1, 0.7, 1))
 	for b in bits:
 		var p := at(b.p.x, b.p.y)
 		var u: float = b.t / b.life

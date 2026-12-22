@@ -72,12 +72,12 @@ var rogue_best := 0         # best wave reached (saved)
 var perks := {}             # perk id -> times taken (this run)
 var perk_choices: Array = []
 const PERKS := {
-	"dmg": ["Ярость", "+25% урона всем оружием"],
-	"speed": ["Резвость", "+12% скорости бега"],
-	"heal": ["Аптечка", "Лечит 45 HP"],
-	"maxhp": ["Крепость", "+20 к макс. HP и лечение 20"],
-	"combo": ["Хладнокровие", "Комбо дольше на 1 с"],
-	"coins": ["Мародёр", "+50% монет за убийства"],
+	"dmg": ["Ярость", "+25% урона всем оружием", "damage"],
+	"speed": ["Резвость", "+12% скорости бега", "speed"],
+	"heal": ["Аптечка", "Лечит 45 HP", "medkit"],
+	"maxhp": ["Крепость", "+20 к макс. HP и лечение 20", "maxhp"],
+	"combo": ["Хладнокровие", "Комбо дольше на 1 с", "combo"],
+	"coins": ["Мародёр", "+50% монет за убийства", "coins"],
 }
 var tutorial_done := false  # first-run how-to shown (saved)
 var muted := false          # sound off (saved)
@@ -123,7 +123,7 @@ var floaters: Array = []      # damage numbers {node, t, life}
 const WINDUP := 0.35         # s before a blow when the enemy visibly draws back
 const DEATH_TIME := 0.95     # s, fall + crumble
 var dying: Array = []         # enemies falling over before they vanish
-var spits: Array = []         # thread globs {x, v, dmg, life}
+var spits: Array = []         # acid globs {x, v, dmg, life}
 var loot: Array = []         # pickups {x, kind, t}
 var sfx: Node
 
@@ -1365,7 +1365,7 @@ func _hurt(dmg: float) -> void:
 	_blood(hero_x, 1.1, 8)
 
 
-## A glob of thread the Нитевод spits toward the hero.
+## A glob of acid the Плевун spits toward the hero.
 func _spit(e: Dictionary, speed: float, dmg: float) -> void:
 	sfx.play("spit")
 	spits.append({"x": e.x, "v": float(sign(hero_x - e.x)) * speed, "dmg": dmg, "life": 3.0})
@@ -1463,9 +1463,6 @@ func _animate_enemy(e: Dictionary, dt: float) -> void:
 		rig.hurt = 1.0
 	e.lit = e.flash
 	rig.set_flash(clampf(e.flash / 0.08, 0.0, 1.0) * 0.42)
-	if d.has("damage_states"):
-		var n := int(d.damage_states)
-		rig.set_state(mini(n - 1, int((1.0 - clampf(e.hp / e.hpmax, 0.0, 1.0)) * n)))
 	var fwd: float = (e.x - e.px) * float(e.face) if e.moving else 0.0
 	e.px = e.x
 	rig.animate(dt, e.moving, fwd, wind)

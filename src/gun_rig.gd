@@ -43,6 +43,7 @@ var _near: MeshInstance3D
 var _parts := {}
 var _held: Sprite3D
 var _ring: Node3D
+var _turn := 0.0
 var _ring_v := 0.0
 var _raise := 0.0
 var _was := -1.0
@@ -89,7 +90,7 @@ func hold(gid: String) -> void:
 	if gid == "":
 		return
 	g = spec()[gid]
-	for part in ["mag", "body", "pump", "slide", "spin"]:
+	for part in ["mag", "body", "pump", "slide", "turn", "spin"]:
 		var t := picture(DIR + "%s_%s.png" % [gid, part])
 		if t == null:
 			continue
@@ -109,7 +110,7 @@ func hold(gid: String) -> void:
 			continue
 		var gp := Vector2(g.grip[0], g.grip[1])
 		sp.position = Vector3(-gp.x * sp.pixel_size, (gp.y - t.get_height()) * sp.pixel_size, 0.0)
-		sp.sorting_offset = Z_GUN + float({"mag": -0.8 if gid == "pistol" else 0.4, "body": 0.0, "pump": 0.8, "slide": 0.8}[part])
+		sp.sorting_offset = Z_GUN + float({"mag": -0.8 if g.has("art") else 0.4, "body": 0.0, "pump": 0.8, "slide": 0.8, "turn": 0.2}[part])
 		sp.set_meta("home", sp.position)
 		add_child(sp)
 		_parts[part] = sp
@@ -179,6 +180,9 @@ func tick(dt: float) -> void:
 	_raise = maxf(0.0, _raise - dt * 5.0)
 	pump_t = minf(1.0, pump_t + dt / (0.42 if _parts.has("pump") else 0.11))
 	_ring_v = maxf(1.2 if aim > 0.5 else 0.0, _ring_v - dt * 26.0)
+	if _parts.has("turn"):                       # two pictures of the barrels in turn
+		_turn = fposmod(_turn + _ring_v * dt * 0.8, 2.0)
+		_parts.turn.visible = _turn > 1.0
 	if _ring != null:
 		_ring.rotation.z -= _ring_v * dt
 

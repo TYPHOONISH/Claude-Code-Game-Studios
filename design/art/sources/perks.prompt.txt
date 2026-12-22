@@ -1,0 +1,6 @@
+STYLE: exactly the style of the attached reference: 2D mobile zombie shooter, very thick clean black outline, flat cel shading in two or three tones, sharp highlights, saturated colours. Perfectly flat solid #00FF00 background, nothing green in the items, no text, no shadows.
+TASK: a sheet of 16 chunky game ability icons in a strict 4 by 4 grid with equal cells and wide empty gaps, every icon centred in its cell, bold and readable at small size:
+row 1: flexed fist with a red burst (damage), fire flames around a bullet (rate of fire), red heart with a plus (max health), winged sneaker (move speed).
+row 2: bullet piercing a skull (piercing), vampire fangs with a blood drop (life steal), pile of gold coins (more coins), hourglass with a combo spark (combo time).
+row 3: two crossed magazines (more ammo), running figure with speed lines (dash), settings gear, padlock.
+row 4: play triangle, pause bars, wrench, trophy cup.

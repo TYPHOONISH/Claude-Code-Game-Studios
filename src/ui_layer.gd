@@ -32,9 +32,8 @@ const SLOT_H := 76.0
 
 
 ## The buttons of the current screen. Circles have "c" and "r", rectangles have "rect".
-const ZOMBIE_ICON := preload("res://assets/sprites/mutants/walker.png")
-
-const HERO_HEAD := preload("res://assets/sprites/hero/head.png")
+const ICONS := "res://assets/sprites/icons/"
+const FACES := "res://assets/ui/avatars/"
 
 func _layout() -> Dictionary:
 	var L := {}
@@ -62,8 +61,8 @@ func _layout() -> Dictionary:
 			if i < main.tuning.missions.size():
 				L["mission_%d" % i] = {"rect": Rect2(34 + k * 303, 170, 290, 340), "label": "", "col": Color(0.88, 0.14, 0.18)}
 		L["back"] = {"rect": Rect2(40, 590, 260, 90), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
-		L["mprev"] = {"rect": Rect2(470, 600, 90, 70), "label": "<", "col": Color(0.55, 0.55, 0.65)}
-		L["mnext"] = {"rect": Rect2(720, 600, 90, 70), "label": ">", "col": Color(0.55, 0.55, 0.65)}
+		L["mprev"] = {"rect": Rect2(470, 600, 90, 70), "label": "", "arrow": -1.0, "col": Color(0.55, 0.55, 0.65)}
+		L["mnext"] = {"rect": Rect2(720, 600, 90, 70), "label": "", "arrow": 1.0, "col": Color(0.55, 0.55, 0.65)}
 		L["mstart"] = {"rect": Rect2(940, 590, 300, 90), "label": "НАЧАТЬ", "col": Color(1.0, 0.72, 0.1)}
 		return L
 	if main.mode == "perk":
@@ -94,16 +93,16 @@ func _layout() -> Dictionary:
 		return L
 	if main.mode != "play":
 		return L
-	L["pause"] = {"rect": Rect2(360, 14, 70, 56), "label": "II", "col": Color(0.55, 0.55, 0.65)}
-	L["left"] = {"c": Vector2(105 - _ox * 0.85, 585), "r": 72, "label": "<", "col": Color(0.55, 0.55, 0.65)}
-	L["right"] = {"c": Vector2(275 - _ox * 0.85, 585), "r": 72, "label": ">", "col": Color(0.55, 0.55, 0.65)}
-	L["dash"] = {"c": Vector2(990 + _ox * 0.85, 480), "r": 52, "label": "РЫВОК", "col": Color(0.18, 0.88, 0.91)}
+	L["pause"] = {"rect": Rect2(360, 14, 70, 56), "label": "", "icon": "pause", "col": Color(0.55, 0.55, 0.65)}
+	L["left"] = {"c": Vector2(105 - _ox * 0.85, 585), "r": 72, "label": "", "arrow": -1.0, "col": Color(0.55, 0.55, 0.65)}
+	L["right"] = {"c": Vector2(275 - _ox * 0.85, 585), "r": 72, "label": "", "arrow": 1.0, "col": Color(0.55, 0.55, 0.65)}
+	L["dash"] = {"c": Vector2(990 + _ox * 0.85, 480), "r": 52, "label": "РЫВОК", "icon": "dash", "col": Color(0.18, 0.88, 0.91)}
 	var has_gun := false
 	for it in main.loadout:
 		if it in main.HELD:
 			has_gun = true
 	if has_gun:
-		L["fire"] = {"c": Vector2(1150 + _ox * 0.85, 570), "r": 90, "label": "ОГОНЬ", "col": Color(0.88, 0.14, 0.18), "hold": true}
+		L["fire"] = {"c": Vector2(1150 + _ox * 0.85, 570), "r": 90, "label": "ОГОНЬ", "icon": "rate", "col": Color(0.88, 0.14, 0.18), "hold": true}
 	var n: int = main.loadout.size()
 	var total := n * SLOT_W + (n - 1) * 10.0
 	for i in range(n):
@@ -264,8 +263,8 @@ func _pic(id: String, c: Vector2, box: Vector2, col := Color.WHITE, seed_t := 0.
 		_shield(c, box.y * 0.5)
 		return
 	elif main.tuning.skins.has(id) and main.tuning.skins[id].item == "hero":
-		tex = _bg_tex(String(main.tuning.skins[id].dir) + "head.png")
-		turned = false
+		_face(id, c, box.y * 0.5)
+		return
 	else:
 		tex = _item_icon(id)
 	if tex == null:
@@ -277,6 +276,28 @@ func _pic(id: String, c: Vector2, box: Vector2, col := Color.WHITE, seed_t := 0.
 	draw_set_transform_matrix(Transform2D(0.0, Vector2(_ox, 0.0) + c + Vector2(0, 2.5 * sin(_t * 2.1 + seed_t))) * Transform2D((-PI / 2.0 if turned else 0.0) + sway, Vector2(k, k), 0.0, Vector2.ZERO))
 	draw_texture(tex, -sz * 0.5, col)
 	_pop()
+
+
+## A round portrait in a light ring.
+func _face(who: String, c: Vector2, r: float, tint := Color.WHITE) -> void:
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	for i in range(40):
+		var v := Vector2.from_angle(i * TAU / 40.0)
+		pts.append(c + v * r)
+		uvs.append(Vector2(0.5, 0.5) + v * 0.5)
+	draw_colored_polygon(pts, tint, uvs, _bg_tex(FACES + who + ".png"))
+	draw_arc(c, r, 0.0, TAU, 40, Color(0.04, 0.02, 0.03), 7.0)
+	draw_arc(c, r, 0.0, TAU, 40, Color(0.96, 0.9, 0.92), 3.5)
+
+
+## An icon from the generated set, `r` = half its height.
+func _icon(id: String, c: Vector2, r: float, col := Color.WHITE) -> void:
+	draw_texture_rect(_bg_tex(ICONS + id + ".png"), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+
+
+func _arrow(c: Vector2, r: float, side: float) -> void:
+	draw_texture_rect(_bg_tex(ICONS + "play.png"), Rect2(c - Vector2(r, r), Vector2(r * 2.0 * side, r * 2.0)), false)
 
 
 func _shield(c: Vector2, r: float) -> void:
@@ -348,19 +369,15 @@ func _draw_screen() -> void:
 		if fw > 60.0:
 			_glint(Rect2(x0, 22, fw, 28), 0.0, 4.5)
 	draw_polyline(PackedVector2Array([Vector2(x0, 20), Vector2(x0 + w + slant, 20), Vector2(x0 + w, 52), Vector2(x0, 52), Vector2(x0, 20)]), Color(0.96, 0.9, 0.92), 3.0)
-	Living.spot(self, Vector2(50, 50), 38, Color(0.55, 0.08, 0.2))
-	if HERO_HEAD != null:
-		var jig := Vector2(sin(_t * 70.0), cos(_t * 57.0)) * 5.0 * _hurt + Vector2(0, 1.5 * sin(_t * 2.4))
-		draw_texture_rect(HERO_HEAD, Rect2(Vector2(18, 14) + jig, Vector2(64, 64)), false, Color.WHITE.lerp(Color(1.0, 0.35, 0.35), _hurt))
-	draw_arc(Vector2(50, 50), 38, 0.0, TAU, 40, Color(0.96, 0.9, 0.92), 4.0)
+	var jig := Vector2(sin(_t * 70.0), cos(_t * 57.0)) * 5.0 * _hurt
+	var worn: String = main.skin.get("hero", "")
+	_face(worn if worn != "" else "hero", Vector2(50, 50) + jig, 39.0, Color.WHITE.lerp(Color(1.0, 0.35, 0.35), _hurt))
 	_text("HP %d" % ceili(maxf(main.hp, 0.0)), Vector2(x0 + 14, 44), 20, Color.WHITE)
 	_spinning_coin(Vector2(36, 104), 15.0)
 	_push(Vector2(60, 104), 1.0 + 0.35 * _coin_pop)
 	_text("%d" % main.coins, Vector2(56, 112), 26, Color(1.0, 0.82, 0.23))
 	_pop()
-	var zh: Texture2D = ZOMBIE_ICON
-	if zh != null:
-		draw_texture_rect_region(zh, Rect2(18, 122, 44, 44), Rect2(10, 0, 250, 250))
+	_icon("skull", Vector2(37, 147), 18)
 	_gem(Vector2(35, 190), 12)
 	_text("%d" % main.gems, Vector2(56, 198), 24, Color(0.45, 0.8, 1.0))
 	var kl := "%d/%d" % [main.kills, main.goal_target] if main.goal == "kills" and not main.rogue else "%d" % main.kills
@@ -391,7 +408,8 @@ func _draw_screen() -> void:
 			draw_rect(Rect2(340, 100, 600, 18), Color(0, 0, 0, 0.65))
 			draw_rect(Rect2(340, 100, 600.0 * clampf(e.hp / e.hpmax, 0.0, 1.0), 18), Color(0.75, 0.1, 0.55))
 			draw_rect(Rect2(340, 100, 600, 18), Color(0.04, 0.02, 0.03), false, 3.0)
-			_text("ПРАРОДИТЕЛЬ", Vector2(640, 138), 22, Color(1.0, 0.6, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_face("boss", Vector2(330, 112), 32.0)
+			_text("ПРАРОДИТЕЛЬ", Vector2(640, 117), 18, Color(1.0, 0.6, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# banners
 	if main.mode == "play" and main.phase == "banner":
 		var boss_next: bool
@@ -428,7 +446,13 @@ func _draw_screen() -> void:
 		Living.spot(self, b.c, b.r, Color(0.04, 0.02, 0.05, 0.5))
 		Living.spot(self, b.c, b.r, Color(b.col.r, b.col.g, b.col.b, 0.85 if on else 0.2))
 		draw_arc(b.c, b.r, 0.0, TAU, 48, b.col, 5.0)
-		_text(b.label, b.c + Vector2(0, 10), int(b.r * 0.42), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		if b.has("arrow"):
+			_arrow(b.c, b.r * 0.42, b.arrow)
+		elif b.has("icon"):
+			_icon(b.icon, b.c + Vector2(0, -b.r * 0.16), b.r * 0.56)
+			_text(b.label, b.c + Vector2(0, b.r * 0.68), int(b.r * 0.3), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		else:
+			_text(b.label, b.c + Vector2(0, 10), int(b.r * 0.42), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if n == "dash" and main.dash_cd > 0.0:       # the ring fills up again
 			Living.spot(self, b.c, b.r, Color(0.02, 0.05, 0.08, 0.55))
 			draw_arc(b.c, b.r - 5, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - main.dash_cd / float(main.tuning.hero.dash_cd)), 40, Color(0.6, 1.0, 1.0), 7.0)
@@ -493,6 +517,10 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 		_pic(item, r.position + Vector2(r.size.x * 0.5, 28), Vector2(120, 42), Color.WHITE, r.position.x)
 		_push(r.get_center(), zoom)
 		_text(sub, Vector2(r.end.x - 10, r.end.y - 8), 18, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+	elif b.has("arrow"):
+		_arrow(r.get_center(), r.size.y * 0.3, b.arrow)
+	elif b.has("icon"):
+		_icon(b.icon, r.get_center(), r.size.y * 0.34)
 	else:
 		_text(b.label, Vector2(mid, r.position.y + r.size.y * 0.5 + 12), big, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_pop()
@@ -528,16 +556,9 @@ func _draw_danger(frac: float) -> void:
 		draw_polygon(PackedVector2Array(q), PackedColorArray([c0, c1, c1, c0]))
 
 
-## A five-point star as a filled polygon (the fallback font has no star glyph).
+## A star, dark until it is earned.
 func _star(c: Vector2, r: float, on: bool) -> void:
-	var pts := PackedVector2Array()
-	for i in range(10):
-		var a := -PI * 0.5 + i * PI / 5.0
-		var rr := r if i % 2 == 0 else r * 0.45
-		pts.append(c + Vector2(cos(a), sin(a)) * rr)
-	draw_colored_polygon(pts, Color(1.0, 0.82, 0.23) if on else Color(0.2, 0.18, 0.22, 0.9))
-	pts.append(pts[0])
-	draw_polyline(pts, Color(0.04, 0.02, 0.03), 3.0)
+	_icon("star", c, r * 1.15, Color.WHITE if on else Color(0.16, 0.13, 0.2, 0.9))
 
 
 func _draw_title() -> void:
@@ -622,9 +643,7 @@ func _bg_tex(path: String) -> Texture2D:
 
 ## A padlock icon centred at c.
 func _lock(c: Vector2, r: float) -> void:
-	draw_arc(c + Vector2(0, -r * 0.15), r * 0.55, PI, TAU, 16, Color(0.85, 0.85, 0.9), 6.0)
-	draw_rect(Rect2(c + Vector2(-r * 0.8, -r * 0.15), Vector2(r * 1.6, r * 1.2)), Color(0.85, 0.85, 0.9))
-	Living.spot(self, c + Vector2(0, r * 0.4), r * 0.2, Color(0.2, 0.18, 0.25))
+	_icon("lock", c, r * 1.25)
 
 
 func _draw_results() -> void:
@@ -677,7 +696,7 @@ func _draw_armory() -> void:
 	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.06, 0.0, 0.05, 0.88))
 	_text("ОРУЖЕЙНАЯ", Vector2(640, 90), 56, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("Монеты: %d" % main.total_coins, Vector2(1250, 60), 28, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
-	_gem(Vector2(1010, 50), 13)
+	_gem(Vector2(1004, 50), 13)
 	_text("%d" % main.total_gems, Vector2(1030, 60), 28, Color(0.45, 0.8, 1.0))
 	var L := _layout()
 	var mx: int = int(main.tuning.armory.max_level)
@@ -769,11 +788,12 @@ func _draw_perks() -> void:
 		_glint(r, r.position.x * 0.004, 3.0)
 		draw_rect(r, Color(0.7, 0.3, 1.0, 0.95 if _down.get(n, false) else 0.6), false, 4.0)
 		var mid := r.position.x + r.size.x * 0.5
-		_text(info[0], Vector2(mid, r.position.y + 90), 44, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text(info[1], Vector2(mid, r.position.y + 160), 22, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_icon(info[2], Vector2(mid, r.position.y + 74 + 3.0 * sin(_t * 3.0 + r.position.x)), 58)
+		_text(info[0], Vector2(mid, r.position.y + 172), 40, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(info[1], Vector2(mid, r.position.y + 206), 21, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		var have: int = int(main.perks.get(id, 0))
 		if have > 0:
-			_text("уже взято: %d" % have, Vector2(mid, r.position.y + 220), 20, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text("уже взято: %d" % have, Vector2(mid, r.position.y + 238), 18, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_pop()
 
 
@@ -838,12 +858,9 @@ func _draw_weapon_slot() -> void:
 		_text("ПЕРЕЗАРЯДКА", Vector2(1256, 168), 18, Color(1.0, 0.82, 0.23, 0.65 + 0.35 * sin(_t * 12.0)), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
 
 
-## A blue crystal icon (a faceted diamond) centred at c.
+## The blue crystals with a twinkle, centred at c.
 func _gem(c: Vector2, r: float) -> void:
-	var pts := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, -r * 0.2), c + Vector2(0, r), c + Vector2(-r * 0.8, -r * 0.2)])
-	draw_colored_polygon(pts, Color(0.25, 0.65, 1.0))
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, -r * 0.2), c + Vector2(0, -r * 0.1), c + Vector2(-r * 0.8, -r * 0.2)]), Color(0.6, 0.88, 1.0))
-	draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color(0.04, 0.1, 0.25), 2.0)
+	_icon("gem", c, r * 1.35)
 	var tw := pow(maxf(0.0, sin(_t * 2.6 + c.x)), 8.0) * r * 0.7
 	if tw > 0.5:
 		var q := c + Vector2(r * 0.35, -r * 0.45)

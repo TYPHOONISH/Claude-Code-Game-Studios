@@ -33,10 +33,10 @@
 - View: 2D · Camera: боковая, горизонтальный скролл.
 
 ## First minute
-Герой выходит на станцию метро. Подсвеченная кнопка ведёт к стрельбе, обычные зомби идут по одному, потом по двое. К концу минуты выбегает «Решето» (быстрый мутант), и игрок впервые использует рывок и перезарядку. *(guessed)*
+Герой выходит на станцию метро. Подсвеченная кнопка ведёт к стрельбе, обычные зомби идут по одному, потом по двое. К концу минуты выбегает «Каска» (быстрый мутант), и игрок впервые использует рывок и перезарядку. *(guessed)*
 
 ## Challenge
-Первые 30 секунд лёгкие. С третьей волны приходят вперемешку «Решето» и «Краснух» (удар по земле по области). Потеря всего здоровья провалит миссию без награды. Дальше добавляются новые мутанты и босс сектора. *(guessed)*
+Первые 30 секунд лёгкие. С третьей волны приходят вперемешку «Каска» и «Мясник» (удар по земле по области). Потеря всего здоровья провалит миссию без награды. Дальше добавляются новые мутанты и босс сектора. *(guessed)*
 
 ## Core loop
 - Пройти волны сектора: двигаться, стрелять, держать комбо.
@@ -49,7 +49,7 @@
 
 ## Features
 - [ ] Герой: движение, стрельба, рывок, граната, смена оружия на мобильном управлении
-- [x] Обычные зомби и три мутанта: «Решето» (быстрый), «Краснух» (зона), «Нитевод» (стадии повреждений)
+- [x] Обычные зомби и три мутанта: «Каска» (быстрый), «Мясник» (зона), «Плевун» (стадии повреждений)
 - [x] Миссия сектора: волны, таймер, комбо и босс
 - [x] Оценка миссии звёздами (здоровье, время, комбо)
 - [x] Оружие: пистолет, автомат, дробовик, катана
@@ -113,5 +113,5 @@ Built in Godot 4.7.2 and published as a web artifact for phone play:
 - Missions: Platform (waves + boss), Train car (waves + boss), Siege (survive 75 s), Purge (kill 40).
 - Enemies: Walker (tinted hero puppet), Runner (fast), Sieve (puppet), Nitevod M-07 (ranged, 4 damage states), Krasnukh M-04 (slow brute, ground slam), Progenitor (boss = big red Sieve).
 - Weapons: pistol, rifle, shotgun, katana, grenade, minigun*, plasma rifle* (* bought in the Armory); skins: katana "Waves", minigun "Octopus". Real art from the user's Drive concept folders.
-- All tuning lives in `assets/data/tuning.json`. Art tools: `tools/make_sprites.py`, `make_sieve_sprites.py`, `make_weapon_art.py`, `make_mutant_art.py`.
+- All tuning lives in `assets/data/tuning.json`. Art tools: `tools/make_sprites.py`, `import_art.py` (generated sheets in `design/art/sources/`), `make_rigs.py`, `make_weapon_art.py`.
 - Open: balance by player feedback, real art for the Runner and Progenitor, more backgrounds, hero skins, tests (`/test-setup`), PROCEED/PIVOT/KILL verdict.

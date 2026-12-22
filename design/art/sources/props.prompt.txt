@@ -1,0 +1,6 @@
+STYLE: exactly the style of the attached reference: 2D mobile zombie shooter, very thick clean black outline, flat cel shading in two or three tones, sharp highlights, saturated colours. Perfectly flat solid #00FF00 background, nothing green in the items, no text, no shadows.
+TASK: a sheet of 16 chunky game icons in a strict 4 by 4 grid with equal cells and wide empty gaps, every icon centred in its cell:
+row 1: gold coin with a skull (front view), blue crystal cluster, white and red medkit box, dark steel ammo box full of brass rifle rounds.
+row 2: long brass rifle cartridge lying horizontally with the tip pointing right, short brass pistol cartridge lying horizontally with the tip pointing right, red shotgun shell lying horizontally with the brass base on the left, glowing magenta plasma cell lying horizontally.
+row 3: empty long brass case lying horizontally with the open end right, empty short brass case lying horizontally with the open end right, spent red shotgun shell lying horizontally with the open end right, dark fragmentation grenade with a red lever.
+row 4: a crimson katana lying horizontally with the handle left, red heart, golden star, grey skull.

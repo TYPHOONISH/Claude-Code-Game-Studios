@@ -225,7 +225,7 @@ def cut(im, poly):
 def guns():
     spec = json.load(open("assets/data/guns.json"))
     for gid, g in spec.items():
-        if gid[0] == "_" or gid == "pistol":
+        if gid[0] == "_" or "art" in g:            # "art": cut by tools/import_art.py
             continue
         im = np.asarray(Image.open("assets/%s.png" % g["src"]).convert("RGBA").rotate(90, expand=True)).copy()
         for part in ("mag", "pump"):

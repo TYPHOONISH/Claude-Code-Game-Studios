@@ -1,7 +1,7 @@
 """Builds the skinned 2D rigs (mesh + bones + weights) of the zombies and the hero.
 
 Every zombie is drawn as a sheet of loose parts (design/art/sources/ch_<name>.webp): the whole figure for
-reference, head, torso with a hem that hangs like a skirt, two arms, one leg in profile. The legs stand
+reference, head, shouting head, torso with a hem that hangs like a skirt, two arms, one leg in profile. The legs stand
 behind the skirt, so no joint is ever seen. Everything is packed into one atlas and a grid mesh is laid
 over every part. Each vertex carries two bones and one weight, so limbs bend softly at the joints.
 
@@ -23,22 +23,22 @@ FAR = 0.7                                                  # the far leg is draw
 
 # Zombies. Sizes are factors on the sheet's own scale; places are fractions of the part they lie on.
 # hip: where the legs hang in the torso; arms: shoulders on the torso; neck: on the head / on the torso;
-# jaw: centre on the head and radius, px; hair: same, several.
+# hair: springy places of the head, centre and radius in px. The second picture state is the shouting head.
 RIGS = {
-    "walker": {"head": 1.0, "torso": 0.74, "arm": 0.72, "leg": 0.62, "hip": 0.68, "stand": 0.17, "arms": ((0.24, 0.26), (0.72, 0.26)),
-               "neck": ((0.55, 0.9), (0.45, 0.14)), "jaw": (0.3, 0.82, 44), "hair": [(0.1, 0.42, 50), (0.45, 0.06, 60), (0.93, 0.45, 55)]},
-    "builder": {"head": 1.0, "torso": 0.84, "arm": 0.76, "leg": 0.6, "hip": 0.68, "stand": 0.17, "arms": ((0.24, 0.24), (0.76, 0.24)),
-                "neck": ((0.52, 0.92), (0.45, 0.14)), "jaw": (0.28, 0.82, 50), "hair": []},
-    "runner": {"head": 1.0, "torso": 0.84, "arm": 0.8, "leg": 0.62, "hip": 0.7, "stand": 0.16, "arms": ((0.2, 0.46), (0.8, 0.44)),
-               "neck": ((0.54, 0.92), (0.47, 0.32)), "jaw": (0.35, 0.82, 44), "hair": [(0.08, 0.5, 50), (0.45, 0.05, 55), (0.92, 0.4, 55)]},
-    "butcher": {"head": 1.3, "torso": 0.92, "arm": 0.92, "leg": 0.68, "hip": 0.7, "stand": 0.19, "arms": ((0.16, 0.24), (0.84, 0.24)),
-                "neck": ((0.55, 0.9), (0.46, 0.17)), "jaw": (0.25, 0.7, 50), "hair": []},
-    "digger": {"head": 1.0, "torso": 0.74, "arm": 0.8, "leg": 0.58, "hip": 0.64, "stand": 0.15, "arms": ((0.3, 0.26), (0.68, 0.26)),
-               "neck": ((0.5, 0.93), (0.47, 0.14)), "jaw": (0.38, 0.86, 40), "hair": [(0.18, 0.72, 42), (0.93, 0.42, 50), (0.78, 0.78, 42)]},
-    "spitter": {"head": 1.12, "torso": 0.76, "arm": 0.8, "leg": 0.6, "hip": 0.7, "stand": 0.13, "arms": ((0.2, 0.44), (0.66, 0.44)),
-                "neck": ((0.6, 0.86), (0.4, 0.32)), "jaw": (0.25, 0.72, 48), "hair": [(0.92, 0.6, 50)]},
-    "boss": {"head": 1.12, "torso": 0.88, "arm": 0.9, "leg": 0.68, "hip": 0.7, "stand": 0.17, "arms": ((0.18, 0.26), (0.7, 0.26)),
-             "neck": ((0.55, 0.88), (0.42, 0.18)), "jaw": (0.3, 0.78, 50), "hair": []},
+    "walker": {"head": 1.0, "torso": 0.8, "arm": 0.8, "leg": 0.68, "hip": 0.7, "stand": 0.17, "arms": ((0.3, 0.27), (0.7, 0.27)),
+               "neck": ((0.55, 0.92), (0.47, 0.1)), "hair": [(0.08, 0.6, 50), (0.45, 0.06, 60), (0.93, 0.6, 55)]},
+    "builder": {"head": 1.0, "torso": 0.68, "arm": 0.72, "leg": 0.62, "hip": 0.74, "stand": 0.17, "arms": ((0.2, 0.2), (0.8, 0.2)),
+                "neck": ((0.55, 0.93), (0.42, 0.1)), "hair": [(0.88, 0.85, 40)]},
+    "runner": {"head": 1.0, "torso": 0.72, "arm": 0.8, "leg": 0.66, "hip": 0.74, "stand": 0.16, "arms": ((0.24, 0.3), (0.78, 0.3)),
+               "neck": ((0.55, 0.93), (0.45, 0.14)), "hair": [(0.08, 0.6, 50), (0.45, 0.08, 60), (0.93, 0.7, 55)]},
+    "butcher": {"head": 1.25, "torso": 0.9, "arm": 0.9, "leg": 0.76, "hip": 0.76, "stand": 0.2, "arms": ((0.15, 0.22), (0.85, 0.22)),
+                "neck": ((0.48, 0.9), (0.47, 0.1)), "hair": [(0.9, 0.78, 40)]},
+    "digger": {"head": 1.0, "torso": 0.74, "arm": 0.78, "leg": 0.68, "hip": 0.72, "stand": 0.15, "arms": ((0.3, 0.24), (0.7, 0.24)),
+               "neck": ((0.42, 0.95), (0.42, 0.08)), "hair": [(0.08, 0.75, 42), (0.93, 0.75, 55)]},
+    "spitter": {"head": 1.0, "torso": 0.74, "arm": 0.78, "leg": 0.68, "hip": 0.74, "stand": 0.15, "arms": ((0.24, 0.26), (0.76, 0.26)),
+                "neck": ((0.52, 0.93), (0.45, 0.08)), "hair": []},
+    "boss": {"head": 1.3, "torso": 0.84, "arm": 1.12, "leg": 0.86, "hip": 0.74, "stand": 0.17, "arms": ((0.22, 0.2), (0.76, 0.2)),
+             "neck": ((0.48, 0.93), (0.45, 0.12)), "hair": [(0.06, 0.7, 45), (0.93, 0.7, 50)]},
     "hero": {
         "files": ["hero", "hero_neon", "hero_toxic", "hero_gold"], "layers": True, "feet": 205,
         "parts": [
@@ -57,13 +57,13 @@ RIGS = {
 
 def chibi(name, rig):
     """Puts the loose parts together: layers from back to front and the bones that move them."""
-    ps = sorted((p for p in pieces_at(key("ch_" + name), 1) if p[0].width * p[0].height > 9000), key=lambda p: p[1])
-    assert len(ps) == 6, "%s: %d parts" % (name, len(ps))
-    _, head, torso, arm_b, arm_f, leg = [p[0] for p in ps]
+    ps = sorted((p for p in pieces_at(key("ch_" + name, "m" if name == "spitter" else "g"), 1) if p[0].width * p[0].height > 9000), key=lambda p: p[1])
+    assert len(ps) == 7, "%s: %d parts" % (name, len(ps))
+    _, head, shout, torso, arm_b, arm_f, leg = [p[0] for p in ps]
     raw = lambda im, f: im.height * rig[f]                  # height of the figure once put together, on the sheet's scale
     k0 = TALL / (0.9 * raw(leg, "leg") + (rig["hip"] - rig["neck"][1][1]) * raw(torso, "torso") + rig["neck"][0][1] * raw(head, "head"))
     part = {n: size(im, im.width * k0 * rig[f], im.height * k0 * rig[f]) for n, im, f in
-            (("head", head, "head"), ("torso", torso, "torso"), ("arm_b", arm_b, "arm"), ("arm_f", arm_f, "arm"), ("leg", leg, "leg"))}
+            (("head", head, "head"), ("shout", shout, "head"), ("torso", torso, "torso"), ("arm_b", arm_b, "arm"), ("arm_f", arm_f, "arm"), ("leg", leg, "leg"))}
     leg, tor, hd = part["leg"], part["torso"], part["head"]
     top = SOLE - leg.height
     hip_y = top + 0.1 * leg.height
@@ -103,16 +103,16 @@ def chibi(name, rig):
         soft.append((n, "root", "torso", (MID + side * 0.12 * tor.width, round(ty + 0.55 * tor.height)), (MID, ty + 0.55 * tor.height, ty + tor.height, 0.4 * tor.width), side))
     nx, ny = on(rig["neck"][1])
     hx, hy = nx - rig["neck"][0][0] * hd.width, ny - rig["neck"][0][1] * hd.height
+    put(part["shout"], hx + (hd.width - part["shout"].width) / 2, hy + hd.height - part["shout"].height)
+    loud = layers.pop()
     put(hd, hx, hy)
     parts.append(("head", None, [("head", round(nx), round(ny))], "chest", (round(nx - 20), round(hy))))
     q = lambda f: (hx + f[0] * hd.width, hy + f[1] * hd.height)
-    jx, jy = q(rig["jaw"])
-    soft.append(("jaw", "head", "head", (round(jx + 45), round(jy - 30)), (jx, jy), rig["jaw"][2]))
     for i, h in enumerate(rig["hair"]):
         cx, cy = q(h)
         soft.append(("hair%d" % (i + 1), "head", "head", (round(cx + (nx - cx) * 0.4), round(cy + (hy + hd.height * 0.5 - cy) * 0.6)), (cx, cy), h[2]))
     arm("arm_f", rig["arms"][1])
-    return layers, {"parts": parts, "soft": soft, "feet": MID}
+    return [layers, layers[:4] + [loud] + layers[5:]], {"parts": parts, "soft": soft, "feet": MID}
 
 
 def smooth(t):
@@ -144,6 +144,8 @@ def weights(v, part, soft, ids):
         if k <= 0.0:
             break
         a, b, t = (chain[i - 1][0] if i else parent), c[0], k
+    if part[0].startswith("leg") and p[1] > pts[-2][1] + 4:    # the shoe is stiff, or the heel tears into a thread
+        a, b, t = chain[-1][0], chain[-1][0], 0.0
     best = 0.0
     for s in soft:
         if s[2] != part[0]:
@@ -207,8 +209,7 @@ def build(name, rig):
     if "layers" in rig:
         states = [hero_layers(f, rig) for f in rig["files"]]
     else:
-        layers, rig = chibi(name, rig)
-        states = [layers]
+        states, rig = chibi(name, rig)
     h, w = states[0][0].shape[:2]
     bones, ids = [], {}
 

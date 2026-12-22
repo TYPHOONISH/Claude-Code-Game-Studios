@@ -422,6 +422,8 @@ func animate(dt: float, moving: bool, fwd: float, wind: float) -> void:
 	turn("arm_b3", -sin(phase * TAU - 1.3) * sb * 0.5 - breath * 0.05)
 	turn("jaw", (0.5 + 0.5 * sin(clock * 3.1)) * float(cfg.jaw) * 0.25)
 	var hit := hit_curve(strike)
+	if cfg.get("shout", false):                  # the angry face: before a blow, during it, and when hurt
+		set_state(1 if wind > 0.3 or strike < 0.7 or hurt > 0.1 else 0)
 	add_pose(cfg.wind, wind * (1.0 - hit))
 	add_pose(cfg.hit, hit)
 	for x in extra:
@@ -487,6 +489,8 @@ func animate_death(dt: float, k: float) -> void:
 	turn("leg_f2", face * 0.5 * fall)
 	turn("leg_b1", face * -0.35 * sin(u * PI) + face * 0.12 * fall)
 	turn("jaw", face * -float(cfg.jaw) * 0.8)
+	if cfg.get("shout", false):
+		set_state(1 if k < FALL + 0.12 else 0)       # shouts while falling, sleeps on the ground
 	set_flash(maxf(0.0, 0.8 - k * 14.0))
 	_mat.set_shader_parameter("gone", clampf((k - 0.74) / 0.26, 0.0, 1.0))
 	for part in lost:

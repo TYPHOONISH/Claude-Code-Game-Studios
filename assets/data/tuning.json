@@ -101,8 +101,8 @@
    "sub": "Станция «Северная»",
    "bg": {
     "file": "res://assets/backgrounds/metro_platform.jpg",
-    "width": 26.0,
-    "x": -1.0,
+    "width": 22.4,
+    "x": -3.0,
     "floor_px": 585,
     "z": -5.0
    },
@@ -135,8 +135,8 @@
    "sub": "Заражённый состав",
    "bg": {
     "file": "res://assets/backgrounds/metro_train.jpg",
-    "width": 26.0,
-    "x": -1.0,
+    "width": 16.1,
+    "x": -3.0,
     "floor_px": 800,
     "z": -5.0
    },
@@ -176,8 +176,8 @@
    "target": 75,
    "bg": {
     "file": "res://assets/backgrounds/metro_platform.jpg",
-    "width": 26.0,
-    "x": -1.0,
+    "width": 22.4,
+    "x": -3.0,
     "floor_px": 585,
     "z": -5.0
    },
@@ -192,8 +192,8 @@
    "target": 40,
    "bg": {
     "file": "res://assets/backgrounds/metro_train.jpg",
-    "width": 26.0,
-    "x": -1.0,
+    "width": 16.1,
+    "x": -3.0,
     "floor_px": 800,
     "z": -5.0
    },
@@ -206,8 +206,8 @@
    "sub": "Могилы открыты",
    "bg": {
     "file": "res://assets/backgrounds/cemetery.jpg",
-    "width": 26.0,
-    "x": -1.0,
+    "width": 17.9,
+    "x": -3.0,
     "floor_px": 660,
     "z": -5.0
    },
@@ -246,8 +246,8 @@
    "target": 90,
    "bg": {
     "file": "res://assets/backgrounds/cemetery.jpg",
-    "width": 26.0,
-    "x": -1.0,
+    "width": 17.9,
+    "x": -3.0,
     "floor_px": 660,
     "z": -5.0
    },
@@ -260,8 +260,8 @@
    "sub": "Прорвись через заслон",
    "bg": {
     "file": "res://assets/backgrounds/street.jpg",
-    "width": 26.0,
-    "x": -1.0,
+    "width": 19.6,
+    "x": -3.0,
     "floor_px": 650,
     "z": -5.0
    },
@@ -299,8 +299,8 @@
    "target": 60,
    "bg": {
     "file": "res://assets/backgrounds/street.jpg",
-    "width": 26.0,
-    "x": -1.0,
+    "width": 19.6,
+    "x": -3.0,
     "floor_px": 650,
     "z": -5.0
    },
@@ -313,8 +313,8 @@
    "sub": "Ночь тыкв",
    "bg": {
     "file": "res://assets/backgrounds/pumpkins.jpg",
-    "width": 26.0,
-    "x": -1.0,
+    "width": 18.4,
+    "x": -3.0,
     "floor_px": 640,
     "z": -5.0
    },
@@ -355,8 +355,8 @@
    "target": 120,
    "bg": {
     "file": "res://assets/backgrounds/pumpkins.jpg",
-    "width": 26.0,
-    "x": -1.0,
+    "width": 18.4,
+    "x": -3.0,
     "floor_px": 640,
     "z": -5.0
    },

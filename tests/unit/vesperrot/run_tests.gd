@@ -29,6 +29,9 @@ func _initialize() -> void:
 	_test_reload(game)
 	_test_hands(game)
 	_test_living_pictures(game)
+	_test_scale(game)
+	_test_sounds(game)
+	_test_single_payout(game)
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -232,3 +235,53 @@ func _test_living_pictures(g: Node3D) -> void:
 	for k in spec:
 		check(ResourceLoader.exists("res://assets/backgrounds/live/%s_a.png" % k) and ResourceLoader.exists("res://assets/backgrounds/live/%s_b.png" % k), "motion maps of " + k)
 		check(spec[k].get("lamps", []).size() <= 16 and spec[k].get("movers", []).size() <= 12, k + " fits the shader")
+
+
+## The hero is as tall as a door of the painted place, and the picture covers all the camera can see.
+func _test_scale(g: Node3D) -> void:
+	for m in g.tuning.missions:
+		var size: Vector2 = (load(m.bg.file) as Texture2D).get_size()
+		var px: float = size.x / float(m.bg.width)                # picture px per world unit
+		check(2.88 * px >= 260.0, "%s: hero is %d px tall in the picture" % [m.id, 2.88 * px])
+		check(float(m.bg.floor_px) / px >= g.CAM_SIZE * 0.5 + g.CAM_Y, m.id + ": picture reaches the top edge")
+		check((size.y - float(m.bg.floor_px)) / px >= g.CAM_SIZE * 0.5 - g.CAM_Y, m.id + ": picture reaches the bottom edge")
+		check(float(m.bg.x) <= -g.CAM_OVER, m.id + ": picture reaches the left end")
+		check(float(m.bg.x) + 2.0 * float(m.bg.width) >= g.WORLD_W + g.CAM_OVER, m.id + ": mirrored picture reaches the right end")
+
+
+## Every sound the code asks for exists, and nothing plays when the sound is off.
+func _test_sounds(g: Node3D) -> void:
+	var re := RegEx.create_from_string('sfx\\.(?:play|later)\\((?:[0-9.]+, )?"([a-z_]+)"')
+	for f in ["main", "fx_layer"]:
+		for hit in re.search_all(FileAccess.get_file_as_string("res://src/%s.gd" % f)):
+			check(g.sfx.has(hit.get_string(1)), "sound " + hit.get_string(1))
+	for k in ["shot", "rifle", "shotgun", "minigun", "plasma", "gore", "growl", "big", "brass", "hull", "mag_drop", "crow", "bats", "train", "pump", "pistol_in", "pistol_out", "spin", "deny", "ammo"]:
+		check(g.sfx.has(k), "sound " + k)
+	for pair in [[1, "+1 кристалл"], [3, "+3 кристалла"], [5, "+5 кристаллов"], [12, "+12 кристаллов"], [22, "+22 кристалла"]]:
+		check(g.gems_text(pair[0]) == pair[1], pair[1])
+	g.muted = false
+	g.music_on = true
+	g.cycle_sound()
+	check(not g.muted and not g.music_on, "second state: no music")
+	g.cycle_sound()
+	check(g.muted and g.sfx.muted, "third state: silence")
+	g.cycle_sound()
+	check(not g.muted and g.music_on, "back to full sound")
+
+
+## Winning pays once, even when the goal and the last wave are reached in the same frame.
+func _test_single_payout(g: Node3D) -> void:
+	_arm(g, "pistol")
+	g.rogue = false
+	g.goal = "kills"
+	g.goal_target = 1
+	g.kills = 1
+	g.coins = 50
+	g.wave = g.cur_waves.size()
+	g.phase = "fight"
+	g.queue = []
+	g.enemies.clear()
+	var before: int = g.total_coins
+	g._physics_process(1.0 / 60.0)
+	check(g.mode == "win", "the mission is won")
+	check(g.total_coins - before == 50, "coins are paid once, got %d" % (g.total_coins - before))

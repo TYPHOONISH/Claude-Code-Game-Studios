@@ -1,68 +1,135 @@
 extends Node
-## Procedural sound effects: every sound is synthesized into an AudioStreamWAV at startup,
-## so the game ships no audio files. Call play("shot") etc. Web audio unlocks on the first tap.
+## All sound: recorded effects with variants, voices of the undead, places and music.
+## Files are assets/audio/*.ogg, cut by tools/make_sounds.py from CC0 recordings (assets/audio/CREDITS.md).
+## play("hit") picks one of hit1, hit2, hit3. Web audio unlocks on the first tap.
 
-const RATE := 22050
-var _streams := {}
+const DIR := "res://assets/audio/"
+const VOICES := 18
+const FILES := ["ammo", "bats", "big1", "big2", "boom1", "boom2", "brass1", "brass2", "brass3", "buy", "click", "coin1", "coin2",
+	"crow1", "crow2", "dash", "deny", "dry", "fall", "gem", "gore1", "gore2", "gore3", "growl1", "growl2", "growl3", "growl4", "growl5",
+	"heal", "hit1", "hit2", "hit3", "hull", "hurt1", "hurt2", "hurt3", "hurt4", "level", "lose", "mag_drop", "mag_in", "mag_out",
+	"minigun1", "minigun2", "nade_throw", "pistol_in", "pistol_out", "plasma1", "plasma2", "pump", "rack", "rifle1", "rifle2", "rifle3",
+	"roar", "shell1", "shell2", "shot1", "shot2", "shotgun1", "shotgun2", "slam", "slash1", "slash2", "slash3", "spin", "spit", "splash",
+	"step1", "step2", "step3", "step4", "train", "wave", "win", "zdie1", "zdie2", "zdie3", "zdie4"]
+const LOOPS := ["amb_metro", "amb_night", "amb_street", "mus_menu", "mus_fight", "mus_boss"]
+## Shortest pause between two sounds of one kind, s: a crowd must not turn into noise.
+const GAP := {"hit": 0.05, "gore": 0.09, "zdie": 0.3, "brass": 0.07, "coin": 0.05, "gem": 0.08, "hurt": 0.3, "fall": 0.12, "boom": 0.08, "splash": 0.1}
+const FADE_DB := 50.0          # how fast a loop fades in or out, dB per s
+const SILENT := -45.0
+const MASTER_DB := -6.0        # room for a crowd: many sounds at once must not clip
+
+var muted := false: set = _set_muted
+var music_on := true
+var _streams := {}             # kind -> its variants
+var _last := {}                # kind -> [time, variant]
 var _players: Array[AudioStreamPlayer] = []
-var _next := 0
-var muted := false
+var _born: Array[float] = []
+var _loops := {}               # name -> player
+var _want := {}                # loop name -> dB it should have
+var _queue: Array = []         # delayed sounds: [s left, kind, pitch, dB]
+var _to_register: Array = []
+var _clock := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.seed = 7
-	# name: [seconds, noise mix, start Hz, end Hz, volume, decay power]
-	_streams["shot"] = _make(0.14, 0.7, 520.0, 90.0, 0.55, 3.0)
-	_streams["rifle"] = _make(0.09, 0.6, 700.0, 140.0, 0.4, 3.0)
-	_streams["shotgun"] = _make(0.28, 0.85, 300.0, 50.0, 0.8, 2.2)
-	_streams["hit"] = _make(0.06, 0.8, 900.0, 300.0, 0.35, 2.0)
-	_streams["kill"] = _make(0.22, 0.4, 180.0, 40.0, 0.7, 2.0)
-	_streams["hurt"] = _make(0.25, 0.3, 240.0, 80.0, 0.8, 1.6)
-	_streams["slash"] = _make(0.18, 0.9, 2400.0, 900.0, 0.4, 1.2)
-	_streams["boom"] = _make(0.6, 0.9, 120.0, 30.0, 0.95, 1.6)
-	_streams["click"] = _make(0.04, 0.2, 1200.0, 900.0, 0.3, 1.5)
-	_streams["mag_out"] = _make(0.09, 0.55, 420.0, 160.0, 0.5, 2.4)
-	_streams["mag_in"] = _make(0.08, 0.5, 260.0, 520.0, 0.6, 2.6)
-	_streams["rack"] = _make(0.13, 0.75, 900.0, 380.0, 0.5, 1.6)
-	_streams["shell"] = _make(0.06, 0.45, 520.0, 300.0, 0.45, 2.2)
-	_streams["dry"] = _make(0.03, 0.3, 1600.0, 1300.0, 0.3, 2.0)
-	_streams["plasma"] = _make(0.16, 0.12, 1500.0, 240.0, 0.4, 1.8)
-	_streams["coin"] = _make(0.09, 0.0, 1300.0, 1900.0, 0.18, 1.4)
-	_streams["win"] = _make(0.5, 0.0, 440.0, 880.0, 0.4, 1.0)
-	_streams["lose"] = _make(0.7, 0.2, 300.0, 70.0, 0.6, 1.0)
-	for i in range(10):
+	AudioServer.set_bus_volume_db(0, MASTER_DB)
+	for f in FILES:
+		var kind: String = f.rstrip("0123456789")
+		if not _streams.has(kind):
+			_streams[kind] = []
+		_streams[kind].append(load(DIR + f + ".ogg"))
+	for i in range(VOICES):
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
+		_born.append(-1.0)
+	for l in LOOPS:
+		var p := AudioStreamPlayer.new()
+		var s: AudioStreamOggVorbis = load(DIR + l + ".ogg")
+		s.loop = true
+		p.stream = s
+		p.volume_db = SILENT
+		add_child(p)
+		_loops[l] = p
+	if OS.has_feature("web"):                    # unpack everything while the title is up, not in the middle of a fight
+		for k in _streams:
+			_to_register.append_array(_streams[k])
+		for l in LOOPS:
+			_to_register.append(_loops[l].stream)
 
 
-## Synthesizes a mono 16-bit clip: a sweeping tone mixed with noise under a decaying envelope.
-func _make(secs: float, noise: float, f0: float, f1: float, vol: float, decay: float) -> AudioStreamWAV:
-	var n := int(secs * RATE)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var phase := 0.0
-	for i in range(n):
-		var t := float(i) / n
-		phase += TAU * lerpf(f0, f1, t) / RATE
-		var env := pow(1.0 - t, decay)
-		var v := (sin(phase) * (1.0 - noise) + _rng.randf_range(-1.0, 1.0) * noise) * env * vol
-		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 32000.0))
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = RATE
-	w.stereo = false
-	w.data = data
-	return w
+## True when the kind of sound exists.
+func has(kind: String) -> bool:
+	return _streams.has(kind)
 
 
-func play(sound: String, pitch := 1.0) -> void:
-	var s: AudioStreamWAV = _streams.get(sound)
-	if s == null or muted:
+## Plays one variant of `kind`; never the same variant twice in a row.
+func play(kind: String, pitch := 1.0, db := 0.0) -> void:
+	if muted or not _streams.has(kind):
 		return
-	var p := _players[_next]
-	_next = (_next + 1) % _players.size()
-	p.stream = s
-	p.pitch_scale = pitch * _rng.randf_range(0.94, 1.06)
+	var last: Array = _last.get(kind, [-9.0, -1])
+	if _clock - last[0] < float(GAP.get(kind, 0.0)):
+		return
+	var list: Array = _streams[kind]
+	var i := _rng.randi() % list.size()
+	if i == last[1]:
+		i = (i + 1) % list.size()
+	_last[kind] = [_clock, i]
+	var v := 0                                   # a free voice, else the oldest one
+	for n in range(_players.size()):
+		if not _players[n].playing:
+			v = n
+			break
+		if _born[n] < _born[v]:
+			v = n
+	_born[v] = _clock
+	var p := _players[v]
+	p.stream = list[i]
+	p.volume_db = db + _rng.randf_range(-1.0, 0.5)
+	p.pitch_scale = pitch * _rng.randf_range(0.96, 1.04)
 	p.play()
+
+
+## Same as play(), `wait` seconds from now.
+func later(wait: float, kind: String, pitch := 1.0, db := 0.0) -> void:
+	_queue.append([wait, kind, pitch, db])
+
+
+## Which loops sound now: name -> dB. Everything else fades out.
+func scene(want: Dictionary) -> void:
+	_want = want
+
+
+func _set_muted(on: bool) -> void:
+	muted = on
+	if on:
+		hush()
+
+
+## Cuts every effect short; music and places go on.
+func hush() -> void:
+	_queue.clear()
+	for p in _players:
+		p.stop()
+
+
+func _process(dt: float) -> void:
+	_clock += dt
+	if not _to_register.is_empty():
+		AudioServer.register_stream_as_sample(_to_register.pop_front())
+	for q in _queue.duplicate():
+		q[0] -= dt
+		if q[0] <= 0.0:
+			_queue.erase(q)
+			play(q[1], q[2], q[3])
+	for l in _loops:
+		var p: AudioStreamPlayer = _loops[l]
+		var on: bool = _want.has(l) and not muted and (music_on or not l.begins_with("mus_"))
+		p.volume_db = move_toward(p.volume_db, float(_want[l]) if on else SILENT, dt * FADE_DB)
+		if on and not p.playing:
+			p.play()
+		elif not on and p.playing and p.volume_db <= SILENT:
+			p.stop()

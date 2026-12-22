@@ -74,13 +74,13 @@ func gore(x: float, n: int) -> void:
 func toss(tex_path: String, x: float, y: float, v: Vector2, s: float, life := 2.6, rot := 0.0) -> void:
 	var tex := GunRig.picture(tex_path)
 	if tex != null:
-		_bit("sprite", x, y, v, life, {"tex": tex, "s": s, "vr": rnd(-16, 16), "bounce": true, "r": rot})
+		_bit("sprite", x, y, v, life, {"tex": tex, "s": s, "vr": rnd(-16, 16), "bounce": true, "r": rot, "snd": "hull" if tex_path.contains("shell") else "brass"})
 
 
 ## The empty magazine falls out of the gun; `unit` is world units per picture pixel.
 func drop_mag(tex: Texture2D, x: float, y: float, dir: float, unit: float) -> void:
 	if tex != null:
-		_bit("sprite", x, y, Vector2(-dir * rnd(0.1, 0.7), -0.6), 5.0, {"tex": tex, "s": unit * U, "flip": dir, "vr": -dir * rnd(2, 5), "bounce": true, "r": 0.0})
+		_bit("sprite", x, y, Vector2(-dir * rnd(0.1, 0.7), -0.6), 5.0, {"tex": tex, "s": unit * U, "flip": dir, "vr": -dir * rnd(2, 5), "bounce": true, "r": 0.0, "snd": "mag_drop"})
 
 
 func brass(x: float, y: float, dir: float, kind: String) -> void:
@@ -159,8 +159,7 @@ func _process(dt: float) -> void:
 			var goal := Vector2(main.hero_x, 1.3)
 			b.p = b.p.lerp(goal, minf(1.0, dt * (4.0 + b.t * 14.0)))
 			if b.p.distance_to(goal) < 0.35:
-				if b.coin:
-					main.sfx.play("coin")
+				main.sfx.play("coin" if b.coin else "gem")
 				_bit("pop", b.p.x, b.p.y, Vector2.ZERO, 0.12, {"g": 0.0, "s": 0.3, "c": Color(1.0, 0.85, 0.4) if b.coin else Color(0.5, 0.85, 1.0)})
 				continue
 			keep.append(b)
@@ -175,6 +174,9 @@ func _process(dt: float) -> void:
 				marks.append({"k": "splat", "p": Vector2(b.p.x, rnd(-0.16, 0.05)), "s": b.s * rnd(0.8, 1.5), "t": 0.0, "life": 7.0, "c": b.c})
 				continue
 			b.p.y = 0.05
+			if b.has("snd"):
+				main.sfx.play(b.snd)
+				b.erase("snd")
 			if b.has("bounce") and b.v.y < -1.6:
 				b.v = Vector2(b.v.x * 0.55, -b.v.y * 0.36)
 				b.vr *= 0.5

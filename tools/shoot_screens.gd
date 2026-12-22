@@ -1,7 +1,7 @@
 ## Photographs every screen and every location of the real game, at 1280x720 or a wide phone size:
 ## xvfb-run godot --path . --resolution 1560x720 -s tools/shoot_screens.gd -- <output folder>
 extends SceneTree
-const SCREENS := ["title", "missions", "loadout", "armory0", "armory1", "bg0", "bg1", "bg4", "bg6", "bg8", "perk", "win", "over", "howto"]
+const SCREENS := ["title", "missions", "loadout", "armory0", "armory1", "bg0", "bg1", "bg4", "bg6", "bg8", "bg0r", "bg1r", "bg4r", "bg6r", "bg8r", "perk", "win", "over", "howto"]
 var g: Node3D
 var i := -1
 var t := 9.0
@@ -28,9 +28,9 @@ func _process(dt: float) -> bool:
 	g.stars_best = {"metro_platform": 3, "metro_train": 2}
 	g.rogue = false
 	if s.begins_with("bg"):
-		g._set_mission(int(s.substr(2)))
+		g._set_mission(int(s.substr(2, 1)))
 		g._start_run()
-		g.hero_x = 9.0
+		g.hero_x = 21.5 if s.ends_with("r") else 6.0
 	elif s.begins_with("armory"):
 		g.armory_tab = int(s.substr(6))
 		g.mode = "armory"

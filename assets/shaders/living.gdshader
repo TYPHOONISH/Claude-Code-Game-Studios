@@ -12,7 +12,7 @@ uniform vec4 mover_c[12];
 uniform vec2 mover_o[12];
 uniform vec4 spin = vec4(0.0);
 uniform vec4 shine[2];
-uniform float sides = 0.0;      // 1: the quad is wider than the picture, mirror and darken the rest
+uniform float sides = 0.0;      // the quad is wider than the picture, mirror the rest; 1: darken it, 2: keep it lit
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -27,7 +27,7 @@ void fragment() {
 	float dim = 1.0;
 	if (sides > 0.5) {
 		float over = max(-uv.x, uv.x - 1.0);
-		dim = over > 0.0 ? 0.42 * exp(-over * 16.0) + 0.03 : 0.45 + 0.55 * smoothstep(0.0, 0.05, -over);
+		dim = sides > 1.5 ? 1.0 : (over > 0.0 ? 0.42 * exp(-over * 16.0) + 0.03 : 0.45 + 0.55 * smoothstep(0.0, 0.05, -over));
 		uv.x = 1.0 - abs(1.0 - mod(uv.x + 2.0, 2.0));
 	}
 	vec2 px = uv * size;

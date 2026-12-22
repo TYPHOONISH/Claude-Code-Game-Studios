@@ -4,6 +4,8 @@
 ## Move and scale this node to place the picture; call startle() when something loud happens.
 extends Node2D
 
+signal heard(what: String)    # an inhabitant made a noise: train, crow, bats
+
 const SHADER := preload("res://assets/shaders/living.gdshader")
 const DIR := "res://assets/backgrounds/live/"
 
@@ -14,12 +16,14 @@ static var _disc: ImageTexture
 
 var cfg := {}
 var size := Vector2.ZERO
+var wide := 0.0                # how far actors roam: the picture plus its mirrored run-on, picture px
 var clock := 0.0
 var rumble := 0.0             # 0..1 while the ghost train goes by (the game may shake a little)
 var view := Rect2()           # visible part of the picture, picture px; set by the owner
 var _pic: Polygon2D
 var _mat: ShaderMaterial
 var _glow: Node2D             # additive layer
+var _glow2: Node2D            # the same lights over the mirrored run-on
 var _lamps := PackedFloat32Array()
 var _a: Array = []            # actors with their running state
 var _rng := RandomNumberGenerator.new()
@@ -81,6 +85,7 @@ func setup(key: String, side := 0.0) -> void:
 	cfg = spec()[key]
 	var tex: Texture2D = load(cfg.file)
 	size = tex.get_size()
+	wide = size.x
 	view = Rect2(Vector2.ZERO, size)
 	_rng.seed = hash(key)
 	_mat = ShaderMaterial.new()
@@ -113,7 +118,7 @@ func setup(key: String, side := 0.0) -> void:
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_glow.material = add
-	_glow.draw.connect(_draw_glow)
+	_glow.draw.connect(_draw_glow.bind(_glow))
 	add_child(_glow)
 	for d in cfg.get("actors", []):
 		_a.append(_make_actor(d))
@@ -124,6 +129,21 @@ func set_side(side: float) -> void:
 	_pic.polygon = PackedVector2Array([Vector2(-side, 0), Vector2(size.x + side, 0), Vector2(size.x + side, size.y), Vector2(-side, size.y)])
 	_pic.uv = _pic.polygon
 	_mat.set_shader_parameter("sides", 1.0 if side > 0.0 else 0.0)
+
+
+## Continues the picture to the right with its lit mirror image, `more` px long (long arenas).
+func run_on(more: float) -> void:
+	set_side(maxf(more, 0.0))
+	if more <= 0.0:
+		return
+	_mat.set_shader_parameter("sides", 2.0)
+	wide = size.x + more
+	_glow2 = Node2D.new()
+	_glow2.material = _glow.material
+	_glow2.position.x = size.x * 2.0
+	_glow2.scale.x = -1.0
+	_glow2.draw.connect(_draw_glow.bind(_glow2))
+	add_child(_glow2)
 
 
 ## Something loud happened: crows take off, rats run, eyes close.
@@ -192,6 +212,8 @@ func _process(dt: float) -> void:
 		_step(a, dt)
 	queue_redraw()
 	_glow.queue_redraw()
+	if _glow2 != null:
+		_glow2.queue_redraw()
 
 
 ## Picks the next time a rare actor shows up.
@@ -203,32 +225,35 @@ func _step(a: Dictionary, dt: float) -> void:
 	match a.k:
 		"tunnel":
 			if a.t > 0.0:
+				if a.t - dt <= 0.0:
+					heard.emit("train")
 				rumble = sin(clampf(a.t / 3.2, 0.0, 1.0) * PI)
 			if a.t > 3.2:
 				_again(a)
 		"bats":
 			if a.t > 0.0 and a.p.is_empty():
+				heard.emit("bats")
 				var dir := 1.0 if _rng.randf() < 0.5 else -1.0
 				var y := _rng.randf_range(a.d.y[0], a.d.y[1])
 				for i in range(_rng.randi_range(2, 6)):
-					a.p.append([(-60.0 if dir > 0.0 else size.x + 60.0) - dir * _rng.randf() * 240.0, y + _rng.randf_range(-45, 45), dir * _rng.randf_range(150, 230), _rng.randf() * 9.0])
+					a.p.append([(-60.0 if dir > 0.0 else wide + 60.0) - dir * _rng.randf() * 240.0, y + _rng.randf_range(-45, 45), dir * _rng.randf_range(150, 230), _rng.randf() * 9.0])
 			var gone := true
 			for b in a.p:
 				b[0] += b[2] * dt
-				gone = gone and (b[0] < -90.0 or b[0] > size.x + 90.0) and (b[0] - size.x * 0.5) * b[2] > 0.0
+				gone = gone and (b[0] < -90.0 or b[0] > wide + 90.0) and (b[0] - wide * 0.5) * b[2] > 0.0
 			if gone and not a.p.is_empty():
 				a.p.clear()
 				_again(a)
 		"rat":
 			if a.t > 0.0 and a.p.is_empty():
 				var right := _rng.randf() < 0.5
-				a.p.append([-50.0 if right else size.x + 50.0, 1.0 if right else -1.0, 0.0])
+				a.p.append([-50.0 if right else wide + 50.0, 1.0 if right else -1.0, 0.0])
 			if not a.p.is_empty():
 				var r: Array = a.p[0]
 				var stop := fmod(clock, 3.1) < 0.7 and _fear <= 0.0
 				r[2] = lerpf(r[2], 0.0 if stop else (430.0 if _fear > 0.0 else 250.0), minf(1.0, dt * 9.0))
 				r[0] += r[1] * r[2] * dt
-				if r[0] < -60.0 or r[0] > size.x + 60.0:
+				if r[0] < -60.0 or r[0] > wide + 60.0:
 					a.p.clear()
 					_again(a)
 		"crow":
@@ -236,6 +261,7 @@ func _step(a: Dictionary, dt: float) -> void:
 			if a.p.is_empty():
 				a.p = [0, 0.0, 1.0 if _rng.randf() < 0.5 else -1.0]
 			if a.p[0] == 0 and _fear > 0.0 and _rng.randf() < dt * 6.0:
+				heard.emit("crow")
 				a.p = [1, 0.0, 1.0 if _rng.randf() < 0.5 else -1.0]
 			elif a.p[0] > 0:
 				a.p[1] += dt
@@ -276,14 +302,14 @@ func _draw() -> void:
 			"fog":
 				for p in a.p:
 					var w: float = 260.0 + 220.0 * p[2]
-					var x: float = fposmod(p[0] * (size.x + w * 2.0) + clock * (9.0 + 14.0 * p[3]), size.x + w * 2.0) - w
+					var x: float = fposmod(p[0] * (wide + w * 2.0) + clock * (9.0 + 14.0 * p[3]), wide + w * 2.0) - w
 					var y: float = float(d.y) + (p[1] - 0.5) * float(d.h) + 8.0 * sin(clock * 0.4 + p[3] * 9.0)
 					_blob(self, Vector2(x, y), Vector2(w, float(d.h) * (0.5 + 0.35 * p[2])), Color(a.c, float(d.a) * (0.8 + 0.2 * sin(clock * 0.6 + p[2] * 9.0))), puff())
 			"leaves":
 				for p in a.p:
 					var life: float = 9.0 + 6.0 * p[2]
 					var u: float = fposmod(clock / life + p[3], 1.0)
-					var pos := Vector2(fposmod(p[0] * size.x + u * 420.0 + 40.0 * sin(clock * 1.6 + p[2] * 9.0), size.x), -20.0 + u * size.y * 0.84)
+					var pos := Vector2(fposmod(p[0] * wide + u * 420.0 + 40.0 * sin(clock * 1.6 + p[2] * 9.0), wide), -20.0 + u * size.y * 0.84)
 					var turn: float = clock * (1.2 + p[1] * 2.0) + p[2] * 9.0
 					draw_set_transform(pos, turn, Vector2(1.0, 0.3 + 0.7 * absf(sin(turn * 1.7))) * (0.7 + 0.6 * p[1]))
 					draw_colored_polygon(PackedVector2Array([Vector2(-9, 0), Vector2(-2, -5), Vector2(9, 0), Vector2(-2, 5)]), Color((a.c as Color).darkened(p[2] * 0.4), clampf((1.0 - u) * 6.0, 0.0, 1.0)))
@@ -334,13 +360,13 @@ func _draw() -> void:
 
 
 ## Light: lamps, embers, eyes, sparks. Drawn additively.
-func _draw_glow() -> void:
+func _draw_glow(on: Node2D) -> void:
 	var lamps: Array = cfg.get("lamps", [])
 	for i in range(lamps.size()):
 		var g: Array = lamps[i].glow
 		var v := _lamps[i]
 		var r: float = float(g[2]) * (0.92 + 0.08 * v)
-		_blob(_glow, Vector2(g[0], g[1]), Vector2.ONE * r, Color(Color(String(g[3])), float(g[4]) * v * v))
+		_blob(on, Vector2(g[0], g[1]), Vector2.ONE * r, Color(Color(String(g[3])), float(g[4]) * v * v))
 	for a in _a:
 		var d: Dictionary = a.d
 		match a.k:
@@ -348,17 +374,17 @@ func _draw_glow() -> void:
 				for p in a.p:
 					var u: float = fposmod(clock * (0.25 + 0.3 * p[1]) + p[3], 1.0)
 					var pos := Vector2(float(d.x) + (p[0] - 0.5) * float(d.w) + 26.0 * sin(u * 7.0 + p[2] * 9.0) * u + 40.0 * u * u, float(d.y) - u * float(d.h) * (0.5 + 0.5 * p[2]))
-					_blob(_glow, pos, Vector2.ONE * (7.0 - 4.0 * u), Color(1.0, 0.75 - 0.45 * u, 0.2, 1.0 - u))
+					_blob(on, pos, Vector2.ONE * (7.0 - 4.0 * u), Color(1.0, 0.75 - 0.45 * u, 0.2, 1.0 - u))
 			"motes":
 				for p in a.p:
 					var pos := Vector2(float(d.rect[0]) + fposmod(p[0] * float(d.rect[2]) + clock * (5.0 + 9.0 * p[2]), float(d.rect[2])), float(d.rect[1]) + p[1] * float(d.rect[3]) + 14.0 * sin(clock * 0.7 + p[3] * 9.0))
-					_blob(_glow, pos, Vector2.ONE * (2.5 + 3.0 * p[2]), Color(a.c, 0.32 + 0.25 * sin(clock * 1.5 + p[3] * 20.0)))
+					_blob(on, pos, Vector2.ONE * (2.5 + 3.0 * p[2]), Color(a.c, 0.32 + 0.25 * sin(clock * 1.5 + p[3] * 20.0)))
 			"wisps":
 				for p in a.p:
 					var pos := Vector2(float(d.rect[0]) + float(d.rect[2]) * (0.5 + 0.5 * sin(clock * (0.07 + 0.06 * p[2]) + p[0] * 9.0)), float(d.rect[1]) + float(d.rect[3]) * (0.5 + 0.5 * sin(clock * (0.3 + 0.2 * p[1]) + p[3] * 9.0)))
 					var v: float = 0.55 + 0.45 * sin(clock * 2.0 + p[3] * 20.0)
-					_blob(_glow, pos, Vector2.ONE * 30.0, Color(a.c, 0.35 * v))
-					_blob(_glow, pos, Vector2.ONE * 8.0, Color(1, 1, 1, 0.8 * v))
+					_blob(on, pos, Vector2.ONE * 30.0, Color(a.c, 0.35 * v))
+					_blob(on, pos, Vector2.ONE * 8.0, Color(1, 1, 1, 0.8 * v))
 			"eyes":
 				var open: float = clampf(a.t * 3.0, 0.0, 1.0) * clampf((float(d.every) - a.t) * 4.0, 0.0, 1.0)
 				if fmod(clock + float(d.x), 2.7) < 0.13:
@@ -367,15 +393,15 @@ func _draw_glow() -> void:
 					var look := 2.0 * sin(clock * 0.8 + float(d.x))
 					for s in [-0.5, 0.5]:
 						var c := Vector2(float(d.x) + s * float(d.gap) + look, d.y)
-						_blob(_glow, c, Vector2(12, 12), Color(a.c, 0.55 * open))
-						_blob(_glow, c, Vector2(5.0, 5.0 * open), Color(1, 1, 1, open))
-						_blob(_glow, c, Vector2(4.5, 4.5 * open), Color(a.c, open))
+						_blob(on, c, Vector2(12, 12), Color(a.c, 0.55 * open))
+						_blob(on, c, Vector2(5.0, 5.0 * open), Color(1, 1, 1, open))
+						_blob(on, c, Vector2(4.5, 4.5 * open), Color(a.c, open))
 			"sparks":
 				for s in a.p:
 					var f: float = clampf(1.0 - a.t / 0.7, 0.0, 1.0)
-					_glow.draw_line(s[0], s[0] - s[1] * 0.03, Color(0.7, 0.9, 1.0, f), 2.5)
+					on.draw_line(s[0], s[0] - s[1] * 0.03, Color(0.7, 0.9, 1.0, f), 2.5)
 				if a.t > 0.0 and a.t < 0.2:
-					_blob(_glow, Vector2(d.x, d.y), Vector2.ONE * 70.0, Color(0.6, 0.85, 1.0, 0.8))
+					_blob(on, Vector2(d.x, d.y), Vector2.ONE * 70.0, Color(0.6, 0.85, 1.0, 0.8))
 			"tunnel":
 				if a.t > 0.0:
 					var u: float = a.t / 3.2
@@ -384,9 +410,9 @@ func _draw_glow() -> void:
 					var v := clampf(u * 4.0, 0.0, 1.0) * clampf((1.0 - u) * 6.0, 0.0, 1.0)
 					for s in [-1.0, 1.0]:
 						var h := c + Vector2(s * (5.0 + 48.0 * near), 0.0)
-						_blob(_glow, h, Vector2.ONE * (12.0 + 78.0 * near), Color(1.0, 0.93, 0.7, 0.9 * v))
-						_blob(_glow, h, Vector2.ONE * (4.0 + 16.0 * near), Color(1, 1, 1, v))
-					_blob(_glow, Vector2(1140, 380), Vector2(float(d.r) * 1.3, float(d.r)), Color(1.0, 0.85, 0.5, 0.5 * near * v))
+						_blob(on, h, Vector2.ONE * (12.0 + 78.0 * near), Color(1.0, 0.93, 0.7, 0.9 * v))
+						_blob(on, h, Vector2.ONE * (4.0 + 16.0 * near), Color(1, 1, 1, v))
+					_blob(on, Vector2(1140, 380), Vector2(float(d.r) * 1.3, float(d.r)), Color(1.0, 0.85, 0.5, 0.5 * near * v))
 
 
 func _drop(c: Vector2, r: float, col: Color) -> void:

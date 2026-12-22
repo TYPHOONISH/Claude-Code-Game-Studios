@@ -89,7 +89,7 @@ func _layout() -> Dictionary:
 		return L
 	if main.mode == "pause":
 		L["resume"] = {"rect": Rect2(440, 250, 400, 90), "label": "ПРОДОЛЖИТЬ", "col": Color(0.88, 0.14, 0.18)}
-		L["mute"] = {"rect": Rect2(440, 360, 400, 80), "label": "Звук: выкл" if main.muted else "Звук: вкл", "col": Color(1.0, 0.82, 0.23)}
+		L["mute"] = {"rect": Rect2(440, 360, 400, 80), "label": main.sound_label(), "col": Color(1.0, 0.82, 0.23)}
 		L["quit"] = {"rect": Rect2(440, 460, 400, 80), "label": "В МЕНЮ (без награды)", "col": Color(0.55, 0.55, 0.65)}
 		return L
 	if main.mode != "play":
@@ -361,8 +361,8 @@ func _draw_screen() -> void:
 	var zh: Texture2D = ZOMBIE_ICON
 	if zh != null:
 		draw_texture_rect_region(zh, Rect2(18, 122, 44, 44), Rect2(10, 0, 250, 250))
-	_gem(Vector2(112, 190), 12)
-	_text("%d" % main.gems, Vector2(132, 198), 24, Color(0.45, 0.8, 1.0))
+	_gem(Vector2(35, 190), 12)
+	_text("%d" % main.gems, Vector2(56, 198), 24, Color(0.45, 0.8, 1.0))
 	var kl := "%d/%d" % [main.kills, main.goal_target] if main.goal == "kills" and not main.rogue else "%d" % main.kills
 	_text(kl, Vector2(66, 156), 26, Color.WHITE)
 	_draw_weapon_slot()
@@ -448,7 +448,8 @@ func _draw_screen() -> void:
 			order += 1
 		return
 	if not touch_seen and main.mode == "play":
-		_text("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты", Vector2(640, 104), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		if not DisplayServer.is_touchscreen_available():
+			_text("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты", Vector2(640, 104), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 
 
 func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
@@ -541,7 +542,7 @@ func _star(c: Vector2, r: float, on: bool) -> void:
 
 func _draw_title() -> void:
 	_top_bar(14.0, 350.0)
-	_text("Звук: выкл" if main.muted else "Звук: вкл", Vector2(681, 690), 22, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text(main.sound_label(), Vector2(681, 690), 22, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var L := _layout()
 	for n in L:
 		var r: Rect2 = L[n].rect
@@ -635,7 +636,7 @@ func _draw_results() -> void:
 		_text("Убито %d · лучшее комбо x%d" % [main.kills, main.best_combo], Vector2(640, 380), 28, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("+%d монет" % int(float(main.result.gain) * clampf((_scr_t - 0.5) / 0.9, 0.0, 1.0)), Vector2(640, 470), 36, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if int(main.result.get("gems", 0)) > 0:
-			_text("+%d кристаллов" % int(main.result.gems), Vector2(640, 520), 30, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text(main.gems_text(int(main.result.gems)), Vector2(640, 520), 30, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_draw_xp_result(Vector2(640, 560))
 		return
 	var win: bool = main.result.get("win", false)
@@ -658,7 +659,7 @@ func _draw_results() -> void:
 	_text("Убито %d · лучшее комбо x%d · %d:%02d" % [main.kills, main.best_combo, int(main.play_time) / 60, int(main.play_time) % 60], Vector2(640, 450), 26, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("+%d монет" % int(float(main.result.get("gain", 0)) * clampf((_scr_t - 1.2) / 0.9, 0.0, 1.0)) + ("" if win else " (за поражение — четверть)"), Vector2(640, 510), 34, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	if int(main.result.get("gems", 0)) > 0:
-		_text("+%d кристаллов" % int(main.result.gems), Vector2(640, 540), 26, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(main.gems_text(int(main.result.gems)), Vector2(640, 540), 26, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_draw_xp_result(Vector2(640, 568))
 
 

@@ -8,6 +8,7 @@ const OUTLINE_SHADER := preload("res://assets/shaders/outline.gdshader")
 const WORLD_W := 24.0                 # world units; one unit is 80 px of the browser prototype
 const CAM_SIZE := 7.2                 # visible height in world units (hero ~1/3 of the screen)
 const CAM_Y := 2.3
+const CAM_OVER := 2.8                 # the camera looks past both ends so the hero never stands under the buttons
 const MUZZLE_Y := 1.32
 const SoftRig := preload("res://src/soft_rig.gd")
 const GunRig := preload("res://src/gun_rig.gd")
@@ -80,6 +81,9 @@ const PERKS := {
 }
 var tutorial_done := false  # first-run how-to shown (saved)
 var muted := false          # sound off (saved)
+var music_on := true        # music under the fight (saved)
+var voice_t := 2.0          # s until some zombie growls
+var step_n := 0
 var cur_mission := 0
 var cur_waves: Array = []
 var goal := "waves"         # waves | survive | kills
@@ -157,6 +161,7 @@ func _ready() -> void:
 		_apply_hero_skin()
 	_set_mission(0)
 	_start_run()
+	sfx.hush()                                   # the run staged behind the title stays silent
 	mode = "title"
 
 
@@ -175,7 +180,9 @@ func _load_save() -> void:
 	skin = cf.get_value("progress", "skin", {})
 	muted = cf.get_value("settings", "muted", false)
 	tutorial_done = cf.get_value("settings", "tutorial_done", false)
+	music_on = cf.get_value("settings", "music", true)
 	sfx.muted = muted
+	sfx.music_on = music_on
 
 
 func _write_save() -> void:
@@ -189,6 +196,7 @@ func _write_save() -> void:
 	cf.set_value("progress", "owned", owned)
 	cf.set_value("progress", "skin", skin)
 	cf.set_value("settings", "muted", muted)
+	cf.set_value("settings", "music", music_on)
 	cf.set_value("settings", "tutorial_done", tutorial_done)
 	cf.save(SAVE_PATH)
 
@@ -346,6 +354,8 @@ func _finish(win: bool) -> void:
 	stars_best[id] = maxi(n, int(stars_best.get(id, 0)))
 	_write_save()
 	sfx.play("win" if win else "lose")
+	if xr.ups > 0:
+		sfx.later(1.6, "level")
 	result = {"win": win, "stars": n, "gain": gain, "gems": gems, "xp": xr.xp, "level_up": xr.ups, "hp_ok": hp_ok, "combo_ok": combo_ok}
 	mode = "win" if win else "over"
 	end_t = 0.0
@@ -461,6 +471,8 @@ func _build_background(cfg: Dictionary) -> void:
 	bg_layer.add_child(bg_pic)
 	bg_layer.move_child(bg_pic, 0)
 	bg_pic.setup(String(cfg.file).get_file().get_basename())
+	bg_pic.heard.connect(func(what: String) -> void: sfx.play(what))
+	bg_pic.run_on((WORLD_W + CAM_OVER + 0.2 - float(cfg.x) - float(cfg.width)) / float(cfg.width) * bg_pic.size.x)
 
 
 ## Lines the canvases up with the camera and picks the living picture of the current screen.
@@ -600,6 +612,7 @@ func _start_run() -> void:
 	wave = 0
 	queue.clear()
 	phase = "banner"
+	sfx.play("wave")
 	phase_t = 2.2
 	kills = 0
 	coins = 0
@@ -704,6 +717,11 @@ func dash_pressed() -> bool:
 
 # ---------------------------------------------------------------- the loop (fixed 60 Hz)
 func _physics_process(dt: float) -> void:
+	if ui.tap_sound:
+		ui.tap_sound = false
+		if mode != "play":
+			sfx.play("click")
+	_sound_scene()
 	if mode == "pause":
 		_pause_update()
 		return
@@ -733,10 +751,14 @@ func _physics_process(dt: float) -> void:
 	play_time += dt
 	_hero_update(dt)
 	_wave_update(dt)
+	if mode != "play":                           # the last wave ended here: nothing else may pay out twice
+		_sync_nodes(dt)
+		return
 	_bullets_update(dt)
 	_nades_update(dt)
 	_fx_update(dt)
 	_enemies_update(dt)
+	_voices(dt)
 	_spits_update(dt)
 	_loot_update(dt)
 	bark_t = maxf(0.0, bark_t - dt)
@@ -777,7 +799,7 @@ func _hero_update(dt: float) -> void:
 	if dash_pressed() and dash_cd <= 0.0 and dash_t <= 0.0:
 		dash_t = th.dash_time
 		dash_cd = th.dash_cd
-		sfx.play("slash")
+		sfx.play("dash")
 		for i in range(5):
 			fxl.dust(hero_x, float(hero_face), 1.3)
 	if dash_t > 0.0:
@@ -821,7 +843,7 @@ func _shoot(id: String) -> void:
 	clip[id] = int(clip[id]) - 1
 	if ammo[id] > 0:
 		ammo[id] -= 1
-	sfx.play({"shotgun": "shotgun", "pistol": "shot", "plasma": "plasma"}.get(id, "rifle"))
+	sfx.play({"pistol": "shot"}.get(id, id))
 	_dress_gun()
 	aim_w = 1.0
 	gun.level_now()
@@ -900,16 +922,16 @@ func _gun_events() -> void:
 	for ev in gun.events:
 		match ev:
 			"out":
-				sfx.play("mag_out")
+				sfx.play("pistol_out" if sel == "pistol" else "mag_out")
 				var m: Array = gun.magazine()
 				fxl.drop_mag(m[0], hero_x + hero_face * m[1].x, m[1].y, float(hero_face), m[2])
 			"in":
-				sfx.play("mag_in")
+				sfx.play("pistol_in" if sel == "pistol" else "mag_in")
 				fxl.hit(hero_x + hero_face * gun.well.x, gun.well.y, float(hero_face), Color(1.0, 0.8, 0.4))
 			"shell":
 				sfx.play("shell")
 			"rack":
-				sfx.play("rack")
+				sfx.play("pump" if sel == "shotgun" else "rack")
 	gun.events.clear()
 
 
@@ -924,11 +946,11 @@ func use_slot(i: int) -> void:
 		else:
 			reload_t = 0.0
 			case_t = -1.0
-			sfx.play("rack")
+			sfx.play({"shotgun": "pump", "katana": "slash", "minigun": "spin"}.get(item, "rack"))
 		sel = item
 	elif item == "grenade" and grenades > 0:
 		grenades -= 1
-		sfx.play("slash")
+		sfx.play("nade_throw")
 		nades.append({"x": hero_x + hero_face * 0.6, "y": 1.4, "vx": hero_face * float(tuning.grenade.throw_speed),
 			"vy": 4.5, "t": float(tuning.grenade.fuse)})
 
@@ -1072,15 +1094,55 @@ func _fx_update(dt: float) -> void:
 
 
 ## Pause: resume, leave the run (no reward), toggle sound. Also entered when the window loses focus.
+## The sound button goes round: everything, no music, silence.
+func cycle_sound() -> void:
+	if muted:
+		muted = false
+		music_on = true
+	elif music_on:
+		music_on = false
+	else:
+		muted = true
+	sfx.muted = muted
+	sfx.music_on = music_on
+	_write_save()
+
+
+func sound_label() -> String:
+	return "Звук: выкл" if muted else ("Звук: вкл" if music_on else "Звук: без музыки")
+
+
+## Music and the sounds of the place for the current screen.
+func _sound_scene() -> void:
+	if not mode in ["play", "pause", "perk", "win", "over"]:
+		sfx.scene({"mus_menu": 0.0})
+		return
+	var place: String = {"metro_platform": "amb_metro", "metro_train": "amb_metro", "street": "amb_street"}.get(String(bg.file).get_file().get_basename(), "amb_night")
+	var want := {place: 0.0}
+	if mode == "play" or mode == "pause":
+		var boss := enemies.any(func(e: Dictionary) -> bool: return e.kind == "boss")
+		want["mus_boss" if boss else "mus_fight"] = 0.0 if mode == "play" else -12.0
+	sfx.scene(want)
+
+
+## The dead are never quiet: every few seconds one of them growls, big ones deeper.
+func _voices(dt: float) -> void:
+	voice_t -= dt
+	if voice_t > 0.0 or enemies.is_empty():
+		return
+	voice_t = rng.randf_range(1.6, 3.8)
+	var e: Dictionary = enemies[rng.randi() % enemies.size()]
+	var big: bool = e.kind in ["boss", "krasnukh", "hooded"]
+	sfx.play("big" if big else "growl", 1.25 if e.kind == "runner" else 1.0, -clampf(absf(e.x - hero_x) - 3.0, 0.0, 8.0))
+
+
 func _pause_update() -> void:
 	if ui.consume("resume"):
 		mode = "play"
 	elif ui.consume("quit"):
 		mode = "title" if rogue else "missions"
 	elif ui.consume("mute"):
-		muted = not muted
-		sfx.muted = muted
-		_write_save()
+		cycle_sound()
 
 
 func _notification(what: int) -> void:
@@ -1089,14 +1151,11 @@ func _notification(what: int) -> void:
 
 
 func _menu_update() -> void:
-	if ui.tap_sound:
-		ui.tap_sound = false
-		sfx.play("click")
 	if mode == "perk":
 		for i in range(perk_choices.size()):
 			if ui.consume("perk_%d" % i):
 				_take_perk(perk_choices[i])
-				sfx.play("win")
+				sfx.play("level")
 				mode = "play"
 		return
 	if mode == "title":
@@ -1110,9 +1169,7 @@ func _menu_update() -> void:
 		if ui.consume("armory"):
 			mode = "armory"
 		if ui.consume("mute"):
-			muted = not muted
-			sfx.muted = muted
-			_write_save()
+			cycle_sound()
 		return
 	if mode == "armory":
 		if ui.consume("back"):
@@ -1122,8 +1179,8 @@ func _menu_update() -> void:
 		if ui.consume("tab1"):
 			armory_tab = 1
 		for id in ARMORY_TABS[armory_tab]:
-			if ui.consume("up_" + id) and armory_act(id):
-				sfx.play("win")
+			if ui.consume("up_" + id):
+				sfx.play("buy" if armory_act(id) else "deny")
 		return
 	if mode == "missions":
 		if ui.consume("back"):
@@ -1211,6 +1268,7 @@ func _wave_update(dt: float) -> void:
 			if phase_t <= 0.0:
 				phase = "banner"
 				phase_t = 2.2
+				sfx.play("wave")
 
 
 func _win() -> void:
@@ -1260,12 +1318,17 @@ func _damage(e: Dictionary, d: float) -> void:
 		e.tone = Color(1.0, 0.3, 0.3)
 		e.node.set_tint(e.tone)
 		shake = 1.0
-		sfx.play("boom")
+		sfx.play("roar", 1.1)
 		for k in range(3):
 			_spawn("walker" if k < 2 else "runner")
 		_floater(e.x, 5.0, "ЯРОСТЬ!", Color(1.0, 0.3, 0.5))
-	sfx.play("hit" if e.hp > 0.0 else "kill")
+	sfx.play("hit" if e.hp > 0.0 else "gore")
 	if e.hp <= 0.0:
+		if e.kind == "boss":
+			sfx.play("roar", 0.75)
+		else:
+			sfx.play("zdie", {"runner": 1.2, "krasnukh": 0.72, "hooded": 0.78}.get(e.kind, 1.0))
+		sfx.later(0.5, "fall", 0.8 if e.kind in ["boss", "krasnukh", "hooded"] else 1.0)
 		shake = maxf(shake, 0.35 if e.kind != "boss" else 1.0)
 		kills += 1
 		combo += 1
@@ -1285,7 +1348,7 @@ func _slam(e: Dictionary, d: Dictionary) -> void:
 	e.tele = null
 	fxl.slam(e.x, float(d.slam_radius))
 	bg_pic.startle()
-	sfx.play("boom")
+	sfx.play("slam")
 	shake = 1.0
 	e.atk = 0.4
 	_blood(e.x, 0.2, 10)
@@ -1306,7 +1369,7 @@ func _hurt(dmg: float) -> void:
 
 ## A glob of thread the Нитевод spits toward the hero.
 func _spit(e: Dictionary, speed: float, dmg: float) -> void:
-	sfx.play("plasma")
+	sfx.play("spit")
 	spits.append({"x": e.x, "v": float(sign(hero_x - e.x)) * speed, "dmg": dmg, "life": 3.0})
 
 
@@ -1416,6 +1479,10 @@ func _animate_hero(dt: float) -> void:
 	var cfg: Dictionary = rig.cfg
 	var fwd := absf(hero_x - hero_px)
 	hero_px = hero_x
+	if int(rig.phase * 2.0) != step_n:
+		step_n = int(rig.phase * 2.0)
+		if mode == "play" and moving and dash_t <= 0.0:
+			sfx.play("step")
 	swing_s = sin(rig.phase * TAU) * float(cfg.arm_swing) * rig.walk_w
 	_dress_gun()
 	var armed := gun.id != ""
@@ -1472,7 +1539,7 @@ func _sync_nodes(dt: float) -> void:
 			f.node.visible = k >= 0.0
 			f.node.rotation.z = -0.25 * k * f.node.scale.x
 			(f.node.material_override as StandardMaterial3D).albedo_color.a = 1.0 - k * k
-	var target := clampf(hero_x, cam_half_w(), WORLD_W - cam_half_w())
+	var target := clampf(hero_x, cam_half_w() - CAM_OVER, WORLD_W - cam_half_w() + CAM_OVER)
 	cam.position.x = lerpf(cam.position.x, target, minf(1.0, dt * 6.0))
 	shake = maxf(0.0, shake - dt * 3.0)
 	var jolt := maxf(shake, bg_pic.rumble * 0.16)
@@ -1509,7 +1576,7 @@ func _loot_update(dt: float) -> void:
 						ammo[g] = int(ammo[g]) + int(ceil(float(tuning[g].ammo) * float(lt.ammo_frac)))
 				grenades += 1 if loadout.has("grenade") else 0
 				_floater(l.x, 2.2, "ПАТРОНЫ", Color(1.0, 0.85, 0.3))
-			sfx.play("mag_in")
+			sfx.play("heal" if l.kind == "medkit" else "ammo")
 			fxl.sparkle(l.x, 0.6, Color(1.0, 0.5, 0.5) if l.kind == "medkit" else Color(1.0, 0.85, 0.4))
 			gone = true
 		if gone:
@@ -1525,7 +1592,15 @@ func _drop_gems(e: Dictionary) -> void:
 	if n > 0:
 		gems += n
 		fxl.reward("gem", e.x, n)
-		_floater(e.x, 3.0, "+%d кристалл" % n if n == 1 else "+%d кристалла" % n, Color(0.45, 0.8, 1.0))
+		_floater(e.x, 3.0, gems_text(n), Color(0.45, 0.8, 1.0))
+
+
+## "+1 кристалл", "+3 кристалла", "+12 кристаллов".
+static func gems_text(n: int) -> String:
+	var word := "кристаллов"
+	if n % 100 < 11 or n % 100 > 14:
+		word = "кристалл" if n % 10 == 1 else ("кристалла" if n % 10 in [2, 3, 4] else word)
+	return "+%d %s" % [n, word]
 
 
 ## XP needed to climb from `level` to the next one (tuning.xp).

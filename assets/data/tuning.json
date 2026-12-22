@@ -25,7 +25,7 @@
   "reach": 0.9,
   "attack_cd": 0.9,
   "hit": 0.6,
-  "height": 2.4
+  "height": 2.85
  },
  "combo_window": 2.6,
  "combo_cap": 4,
@@ -86,7 +86,7 @@
   "reach": 1.3,
   "attack_cd": 1.2,
   "hit": 0.9,
-  "height": 2.65,
+  "height": 3.0,
   "name": "Каска"
  },
  "boss": {
@@ -96,7 +96,7 @@
   "reach": 2.0,
   "attack_cd": 1.5,
   "hit": 1.5,
-  "height": 4.4,
+  "height": 4.8,
   "coin_mult": 10
  },
  "stars": {
@@ -413,7 +413,7 @@
   "reach": 0.9,
   "attack_cd": 0.7,
   "hit": 0.6,
-  "height": 2.35,
+  "height": 2.85,
   "name": "Бегун"
  },
  "spitter": {
@@ -423,7 +423,7 @@
   "reach": 0.0,
   "attack_cd": 2.2,
   "hit": 0.9,
-  "height": 2.6,
+  "height": 2.9,
   "range": 6.5,
   "spit_speed": 6.5,
   "name": "Плевун"
@@ -435,7 +435,7 @@
   "reach": 2.2,
   "attack_cd": 2.8,
   "hit": 1.2,
-  "height": 3.45,
+  "height": 3.7,
   "slam_radius": 2.7,
   "windup": 0.75,
   "coin_mult": 4,
@@ -455,7 +455,7 @@
   "reach": 1.4,
   "attack_cd": 1.4,
   "hit": 1.0,
-  "height": 2.9,
+  "height": 3.15,
   "coin_mult": 2,
   "name": "Могильщик"
  },

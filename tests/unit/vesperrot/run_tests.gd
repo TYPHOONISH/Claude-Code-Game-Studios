@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_test_stars(game)
 	_test_endless_flag(game)
 	_test_levels(game)
+	_test_rigs(game)
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -117,3 +118,43 @@ func _test_levels(g: Node3D) -> void:
 	check(r.ups == 1 and g.total_gems == gems0 + int(g.tuning.xp.level_gems), "a level-up pays crystals")
 	g.total_xp = xp0
 	g.total_gems = gems0
+
+
+## Every enemy kind has a sound skeleton: valid weights, feet that stay planted, a pose that recovers.
+func _test_rigs(g: Node3D) -> void:
+	var rig_script: GDScript = load("res://src/soft_rig.gd")
+	for kind in ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "selfie", "hero"]:
+		var r: Node3D = rig_script.new()
+		r.setup(kind, float(g.tuning[kind].height))
+		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/rigs/" + r.cfg.rig + ".json"))
+		var ok: bool = raw.bones.size() <= r.MAX_BONES and raw.verts.size() == raw.weights.size()
+		for w in raw.weights:
+			ok = ok and w[0] < raw.bones.size() and w[1] < raw.bones.size() and w[2] >= 0.0 and w[2] <= 1.0
+		for i in range(raw.bones.size()):
+			ok = ok and int(raw.bones[i].parent) < i
+		check(ok, kind + ": bones and weights are valid")
+		for pose in ["idle", "walk", "wind", "hit"]:
+			for b in r.cfg[pose]:
+				ok = ok and (b in ["x", "y", "jaw"] or r.has_bone(b))
+		check(ok, kind + ": every bone named in anim.json exists")
+		# walk: while the foot is down it must move back exactly as fast as the body moves forward
+		var dist := 0.004
+		for f in range(120):
+			r.animate(1.0 / 60.0, true, dist, 0.0)
+		var worst := 0.0
+		var ankle: Vector2 = r.rest("leg_f3")
+		for f in range(200):
+			var p0: float = r.phase
+			var a: Vector3 = r.point("leg_f3", ankle)
+			r.animate(1.0 / 60.0, true, dist, 0.0)
+			if p0 > 0.12 and r.phase < float(r.cfg.duty) - 0.12 and r.phase > p0:
+				var b2: Vector3 = r.point("leg_f3", ankle)
+				worst = maxf(worst, absf((b2.x - a.x) * float(r.cfg.face) + dist))
+		check(worst < dist * 0.5, "%s: planted foot does not skate (%.4f)" % [kind, worst])
+		r.strike = 0.0
+		for f in range(120):
+			r.animate(1.0 / 60.0, false, 0.0, 0.0)
+		check(r.strike == 1.0 and absf(r.ang[0] - float(r.cfg.idle.get("root", 0.0))) < 0.05, kind + ": returns to rest after a blow")
+		r.free()
+	var script: GDScript = rig_script
+	check(script.hit_curve(0.0) == 0.0 and script.hit_curve(0.25) == 1.0 and script.hit_curve(1.0) == 0.0, "blow curve: out and back")

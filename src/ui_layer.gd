@@ -19,6 +19,7 @@ const SLOT_H := 76.0
 ## The buttons of the current screen. Circles have "c" and "r", rectangles have "rect".
 const ZOMBIE_ICON := preload("res://assets/sprites/mutants/walker.png")
 
+const HERO_HEAD := preload("res://assets/sprites/hero/head.png")
 const TITLE_ART := preload("res://assets/ui/title.jpg")
 
 func _layout() -> Dictionary:
@@ -219,9 +220,8 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(x0, 22), Vector2(x0 + fw + slant * 0.9, 22), Vector2(x0 + fw, 50), Vector2(x0, 50)]), Color(0.88, 0.14, 0.18))
 	draw_polyline(PackedVector2Array([Vector2(x0, 20), Vector2(x0 + w + slant, 20), Vector2(x0 + w, 52), Vector2(x0, 52), Vector2(x0, 20)]), Color(0.96, 0.9, 0.92), 3.0)
 	draw_circle(Vector2(50, 50), 38, Color(0.55, 0.08, 0.2))
-	var head: Texture2D = load("res://assets/sprites/hero/head.png")
-	if head != null:
-		draw_texture_rect(head, Rect2(18, 14, 64, 64), false)
+	if HERO_HEAD != null:
+		draw_texture_rect(HERO_HEAD, Rect2(18, 14, 64, 64), false)
 	draw_arc(Vector2(50, 50), 38, 0.0, TAU, 40, Color(0.96, 0.9, 0.92), 4.0)
 	_text("HP %d" % ceili(maxf(main.hp, 0.0)), Vector2(x0 + 14, 44), 20, Color.WHITE)
 	draw_circle(Vector2(36, 104), 11, Color(1.0, 0.82, 0.23))
@@ -559,12 +559,17 @@ func _draw_howto() -> void:
 		_draw_rect_button(n, L[n], _down.get(n, false))
 
 
+var _icon_cache := {}
+
+
 ## Texture for a loadout item's HUD icon, honouring skins; null for items without art.
 func _item_icon(item: String) -> Texture2D:
 	var art: String = main.art_for(item)
 	for p in ["res://assets/sprites/weapons/%s.png" % art, "res://assets/sprites/hero/w_%s.png" % art, "res://assets/sprites/hero/w_%s.png" % item]:
 		if ResourceLoader.exists(p):
-			return load(p)
+			if not _icon_cache.has(p):           # a texture drawn from a local would be freed before the frame
+				_icon_cache[p] = load(p)
+			return _icon_cache[p]
 	return null
 
 

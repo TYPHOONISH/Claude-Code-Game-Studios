@@ -9,6 +9,8 @@ const WORLD_W := 24.0                 # world units; one unit is 80 px of the br
 const CAM_SIZE := 7.2                 # visible height in world units (hero ~1/3 of the screen)
 const CAM_Y := 2.3
 const MUZZLE_Y := 1.32
+const SoftRig := preload("res://src/soft_rig.gd")
+const HERO_SKINS := ["hero", "hero_neon", "hero_toxic", "hero_gold"]   # order of the pictures in the hero rig
 const STEP_NAMES := ["banner", "fight", "gap"]
 
 var tuning: Dictionary = {}
@@ -99,6 +101,8 @@ var skin := {}              # item -> equipped skin id (saved)
 var end_t := 0.0
 var shake := 0.0             # screen shake, 0..1
 var floaters: Array = []      # damage numbers {node, t, life}
+const WINDUP := 0.35         # s before a blow when the enemy visibly draws back
+const DEATH_TIME := 0.95     # s, fall + crumble
 var dying: Array = []         # enemies falling over before they vanish
 var spits: Array = []         # thread globs {node, x, v, dmg, life}
 var loot: Array = []         # pickups {node, x, kind, t}
@@ -340,16 +344,6 @@ func _mat(color: Color) -> StandardMaterial3D:
 	return m
 
 
-func _part(parent: Node3D, mesh: Mesh, pos: Vector3, color: Color, scl := Vector3.ONE) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = _mat(color)
-	mi.position = pos
-	mi.scale = scl
-	parent.add_child(mi)
-	return mi
-
-
 func _box(x: float, y: float, z: float) -> BoxMesh:
 	var b := BoxMesh.new()
 	b.size = Vector3(x, y, z)
@@ -361,13 +355,6 @@ func _sphere(r: float) -> SphereMesh:
 	s.radius = r
 	s.height = r * 2.0
 	return s
-
-
-func _capsule(r: float, h: float) -> CapsuleMesh:
-	var c := CapsuleMesh.new()
-	c.radius = r
-	c.height = h
-	return c
 
 
 func _build_world() -> void:
@@ -391,10 +378,14 @@ func _build_world() -> void:
 ## head, torso, two arms and two legs as Sprite3D parts on pivots, plus one sprite per weapon in the
 ## near hand. Positions and pivots come from assets/sprites/hero/parts.json (source-picture pixels).
 const SPRITE_DIR := "res://assets/sprites/hero/"
-const UPPER := ["head", "torso", "front_arm", "rear_arm"]      # parts that bob when the hero moves
-var hero_parts := {}        # name -> {node, base}
+var hero_parts := {}        # the front arm (it holds the gun): {node, base}
+var hero_rig: SoftRig       # the rest of the body
 var hero_weapons := {}      # weapon name -> Sprite3D
 var swing_s := 0.0
+var hero_px := 0.0
+var hero_inv := 0.0
+var dash_w := 0.0
+var aim_w := 0.0
 var kick := 0.0
 
 
@@ -414,7 +405,7 @@ func _sprite(path: String, top_left: Vector2, ps: float) -> Sprite3D:
 
 ## Builds a puppet from <dir>/parts.json: pivots at the joints with a Sprite3D each.
 ## Returns {root, parts (name -> {node, base}), meta, ps_src (world units per source pixel)}.
-func _build_puppet(dir: String, height: float) -> Dictionary:
+func _build_puppet(dir: String, height: float, only: Array) -> Dictionary:
 	var f := FileAccess.open(dir + "parts.json", FileAccess.READ)
 	var meta: Dictionary = JSON.parse_string(f.get_as_text())
 	var sc: float = meta.scale
@@ -422,7 +413,7 @@ func _build_puppet(dir: String, height: float) -> Dictionary:
 	var ps_src := height / float(bb[3] - bb[1])
 	var root := Node3D.new()
 	var parts := {}
-	for pname in meta.parts:
+	for pname in only:
 		var d: Dictionary = meta.parts[pname]
 		var pv: Array = d.pivot
 		var pivot := Node3D.new()
@@ -462,8 +453,12 @@ func _apply_hero_skin() -> void:
 func _make_hero() -> Node3D:
 	var sk: String = skin.get("hero", "")
 	var dir: String = tuning.skins[sk].dir if sk != "" and tuning.skins.has(sk) else SPRITE_DIR
-	var pup := _build_puppet(dir, float(tuning.hero.height))
+	var pup := _build_puppet(dir, float(tuning.hero.height), ["front_arm"])
 	hero_parts = pup.parts
+	hero_rig = SoftRig.new()
+	hero_rig.setup("hero", float(tuning.hero.height))
+	hero_rig.set_state(maxi(0, HERO_SKINS.find(dir.trim_suffix("/").get_file())))
+	pup.root.add_child(hero_rig)
 	var meta: Dictionary = pup.meta
 	var sc: float = meta.scale
 	var arm: Node3D = hero_parts.front_arm.node
@@ -492,19 +487,6 @@ func _make_hero() -> Node3D:
 		hero_weapons[wid] = ws2
 	_add_shadow(pup.root, float(tuning.hero.height) * 0.5)
 	return pup.root
-
-
-func _make_walker() -> Node3D:
-	var n := Node3D.new()
-	_part(n, _capsule(0.4, 1.4), Vector3(0, 0.95, 0), Color(0.35, 0.27, 0.44))
-	_part(n, _sphere(0.42), Vector3(0.05, 1.9, 0), Color(0.6, 0.47, 0.77))
-	if rng.randf() < 0.33:
-		_part(n, _sphere(0.45), Vector3(0.0, 2.05, 0), Color(1.0, 0.44, 0.68), Vector3(1.0, 0.55, 1.0))
-	_part(n, _sphere(0.09), Vector3(0.42, 1.95, 0.15), Color(1.0, 0.88, 0.29))
-	_part(n, _sphere(0.09), Vector3(0.42, 1.95, -0.15), Color(1.0, 0.88, 0.29))
-	_part(n, _box(0.7, 0.16, 0.16), Vector3(0.6, 1.4, 0.3), Color(0.6, 0.47, 0.77))
-	_part(n, _box(0.7, 0.16, 0.16), Vector3(0.6, 1.2, -0.3), Color(0.54, 0.41, 0.71))
-	return n
 
 
 # ---------------------------------------------------------------- run control
@@ -623,48 +605,27 @@ func _spawn(kind: String) -> void:
 	var x := cam.position.x + (-(cam_half_w() + 1.2) if left else cam_half_w() + 1.2)
 	var d: Dictionary = tuning[kind]
 	var node: Node3D
-	var parts := {}
 	var tone := Color.WHITE
 	var hmul := 1.0 + (float(tuning.rogue.hp_growth) * (wave - 1) if endless() else 0.0)
-	if kind == "boss":
+	var h: float = float(d.height)
+	if kind == "boss":                           # the progenitor: a huge, blood-red sieve
 		_bark("boss", true)
-		var pup := _build_puppet("res://assets/sprites/sieve/", float(d.height))
-		node = pup.root
-		parts = pup.parts
-		if kind == "boss":                       # the progenitor: a bigger, blood-red sieve
-			tone = Color(1.0, 0.5, 0.5)
-			_tint(parts, tone)
-	elif d.has("states"):                        # single-picture mutants with damage states
-		var tex: Array = []
-		for sp_path in d.states:
-			tex.append(load(sp_path))
-		var pivot := Node3D.new()
-		var spr := Sprite3D.new()
-		spr.texture = tex[0]
-		spr.centered = false
-		spr.shaded = false
-		spr.double_sided = true
-		spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-		var th: float = float(d.height)
-		spr.pixel_size = th / tex[0].get_height()
-		spr.position = Vector3(-tex[0].get_width() * spr.pixel_size * 0.5, 0.0, 0.0)
-		pivot.add_child(spr)
-		node = Node3D.new()
-		node.add_child(pivot)
-		parts = {"spr": {"node": pivot, "base": pivot.position, "sprite": spr, "tex": tex}}
-	else:
-		var wp := _build_puppet("res://assets/sprites/walker/", float(d.get("height", 2.65)))
-		node = wp.root
-		parts = wp.parts
-		if kind == "runner":                     # the redrunner: a fast, reddish walker
-			tone = Color(1.1, 0.5, 0.42)
-		else:
-			tone = Color.from_hsv(rng.randf_range(0.2, 0.42), rng.randf_range(0.0, 0.25), rng.randf_range(0.8, 1.0))
-		_tint(parts, tone)
+		tone = Color(1.0, 0.5, 0.5)
+	elif kind == "runner":                       # the redrunner: a fast, reddish walker
+		tone = Color(1.15, 0.62, 0.55)
+	elif kind == "walker":                       # no two of the crowd look quite the same
+		h *= rng.randf_range(0.93, 1.07)
+		tone = Color.from_hsv(rng.randf_range(0.0, 1.0), rng.randf_range(0.0, 0.14), rng.randf_range(0.88, 1.0))
+	var rig := SoftRig.new()
+	rig.setup(kind, h)
+	rig.set_tint(tone)
+	rig.phase = rng.randf()
+	rig.clock = rng.randf() * 10.0
+	node = rig
 	_add_shadow(node, float(d.get("height", 2.4)) * 0.55)
 	add_child(node)
-	enemies.append({"node": node, "parts": parts, "atk": 0.0, "moving": false, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp) * hmul, "hpmax": float(d.hp) * hmul, "cd": 1.0 + rng.randf(),
-		"face": 1, "flash": 0.0, "tone": tone, "lit": false, "slam": 0.0, "tele": null, "phase2": false, "kind": kind, "seed": rng.randf() * 10.0})
+	enemies.append({"node": node, "px": x, "z": -0.05 - rng.randf() * 0.3, "atk": 0.0, "moving": false, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp) * hmul, "hpmax": float(d.hp) * hmul, "cd": 1.0 + rng.randf(),
+		"face": 1, "flash": 0.0, "tone": tone, "lit": 0.0, "slam": 0.0, "tele": null, "phase2": false, "kind": kind, "seed": rng.randf() * 10.0})
 
 
 # ---------------------------------------------------------------- input helpers
@@ -848,14 +809,44 @@ func _slash() -> void:
 		if e.hp > 0.0 and dx > -0.3 and dx < k.range:
 			_damage(e, float(k.dmg) * dmg_mult("katana"))
 	var m := MeshInstance3D.new()
-	m.mesh = _box(k.range, 0.12, 0.3)
+	m.mesh = _slash_arc(float(k.range))
 	var mm := StandardMaterial3D.new()
-	mm.albedo_color = Color(1, 1, 1)
+	mm.albedo_color = Color(1.0, 0.95, 0.96)
+	mm.vertex_color_use_as_albedo = true
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.material_override = mm
-	m.position = Vector3(hero_x + hero_face * k.range * 0.5, 1.3, 0.3)
+	m.position = Vector3(hero_x + hero_face * 0.25, MUZZLE_Y, 0.3)
+	m.scale.x = float(hero_face)
 	add_child(m)
-	fx.append({"node": m, "t": 0.0, "life": 0.14})
+	fx.append({"node": m, "t": -0.05, "life": 0.2, "arc": true})
+
+
+var _arc_mesh: ArrayMesh
+
+## The blade's trail: a crescent from overhead down to the knees, thin and clear at its tail.
+func _slash_arc(radius: float) -> ArrayMesh:
+	if _arc_mesh != null:
+		return _arc_mesh
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	var n := 24
+	for i in range(n + 1):
+		var u := float(i) / n
+		var dir := Vector2.from_angle(lerpf(2.1, -0.75, u))
+		var wide := sin(pow(u, 1.6) * PI) * 0.42 * radius
+		v.append(Vector3(dir.x * radius, dir.y * radius, 0.0))
+		v.append(Vector3(dir.x * (radius - wide), dir.y * (radius - wide), 0.0))
+		c.append(Color(1, 1, 1, u))
+		c.append(Color(1.0, 0.35, 0.4, u * 0.25))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_COLOR] = c
+	_arc_mesh = ArrayMesh.new()
+	_arc_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arr)
+	return _arc_mesh
 
 
 func _nades_update(dt: float) -> void:
@@ -898,7 +889,7 @@ func _explode(x: float) -> void:
 func _blood(x: float, y: float, n: int) -> void:
 	for i in range(n):
 		var q := MeshInstance3D.new()
-		q.mesh = _box(0.09, 0.09, 0.02)
+		q.mesh = _sphere(rng.randf_range(0.03, 0.075))
 		var m := StandardMaterial3D.new()
 		m.albedo_color = Color(0.75, 0.08, 0.14)
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -939,13 +930,12 @@ func _fx_update(dt: float) -> void:
 	var dk: Array = []
 	for e in dying:
 		e.t += dt
-		var k: float = e.t / 0.5
+		var k: float = e.t / DEATH_TIME
 		if k >= 1.0:
 			e.node.queue_free()
 		else:
-			e.node.rotation.z = -e.dir * 1.3 * minf(k * 2.0, 1.0)
-			e.node.position.x += e.dir * 1.2 * dt
-			_tint(e.parts, Color(e.tone.r, e.tone.g, e.tone.b, 1.0 - k))
+			e.node.animate_death(dt, k)
+			e.node.position.x += e.dir * 1.6 * dt * maxf(0.0, 1.0 - k * 2.0)
 			dk.append(e)
 	dying = dk
 	var gk: Array = []
@@ -1157,7 +1147,7 @@ func _damage(e: Dictionary, d: float) -> void:
 	if e.kind == "boss" and not e.phase2 and e.hp > 0.0 and e.hp < e.hpmax * 0.5:
 		e.phase2 = true                          # the progenitor enrages and calls its brood
 		e.tone = Color(1.0, 0.3, 0.3)
-		_tint(e.parts, e.tone)
+		e.node.set_tint(e.tone)
 		shake = 1.0
 		sfx.play("boom")
 		for k in range(3):
@@ -1198,6 +1188,7 @@ func _slam(e: Dictionary, d: Dictionary) -> void:
 		e.tele = null
 	sfx.play("boom")
 	shake = 1.0
+	e.atk = 0.4
 	_blood(e.x, 0.2, 10)
 	if absf(hero_x - e.x) < float(d.slam_radius):
 		_hurt(float(d.dmg))
@@ -1304,94 +1295,40 @@ func _enemies_update(dt: float) -> void:
 	enemies = alive
 
 
-## The "Решето" mutant: the picture faces left, shuffles on both legs and swipes with both arms.
-func _animate_puppet_enemy(e: Dictionary, dt: float) -> void:
-	var ps: Dictionary = e.parts
-	if ps.has("spr"):
-		_animate_sprite_enemy(e, dt)
-		return
-	if ps.has("front_arm"):
-		_animate_zombie(e, dt)
-		return
-	e.node.scale.x = -float(e.face)
-	var ph: float = play_time * 4.0 + e.seed
-	var swing := sin(ph) * 0.3 if e.moving else 0.0
-	ps.left_leg.node.rotation.z = swing
-	ps.right_leg.node.rotation.z = -swing
-	ps.left_arm.node.rotation.z = -swing * 0.8
-	ps.right_arm.node.rotation.z = swing * 0.8
-	ps.head.node.position.y = ps.head.base.y + sin(ph * 2.0) * 0.03
-	ps.head.node.rotation.z = sin(ph) * 0.04
-	if e.atk > 0.0:
+## Feeds the game state of one enemy to its skeleton: gait by real distance, wind-up, blow, flinch.
+func _animate_enemy(e: Dictionary, dt: float) -> void:
+	var d: Dictionary = tuning[e.kind]
+	var rig: SoftRig = e.node
+	rig.scale.x = -float(e.face)
+	if e.atk > 0.0:                              # set to 0.4 at the moment of the blow
+		if e.atk == 0.4:
+			rig.strike = 0.0
 		e.atk = maxf(0.0, e.atk - dt)
-		var reach := -sin((1.0 - e.atk / 0.4) * PI) * 1.3
-		ps.left_arm.node.rotation.z = reach
-		ps.right_arm.node.rotation.z = reach
-
-
-## Single-picture mutants: sway and squash walk, damage state by health, a rise-and-drop for the slam.
-func _animate_sprite_enemy(e: Dictionary, dt: float) -> void:
-	var ps: Dictionary = e.parts.spr
-	var piv: Node3D = ps.node
-	e.node.scale.x = -float(e.face)
-	var ph: float = play_time * 4.0 + e.seed
-	var tex: Array = ps.tex
-	var st := mini(tex.size() - 1, int((1.0 - clampf(e.hp / e.hpmax, 0.0, 1.0)) * tex.size()))
-	if (ps.sprite as Sprite3D).texture != tex[st]:
-		(ps.sprite as Sprite3D).texture = tex[st]
-	var sq := sin(ph * 2.0) * 0.03 if e.moving else sin(ph) * 0.012
-	piv.scale = Vector3(1.0 - sq, 1.0 + sq, 1.0)
-	piv.rotation.z = sin(ph) * 0.05 if e.moving else 0.0
-	piv.position.y = 0.0
-	if e.slam > 0.0:                              # windup: rise and lean back, then drop
-		var w: float = float(tuning[e.kind].windup)
-		var k: float = 1.0 - e.slam / w
-		piv.position.y = sin(minf(k, 0.85) / 0.85 * PI * 0.5) * 0.5
-		piv.rotation.z = -0.25 * k
-	elif e.atk > 0.0:
-		e.atk = maxf(0.0, e.atk - dt)
-		piv.rotation.z = sin((1.0 - e.atk / 0.4) * PI) * 0.18
-
-
-## Walker: the hero's cut-out parts, tinted; arms stretched out, a shuffling gait, a lunge when it bites.
-func _tint(parts: Dictionary, c: Color) -> void:
-	for pn in parts:
-		(parts[pn].node.get_child(0) as Sprite3D).modulate = c
-
-
-func _animate_zombie(e: Dictionary, dt: float) -> void:
-	var ps: Dictionary = e.parts
-	e.node.scale.x = float(e.face)
-	var ph: float = play_time * (9.0 if e.kind == "runner" else 5.0) + e.seed
-	var swing := sin(ph) * 0.4 if e.moving else 0.0
-	ps.near_leg.node.rotation.z = swing
-	ps.far_leg.node.rotation.z = -swing
-	var raise := 1.35 + sin(ph * 0.7) * 0.12
-	ps.front_arm.node.rotation.z = raise
-	ps.rear_arm.node.rotation.z = raise - 0.25 + sin(ph) * 0.1
-	ps.head.node.position.y = ps.head.base.y + sin(ph * 2.0) * 0.03
-	ps.head.node.rotation.z = -0.18 + sin(ph) * 0.05
-	ps.torso.node.rotation.z = -0.1
-	if e.atk > 0.0:
-		e.atk = maxf(0.0, e.atk - dt)
-		var k: float = sin((1.0 - e.atk / 0.4) * PI)
-		ps.front_arm.node.rotation.z = raise + k * 0.5
-		ps.rear_arm.node.rotation.z = raise + k * 0.4
-		ps.torso.node.rotation.z = -0.1 + k * 0.3
+	var wind := 0.0
+	if d.has("slam_radius"):
+		wind = smoothstep(0.0, 0.7, 1.0 - e.slam / float(d.windup)) if e.slam > 0.0 else 0.0
+	else:
+		var near: bool = absf(hero_x - e.x) < maxf(float(d.reach) * 1.15, float(d.get("range", 0.0)))
+		wind = smoothstep(0.0, 1.0, 1.0 - e.cd / WINDUP) if near and e.cd < WINDUP else 0.0
+	if e.flash > e.lit:
+		rig.hurt = 1.0
+	e.lit = e.flash
+	rig.set_flash(clampf(e.flash / 0.08, 0.0, 1.0) * 0.42)
+	if d.has("damage_states"):
+		var n := int(d.damage_states)
+		rig.set_state(mini(n - 1, int((1.0 - clampf(e.hp / e.hpmax, 0.0, 1.0)) * n)))
+	var fwd: float = (e.x - e.px) * float(e.face) if e.moving else 0.0
+	e.px = e.x
+	rig.animate(dt, e.moving, fwd, wind)
 
 
 func _animate_hero(dt: float) -> void:
 	var k := minf(1.0, dt * 22.0)
-	var swing := sin(walk_t * 11.0) * 0.55 if moving else 0.0
-	swing_s = lerpf(swing_s, swing, k)
-	var bob := absf(cos(walk_t * 11.0)) * 0.045 if moving else sin(play_time * 2.2) * 0.01
-	for pname in UPPER:
-		var p: Dictionary = hero_parts[pname]
-		p.node.position.y = p.base.y + bob
-	hero_parts.near_leg.node.rotation.z = swing_s
-	hero_parts.far_leg.node.rotation.z = -swing_s
-	hero_parts.rear_arm.node.rotation.z = swing_s * 0.8
-	hero_parts.head.node.rotation.z = sin(walk_t * 11.0) * 0.025 if moving else 0.0
+	var rig := hero_rig
+	var cfg: Dictionary = rig.cfg
+	var fwd := absf(hero_x - hero_px)
+	hero_px = hero_x
+	swing_s = sin(rig.phase * TAU) * float(cfg.arm_swing) * rig.walk_w
 	var aiming := mode == "play" and sel != "katana" and fire_held()
 	kick = maxf(0.0, kick - dt * 9.0)
 	var target := (0.6 if sel == "katana" else 1.25) + swing_s * 0.1
@@ -1401,12 +1338,26 @@ func _animate_hero(dt: float) -> void:
 	if slash_fx > 0.0:
 		slash_fx = maxf(0.0, slash_fx - dt)
 		var p := 1.0 - slash_fx / 0.42
-		target = lerpf(0.6, -2.4, p / 0.35) if p < 0.35 else (lerpf(-2.4, 1.7, (p - 0.35) / 0.35) if p < 0.7 else lerpf(1.7, 0.6, (p - 0.7) / 0.3))
+		target = lerpf(0.6, 3.0, p / 0.12) if p < 0.12 else (lerpf(3.0, 0.25, (p - 0.12) / 0.33) if p < 0.45 else lerpf(0.25, 0.6, (p - 0.45) / 0.55))
 		k = 1.0
 	var arm: Node3D = hero_parts.front_arm.node
 	arm.rotation.z = lerpf(arm.rotation.z, target, k)
 	for wname in hero_weapons:
 		hero_weapons[wname].visible = wname == art_for(sel)
+	# the body follows the action: lean into a dash, brace when aiming, twist through a slash
+	dash_w = move_toward(dash_w, 1.0 if dash_t > 0.0 else 0.0, dt * 9.0)
+	aim_w = move_toward(aim_w, 1.0 if aiming else 0.0, dt * 8.0)
+	var sl := 1.0 - slash_fx / 0.42 if slash_fx > 0.0 else 1.0
+	var swing_in := sin(minf(sl / 0.12, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.12, 0.3, sl))
+	var swing_out := smoothstep(0.12, 0.35, sl) * (1.0 - smoothstep(0.55, 1.0, sl))
+	if inv > hero_inv:
+		rig.hurt = 1.0
+	hero_inv = inv
+	rig.extra = [[cfg.dash, dash_w], [cfg.aim, aim_w], [cfg.slash_wind, swing_in], [cfg.slash_hit, swing_out],
+		[{"x": -5.0, "chest": -0.05, "head": -0.03}, kick]]
+	rig.animate(dt, moving and dash_t <= 0.0 and mode == "play", fwd, 0.0)
+	var pv := Vector2(254.0, 246.0)              # the shoulder in rig pixels
+	arm.position = rig.point("chest", pv) + Vector3(0.0, 0.0, 0.06)
 
 
 func _sync_nodes(dt: float) -> void:
@@ -1415,20 +1366,17 @@ func _sync_nodes(dt: float) -> void:
 	_animate_hero(dt)
 	hero.visible = not (inv > 0.0 and int(inv * 18.0) % 2 == 0)
 	for e in enemies:
-		e.node.position = Vector3(e.x, absf(sin(play_time * 5.0 + e.seed)) * 0.05, 0.0)
-		if e.parts.is_empty():
-			e.node.rotation_degrees.y = 0.0 if e.face > 0 else 180.0
-		else:
-			_animate_puppet_enemy(e, dt)
-			var lit: bool = e.flash > 0.0
-			if lit != e.lit:
-				e.lit = lit
-				_tint(e.parts, Color(2.2, 1.7, 1.7) if lit else e.tone)
+		e.node.position = Vector3(e.x, 0.0, e.z)
+		_animate_enemy(e, dt)
 	for g in nades:
 		g.node.position = Vector3(g.x, g.y, 0.0)
 	for f in fx:
 		var k: float = f.t / f.life
-		if f.node.mesh is SphereMesh:
+		if f.has("arc"):
+			f.node.visible = k >= 0.0
+			f.node.rotation.z = -0.25 * k * f.node.scale.x
+			(f.node.material_override as StandardMaterial3D).albedo_color.a = 1.0 - k * k
+		elif f.node.mesh is SphereMesh:
 			f.node.scale = Vector3.ONE * (0.4 + k * 0.6)
 	for b in bullets:
 		b.node.position = Vector3(b.x, b.y, 0.0)

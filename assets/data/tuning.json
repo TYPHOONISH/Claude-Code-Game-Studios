@@ -23,9 +23,6 @@
   "reach": 0.9,
   "attack_cd": 0.9,
   "hit": 0.6,
-  "states": [
-   "res://assets/sprites/mutants/walker.png"
-  ],
   "height": 2.64
  },
  "combo_window": 2.6,
@@ -74,9 +71,6 @@
   "attack_cd": 1.2,
   "hit": 0.9,
   "height": 3.1,
-  "states": [
-   "res://assets/sprites/mutants/resheto.png"
-  ],
   "name": "Решето"
  },
  "boss": {
@@ -477,12 +471,7 @@
   "range": 6.5,
   "spit_speed": 6.5,
   "name": "Нитевод",
-  "states": [
-   "res://assets/sprites/mutants/nitevod_0.png",
-   "res://assets/sprites/mutants/nitevod_1.png",
-   "res://assets/sprites/mutants/nitevod_2.png",
-   "res://assets/sprites/mutants/nitevod_3.png"
-  ]
+  "damage_states": 4
  },
  "krasnukh": {
   "hp": 300,
@@ -495,10 +484,7 @@
   "slam_radius": 2.7,
   "windup": 0.75,
   "coin_mult": 4,
-  "name": "Краснух",
-  "states": [
-   "res://assets/sprites/mutants/krasnukh.png"
-  ]
+  "name": "Краснух"
  },
  "loot": {
   "drop": 0.12,
@@ -516,10 +502,7 @@
   "hit": 1.0,
   "height": 3.45,
   "coin_mult": 2,
-  "name": "Плакальщик",
-  "states": [
-   "res://assets/sprites/mutants/hooded.png"
-  ]
+  "name": "Плакальщик"
  },
  "selfie": {
   "hp": 40,
@@ -529,10 +512,7 @@
   "attack_cd": 0.8,
   "hit": 0.7,
   "height": 2.76,
-  "name": "Блогерша",
-  "states": [
-   "res://assets/sprites/mutants/selfie.png"
-  ]
+  "name": "Блогерша"
  },
  "gems": {
   "drop": 0.02,

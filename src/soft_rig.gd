@@ -1,0 +1,369 @@
+## A skinned 2D character: one textured mesh bent by a small bone tree in the vertex shader.
+## Data comes from tools/make_rigs.py (assets/sprites/rigs/), motion values from assets/data/anim.json.
+## Rig space is picture pixels, y down; a positive angle turns clockwise on screen.
+extends Node3D
+
+const DIR := "res://assets/sprites/rigs/"
+const MAX_BONES := 24
+const SHADER_CODE := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform vec4 tint = vec4(1.0);
+uniform float flash = 0.0;
+uniform float gone = 0.0;
+uniform vec4 rot[24];
+uniform vec4 off[24];
+uniform vec3 place;    // feet x, floor y, world units per pixel
+vec2 bone(int i, vec2 p) { return rot[i].xy * p.x + rot[i].zw * p.y + off[i].xy; }
+void vertex() {
+	int code = int(UV2.x + 0.5);
+	vec2 q = mix(bone(code % 32, VERTEX.xy), bone(code / 32, VERTEX.xy), UV2.y);
+	VERTEX = vec3((q.x - place.x) * place.z, (place.y - q.y) * place.z, 0.0);
+}
+void fragment() {
+	vec4 t = texture(tex, UV);
+	float n = fract(sin(dot(floor(UV * 160.0), vec2(12.9898, 78.233))) * 43758.5453);
+	ALBEDO = mix(t.rgb * tint.rgb, vec3(1.0, 0.92, 0.88), flash);
+	ALPHA = t.a * tint.a * step(gone, n + 0.001);
+}
+"""
+
+static var _cache := {}
+static var _shader: Shader
+static var _anim := {}
+
+var data: Dictionary          # shared, read-only
+var cfg: Dictionary           # this character's block of anim.json
+var ps := 0.01                # world units per pixel
+var ang := PackedFloat32Array()     # local angle per bone
+var mov := PackedVector2Array()     # local shift per bone, px
+var glob: Array[Transform2D] = []
+var phase := 0.0
+var walk_w := 0.0             # 0 idle .. 1 walking
+var clock := 0.0
+var strike := 1.0             # 0 at the moment of the blow .. 1 done
+var hurt := 0.0
+var extra: Array = []         # [[pose, weight], ...] laid over the gait by the caller
+var _gang := PackedFloat32Array()
+var _lag := PackedFloat32Array()
+var _lagv := PackedFloat32Array()
+var _mat: ShaderMaterial
+var _tex: Array = []
+var _state := -1
+
+
+## Motion settings of one character (assets/data/anim.json).
+static func anim_for(key: String) -> Dictionary:
+	if _anim.is_empty():
+		_anim = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/anim.json"))
+	return _anim[key]
+
+
+static func _load(rig: String) -> Dictionary:
+	if _cache.has(rig):
+		return _cache[rig]
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + rig + ".json"))
+	var n: int = d.verts.size()
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	for i in range(n):
+		v.append(Vector3(d.verts[i][0], d.verts[i][1], 0.0))
+		uv.append(Vector2(d.uvs[i][0], d.uvs[i][1]))
+		uv2.append(Vector2(float(d.weights[i][0]) + float(d.weights[i][1]) * 32.0, d.weights[i][2]))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_TEX_UV2] = uv2
+	arr[Mesh.ARRAY_INDEX] = PackedInt32Array(d.tris)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mesh.custom_aabb = AABB(Vector3(-6, -3, -1), Vector3(12, 14, 2))
+	var ids := {}
+	for i in range(d.bones.size()):
+		ids[d.bones[i].name] = i
+	var tex: Array = []
+	for i in range(int(d.states)):
+		tex.append(load(DIR + "%s_%d.png" % [rig, i]))
+	var out := {"mesh": mesh, "bones": d.bones, "ids": ids, "tex": tex, "h": float(d.h), "feet": float(d.feet)}
+	_cache[rig] = out
+	return out
+
+
+## Builds the character: `key` is its block in anim.json, `height` its size in world units.
+func setup(key: String, height: float) -> void:
+	cfg = anim_for(key)
+	data = _load(cfg.rig)
+	ps = height / data.h
+	var n: int = data.bones.size()
+	ang.resize(n)
+	mov.resize(n)
+	_gang.resize(n)
+	_lag.resize(n)
+	_lagv.resize(n)
+	glob.resize(n)
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = SHADER_CODE
+	_mat = ShaderMaterial.new()
+	_mat.shader = _shader
+	_mat.set_shader_parameter("place", Vector3(data.feet, data.h, ps))
+	_tex = data.tex
+	set_state(0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = data.mesh
+	mi.material_override = _mat
+	add_child(mi)
+	clear_pose()
+	solve(0.0)
+
+
+## Shows damage state / skin `i`.
+func set_state(i: int) -> void:
+	i = clampi(i, 0, _tex.size() - 1)
+	if i != _state:
+		_state = i
+		_mat.set_shader_parameter("tex", _tex[i])
+
+
+func set_tint(c: Color) -> void:
+	_mat.set_shader_parameter("tint", c)
+
+
+func set_flash(v: float) -> void:
+	_mat.set_shader_parameter("flash", v)
+
+
+func has_bone(b: String) -> bool:
+	return data.ids.has(b)
+
+
+func rest(b: String) -> Vector2:
+	var d: Dictionary = data.bones[data.ids[b]]
+	return Vector2(d.x, d.y)
+
+
+func clear_pose() -> void:
+	ang.fill(0.0)
+	mov.fill(Vector2.ZERO)
+
+
+## Adds `a` radians to a bone (ignored when this character has no such bone).
+func turn(b: String, a: float) -> void:
+	if data.ids.has(b):
+		ang[data.ids[b]] += a
+
+
+func shift(b: String, v: Vector2) -> void:
+	if data.ids.has(b):
+		mov[data.ids[b]] += v
+
+
+## Adds a named pose ({bone: angle, "x": px, "y": px}) with weight w.
+func add_pose(pose: Dictionary, w: float) -> void:
+	if w == 0.0:
+		return
+	for b in pose:
+		if b == "x":
+			shift("root", Vector2(float(pose[b]) * w, 0.0))
+		elif b == "y":
+			shift("root", Vector2(0.0, float(pose[b]) * w))
+		else:
+			turn(b, float(pose[b]) * w)
+
+
+func _bone_xf(i: int) -> void:
+	var b: Dictionary = data.bones[i]
+	var p := Vector2(b.x, b.y)
+	var par: int = int(b.parent)
+	var l := Transform2D(ang[i], p + mov[i]) * Transform2D(0.0, -p)
+	glob[i] = l if par < 0 else glob[par] * l
+	_gang[i] = ang[i] + (0.0 if par < 0 else _gang[par])
+
+
+## Where a rest-pose picture point of bone `b` is now, in this node's space.
+func point(b: String, p: Vector2) -> Vector3:
+	var q: Vector2 = glob[data.ids[b]] * p
+	return Vector3((q.x - data.feet) * ps, (data.h - q.y) * ps, 0.0)
+
+
+func bone_angle(b: String) -> float:
+	return _gang[data.ids[b]]
+
+
+## Two-bone leg: hip and knee are set so that the ankle lands on `target` (px); the foot keeps `pitch`.
+func plant(leg: String, target: Vector2, pitch: float) -> void:
+	var ids: Dictionary = data.ids
+	var i1: int = ids[leg + "1"]
+	var i2: int = ids[leg + "2"]
+	var i3: int = ids[leg + "3"]
+	var par: int = int(data.bones[i1].parent)
+	var hip := rest(leg + "1")
+	var knee := rest(leg + "2")
+	var ankle := rest(leg + "3")
+	var pg: Transform2D = glob[par]
+	var h: Vector2 = pg * hip
+	var l1 := hip.distance_to(knee)
+	var l2 := knee.distance_to(ankle)
+	var to := target - h
+	var d := clampf(to.length(), absf(l1 - l2) + 1.0, (l1 + l2) * 0.998)
+	var side := signf((knee - hip).cross(ankle - knee))
+	var c1 := clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0)
+	var thigh := to.angle() - side * acos(c1)
+	var k := h + Vector2.from_angle(thigh) * l1
+	var shin := (h + to.normalized() * d - k).angle()
+	var g1 := wrapf(thigh - (knee - hip).angle(), -PI, PI)
+	var g2 := wrapf(shin - (ankle - knee).angle(), -PI, PI)
+	ang[i1] = wrapf(g1 - _gang[par], -PI, PI)
+	ang[i2] = wrapf(g2 - g1, -PI, PI)
+	ang[i3] = wrapf(pitch - g2, -PI, PI)
+
+
+## Turns the local angles into bone matrices, lets the loose bones trail, uploads the pose.
+func solve(dt: float) -> void:
+	var n: int = data.bones.size()
+	var r := PackedVector4Array()
+	var o := PackedVector4Array()
+	r.resize(MAX_BONES)
+	o.resize(MAX_BONES)
+	for i in range(n):
+		var nm: String = data.bones[i].name
+		if nm.begins_with("hair") or nm.begins_with("cloth") or nm.begins_with("spine"):
+			_trail(i, dt, 0.35 if nm.begins_with("spine") else 1.0)
+		_bone_xf(i)
+		var t := glob[i]
+		r[i] = Vector4(t.x.x, t.x.y, t.y.x, t.y.y)
+		o[i] = Vector4(t.origin.x, t.origin.y, 0.0, 0.0)
+	_mat.set_shader_parameter("rot", r)
+	_mat.set_shader_parameter("off", o)
+
+
+## Hair and cloth: a damped spring that chases the parent's angle, so it lags and overshoots.
+func _trail(i: int, dt: float, amount: float) -> void:
+	var par: int = int(data.bones[i].parent)
+	var goal: float = _gang[par] - mov[0].x * 0.004
+	var left := minf(dt, 0.1)
+	while left > 0.0:
+		var h := minf(left, 0.012)
+		_lagv[i] += ((goal - _lag[i]) * 210.0 - _lagv[i] * 13.0) * h
+		_lag[i] += _lagv[i] * h
+		left -= h
+	var wind := sin(clock * 2.3 + float(i) * 1.7) * 0.035
+	ang[i] = clampf((_lag[i] - goal) * 1.5, -0.45, 0.45) * amount + wind * amount
+
+
+## Foot path over one gait cycle: on the ground for `duty`, then a lifted swing. x is forward.
+static func foot(p: float, duty: float) -> Vector2:
+	p = fposmod(p, 1.0)
+	if p < duty:
+		return Vector2(1.0 - 2.0 * p / duty, 0.0)
+	var u := (p - duty) / (1.0 - duty)
+	return Vector2(-1.0 + 2.0 * (u * u * (3.0 - 2.0 * u)), sin(u * PI))
+
+
+## How far (0..1) the blow is thrown, `s` running 0..1 after the hit lands.
+static func hit_curve(s: float) -> float:
+	if s < 0.16:
+		return sin(s / 0.16 * PI * 0.5)
+	if s < 0.38:
+		return 1.0
+	var u := (s - 0.38) / 0.62
+	return 1.0 - u * u * (3.0 - 2.0 * u) if s < 1.0 else 0.0
+
+
+## One frame of a living character. fwd: distance walked forward this frame (world units);
+## wind: 0..1 readiness of the next blow (the visible warning before it lands).
+func animate(dt: float, moving: bool, fwd: float, wind: float) -> void:
+	clock += dt
+	strike = minf(1.0, strike + dt / float(cfg.strike_time))
+	hurt = maxf(0.0, hurt - dt * 5.0)
+	walk_w = move_toward(walk_w, 1.0 if moving else 0.0, dt * 6.0)
+	var step: float = cfg.step
+	var duty: float = cfg.duty
+	phase = fposmod(phase + fwd / ps * duty / (2.0 * step), 1.0)
+	clear_pose()
+	var face: float = cfg.face
+	var w := walk_w
+	var s := sin(phase * TAU)
+	var c2 := cos(phase * 2.0 * TAU)
+	var breath := sin(clock * float(cfg.breath))
+	add_pose(cfg.idle, 1.0 - w)
+	add_pose(cfg.walk, w)
+	shift("root", Vector2(0.0, w * float(cfg.bob) * c2 + (1.0 - w) * (breath + 1.0) * float(cfg.breath_y)))
+	turn("root", w * s * float(cfg.sway))
+	turn("chest", (1.0 - w) * breath * 0.025 - w * s * float(cfg.sway) * 1.4)
+	turn("head", (1.0 - w) * sin(clock * float(cfg.breath) - 0.8) * 0.04 + w * sin(phase * 2.0 * TAU - 1.0) * float(cfg.nod))
+	var sw: float = float(cfg.arm_swing) * w
+	turn("arm_f1", s * sw + (1.0 - w) * breath * 0.05)
+	turn("arm_f2", sin(phase * TAU - 0.7) * sw * 0.6)
+	turn("arm_f3", sin(phase * TAU - 1.3) * sw * 0.5 + breath * 0.05)
+	var sb: float = sw * float(cfg.get("arm_b", 1.0))
+	turn("arm_b1", -s * sb - (1.0 - w) * breath * 0.05)
+	turn("arm_b2", -sin(phase * TAU - 0.7) * sb * 0.6)
+	turn("arm_b3", -sin(phase * TAU - 1.3) * sb * 0.5 - breath * 0.05)
+	turn("jaw", (0.5 + 0.5 * sin(clock * 3.1)) * float(cfg.jaw) * 0.25)
+	var hit := hit_curve(strike)
+	add_pose(cfg.wind, wind * (1.0 - hit))
+	add_pose(cfg.hit, hit)
+	for x in extra:
+		add_pose(x[0], x[1])
+	turn("chest", -face * hurt * 0.16)
+	turn("head", -face * hurt * 0.26)
+	turn("arm_f1", face * hurt * 0.25)
+	turn("arm_b1", face * hurt * 0.25)
+	shift("root", Vector2(-face * hurt * 7.0, hurt * 3.0))
+	for i in range(int(data.ids.chest) + 1):
+		_bone_xf(i)
+	_legs(face, w, step, duty)
+	solve(dt)
+
+
+func _legs(face: float, w: float, step: float, duty: float) -> void:
+	var legs: Array = []
+	for l in ["leg_f", "leg_b"]:
+		if has_bone(l + "3"):
+			legs.append(l)
+	if legs.is_empty():
+		return
+	var mid := 0.0
+	for l in legs:
+		mid += rest(l + "3").x / legs.size()
+	for l in legs:
+		var a := rest(l + "3")
+		var f := foot(phase + (0.0 if l == "leg_f" else 0.5), duty)
+		var gather: float = float(cfg.gather) * w
+		var home := lerpf(a.x, mid, gather) + float(cfg.get("feet_x", 0.0)) * w
+		var t := Vector2(home + face * f.x * step * w, a.y - f.y * float(cfg.lift) * w)
+		# heel first on landing, toes last on leaving
+		var p := face * (f.y * float(cfg.toe) - maxf(0.0, f.x - 0.7) * 0.5 * (1.0 if f.y > 0.0 else 0.4)) * w
+		plant(l, t, p)
+
+
+## One frame of dying, k = 0..1: thrown on its back, bounces once, then crumbles away.
+func animate_death(dt: float, k: float) -> void:
+	clock += dt
+	clear_pose()
+	var face: float = cfg.face
+	var u := minf(k / 0.42, 1.0)
+	var fall := u * u
+	if k > 0.42 and k < 0.62:
+		fall = 1.0 - sin((k - 0.42) / 0.2 * PI) * 0.09
+	turn("root", -face * 1.42 * fall)
+	var lie: float = data.h - rest("root").y - float(cfg.get("lie", 45.0))
+	shift("root", Vector2(-face * 40.0 * fall, lie * fall - sin(u * PI) * 26.0))
+	var fl := sin(minf(k / 0.3, 1.0) * PI * 0.5)
+	turn("chest", -face * 0.22 * sin(u * PI))
+	turn("head", -face * 0.4 * fl + face * 0.25 * fall)
+	turn("arm_f1", face * -1.1 * fl)
+	turn("arm_f2", face * -0.7 * fl)
+	turn("arm_b1", face * -1.5 * fl)
+	turn("arm_b2", face * -0.5 * fl)
+	turn("leg_f1", face * -0.75 * sin(u * PI) - face * 0.15 * fall)
+	turn("leg_f2", face * 0.5 * fall)
+	turn("leg_b1", face * -0.35 * sin(u * PI) + face * 0.12 * fall)
+	turn("jaw", face * -float(cfg.jaw) * 0.8)
+	set_flash(maxf(0.0, 0.8 - k * 8.0))
+	_mat.set_shader_parameter("gone", clampf((k - 0.66) / 0.34, 0.0, 1.0))
+	solve(dt)

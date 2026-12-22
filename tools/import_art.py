@@ -1,10 +1,11 @@
 """Cuts the generated art sheets (design/art/sources/*.webp, prompts beside them) into game pictures.
 
 Zombies -> assets/sprites/mutants/ (then run tools/make_rigs.py), guns in moving parts -> assets/sprites/guns/,
-rounds and pickups -> assets/sprites/props/, icons -> assets/sprites/icons/, portraits -> assets/ui/avatars/.
+rounds and pickups -> assets/sprites/props/, icons -> assets/sprites/icons/, portraits -> assets/ui/avatars/, title screen -> assets/ui/title.jpg.
 Run after tools/make_props.py:  python3 tools/import_art.py
 """
 import os
+import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
@@ -169,8 +170,18 @@ def avatars():
         save(im.crop((round(x + 10), round(y + 10), round(x + s - 10), round(y + s - 10))).resize((192, 192), Image.LANCZOS), "assets/ui/avatars/%s.png" % n)
 
 
+def title():
+    a = np.asarray(Image.open(SRC + "title.webp").convert("RGB").resize((1280, 720), Image.LANCZOS)).copy()
+    # the version is drawn by the game: painted, it showed up mirrored on wide phones
+    box = a[665:710, 1195:1272]
+    text = ndimage.binary_dilation(box.min(2) > 105, iterations=6)
+    a[665:710, 1195:1272] = cv2.inpaint(box, text.astype(np.uint8), 5, cv2.INPAINT_TELEA)
+    Image.fromarray(a).save("assets/ui/title.jpg", quality=94, subsampling=0)
+
+
 if __name__ == "__main__":
     zombies()
     guns()
     icons()
     avatars()
+    title()

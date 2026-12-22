@@ -563,6 +563,7 @@ func _star(c: Vector2, r: float, on: bool) -> void:
 
 func _draw_title() -> void:
 	_top_bar(14.0, 350.0)
+	_text("v1.0", Vector2(1258, 696), 22, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
 	_text(main.sound_label(), Vector2(681, 690), 22, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var L := _layout()
 	for n in L:

@@ -1,6 +1,6 @@
 """Cuts the generated art sheets (design/art/sources/*.webp, prompts beside them) into game pictures.
 
-Zombies -> assets/sprites/mutants/ (then run tools/make_rigs.py), guns in moving parts -> assets/sprites/guns/,
+Zombies are built by tools/make_rigs.py. Guns in moving parts -> assets/sprites/guns/,
 rounds and pickups -> assets/sprites/props/, icons -> assets/sprites/icons/, portraits -> assets/ui/avatars/, title screen -> assets/ui/title.jpg.
 Run after tools/make_props.py:  python3 tools/import_art.py
 """
@@ -40,16 +40,21 @@ def trim(im):
     return im.crop(im.getchannel("A").point(lambda v: 255 * (v > 30)).getbbox())
 
 
-def pieces(a):
-    """Separate objects of a sheet, the biggest first."""
+def pieces_at(a):
+    """Separate objects of a sheet with their left edge and top: [(picture, x, y)]."""
     lab, _ = ndimage.label(ndimage.binary_dilation(a[..., 3] > 40, iterations=3))
     out = []
     for i, s in enumerate(ndimage.find_objects(lab)):
         b = a[s].copy()
         b[lab[s] != i + 1] = 0
         if (b[..., 3] > 40).sum() > 400:
-            out.append(trim(Image.fromarray(b)))
-    return sorted(out, key=lambda p: -p.width * p.height)
+            out.append((trim(Image.fromarray(b)), s[1].start, s[0].start))
+    return out
+
+
+def pieces(a):
+    """Separate objects of a sheet, the biggest first."""
+    return sorted((p[0] for p in pieces_at(a)), key=lambda p: -p.width * p.height)
 
 
 def size(im, w, h):
@@ -59,19 +64,6 @@ def size(im, w, h):
 def save(im, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     im.save(path, optimize=True)
-
-
-def zombies():
-    for n in ("builder", "runner", "butcher", "digger", "spitter", "boss"):
-        a = key(n, "m" if n == "spitter" else "g")
-        lab, k = ndimage.label(a[..., 3] > 40)
-        s = ndimage.sum(a[..., 3] > 40, lab, range(1, k + 1))
-        a[~np.isin(lab, [i + 1 for i, v in enumerate(s) if v > max(s) * 0.004])] = 0
-        im = trim(Image.fromarray(a))
-        im = size(im, im.width * 548 / im.height, 548)
-        out = Image.new("RGBA", (im.width + 16, 560))
-        out.paste(im, (8, 6))
-        save(out, SPR + "mutants/%s.png" % n)
 
 
 def gun(gid, sheet, width, mag, shop, h):
@@ -162,6 +154,40 @@ def icons():
             save(fit(g[r][c], 128, 128), SPR + "icons/%s.png" % names[r][c])
 
 
+    g = grid("icons2", 4, 4)
+    names = [["armor", "home", "retry", "sound"], ["mute", "map", "skins", "arms"], ["back", "aim", "badge", "endless"], ["gift", "calendar", "hand", "flame"]]
+    for r in range(4):
+        for c in range(4):
+            save(fit(g[r][c], 128, 128), SPR + "icons/%s.png" % names[r][c])
+    g = grid("gibs", 4, 2)
+    for r, row in enumerate((("bone", "ribs", "eye", "blob"), ("cut", "rag", "jaw", "brain"))):
+        for c, n in enumerate(row):
+            if n != "rag":
+                save(fit(g[r][c], 96, 96), SPR + "props/gib_%s.png" % n)
+
+
+def blades():
+    """The great katanas: lying flat for the hands, standing tip down for the shop."""
+    rows = sorted((p for p in pieces_at(key("katanas")) if p[0].width > 900), key=lambda p: p[2])
+    for (im, _, _), n in zip(rows, ("katana", "katana_wave", "katana_abyss")):
+        im = im.rotate(-2.5, expand=True, resample=Image.BICUBIC)
+        im = trim(im)
+        save(size(im, 760, 760 * im.height / im.width), SPR + "guns/blade_%s.png" % n)
+        save(size(im, 460, 460 * im.height / im.width).rotate(-90, expand=True), SPR + ("hero/w_" if n == "katana" else "weapons/") + n + ".png")
+
+
+# name: box in the sheet's order (rows from top, then left to right), size scale, nine-slice margins are in src/ui_layer.gd
+FRAMES = ("panel", "red", "gold", "violet", "grey", "slot", "slot_on", "bar", "ring")
+
+
+def frames():
+    ps = [p for p in pieces_at(key("ui_frames")) if p[0].width > 120]
+    ps.sort(key=lambda p: (round((p[2] + p[0].height / 2) / 200), p[1]))
+    for (im, _, _), n in zip(ps, FRAMES):
+        save(size(im, im.width * 0.5, im.height * 0.5), "assets/ui/frames/%s.png" % n)
+        print(n, im.size)
+
+
 def avatars():
     im = Image.open(SRC + "avatars.webp").convert("RGB")
     s = im.width / 4
@@ -180,8 +206,9 @@ def title():
 
 
 if __name__ == "__main__":
-    zombies()
     guns()
     icons()
+    blades()
+    frames()
     avatars()
     title()

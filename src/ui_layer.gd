@@ -34,6 +34,9 @@ const SLOT_H := 76.0
 ## The buttons of the current screen. Circles have "c" and "r", rectangles have "rect".
 const ICONS := "res://assets/sprites/icons/"
 const FACES := "res://assets/ui/avatars/"
+const FRAMES := "res://assets/ui/frames/"
+const MAIN_BUTTONS := ["go", "play", "retry", "ok", "resume", "mstart"]
+const BUTTON_ICONS := {"back": "back", "retry": "retry", "menu": "map", "quit": "home", "go": "arms", "resume": "play", "mstart": "play", "tab0": "arms", "tab1": "skins", "rogue": "flame"}
 
 func _layout() -> Dictionary:
 	var L := {}
@@ -70,8 +73,8 @@ func _layout() -> Dictionary:
 			L["perk_%d" % i] = {"rect": Rect2(110 + i * 370, 230, 340, 260), "label": "", "col": Color(0.7, 0.3, 1.0)}
 		return L
 	if main.mode == "over" or main.mode == "win":
-		L["retry"] = {"rect": Rect2(300, 580, 310, 90), "label": "ЕЩЁ РАЗ", "col": Color(0.88, 0.14, 0.18)}
-		L["menu"] = {"rect": Rect2(670, 580, 310, 90), "label": "МЕНЮ" if main.rogue else "МИССИИ", "col": Color(0.55, 0.55, 0.65)}
+		L["retry"] = {"rect": Rect2(300, 594, 320, 92), "label": "ЕЩЁ РАЗ", "col": Color(0.88, 0.14, 0.18)}
+		L["menu"] = {"rect": Rect2(660, 594, 320, 92), "label": "МЕНЮ" if main.rogue else "МИССИИ", "col": Color(0.55, 0.55, 0.65)}
 		return L
 	if main.mode == "loadout":
 		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
@@ -93,7 +96,7 @@ func _layout() -> Dictionary:
 		return L
 	if main.mode != "play":
 		return L
-	L["pause"] = {"rect": Rect2(360, 14, 70, 56), "label": "", "icon": "pause", "col": Color(0.55, 0.55, 0.65)}
+	L["pause"] = {"rect": Rect2(384, 8, 76, 60), "label": "", "icon": "pause", "col": Color(0.55, 0.55, 0.65)}
 	L["left"] = {"c": Vector2(105 - _ox * 0.85, 585), "r": 72, "label": "", "arrow": -1.0, "col": Color(0.55, 0.55, 0.65)}
 	L["right"] = {"c": Vector2(275 - _ox * 0.85, 585), "r": 72, "label": "", "arrow": 1.0, "col": Color(0.55, 0.55, 0.65)}
 	L["dash"] = {"c": Vector2(990 + _ox * 0.85, 480), "r": 52, "label": "РЫВОК", "icon": "dash", "col": Color(0.18, 0.88, 0.91)}
@@ -233,6 +236,39 @@ func _enter(after := 0.0, time := 0.32) -> float:
 	return 1.0 + 2.7 * x * x * x + 1.7 * x * x
 
 
+var _boxes := {}
+
+## A generated metal frame (assets/ui/frames) stretched over `rc`; its corners keep their size.
+func _frame(kind: String, rc: Rect2, tint := Color.WHITE) -> void:
+	if not _boxes.has(kind):
+		var b := StyleBoxTexture.new()
+		b.texture = load(FRAMES + kind + ".png")
+		b.set_texture_margin_all({"panel": 46.0, "slot": 27.0, "slot_on": 27.0, "bar": 23.0}.get(kind, 25.0))
+		b.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+		b.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+		_boxes[kind] = b
+	(_boxes[kind] as StyleBoxTexture).modulate_color = tint
+	draw_style_box(_boxes[kind], rc)
+
+
+## Darkens the whole screen behind a window.
+func _veil(a: float) -> void:
+	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.03, 0.0, 0.05, a))
+
+
+## A bar inside a metal frame; `lag` is the pale part that follows behind.
+func _gauge(rc: Rect2, f: float, col: Color, lag := 0.0) -> void:
+	_frame("bar", rc)
+	var inner := rc.grow_individual(-15, -13, -15, -13)
+	if lag > f:
+		draw_rect(Rect2(inner.position, Vector2(inner.size.x * lag, inner.size.y)), Color(1.0, 0.86, 0.7, 0.9))
+	if f > 0.0:
+		var fill := Rect2(inner.position, Vector2(inner.size.x * f, inner.size.y))
+		draw_rect(fill, col)
+		draw_rect(Rect2(fill.position, Vector2(fill.size.x, fill.size.y * 0.38)), Color(1, 1, 1, 0.22))
+		draw_rect(Rect2(fill.position + Vector2(0, fill.size.y * 0.76), Vector2(fill.size.x, fill.size.y * 0.24)), Color(0, 0, 0, 0.2))
+
+
 ## Size of a button now: pushed in under the finger, the main ones breathe.
 func _btn_scale(n: String) -> float:
 	var k := 1.0 - 0.08 * float(_press_k.get(n, 0.0))
@@ -301,11 +337,7 @@ func _arrow(c: Vector2, r: float, side: float) -> void:
 
 
 func _shield(c: Vector2, r: float) -> void:
-	var pts := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.85, -r * 0.6), c + Vector2(r * 0.7, r * 0.35), c + Vector2(0, r), c + Vector2(-r * 0.7, r * 0.35), c + Vector2(-r * 0.85, -r * 0.6)])
-	draw_colored_polygon(pts, Color(0.75, 0.12, 0.2))
-	draw_colored_polygon(PackedVector2Array([pts[0], pts[1], pts[2], pts[3]]), Color(0.92, 0.24, 0.28))
-	pts.append(pts[0])
-	draw_polyline(pts, Color(0.96, 0.9, 0.92), 4.0)
+	_icon("armor", c, r * 1.15)
 
 
 func _spinning_coin(c: Vector2, r: float) -> void:
@@ -356,23 +388,14 @@ func _draw_screen() -> void:
 		return
 	# health bar: round hero portrait + slanted bar (arcade HUD layout)
 	var frac := clampf(main.hp / main.hp_max, 0.0, 1.0)
-	var x0 := 84.0
-	var w := 260.0
-	var slant := 22.0
-	draw_colored_polygon(PackedVector2Array([Vector2(x0, 20), Vector2(x0 + w + slant, 20), Vector2(x0 + w, 52), Vector2(x0, 52)]), Color(0, 0, 0, 0.6))
-	if _lag_hp > frac:
-		var lw := w * _lag_hp
-		draw_colored_polygon(PackedVector2Array([Vector2(x0, 22), Vector2(x0 + lw + slant * 0.9, 22), Vector2(x0 + lw, 50), Vector2(x0, 50)]), Color(1.0, 0.86, 0.7, 0.9))
-	if frac > 0.0:
-		var fw := w * frac
-		draw_colored_polygon(PackedVector2Array([Vector2(x0, 22), Vector2(x0 + fw + slant * 0.9, 22), Vector2(x0 + fw, 50), Vector2(x0, 50)]), Color(0.88, 0.14, 0.18).lerp(Color(1.0, 0.55, 0.5), 0.5 + 0.5 * sin(_t * 9.0) if frac < 0.35 else 0.0))
-		if fw > 60.0:
-			_glint(Rect2(x0, 22, fw, 28), 0.0, 4.5)
-	draw_polyline(PackedVector2Array([Vector2(x0, 20), Vector2(x0 + w + slant, 20), Vector2(x0 + w, 52), Vector2(x0, 52), Vector2(x0, 20)]), Color(0.96, 0.9, 0.92), 3.0)
+	var hp_bar := Rect2(62, 8, 312, 60)
+	_gauge(hp_bar, frac, Color(0.88, 0.14, 0.18).lerp(Color(1.0, 0.55, 0.5), 0.5 + 0.5 * sin(_t * 9.0) if frac < 0.35 else 0.0), _lag_hp)
+	if frac > 0.3:
+		_glint(Rect2(77, 21, 282.0 * frac, 34), 0.0, 4.5)
 	var jig := Vector2(sin(_t * 70.0), cos(_t * 57.0)) * 5.0 * _hurt
 	var worn: String = main.skin.get("hero", "")
 	_face(worn if worn != "" else "hero", Vector2(50, 50) + jig, 39.0, Color.WHITE.lerp(Color(1.0, 0.35, 0.35), _hurt))
-	_text("HP %d" % ceili(maxf(main.hp, 0.0)), Vector2(x0 + 14, 44), 20, Color.WHITE)
+	_text("HP %d" % ceili(maxf(main.hp, 0.0)), Vector2(100, 46), 22, Color.WHITE)
 	_spinning_coin(Vector2(36, 104), 15.0)
 	_push(Vector2(60, 104), 1.0 + 0.35 * _coin_pop)
 	_text("%d" % main.coins, Vector2(56, 112), 26, Color(1.0, 0.82, 0.23))
@@ -398,18 +421,16 @@ func _draw_screen() -> void:
 	if main.combo > 1:
 		var heat := clampf(main.combo / 20.0, 0.0, 1.0)
 		var cc := Color(0.95, 0.12, 0.16).lerp(Color(1.0, 0.75, 0.15), heat)
-		_push(Vector2(50, 232), 1.0 + 0.55 * _combo_pop + 0.04 * sin(_t * 8.0), -0.06 - 0.1 * _combo_pop)
-		_text("%d" % main.combo, Vector2(24, 232), 54, cc)
-		_text("КОМБО", Vector2(24, 262), 30, cc)
+		_push(Vector2(50, 268), 1.0 + 0.55 * _combo_pop + 0.04 * sin(_t * 8.0), -0.06 - 0.1 * _combo_pop)
+		_text("%d" % main.combo, Vector2(24, 268), 54, cc)
+		_text("КОМБО", Vector2(24, 298), 30, cc)
 		_pop()
-		draw_rect(Rect2(24, 270, 120.0 * clampf(main.combo_t / main.tuning.combo_window, 0.0, 1.0), 6), cc)
+		draw_rect(Rect2(24, 306, 120.0 * clampf(main.combo_t / main.tuning.combo_window, 0.0, 1.0), 6), cc)
 	for e in main.enemies:
 		if e.kind == "boss":
-			draw_rect(Rect2(340, 100, 600, 18), Color(0, 0, 0, 0.65))
-			draw_rect(Rect2(340, 100, 600.0 * clampf(e.hp / e.hpmax, 0.0, 1.0), 18), Color(0.75, 0.1, 0.55))
-			draw_rect(Rect2(340, 100, 600, 18), Color(0.04, 0.02, 0.03), false, 3.0)
-			_face("boss", Vector2(330, 112), 32.0)
-			_text("ПРАРОДИТЕЛЬ", Vector2(640, 117), 18, Color(1.0, 0.6, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_gauge(Rect2(330, 88, 620, 48), clampf(e.hp / e.hpmax, 0.0, 1.0), Color(0.78, 0.1, 0.55))
+			_face("boss", Vector2(330, 112), 34.0)
+			_text("ПРАРОДИТЕЛЬ", Vector2(640, 119), 20, Color(1.0, 0.75, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# banners
 	if main.mode == "play" and main.phase == "banner":
 		var boss_next: bool
@@ -430,8 +451,9 @@ func _draw_screen() -> void:
 		_draw_perks()
 		return
 	if main.mode == "pause":
-		draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.04, 0.0, 0.06, 0.75))
-		_text("ПАУЗА", Vector2(640, 190), 70, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_veil(0.7)
+		_frame("panel", Rect2(380, 96, 520, 480))
+		_text("ПАУЗА", Vector2(640, 212), 70, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# buttons
 	var L := _layout()
 	for n in L:
@@ -443,9 +465,9 @@ func _draw_screen() -> void:
 			_draw_rect_button(n, b, on)
 			continue
 		_push(b.c, _btn_scale(n))
-		Living.spot(self, b.c, b.r, Color(0.04, 0.02, 0.05, 0.5))
-		Living.spot(self, b.c, b.r, Color(b.col.r, b.col.g, b.col.b, 0.85 if on else 0.2))
-		draw_arc(b.c, b.r, 0.0, TAU, 48, b.col, 5.0)
+		var lit := 0.55 if on else 0.3
+		draw_texture_rect(_bg_tex(FRAMES + "ring.png"), Rect2(b.c - Vector2.ONE * b.r * 1.06, Vector2.ONE * b.r * 2.12), false, Color(1, 1, 1, 0.92))
+		Living.spot(self, b.c, b.r * 0.79, Color(b.col.r, b.col.g, b.col.b, lit if n != "fire" else lit + 0.3))
 		if b.has("arrow"):
 			_arrow(b.c, b.r * 0.42, b.arrow)
 		elif b.has("icon"):
@@ -461,7 +483,7 @@ func _draw_screen() -> void:
 			draw_arc(b.c, b.r - 8, -PI * 0.5, -PI * 0.5 + TAU * u, 48, Color(1.0, 0.82, 0.23), 10.0)
 		_pop()
 	if main.mode == "loadout":
-		draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.08, 0.0, 0.04, 0.82), true)
+		_veil(0.82)
 		_text("СНАРЯЖЕНИЕ", Vector2(640, 110), 64, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("Выбери до %d предметов (%d/%d)" % [main.tuning.loadout_max, main.loadout.size(), main.tuning.loadout_max], Vector2(640, 170), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		var order := 0
@@ -495,16 +517,22 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 			elif item == "grenade":
 				sub = "x%d" % main.grenades
 			elif item == "katana":
-				sub = "ближний бой"
-	var base: Color = b.col
-	draw_rect(r, Color(0.04, 0.02, 0.05, 0.62), true)          # dark backing so labels read over the picture
-	var fill := Color(base.r, base.g, base.b, 0.55 if (on or chosen) else 0.18)
-	if n in ["go", "play", "retry", "ok", "resume", "mstart"]:
-		fill = Color(base.r, base.g, base.b, 0.9 if main.loadout.size() > 0 else 0.25)
-	draw_rect(r, fill, true)
-	draw_rect(r, base if (chosen or n in ["go", "play", "retry", "ok", "resume", "mstart"]) else Color(base.r, base.g, base.b, 0.5), false, 5.0 if chosen else 3.0)
-	if n in ["go", "play", "retry", "ok", "resume", "mstart"]:
-		_glint(r)
+				sub = ""
+	var ready: bool = n in MAIN_BUTTONS and (n != "go" or main.loadout.size() > 0)
+	var kind := "grey"
+	if item != "":
+		kind = "slot_on" if chosen else "slot"
+	elif n == "mstart":
+		kind = "gold"
+	elif n in MAIN_BUTTONS:
+		kind = "red"
+	elif n in ["rogue"]:
+		kind = "violet"
+	elif n == "mute":
+		kind = "violet"
+	_frame(kind, r, Color.WHITE.darkened(0.45 if n in MAIN_BUTTONS and not ready else (0.18 if on else 0.0)))
+	if ready:
+		_glint(r.grow(-14.0))
 	var big := 34 if main.mode != "play" else 24
 	var mid := r.get_center().x
 	if item != "" and main.mode == "loadout":
@@ -514,15 +542,23 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 		_text(b.label, Vector2(mid, r.position.y + 92), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("ВЗЯТО" if chosen else sub, Vector2(mid, r.position.y + 124), 20 if chosen else 16, Color(1.0, 0.82, 0.23) if chosen else Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	elif item != "":
-		_pic(item, r.position + Vector2(r.size.x * 0.5, 28), Vector2(120, 42), Color.WHITE, r.position.x)
+		_pic(item, r.position + Vector2(r.size.x * 0.5, 34), Vector2(128, 42), Color.WHITE, r.position.x)
 		_push(r.get_center(), zoom)
-		_text(sub, Vector2(r.end.x - 10, r.end.y - 8), 18, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+		_text(sub, Vector2(r.end.x - 20, r.end.y - 16), 17, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
 	elif b.has("arrow"):
 		_arrow(r.get_center(), r.size.y * 0.3, b.arrow)
 	elif b.has("icon"):
 		_icon(b.icon, r.get_center(), r.size.y * 0.34)
 	else:
-		_text(b.label, Vector2(mid, r.position.y + r.size.y * 0.5 + 12), big, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		var ic: String = BUTTON_ICONS.get(n, ("mute" if main.muted else "sound") if n == "mute" else "")
+		if big * 0.62 * String(b.label).length() > r.size.x - 120.0:
+			big = 24
+		if ic != "":                                 # the icon and the words are centred together
+			var wide: float = ThemeDB.fallback_font.get_string_size(b.label, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+			var ir := minf(r.size.y * 0.3, 26.0)
+			_icon(ic, Vector2(mid - wide * 0.5 - 6.0, r.get_center().y), ir)
+			mid += ir + 2.0
+		_text(b.label, Vector2(mid, r.position.y + r.size.y * 0.5 + big * 0.35), big, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_pop()
 
 
@@ -583,8 +619,7 @@ func _draw_title() -> void:
 
 func _draw_missions() -> void:
 	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.06, 0.0, 0.1, 0.45))
-	draw_colored_polygon(PackedVector2Array([Vector2(380, 56), Vector2(900, 56), Vector2(920, 100), Vector2(900, 144), Vector2(380, 144), Vector2(360, 100)]), Color(0.55, 0.07, 0.2))
-	draw_polyline(PackedVector2Array([Vector2(380, 56), Vector2(900, 56), Vector2(920, 100), Vector2(900, 144), Vector2(380, 144), Vector2(360, 100), Vector2(380, 56)]), Color(0.96, 0.9, 0.92), 3.0)
+	_frame("panel", Rect2(330, 38, 620, 124))
 	_text("ВЫБОР МИССИИ", Vector2(640, 118), 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_top_bar(14.0)
 	var pages: int = (main.tuning.missions.size() + main.MISSIONS_PER_PAGE - 1) / main.MISSIONS_PER_PAGE
@@ -609,10 +644,10 @@ func _draw_missions() -> void:
 		if come < 0.01:
 			continue
 		_push(r.get_center(), come * _btn_scale(n) * (1.0 + (0.012 * sin(_t * 3.6) if chosen else 0.0)))
-		draw_rect(r, Color(0.1, 0.07, 0.14))
-		# the picture: a slice of this mission's own background
-		var tex: Texture2D = _bg_tex(m.bg.file)
-		var th := Rect2(r.position + Vector2(10, 82), Vector2(r.size.x - 20, r.size.y - 124))
+		_frame("slot_on" if chosen else "slot", r)
+		# the picture: a slice of this mission's own place
+		var tex: Texture2D = _bg_tex("res://assets/world/thumb_%s.webp" % m.place)
+		var th := Rect2(r.position + Vector2(17, 74), Vector2(r.size.x - 34, r.size.y - 126))
 		var sh: float = tex.get_height() * 0.92
 		var sw: float = sh * th.size.x / th.size.y
 		draw_texture_rect_region(tex, th, Rect2((tex.get_width() - sw) * (0.32 + 0.3 * sin(_t * 0.16 + i * 1.3)), tex.get_height() * 0.04, sw, sh))
@@ -624,10 +659,8 @@ func _draw_missions() -> void:
 			draw_rect(Rect2(th.position.x, th.end.y - 34, th.size.x, 34), Color(0, 0, 0, 0.5))
 			for k in range(3):
 				_star(Vector2(th.get_center().x - 44 + k * 44, th.end.y - 17), 13, k < got)
-		draw_rect(Rect2(r.position, Vector2(r.size.x, 78)), Color(0.18, 0.13, 0.2))
-		_text("%d. %s" % [i + 1, m.name], Vector2(r.get_center().x, r.position.y + 48), 26, Color.WHITE if open else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text(m.sub, Vector2(r.get_center().x, r.end.y - 12), 17, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		draw_rect(r, Color(1.0, 0.78, 0.15) if chosen else Color(0.7, 0.68, 0.76), false, 6.0 if chosen else 3.0)
+		_text("%d. %s" % [i + 1, m.name], Vector2(r.get_center().x, r.position.y + 54), 26, Color.WHITE if open else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(m.sub, Vector2(r.get_center().x, r.end.y - 25), 16, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if chosen and open:
 			_glint(th, 1.0)
 		_pop()
@@ -649,20 +682,22 @@ func _lock(c: Vector2, r: float) -> void:
 
 func _draw_results() -> void:
 	if main.result.get("rogue", false):
-		draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.05, 0.0, 0.06, 0.78))
+		_veil(0.6)
+		_frame("panel", Rect2(230, 50, 820, 526))
 		_text("ТЫ ПАЛ", Vector2(640, 150), 76, Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("Дошёл до волны %d" % main.result.wave, Vector2(640, 250), 48, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("Рекорд: волна %d" % main.rogue_best, Vector2(640, 310), 32, Color(0.8, 0.5, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("Убито %d · лучшее комбо x%d" % [main.kills, main.best_combo], Vector2(640, 380), 28, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text("+%d монет" % int(float(main.result.gain) * clampf((_scr_t - 0.5) / 0.9, 0.0, 1.0)), Vector2(640, 470), 36, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("+%d монет" % int(float(main.result.gain) * clampf((_scr_t - 0.5) / 0.9, 0.0, 1.0)), Vector2(640, 440), 34, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if int(main.result.get("gems", 0)) > 0:
-			_text(main.gems_text(int(main.result.gems)), Vector2(640, 520), 30, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_draw_xp_result(Vector2(640, 560))
+			_text(main.gems_text(int(main.result.gems)), Vector2(640, 484), 28, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_draw_xp_result(Vector2(640, 526))
 		return
 	var win: bool = main.result.get("win", false)
-	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.05, 0.0, 0.06, 0.72))
+	_veil(0.6)
+	_frame("panel", Rect2(160, 30, 960, 552))
 	_push(Vector2(640, 105), _enter(0.0, 0.4))
-	_text("СЕКТОР ОЧИЩЕН" if win else "МИССИЯ ПРОВАЛЕНА", Vector2(640, 130), 70, Color(1.0, 0.82, 0.23) if win else Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("СЕКТОР ОЧИЩЕН" if win else "МИССИЯ ПРОВАЛЕНА", Vector2(640, 130), 62, Color(1.0, 0.82, 0.23) if win else Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_pop()
 	if win:
 		_confetti()
@@ -676,11 +711,11 @@ func _draw_results() -> void:
 		_star(Vector2(430, 225 + k * 62), 26, rows[k][1])
 		_pop()
 		_text(rows[k][0], Vector2(480, 236 + k * 62), 32, Color.WHITE if rows[k][1] else Color(1, 1, 1, 0.45))
-	_text("Убито %d · лучшее комбо x%d · %d:%02d" % [main.kills, main.best_combo, int(main.play_time) / 60, int(main.play_time) % 60], Vector2(640, 450), 26, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_text("+%d монет" % int(float(main.result.get("gain", 0)) * clampf((_scr_t - 1.2) / 0.9, 0.0, 1.0)) + ("" if win else " (за поражение — четверть)"), Vector2(640, 510), 34, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("Убито %d · лучшее комбо x%d · %d:%02d" % [main.kills, main.best_combo, int(main.play_time) / 60, int(main.play_time) % 60], Vector2(640, 424), 25, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("+%d монет" % int(float(main.result.get("gain", 0)) * clampf((_scr_t - 1.2) / 0.9, 0.0, 1.0)) + ("" if win else " (за поражение — четверть)"), Vector2(640, 468), 32, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	if int(main.result.get("gems", 0)) > 0:
-		_text(main.gems_text(int(main.result.gems)), Vector2(640, 540), 26, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_draw_xp_result(Vector2(640, 568))
+		_text(main.gems_text(int(main.result.gems)), Vector2(640, 500), 25, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_draw_xp_result(Vector2(640, 532))
 
 
 func _confetti() -> void:
@@ -706,9 +741,9 @@ func _draw_armory() -> void:
 		var b: Dictionary = L[n]
 		if n.begins_with("tab"):
 			var on_tab: bool = main.armory_tab == int(b.tab)
-			draw_rect(b.rect, Color(0.04, 0.02, 0.05, 0.9))
-			draw_rect(b.rect, b.col if on_tab else Color(b.col.r, b.col.g, b.col.b, 0.3), false, 4.0 if on_tab else 2.0)
-			_text(b.label, Vector2(b.rect.position.x + b.rect.size.x * 0.5, b.rect.position.y + 40), 30, Color.WHITE if on_tab else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_frame("gold" if on_tab else "grey", b.rect)
+			_icon(BUTTON_ICONS[n], b.rect.position + Vector2(58, 30), 21)
+			_text(b.label, Vector2(b.rect.position.x + b.rect.size.x * 0.5, b.rect.position.y + 40), 27, Color.WHITE if on_tab else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 			continue
 		if not n.begins_with("up_"):
 			_draw_rect_button(n, b, _down.get(n, false))
@@ -755,20 +790,19 @@ func _draw_armory() -> void:
 			continue
 		var zoom := come * _btn_scale(n)
 		_push(r.get_center(), zoom)
-		draw_rect(r, Color(0.04, 0.02, 0.05, 0.9))
-		draw_rect(r, Color(1.0, 0.82, 0.23, (0.75 + 0.25 * sin(_t * 4.0)) if can else 0.25), false, 4.0 if can else 2.0)
+		_frame("slot_on" if can else "slot", r)
 		if can:
-			_glint(r, card * 0.35, 4.0)
-		_pic(id, r.position + Vector2(r.size.x * 0.5, 44), Vector2(190, 66), Color.WHITE if have else Color(0.62, 0.55, 0.7), card * 1.3)
+			_glint(r.grow(-15.0), card * 0.35, 4.0)
+		_pic(id, r.position + Vector2(r.size.x * 0.5, 50), Vector2(184, 62), Color.WHITE if have else Color(0.62, 0.55, 0.7), card * 1.3)
 		_push(r.get_center(), zoom)
 		if not have:
-			_lock(r.position + Vector2(r.size.x - 26, 26), 13)
-		_text(nm, Vector2(mid, r.position.y + 104), 27, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_lock(r.position + Vector2(r.size.x - 34, 34), 13)
+		_text(nm, Vector2(mid, r.position.y + 106), 25, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text(sub, Vector2(mid, r.position.y + 128), 16, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if have and not is_skin:
 			for k in range(mx):
-				draw_rect(Rect2(mid - mx * 18 + k * 36 + 4, r.position.y + 138, 28, 9), Color(1.0, 0.82, 0.23) if k < lv else Color(0.2, 0.18, 0.22))
-		_text(act, Vector2(mid, r.position.y + 178), 22, Color(1.0, 0.82, 0.23) if can else Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+				draw_rect(Rect2(mid - mx * 18 + k * 36 + 4, r.position.y + 137, 28, 9), Color(1.0, 0.82, 0.23) if k < lv else Color(0.2, 0.18, 0.22))
+		_text(act, Vector2(mid, r.position.y + 174), 21, Color(1.0, 0.82, 0.23) if can else Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_pop()
 
 
@@ -785,26 +819,26 @@ func _draw_perks() -> void:
 		if come < 0.01:
 			continue
 		_push(r.get_center() + Vector2(0, 5.0 * sin(_t * 2.0 + r.position.x)), come * _btn_scale(n))
-		draw_rect(r, Color(0.04, 0.02, 0.05, 0.92))
-		_glint(r, r.position.x * 0.004, 3.0)
-		draw_rect(r, Color(0.7, 0.3, 1.0, 0.95 if _down.get(n, false) else 0.6), false, 4.0)
+		_frame("slot_on", r)
+		_glint(r.grow(-15.0), r.position.x * 0.004, 3.0)
 		var mid := r.position.x + r.size.x * 0.5
 		_icon(info[2], Vector2(mid, r.position.y + 74 + 3.0 * sin(_t * 3.0 + r.position.x)), 58)
 		_text(info[0], Vector2(mid, r.position.y + 172), 40, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text(info[1], Vector2(mid, r.position.y + 206), 21, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		var have: int = int(main.perks.get(id, 0))
 		if have > 0:
-			_text("уже взято: %d" % have, Vector2(mid, r.position.y + 238), 18, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text("уже взято: %d" % have, Vector2(mid, r.position.y + 233), 17, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_pop()
 
 
 func _draw_howto() -> void:
-	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.05, 0.0, 0.06, 0.9))
-	_text("КАК ИГРАТЬ", Vector2(640, 110), 64, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_veil(0.8)
+	_frame("panel", Rect2(20, 26, 1240, 546))
+	_text("КАК ИГРАТЬ", Vector2(640, 124), 56, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var lines := [
 		["< >", "Бегай влево и вправо. Вверх и вниз нельзя."],
 		["ОГОНЬ", "Герой сам целится. Держи кнопку: стреляет или бьёт катаной."],
-		["Слоты", "Нижние кнопки: смена оружия. Ещё один тап: перезарядка. Граната летит сразу."],
+		["Слоты", "Смена оружия внизу. Ещё тап: перезарядка. Граната летит сразу."],
 		["РЫВОК", "Короткая неуязвимость. Спасает от ударов и плевков."],
 		["Звёзды", "Победа, HP не ниже 40% и комбо x8. Монеты идут в оружейную."],
 	]
@@ -832,16 +866,15 @@ func _item_icon(item: String) -> Texture2D:
 
 ## Top-right slot: the held weapon's picture and its ammo, framed in gold.
 func _draw_weapon_slot() -> void:
-	var r := Rect2(1130, 14, 130, 96)
-	draw_rect(r, Color(0.05, 0.03, 0.06, 0.6))
-	draw_rect(r, Color(1.0, 0.72, 0.1), false, 4.0)
-	_pic(main.sel, r.get_center() + Vector2(-3.0 * _bang, -10), Vector2(112, 58))
+	var r := Rect2(1112, 8, 156, 104)
+	_frame("slot_on", r)
+	_pic(main.sel, r.get_center() + Vector2(-3.0 * _bang, -12), Vector2(116, 52))
 	if not main.clip.has(main.sel):
 		return
 	var a: int = main.ammo.get(main.sel, -1)
 	var c: int = main.clip[main.sel]
-	_push(Vector2(1250, 96), 1.0 + 0.18 * _bang)
-	_text("%d / %s" % [c, "∞" if a < 0 else str(a - c)], Vector2(1252, 104), 20, Color(1.0, 0.82, 0.23) if c > 0 else Color(1.0, 0.3, 0.3), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+	_push(Vector2(1240, 90), 1.0 + 0.18 * _bang)
+	_text("%d / %s" % [c, "∞" if a < 0 else str(a - c)], Vector2(1246, 90), 18, Color(1.0, 0.82, 0.23) if c > 0 else Color(1.0, 0.3, 0.3), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
 	_pop()
 	# the magazine as a row of rounds: they go out one by one and come back while reloading
 	var full: int = int(main.tuning[main.sel].mag)
@@ -873,14 +906,10 @@ func _gem(c: Vector2, r: float) -> void:
 func _top_bar(y: float, money_x := 980.0) -> void:
 	var li: Dictionary = main.level_info(main.total_xp)
 	var c := Vector2(48, y + 24)
-	Living.spot(self, c, 26, Color(0.95, 0.7, 0.1))
-	Living.spot(self, c, 21, Color(0.12, 0.08, 0.16))
-	_text("%d" % li.level, c + Vector2(0, 11), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	var bar := Rect2(82, y + 14, 230, 20)
-	draw_rect(bar, Color(0, 0, 0, 0.65))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(li.into) / float(li.need), bar.size.y)), Color(0.95, 0.7, 0.1))
-	draw_rect(bar, Color(0.96, 0.9, 0.92), false, 2.0)
-	_text("%d / %d XP" % [li.into, li.need], Vector2(197, y + 31), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_gauge(Rect2(66, y + 2, 262, 44), float(li.into) / float(li.need), Color(0.95, 0.7, 0.1))
+	draw_texture_rect(_bg_tex(FRAMES + "ring.png"), Rect2(c - Vector2(31, 31), Vector2(62, 62)), false)
+	_text("%d" % li.level, c + Vector2(0, 10), 27, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("%d / %d XP" % [li.into, li.need], Vector2(204, y + 30), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_spinning_coin(Vector2(money_x, y + 24), 17.0)
 	_text("%d" % main.total_coins, Vector2(money_x + 22, y + 34), 26, Color(1.0, 0.82, 0.23))
 	_gem(Vector2(money_x + 150, y + 24), 14)

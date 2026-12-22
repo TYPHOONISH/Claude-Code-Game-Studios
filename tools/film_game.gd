@@ -1,4 +1,5 @@
 ## Films a staged fight in the real game (all enemy kinds), for looking at animation:
+## With a second argument "katana" only the blade is used; NOUI=1 hides the buttons.
 ## With a second argument "guns" every gun is fired and reloaded in turn on several backgrounds.
 ## xvfb-run godot --path . --write-movie /tmp/f.avi --fixed-fps 30 --resolution 1280x720 -s tools/film_game.gd
 extends SceneTree
@@ -26,9 +27,18 @@ func _process(dt: float) -> bool:
 	g.phase = "staged"
 	var args := OS.get_cmdline_user_args()
 	var secs := float(args[0]) if args.size() > 0 else 34.0
+	if args.size() > 1 and args[1] == "katana":      # only the blade, no buttons in the way
+		g.ui.visible = false
+		g.sel = "katana"
+		g.ui._down["fire"] = fmod(t, 3.0) > 1.0
+		if t > idx * 1.5:
+			g._spawn(["walker", "runner", "sieve", "hooded", "spitter"][idx % 5])
+			idx += 1
+		return t > secs
 	if args.size() > 1:
 		_guns(dt)
 		return t > secs
+	g.ui.visible = not OS.has_environment("NOUI")
 	while idx < CAST.size() and CAST[idx][1] <= t:
 		g._spawn(CAST[idx][0])
 		idx += 1

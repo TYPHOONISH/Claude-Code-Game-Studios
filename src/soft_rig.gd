@@ -5,6 +5,9 @@ extends Node3D
 
 const DIR := "res://assets/sprites/rigs/"
 const MAX_BONES := 24
+const FALL := 0.24             # share of the death time spent falling
+const CUT := "res://assets/sprites/props/gib_cut.png"
+const JOINT := {"arm_b": "arm_b1", "arm_f": "arm_f1", "leg_b": "leg_b1", "leg_f": "leg_f1", "head": "head"}
 const SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
@@ -53,6 +56,9 @@ var _lagv := PackedFloat32Array()
 var _mat: ShaderMaterial
 var _tex: Array = []
 var _state := -1
+var lost := {}                 # limbs torn off -> the red cut that is left
+var hem := Vector2.ZERO        # how far the legs push the skirt out, front and rear
+var lame := 0.0                # 1 with a leg missing: the body hops
 
 
 ## Motion settings of one character (assets/data/anim.json).
@@ -224,16 +230,76 @@ func plant(leg: String, target: Vector2, pitch: float) -> void:
 	ang[i3] = wrapf(pitch - g2, -PI, PI)
 
 
-## A copy of one body part with its own sorting offset, so a held thing can sit between body and hand.
-func overlay(part: String, z: float) -> MeshInstance3D:
-	var span: Array = data.spans[part]
+## The shared mesh of a set of parts (all of them but `without`, or `only` one).
+func _mesh_of(only: String, without: Array) -> ArrayMesh:
+	var key := "m:" + only + ":" + ",".join(without)
+	if data.has(key):
+		return data[key]
+	var ix := PackedInt32Array()
+	for part in data.spans:
+		if (only == "" and not without.has(part)) or part == only:
+			ix.append_array((data.arr[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(int(data.spans[part][0]), int(data.spans[part][1])))
 	var arr: Array = (data.arr as Array).duplicate()
-	arr[Mesh.ARRAY_INDEX] = (data.arr[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(int(span[0]), int(span[1]))
+	arr[Mesh.ARRAY_INDEX] = ix
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	mesh.custom_aabb = data.mesh.custom_aabb
+	data[key] = mesh
+	return mesh
+
+
+func has_limb(part: String) -> bool:
+	return data.spans.has(part) and JOINT.has(part) and not lost.has(part)
+
+
+func _stump(part: String, on: Node3D, z: float) -> Sprite3D:
+	var s := Sprite3D.new()
+	s.texture = load(CUT)
+	s.shaded = false
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	s.pixel_size = ps * {"head": 1.15, "leg_f": 0.9, "leg_b": 0.9}.get(part, 0.72) * float(data.h) / 555.0 * 0.62
+	s.scale.y = 0.8
+	s.position.z = z
+	on.add_child(s)
+	return s
+
+
+## Takes a limb off the body and returns it frozen as it was, its joint at the node's origin (null: already gone).
+## The caller throws it; it shares no state with the body any more.
+func tear(part: String) -> Node3D:
+	if not has_limb(part):
+		return null
+	var limb := Node3D.new()
 	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
+	mi.mesh = _mesh_of(part, [])
+	var mat: ShaderMaterial = _mat.duplicate()
+	var j: Vector2 = glob[data.ids[JOINT[part]]] * rest(JOINT[part])
+	mat.set_shader_parameter("place", Vector3(j.x, j.y, ps))
+	mat.set_shader_parameter("flash", 0.0)
+	mi.material_override = mat
+	limb.add_child(mi)
+	limb.set_meta("mat", mat)
+	limb.set_meta("at", Vector3((j.x - data.feet) * ps, (data.h - j.y) * ps, 0.0))
+	limb.set_meta("size", ps * float(data.h) * (0.16 if part == "head" else 0.05))
+	_stump(part, limb, 0.004)
+	lost[part] = _stump(part, self, -0.01 if part.ends_with("_b") else 0.01)
+	body.mesh = _mesh_of("", lost.keys())
+	if part.begins_with("leg"):
+		lame = 1.0
+	_seat_stumps()
+	return limb
+
+
+func _seat_stumps() -> void:
+	for part in lost:
+		var p := point(JOINT[part], rest(JOINT[part]))
+		lost[part].position = Vector3(p.x, p.y, lost[part].position.z)
+
+
+## A copy of one body part with its own sorting offset, so a held thing can sit between body and hand.
+func overlay(part: String, z: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _mesh_of(part, [])
 	mi.material_override = _mat
 	mi.sorting_offset = z
 	add_child(mi)
@@ -274,12 +340,17 @@ func solve(dt: float) -> void:
 		var nm: String = data.bones[i].name
 		if nm.begins_with("hair") or nm.begins_with("cloth") or nm.begins_with("spine"):
 			_trail(i, dt, 0.35 if nm.begins_with("spine") else 1.0)
+		elif nm.begins_with("hem"):
+			_trail(i, dt, 0.7)
+			ang[i] += hem.x if nm == "hem1" else hem.y
 		_bone_xf(i)
 		var t := glob[i]
 		r[i] = Vector4(t.x.x, t.x.y, t.y.x, t.y.y)
 		o[i] = Vector4(t.origin.x, t.origin.y, 0.0, 0.0)
 	_mat.set_shader_parameter("rot", r)
 	_mat.set_shader_parameter("off", o)
+	if not lost.is_empty():
+		_seat_stumps()
 
 
 ## Hair and cloth: a damped spring that chases the parent's angle, so it lags and overshoots.
@@ -335,6 +406,10 @@ func animate(dt: float, moving: bool, fwd: float, wind: float) -> void:
 	add_pose(cfg.walk, w)
 	shift("root", Vector2(0.0, w * float(cfg.bob) * c2 + (1.0 - w) * (breath + 1.0) * float(cfg.breath_y)))
 	turn("root", w * s * float(cfg.sway))
+	if lame > 0.0:                               # one leg left: sink on the missing side, jerk up on the good one
+		var dip := (s if lost.has("leg_f") else -s) * w
+		shift("root", Vector2(0.0, 10.0 + 16.0 * maxf(0.0, dip)))
+		turn("root", face * (0.1 + 0.16 * dip * w))
 	turn("chest", (1.0 - w) * breath * 0.025 - w * s * float(cfg.sway) * 1.4)
 	turn("head", (1.0 - w) * sin(clock * float(cfg.breath) - 0.8) * 0.04 + w * sin(phase * 2.0 * TAU - 1.0) * float(cfg.nod))
 	var sw: float = float(cfg.arm_swing) * w
@@ -374,6 +449,7 @@ func _legs(face: float, w: float, step: float, duty: float) -> void:
 	var mid := 0.0
 	for l in legs:
 		mid += rest(l + "3").x / legs.size()
+	hem = Vector2.ZERO
 	for l in legs:
 		var a := rest(l + "3")
 		var f := foot(phase + (0.0 if l == "leg_f" else 0.5), duty)
@@ -383,6 +459,8 @@ func _legs(face: float, w: float, step: float, duty: float) -> void:
 		# heel first on landing, toes last on leaving
 		var p := face * (f.y * float(cfg.toe) - maxf(0.0, f.x - 0.7) * 0.5 * (1.0 if f.y > 0.0 else 0.4)) * w
 		plant(l, t, p)
+		var out := f.x * 0.2 * w                     # a thigh swinging out lifts its side of the hem
+		hem = Vector2(maxf(hem.x, out), minf(hem.y, out))
 
 
 ## One frame of dying, k = 0..1: thrown on its back, bounces once, then crumbles away.
@@ -390,24 +468,27 @@ func animate_death(dt: float, k: float) -> void:
 	clock += dt
 	clear_pose()
 	var face: float = cfg.face
-	var u := minf(k / 0.42, 1.0)
+	var u := minf(k / FALL, 1.0)
 	var fall := u * u
-	if k > 0.42 and k < 0.62:
-		fall = 1.0 - sin((k - 0.42) / 0.2 * PI) * 0.09
+	if k > FALL and k < FALL + 0.12:
+		fall = 1.0 - sin((k - FALL) / 0.12 * PI) * 0.09
 	turn("root", -face * 1.42 * fall)
 	var lie: float = data.h - rest("root").y - float(cfg.get("lie", 45.0))
 	shift("root", Vector2(-face * 40.0 * fall, lie * fall - sin(u * PI) * 26.0))
-	var fl := sin(minf(k / 0.3, 1.0) * PI * 0.5)
+	var fl := sin(minf(k / 0.17, 1.0) * PI * 0.5)
 	turn("chest", -face * 0.22 * sin(u * PI))
 	turn("head", -face * 0.4 * fl + face * 0.25 * fall)
-	turn("arm_f1", face * -1.1 * fl)
-	turn("arm_f2", face * -0.7 * fl)
-	turn("arm_b1", face * -1.5 * fl)
-	turn("arm_b2", face * -0.5 * fl)
+	var flop := smoothstep(FALL * 0.9, FALL + 0.14, k)           # the arms drop to the floor after the body
+	turn("arm_f1", face * -lerpf(1.1 * fl, 0.25, flop))
+	turn("arm_f2", face * -lerpf(0.7 * fl, 0.1, flop))
+	turn("arm_b1", face * -lerpf(1.5 * fl, 2.75, flop))
+	turn("arm_b2", face * -lerpf(0.5 * fl, 0.1, flop))
 	turn("leg_f1", face * -0.75 * sin(u * PI) - face * 0.15 * fall)
 	turn("leg_f2", face * 0.5 * fall)
 	turn("leg_b1", face * -0.35 * sin(u * PI) + face * 0.12 * fall)
 	turn("jaw", face * -float(cfg.jaw) * 0.8)
-	set_flash(maxf(0.0, 0.8 - k * 8.0))
-	_mat.set_shader_parameter("gone", clampf((k - 0.66) / 0.34, 0.0, 1.0))
+	set_flash(maxf(0.0, 0.8 - k * 14.0))
+	_mat.set_shader_parameter("gone", clampf((k - 0.74) / 0.26, 0.0, 1.0))
+	for part in lost:
+		lost[part].modulate.a = 1.0 - clampf((k - 0.74) / 0.2, 0.0, 1.0)
 	solve(dt)

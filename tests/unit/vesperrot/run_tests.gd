@@ -28,8 +28,9 @@ func _initialize() -> void:
 	_test_rigs(game)
 	_test_reload(game)
 	_test_hands(game)
+	_test_dismember(game)
 	_test_living_pictures(game)
-	_test_scale(game)
+	_test_places(game)
 	_test_sounds(game)
 	_test_single_payout(game)
 	print("%d checks, %d failed" % [_checks, _fails])
@@ -224,29 +225,61 @@ func _test_hands(g: Node3D) -> void:
 			check(fist.distance_to(grip) < 40.0, "%s: near hand on the grip (%d px off)" % [id, fist.distance_to(grip)])
 		check(g.gun.muzzle.x > 0.6 and absf(g.gun.muzzle.y - g.MUZZLE_Y) < 0.35, id + " points forward at chest height")
 	_arm(g, "katana")
-	check(g.gun.id == "", "the katana is not a gun")
+	check(g.gun.id == "" and g.gun.blade == "katana", "the katana is a blade, not a gun")
+	check(g.gun.BLADE_LONG > 3.0 and float(g.tuning.katana.range) > 3.0, "the katana is longer than the hero is tall and reaches as far")
+	_arm(g, "rifle")
+	check(g.gun.id != "" and g.gun.blade == "", "a gun replaces the blade")
 
 
-## Every mission and menu picture has its motion maps, and its lamps fit the shader.
+## Limbs come off with the damage, the body goes on, and the pieces are cleaned up.
+func _test_dismember(g: Node3D) -> void:
+	g._start_run()
+	g._spawn("walker")
+	var e: Dictionary = g.enemies.back()
+	var rig: Node3D = e.node
+	var full: int = rig.body.mesh.get_faces().size()
+	g._damage(e, e.hpmax * 0.4)
+	check(rig.lost.size() == 1 and g.limbs.size() == 1, "one limb is lost at 60% health")
+	check(rig.body.mesh.get_faces().size() < full, "the lost limb is gone from the body")
+	check(not rig.lost.has("head"), "the head stays on while alive")
+	check(rig.tear(rig.lost.keys()[0]) == null, "a limb comes off once")
+	g._damage(e, e.hpmax, "grenade")
+	check(rig.lost.size() >= 5, "a grenade takes a body apart")
+	for i in range(200):
+		g._limbs_update(0.03)
+	check(g.limbs.is_empty(), "torn limbs disappear")
+	g._start_run()
+	g._spawn("boss")
+	var b: Dictionary = g.enemies.back()
+	for i in range(9):
+		g._damage(b, b.hpmax * 0.1)
+	check(b.node.lame == 0.0, "the boss never loses a leg")
+	g._start_run()
+	check(g.enemies.is_empty() and g.limbs.is_empty(), "a new run starts clean")
+
+
+## The menu pictures have their motion maps, and their lamps fit the shader.
 func _test_living_pictures(g: Node3D) -> void:
 	var spec: Dictionary = g.LivingPicture.spec()
-	for m in g.tuning.missions:
-		check(spec.has(String(m.bg.file).get_file().get_basename()), "living picture for " + m.id)
 	for k in spec:
 		check(ResourceLoader.exists("res://assets/backgrounds/live/%s_a.png" % k) and ResourceLoader.exists("res://assets/backgrounds/live/%s_b.png" % k), "motion maps of " + k)
 		check(spec[k].get("lamps", []).size() <= 16 and spec[k].get("movers", []).size() <= 12, k + " fits the shader")
 
 
-## The hero is as tall as a door of the painted place, and the picture covers all the camera can see.
-func _test_scale(g: Node3D) -> void:
+## Every mission has a 3D place with all its materials, a card picture and a sound.
+func _test_places(g: Node3D) -> void:
+	var places: Dictionary = g.Place3D.places()
+	var re := RegEx.create_from_string('"([a-z_0-9]+)\\.webp"')
 	for m in g.tuning.missions:
-		var size: Vector2 = (load(m.bg.file) as Texture2D).get_size()
-		var px: float = size.x / float(m.bg.width)                # picture px per world unit
-		check(2.88 * px >= 260.0, "%s: hero is %d px tall in the picture" % [m.id, 2.88 * px])
-		check(float(m.bg.floor_px) / px >= g.CAM_SIZE * 0.5 + g.CAM_Y, m.id + ": picture reaches the top edge")
-		check((size.y - float(m.bg.floor_px)) / px >= g.CAM_SIZE * 0.5 - g.CAM_Y, m.id + ": picture reaches the bottom edge")
-		check(float(m.bg.x) <= -g.CAM_OVER, m.id + ": picture reaches the left end")
-		check(float(m.bg.x) + 2.0 * float(m.bg.width) >= g.WORLD_W + g.CAM_OVER, m.id + ": mirrored picture reaches the right end")
+		check(places.has(m.place), m.id + " has a place")
+		check(ResourceLoader.exists("res://assets/world/thumb_%s.webp" % m.place), m.id + " has a card picture")
+	for hit in re.search_all(FileAccess.get_file_as_string("res://assets/data/world.json")):
+		check(ResourceLoader.exists("res://assets/world/" + hit.get_string(1) + ".webp"), "world picture " + hit.get_string(1))
+	for k in places:
+		if k.begins_with("_"):
+			continue
+		g.bg_pic.setup(k)
+		check(g.bg_pic.get_child_count() > 0, k + " is built")
 
 
 ## Every sound the code asks for exists, and nothing plays when the sound is off.

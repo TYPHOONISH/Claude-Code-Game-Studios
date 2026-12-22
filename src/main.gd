@@ -14,6 +14,7 @@ const SoftRig := preload("res://src/soft_rig.gd")
 const GunRig := preload("res://src/gun_rig.gd")
 const FxLayer := preload("res://src/fx_layer.gd")
 const LivingPicture := preload("res://src/living_picture.gd")
+const Place3D := preload("res://src/world_3d.gd")
 const HERO_SKINS := ["hero", "hero_neon", "hero_toxic", "hero_gold"]   # order of the pictures in the hero rig
 const STEP_NAMES := ["banner", "fight", "gap"]
 
@@ -88,8 +89,8 @@ var cur_mission := 0
 var cur_waves: Array = []
 var goal := "waves"         # waves | survive | kills
 var goal_target := 0
-var bg := {}                # the mission's picture and how it sits in the world
-var bg_pic: LivingPicture   # the living picture behind the fight
+var bg := ""                # the mission's place (assets/data/world.json)
+var bg_pic: Place3D         # the 3D place behind the fight
 var bg_layer: CanvasLayer
 var menu_layer: CanvasLayer
 var menu_pics := {}         # title and missions screens -> living picture
@@ -120,8 +121,10 @@ var skin := {}              # item -> equipped skin id (saved)
 var end_t := 0.0
 var shake := 0.0             # screen shake, 0..1
 var floaters: Array = []      # damage numbers {node, t, life}
+const SLASH_TIME := 0.42      # s, one cut of the katana
 const WINDUP := 0.35         # s before a blow when the enemy visibly draws back
-const DEATH_TIME := 0.95     # s, fall + crumble
+const DEATH_TIME := 1.7      # s, fall, lie, crumble
+var limbs: Array = []         # torn-off parts in flight and on the floor {node, v, spin, t, life, drip}
 var dying: Array = []         # enemies falling over before they vanish
 var spits: Array = []         # acid globs {x, v, dmg, life}
 var loot: Array = []         # pickups {x, kind, t}
@@ -322,7 +325,7 @@ func _set_mission(i: int) -> void:
 	cur_waves = m.get("waves", [])
 	goal = m.get("goal", "waves")
 	goal_target = int(m.get("target", 0))
-	_build_background(m.bg)
+	_build_background(m.place)
 
 
 ## Closes a run: stars by three conditions, coins into the saved wallet.
@@ -460,26 +463,22 @@ func _build_puppet(dir: String, height: float, only: Array) -> Dictionary:
 	return {"root": root, "parts": parts, "meta": meta, "ps_src": ps_src}
 
 
-## One wide picture behind the lane; its floor line is put on y = 0 where the hero stands.
-func _build_background(cfg: Dictionary) -> void:
-	bg = cfg
+## Builds the 3D place of a mission (assets/data/world.json) behind the lane.
+func _build_background(place: String) -> void:
+	bg = place
 	if bg_pic != null:
 		bg_pic.queue_free()
-	bg_pic = LivingPicture.new()
+	bg_pic = Place3D.new()
 	bg_layer.add_child(bg_pic)
 	bg_layer.move_child(bg_pic, 0)
-	bg_pic.setup(String(cfg.file).get_file().get_basename())
+	bg_pic.setup(place)
 	bg_pic.heard.connect(func(what: String) -> void: sfx.play(what))
-	bg_pic.run_on((WORLD_W + CAM_OVER + 0.2 - float(cfg.x) - float(cfg.width)) / float(cfg.width) * bg_pic.size.x)
 
 
 ## Lines the canvases up with the camera and picks the living picture of the current screen.
 func _place_pictures() -> void:
 	var vs := get_viewport().get_visible_rect().size
-	var k := vs.y / CAM_SIZE
-	var ps: float = float(bg.width) / bg_pic.size.x * k
-	bg_pic.scale = Vector2(ps, ps)
-	bg_pic.position = Vector2(vs.x * 0.5 + (float(bg.x) - cam.position.x) * k, vs.y * 0.5 + cam.position.y * k - float(bg.floor_px) * ps)
+	bg_pic.look(cam.position.x, cam.position.y)
 	fxl.follow(cam.position.x, cam.position.y, CAM_SIZE)
 	var key: String = {"title": "title", "missions": "pumpkins"}.get(mode, "")
 	if key != "" and not menu_pics.has(key):
@@ -531,7 +530,7 @@ func _make_hero() -> Node3D:
 	gun.setup(hero_rig, arm)
 	gun.line_y = float(hero_rig.data.h) - MUZZLE_Y / hero_rig.ps
 	for wname in meta.weapons:
-		if GunRig.spec().has(wname):
+		if GunRig.spec().has(wname) or wname == "katana":
 			continue
 		var w: Dictionary = meta.weapons[wname]
 		var grip: Array = w.get("grip", [w.w * 0.5, 40.0])
@@ -544,7 +543,7 @@ func _make_hero() -> Node3D:
 	var wf := FileAccess.open("res://assets/sprites/weapons/weapons.json", FileAccess.READ)
 	var extra: Dictionary = JSON.parse_string(wf.get_as_text())
 	for wid in extra:
-		if hero_weapons.has(wid) or GunRig.spec().has(wid):
+		if hero_weapons.has(wid) or GunRig.spec().has(wid) or wid.begins_with("katana"):
 			continue
 		var w2: Dictionary = extra[wid]
 		var g2: Array = w2.grip
@@ -572,6 +571,9 @@ func _start_run() -> void:
 	for e in dying:
 		e.node.queue_free()
 	dying.clear()
+	for l in limbs:
+		l.node.queue_free()
+	limbs.clear()
 	spits.clear()
 	loot.clear()
 	shake = 0.0
@@ -671,11 +673,8 @@ func _spawn(kind: String) -> void:
 	var tone := Color.WHITE
 	var hmul := 1.0 + (float(tuning.rogue.hp_growth) * (wave - 1) if endless() else 0.0)
 	var h: float = float(d.height)
-	if kind == "boss":                           # the progenitor: a huge, blood-red sieve
+	if kind == "boss":
 		_bark("boss", true)
-		tone = Color(1.0, 0.5, 0.5)
-	elif kind == "runner":                       # the redrunner: a fast, reddish walker
-		tone = Color(1.15, 0.62, 0.55)
 	elif kind == "walker":                       # no two of the crowd look quite the same
 		h *= rng.randf_range(0.93, 1.07)
 		tone = Color.from_hsv(rng.randf_range(0.0, 1.0), rng.randf_range(0.0, 0.14), rng.randf_range(0.88, 1.0))
@@ -849,6 +848,7 @@ func _shoot(id: String) -> void:
 	gun.fired()
 	var mz := Vector2(hero_x + hero_face * gun.muzzle.x, gun.muzzle.y)
 	fxl.flash(mz.x, mz.y, float(hero_face), id)
+	bg_pic.flare(mz.x, mz.y, Color(0.95, 0.35, 1.0) if id == "plasma" else Color(1.0, 0.75, 0.35), 8.5, 3.4 if id == "shotgun" else 1.9)
 	if id == "shotgun":
 		shake = maxf(shake, 0.3)
 		bg_pic.startle()
@@ -913,6 +913,10 @@ func _reload_update(dt: float) -> void:
 ## Puts the selected gun (with its skin) into the hero's hands.
 func _dress_gun() -> void:
 	gun.hold(art_for(sel) if sel in GUNS else "")
+	if sel == "katana":
+		gun.hold_blade(art_for(sel))
+	elif gun.id == "":
+		gun.hold_blade("")
 
 
 ## Sounds and falling parts of a reload, reported by the gun rig.
@@ -956,17 +960,20 @@ func use_slot(i: int) -> void:
 func _slash() -> void:
 	var k: Dictionary = tuning.katana
 	slash_cd = k.rate
-	slash_fx = 0.42
+	slash_fx = SLASH_TIME
+	gun.blade_up = not gun.blade_up              # cuts go down and up in turn
 	sfx.play("slash")
 	var target := _nearest_enemy()
-	if not target.is_empty() and absf(target.x - hero_x) < k.range + 1.5:
+	if not target.is_empty() and absf(target.x - hero_x) < k.range + 1.0:
 		hero_face = 1 if target.x >= hero_x else -1
+	shake = maxf(shake, 0.25)
 	for e in enemies:
 		var dx: float = (e.x - hero_x) * hero_face
-		if e.hp > 0.0 and dx > -0.3 and dx < k.range:
-			_damage(e, float(k.dmg) * dmg_mult("katana"))
+		if e.hp > 0.0 and dx > -float(k.behind) and dx < k.range:
+			_damage(e, float(k.dmg) * dmg_mult("katana"), "katana")
+			fxl.hit(e.x, MUZZLE_Y + 0.2, -float(hero_face), Color(1.0, 0.85, 0.85))
 	var m := MeshInstance3D.new()
-	m.mesh = _slash_arc(float(k.range))
+	m.mesh = _slash_arc(3.3, gun.blade_up)
 	var mm := StandardMaterial3D.new()
 	mm.albedo_color = Color(1.0, 0.95, 0.96)
 	mm.vertex_color_use_as_albedo = true
@@ -974,37 +981,38 @@ func _slash() -> void:
 	mm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.material_override = mm
-	m.position = Vector3(hero_x + hero_face * 0.25, MUZZLE_Y, 0.3)
+	m.position = Vector3(hero_x + hero_face * 0.3, 1.0, 0.3)
 	m.scale.x = float(hero_face)
 	m.sorting_offset = 25.0
 	add_child(m)
-	fx.append({"node": m, "t": -0.05, "life": 0.2, "arc": true})
+	fx.append({"node": m, "t": -0.1, "life": 0.2, "arc": true})
+	m.visible = false
 
 
-var _arc_mesh: ArrayMesh
+var _arcs := {}
 
-## The blade's trail: a crescent from overhead down to the knees, thin and clear at its tail.
-func _slash_arc(radius: float) -> ArrayMesh:
-	if _arc_mesh != null:
-		return _arc_mesh
+## The blade's trail: a crescent from behind the head to the floor, or the way back; thin and clear at its tail.
+func _slash_arc(radius: float, up: bool) -> ArrayMesh:
+	if _arcs.has(up):
+		return _arcs[up]
 	var v := PackedVector3Array()
 	var c := PackedColorArray()
-	var n := 24
+	var n := 32
 	for i in range(n + 1):
 		var u := float(i) / n
-		var dir := Vector2.from_angle(lerpf(2.1, -0.75, u))
-		var wide := sin(pow(u, 1.6) * PI) * 0.42 * radius
+		var dir := Vector2.from_angle(lerpf(2.3, -0.34, 1.0 - u if up else u))
+		var wide := sin(pow(u, 2.2) * PI) * 0.2 * radius
 		v.append(Vector3(dir.x * radius, dir.y * radius, 0.0))
 		v.append(Vector3(dir.x * (radius - wide), dir.y * (radius - wide), 0.0))
-		c.append(Color(1, 1, 1, u))
-		c.append(Color(1.0, 0.35, 0.4, u * 0.25))
+		c.append(Color(1, 1, 1, minf(1.0, u * 1.5)))
+		c.append(Color(1.0, 0.16, 0.24, u * 0.55))
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v
 	arr[Mesh.ARRAY_COLOR] = c
-	_arc_mesh = ArrayMesh.new()
-	_arc_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arr)
-	return _arc_mesh
+	_arcs[up] = ArrayMesh.new()
+	_arcs[up].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arr)
+	return _arcs[up]
 
 
 func _nades_update(dt: float) -> void:
@@ -1030,8 +1038,9 @@ func _explode(x: float) -> void:
 	var gd: Dictionary = tuning.grenade
 	for e in enemies:
 		if e.hp > 0.0 and absf(e.x - x) < gd.radius:
-			_damage(e, float(gd.dmg) * dmg_mult("grenade"))
+			_damage(e, float(gd.dmg) * dmg_mult("grenade"), "grenade")
 	fxl.boom(x, float(gd.radius))
+	bg_pic.flare(x, 1.0, Color(1.0, 0.6, 0.2), 14.0, 6.0, 4.0)
 	bg_pic.startle()
 
 
@@ -1081,6 +1090,7 @@ func _fx_update(dt: float) -> void:
 			e.node.position.x += e.dir * 1.6 * dt * maxf(0.0, 1.0 - k * 2.0)
 			dk.append(e)
 	dying = dk
+	_limbs_update(dt)
 	var keep: Array = []
 	for f in fx:
 		f.t += dt
@@ -1115,7 +1125,7 @@ func _sound_scene() -> void:
 	if not mode in ["play", "pause", "perk", "win", "over"]:
 		sfx.scene({"mus_menu": 0.0})
 		return
-	var place: String = {"metro_platform": "amb_metro", "metro_train": "amb_metro", "street": "amb_street"}.get(String(bg.file).get_file().get_basename(), "amb_night")
+	var place: String = Place3D.places()[bg].sound
 	var want := {place: 0.0}
 	if mode == "play" or mode == "pause":
 		var boss := enemies.any(func(e: Dictionary) -> bool: return e.kind == "boss")
@@ -1280,7 +1290,7 @@ func _bullets_update(dt: float) -> void:
 		b.age += dt
 		for e in enemies:
 			if e.hp > 0.0 and not b.hit.has(e) and absf(b.x - e.x) < float(tuning[e.kind].get("hit", 0.6)):
-				_damage(e, b.dmg)
+				_damage(e, b.dmg, "shotgun" if b.gun == "shotgun" else "bullet")
 				b.hit.append(e)
 				b.pierce -= 1
 				fxl.hit(e.x - signf(b.v) * 0.3, b.y, signf(b.v), Color(1.0, 0.8, 0.4) if b.gun != "plasma" else Color(0.95, 0.4, 1.0))
@@ -1294,8 +1304,11 @@ func _bullets_update(dt: float) -> void:
 	bullets = keep
 
 
-func _damage(e: Dictionary, d: float) -> void:
+## `how` is what hit: bullet, shotgun, katana or grenade (tuning.gore decides what comes off).
+func _damage(e: Dictionary, d: float, how := "bullet") -> void:
+	var was: float = e.hp / e.hpmax
 	e.hp -= d
+	_dismember(e, was, how)
 	e.flash = 0.08
 	e.x += float(sign(e.x - hero_x)) * 0.15
 	_blood(e.x, 1.2 if e.kind != "boss" else 2.2, 5 if e.hp > 0.0 else 14)
@@ -1340,6 +1353,90 @@ func _damage(e: Dictionary, d: float) -> void:
 		var pay := int(round(int(tuning.coin_value) * (1 + mini(combo / 5, int(tuning.get("combo_cap", 4)) - 1)) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
 		coins += pay
 		fxl.reward("coin", e.x, clampi(pay / 2, 1, 8))
+
+
+## Limbs come off as the hits add up; the last blow takes several at once.
+func _dismember(e: Dictionary, was: float, how: String) -> void:
+	var gr: Dictionary = tuning.gore
+	var rig: SoftRig = e.node
+	var dir := signf(e.x - hero_x) if e.x != hero_x else 1.0
+	if e.hp <= 0.0:
+		var parts := ["head", "arm_f", "arm_b", "leg_f", "leg_b"].filter(rig.has_limb)
+		var n: int = int(gr.death_parts.get(how, 2))
+		if how == "katana" and rig.has_limb("head"):      # a clean cut
+			_tear(e, "head", dir, 1.0)
+			parts.erase("head")
+			n -= 1
+		while n > 0 and not parts.is_empty():
+			var part: String = parts[rng.randi() % parts.size()]
+			parts.erase(part)
+			_tear(e, part, dir, 1.35 if how in ["grenade", "shotgun"] else 1.0)
+			n -= 1
+		return
+	var now: float = e.hp / e.hpmax
+	for at in gr.limb_at:
+		if was > float(at) and now <= float(at):
+			var free := ["arm_b", "arm_f"].filter(rig.has_limb)
+			if not gr.keep_legs.has(e.kind) and rig.lame == 0.0 and rng.randf() < float(gr.leg_chance):
+				free = ["leg_f", "leg_b"]
+			if not free.is_empty():
+				_tear(e, free[rng.randi() % free.size()], dir, 0.8)
+
+
+func _tear(e: Dictionary, part: String, dir: float, force: float) -> void:
+	var rig: SoftRig = e.node
+	var limb := rig.tear(part)
+	if limb == null:
+		return
+	if limbs.size() >= 22:
+		limbs.pop_front().node.queue_free()
+	var at: Vector3 = limb.get_meta("at")
+	var pos := Vector3(e.x + at.x * rig.scale.x, at.y, float(e.z) + 0.1)
+	var big: float = 1.25 if e.kind == "boss" or e.kind == "krasnukh" else 1.0
+	for c in limb.get_children():
+		c.scale.x *= rig.scale.x
+	limb.position = pos
+	add_child(limb)
+	limbs.append({"node": limb, "v": Vector2(dir * rng.randf_range(1.6, 5.2) * force, rng.randf_range(3.6, 6.8) * force / sqrt(big)), "spin": -dir * rng.randf_range(5.0, 13.0) / big,
+		"t": 0.0, "life": float(tuning.gore.limb_life), "drip": 0.0, "low": float(limb.get_meta("size")), "head": part == "head"})
+	fxl.blood(pos.x, pos.y, 7, dir)
+	sfx.play("gore", 1.15)
+
+
+## Torn-off parts: thrown, bouncing, dripping, then lying flat until they crumble.
+func _limbs_update(dt: float) -> void:
+	var keep: Array = []
+	for l in limbs:
+		l.t += dt
+		if l.t >= l.life:
+			l.node.queue_free()
+			continue
+		keep.append(l)
+		var n: Node3D = l.node
+		var left: float = l.life - l.t
+		if left < 0.5:
+			(n.get_meta("mat") as ShaderMaterial).set_shader_parameter("gone", 1.0 - left * 2.0)
+			n.get_child(1).modulate.a = left * 2.0
+		if l.v == Vector2.ZERO:
+			if not l.head:                               # arms and legs come to rest lying down
+				n.rotation.z = lerp_angle(n.rotation.z, roundf((n.rotation.z - PI / 2) / PI) * PI + PI / 2, minf(1.0, dt * 12.0))
+			continue
+		l.v.y -= 15.0 * dt
+		n.position += Vector3(l.v.x, l.v.y, 0.0) * dt
+		n.rotation.z += l.spin * dt
+		l.drip -= dt
+		if l.drip <= 0.0:
+			l.drip = 0.07
+			fxl.drop(n.position.x, n.position.y)
+		if n.position.y < l.low and l.v.y < 0.0:
+			n.position.y = l.low
+			if l.v.y < -2.0:
+				l.v = Vector2(l.v.x * 0.55, -l.v.y * 0.34)
+				l.spin *= 0.5
+				fxl.drop(n.position.x, 0.1)
+			else:
+				l.v = Vector2.ZERO
+	limbs = keep
 
 
 func _slam(e: Dictionary, d: Dictionary) -> void:
@@ -1388,6 +1485,9 @@ func _spits_update(dt: float) -> void:
 func _enemies_update(dt: float) -> void:
 	for e in enemies:
 		var d: Dictionary = tuning[e.kind]
+		var rig: SoftRig = e.node
+		var pace: float = float(d.speed) * (float(tuning.gore.lame_speed) if rig.lame > 0.0 else 1.0)
+		var arms := 1.0 - float(tuning.gore.arm_loss) * (int(rig.lost.has("arm_f")) + int(rig.lost.has("arm_b")))
 		e.flash = maxf(0.0, e.flash - dt)
 		e.cd = maxf(0.0, e.cd - dt)
 		var dx: float = hero_x - e.x
@@ -1396,9 +1496,9 @@ func _enemies_update(dt: float) -> void:
 		if rng_d > 0.0:                          # ranged: come into range, back off when crowded, spit
 			e.moving = absf(dx) > rng_d * 0.85 or absf(dx) < rng_d * 0.4
 			if absf(dx) > rng_d * 0.85:
-				e.x += float(sign(dx)) * d.speed * dt
+				e.x += float(sign(dx)) * pace * dt
 			elif absf(dx) < rng_d * 0.4:
-				e.x -= float(sign(dx)) * d.speed * dt
+				e.x -= float(sign(dx)) * pace * dt
 			if absf(dx) < rng_d and e.cd <= 0.0:
 				e.cd = d.attack_cd
 				e.atk = 0.4
@@ -1413,7 +1513,7 @@ func _enemies_update(dt: float) -> void:
 				continue
 			e.moving = absf(dx) > d.reach * 0.8
 			if e.moving:
-				e.x += float(sign(dx)) * d.speed * dt
+				e.x += float(sign(dx)) * pace * dt
 			elif e.cd <= 0.0:
 				e.slam = float(d.windup)
 				e.cd = d.attack_cd
@@ -1421,11 +1521,11 @@ func _enemies_update(dt: float) -> void:
 			continue
 		e.moving = absf(dx) > d.reach * 0.8
 		if e.moving:
-			e.x += float(sign(dx)) * d.speed * dt
+			e.x += float(sign(dx)) * pace * dt
 		if absf(dx) < d.reach and e.cd <= 0.0:
 			e.cd = d.attack_cd
 			e.atk = 0.4
-			_hurt(float(d.dmg))
+			_hurt(float(d.dmg) * arms)
 	for i in range(enemies.size()):
 		for j in range(i + 1, enemies.size()):
 			var gap: float = enemies[j].x - enemies[i].x
@@ -1485,13 +1585,10 @@ func _animate_hero(dt: float) -> void:
 	kick = maxf(0.0, kick - dt * 9.0)
 	var target := 0.6 + swing_s * 0.1
 	target -= kick * 0.2
-	if slash_fx > 0.0:
-		slash_fx = maxf(0.0, slash_fx - dt)
-		var p := 1.0 - slash_fx / 0.42
-		target = lerpf(0.6, 3.0, p / 0.12) if p < 0.12 else (lerpf(3.0, 0.25, (p - 0.12) / 0.33) if p < 0.45 else lerpf(0.25, 0.6, (p - 0.45) / 0.55))
-		k = 1.0
+	slash_fx = maxf(0.0, slash_fx - dt)
+	gun.cut = 1.0 - slash_fx / SLASH_TIME
 	var arm: Node3D = hero_parts.front_arm.node
-	if not armed:
+	if not armed and gun.blade == "":
 		arm.rotation.z = lerp_angle(arm.rotation.z, target, k)
 		arm.scale.y = 1.0
 	for wname in hero_weapons:
@@ -1499,7 +1596,7 @@ func _animate_hero(dt: float) -> void:
 	# the body follows the action: lean into a dash, brace when aiming, twist through a slash
 	dash_w = move_toward(dash_w, 1.0 if dash_t > 0.0 else 0.0, dt * 9.0)
 	aim_w = move_toward(aim_w, 1.0 if aiming else 0.0, dt * 8.0)
-	var sl := 1.0 - slash_fx / 0.42 if slash_fx > 0.0 else 1.0
+	var sl := 1.0 - slash_fx / SLASH_TIME if slash_fx > 0.0 else 1.0
 	var swing_in := sin(minf(sl / 0.12, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.12, 0.3, sl))
 	var swing_out := smoothstep(0.12, 0.35, sl) * (1.0 - smoothstep(0.55, 1.0, sl))
 	if inv > hero_inv:
@@ -1514,7 +1611,7 @@ func _animate_hero(dt: float) -> void:
 	gun.tick(dt)
 	rig.animate(dt, moving and dash_t <= 0.0 and mode == "play", fwd, 0.0)
 	_gun_events()
-	if armed:                                    # the gun rig has placed both arms
+	if armed or gun.blade != "":                 # the gun rig has placed both arms
 		return
 	var pv := Vector2(254.0, 246.0)              # the shoulder in rig pixels
 	arm.position = rig.point("chest", pv) + Vector3(0.0, 0.0, 0.06)

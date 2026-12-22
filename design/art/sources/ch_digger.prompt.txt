@@ -1,0 +1,11 @@
+STYLE: exactly the drawing style of attached image 1 (the hero of the game): cute-but-mean CHIBI cartoon character, very thick clean black outline, flat cel shading with simple shadows, saturated colours. Attached image 2 shows the zombie to redraw: keep its identity, clothes and colours.
+BACKGROUND: perfectly flat solid #00FF00 everywhere, no shadows, no text, no labels, no lines. No green #00FF00 inside the items.
+TASK: a cut-out animation sheet of ONE character, the gravedigger zombie, redrawn as a chibi: huge head (almost half of the total height), short compact body, short thick sturdy legs with big shoes. The character faces LEFT (three-quarter side view, looking and walking to the left).
+The image is wide. Six separate items with WIDE green gaps between them, nothing touches or overlaps:
+1. Far left, biggest: the COMPLETE assembled character standing in a neutral pose, facing left, arms hanging down a little away from the body, both feet flat with toes pointing left.
+Then, at the SAME SCALE as in the complete character, its five separate body parts:
+2. HEAD alone (crooked purple top hat with ribbon, grey hair, skull-like face, yellow eyes), mouth open, facing left, complete closed outline including the bottom of the chin and neck.
+3. TORSO alone, no head, no arms, no legs: a long tattered purple tailcoat that hangs down like a bell skirt, white cravat, leather belt with a small lantern. The bottom hem of the clothing flares out and hangs down over the hips like a bell-shaped skirt or lampshade with a ragged edge, clearly wider than the two legs together, closed outline at the bottom, so the legs can be hidden behind it.
+4. NEAR ARM alone, hanging straight down, almost vertical, rounded shoulder on top, hand at the bottom, fingers down. purple torn sleeve, bandaged forearm, clawed hand.
+5. FAR ARM alone, hanging straight down in the same way.
+6. ONE LEG alone in strict side profile facing left, standing straight and vertical: rounded closed top, grey patched trousers, big brown laced boot, sole flat, toe pointing LEFT. The leg is thick and longer than what is visible under the clothing.

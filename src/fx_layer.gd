@@ -65,9 +65,17 @@ func blood(x: float, y: float, n: int, dir := 0.0) -> void:
 	_bit("mist", x, y, Vector2(dir * 1.2, 0.4), 0.3, {"g": 0.0, "s": 0.55, "c": Color(0.7, 0.04, 0.12, 0.55)})
 
 
+const GIBS := ["bone", "eye", "blob", "ribs", "jaw", "brain"]
+
 func gore(x: float, n: int) -> void:
 	for i in range(n):
-		_bit("eye" if i % 2 == 0 else "bone", x, 1.2, Vector2(rnd(-2.6, 2.6), rnd(3.0, 5.6)), 4.0, {"vr": rnd(-14, 14), "bounce": true})
+		var tex := GunRig.picture(PROPS + "gib_%s.png" % GIBS[_rng.randi() % GIBS.size()])
+		_bit("sprite", x + rnd(-0.3, 0.3), 1.3, Vector2(rnd(-3.4, 3.4), rnd(3.0, 6.4)), 4.0, {"tex": tex, "s": rnd(0.42, 0.56), "vr": rnd(-14, 14), "bounce": true, "fade": true})
+
+
+## One drop of blood that falls and leaves a stain.
+func drop(x: float, y: float) -> void:
+	_bit("blood", x, y, Vector2(rnd(-0.5, 0.5), rnd(-0.4, 0.8)), 1.4, {"s": rnd(0.5, 1.0), "c": Color(rnd(0.6, 0.8), 0.05, 0.12)})
 
 
 ## A flying picture that bounces and lies on the floor for a while: brass, magazine.
@@ -85,7 +93,7 @@ func drop_mag(tex: Texture2D, x: float, y: float, dir: float, unit: float) -> vo
 
 func brass(x: float, y: float, dir: float, kind: String) -> void:
 	if kind != "":
-		toss(PROPS + kind + ".png", x, y, Vector2(-dir * rnd(1.2, 2.8), rnd(3.0, 4.6)), 0.5, 2.2)
+		toss(PROPS + kind + ".png", x, y, Vector2(-dir * rnd(1.6, 3.2), rnd(0.6, 1.8)), 0.42, 2.2)
 
 
 func flash(x: float, y: float, dir: float, gun: String) -> void:
@@ -262,21 +270,6 @@ func _draw() -> void:
 				var fade := Color(1, 1, 1, clampf((b.life - b.t) * 3.0, 0.0, 1.0) if b.k == "sprite" else 1.0)
 				var sx: float = cos(clock * 9.0 + b.r) if b.k == "reward" and b.coin else 1.0
 				_spr(b.tex, p, b.r if b.k == "sprite" else 0.0, Vector2(sx * b.s * b.get("flip", 1.0), b.s), fade)
-			"eye":
-				var r := 12.0
-				Living.spot(self, p, r + 2.5, Color(0.05, 0.02, 0.05, clampf(b.life - b.t, 0, 1)))
-				Living.spot(self, p, r, Color(0.97, 0.95, 0.9, clampf(b.life - b.t, 0, 1)))
-				var look := Vector2.from_angle(b.r) * 4.0
-				Living.spot(self, p + look, 6.0, Color(0.75, 0.1, 0.15, clampf(b.life - b.t, 0, 1)))
-				Living.spot(self, p + look, 2.6, Color(0.05, 0.0, 0.05, clampf(b.life - b.t, 0, 1)))
-			"bone":
-				var a := clampf(b.life - b.t, 0.0, 1.0)
-				draw_set_transform(p, b.r)
-				for g in [[Color(0.05, 0.02, 0.05, a), 2.5], [Color(0.93, 0.9, 0.82, a), 0.0]]:
-					draw_line(Vector2(-13, 0), Vector2(13, 0), g[0], 6.0 + g[1] * 2.0)
-					for q in [Vector2(-14, -4), Vector2(-14, 4), Vector2(14, -4), Vector2(14, 4)]:
-						Living.spot(self, q, 4.6 + g[1], g[0])
-				draw_set_transform(Vector2.ZERO)
 			"rock":
 				draw_set_transform(p, b.r, Vector2.ONE * b.s)
 				var a := clampf((b.life - b.t) * 3.0, 0.0, 1.0)

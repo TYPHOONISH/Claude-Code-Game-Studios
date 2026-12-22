@@ -1,0 +1,28 @@
+## Pictures of the 3D places without figures: <out>/<place>_<x>.png, and the mission card thumbs with "thumbs".
+## Run: xvfb-run -a godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 -s tools/preview_world.gd -- <out dir> [thumbs]
+extends SceneTree
+
+const Place := preload("res://src/world_3d.gd")
+
+
+func _initialize() -> void:
+	var arg := OS.get_cmdline_user_args()
+	for key in Place.places():
+		if key.begins_with("_"):
+			continue
+		var w: Node2D = Place.new()
+		get_root().add_child(w)
+		w.setup(key)
+		for x in [4.5, 15.0]:
+			for f in range(5):
+				w.look(x, 2.3)
+				await process_frame
+			await RenderingServer.frame_post_draw
+			var im := get_root().get_texture().get_image()
+			im.save_png("%s/%s_%d.png" % [arg[0], key, int(x)])
+			if arg.has("thumbs") and x < 5.0:
+				im.resize(640, 360, Image.INTERPOLATE_LANCZOS)
+				im.save_webp("res://assets/world/thumb_%s.webp" % key, true, 0.86)
+		w.queue_free()
+		await process_frame
+	quit()

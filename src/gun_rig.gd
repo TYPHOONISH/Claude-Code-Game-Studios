@@ -8,6 +8,7 @@ const DIR := "res://assets/sprites/guns/"
 const PROPS := "res://assets/sprites/props/"
 const FAR_ARM := 66.6              # px from the far shoulder to the fist in the arm picture
 const FAR_SHOULDER := Vector2(254, 246)
+const BLADE_LONG := 3.7            # the katana from pommel to tip, world units: longer than the hero is tall
 const PALM := Vector2(146, 326)    # the near fist in the rest pose
 # drawing order: the hero is made of flat see-through pictures, so depth is given by hand
 const Z_BODY := 10.0
@@ -63,6 +64,12 @@ static func picture(path: String) -> Texture2D:
 	return _tex[path]
 
 
+var blade := ""               # the sword in the hands, by art id
+var blade_up := false         # this cut goes from below
+var cut := 1.0                # 0..1 through the cut
+var _steel: Node3D
+
+
 func setup(hero_rig: Node3D, arm: Node3D) -> void:
 	rig = hero_rig
 	far_arm = arm
@@ -78,10 +85,13 @@ func hold(gid: String) -> void:
 	if gid == id:
 		return
 	id = gid
-	visible = gid != ""
+	if gid != "":
+		hold_blade("")
+	visible = gid != "" or blade != ""
 	_near.visible = visible
 	for c in get_children():
-		c.queue_free()
+		if c != _steel:
+			c.queue_free()
 	_parts.clear()
 	_ring = null
 	_raise = 1.0
@@ -119,6 +129,52 @@ func hold(gid: String) -> void:
 	_held.sorting_offset = Z_FAR - 0.6
 	_held.visible = false
 	add_child(_held)
+
+
+## Takes a great sword into both hands ("" puts it away); a gun in the hands goes first.
+func hold_blade(art: String) -> void:
+	if art == blade:
+		return
+	blade = art
+	if _steel != null:
+		_steel.queue_free()
+		_steel = null
+	if art == "":
+		return
+	visible = true
+	_near.visible = true
+	var t := picture(DIR + "blade_%s.png" % art)
+	_steel = Node3D.new()
+	var sp := _flat(t, BLADE_LONG / t.get_width())
+	sp.position = Vector3(-0.15 * BLADE_LONG, -0.5 * t.get_height() * sp.pixel_size, 0.0)
+	sp.sorting_offset = Z_GUN
+	_steel.add_child(sp)
+	add_child(_steel)
+	_raise = 1.0
+
+
+## The sword's pose: rests pointing up ahead, then a full cut from behind the head to the floor, or back up.
+func _solve_blade() -> void:
+	var chest: Transform2D = rig.glob[rig.data.ids.chest]
+	var rest_a := -0.95 + swing * 0.06
+	var rest_p := Vector2(262, 306)
+	var from_a := 0.85 if blade_up else -2.45
+	var to_a := -2.3 if blade_up else 0.62
+	var from_p := Vector2(262, 326) if blade_up else Vector2(236, 214)
+	var to_p := Vector2(262, 224) if blade_up else Vector2(290, 312)
+	var p := cut
+	var draw := _ramp(p, 0.0, 0.16)
+	var hit := _ramp(p, 0.16, 0.42)
+	var home := _ramp(p, 0.58, 1.0)
+	angle = lerpf(lerpf(lerpf(rest_a, from_a, draw), to_a, hit), rest_a, home)
+	_pos = chest * rest_p.lerp(from_p, draw).lerp(to_p, hit).lerp(rest_p, home) + Vector2(0.0, _raise * 40.0)
+	angle += _raise * 0.8
+	_steel.scale.y = -1.0 if blade_up and p > 0.08 and p < 0.7 else 1.0
+	var ahead := Vector2.from_angle(angle)
+	rig.reach("arm_b", PALM, _pos - ahead * 16.0, 1.0)
+	_far(chest * FAR_SHOULDER, _pos + ahead * 26.0)
+	position = Vector3((_pos.x - rig.data.feet) * rig.ps, (rig.data.h - _pos.y) * rig.ps, 0.0)
+	rotation.z = -angle
 
 
 func _flat(t: Texture2D, px: float) -> Sprite3D:
@@ -197,6 +253,9 @@ func _crossed(p: float, mark: float) -> bool:
 
 ## Places gun and hands for this frame; the body pose is already known.
 func solve() -> void:
+	if blade != "":
+		_solve_blade()
+		return
 	if id == "":
 		return
 	var two: bool = int(g.hands) == 2

@@ -54,7 +54,17 @@
  "katana": {
   "dmg": 42,
   "rate": 0.42,
-  "range": 1.7
+  "range": 3.8,
+  "behind": 1.0
+ },
+ "gore": {
+  "limb_at": [0.66, 0.36],
+  "leg_chance": 0.35,
+  "keep_legs": ["boss", "krasnukh"],
+  "lame_speed": 0.55,
+  "arm_loss": 0.2,
+  "death_parts": {"bullet": 2, "shotgun": 4, "katana": 3, "grenade": 5},
+  "limb_life": 4.0
  },
  "grenade": {
   "dmg": 75,
@@ -99,13 +109,7 @@
    "id": "metro_platform",
    "name": "Платформа",
    "sub": "Станция «Северная»",
-   "bg": {
-    "file": "res://assets/backgrounds/metro_platform.jpg",
-    "width": 22.4,
-    "x": -3.0,
-    "floor_px": 585,
-    "z": -5.0
-   },
+   "place": "platform",
    "waves": [
     {
      "walker": 4
@@ -132,13 +136,7 @@
    "id": "metro_train",
    "name": "Вагон",
    "sub": "Заражённый состав",
-   "bg": {
-    "file": "res://assets/backgrounds/metro_train.jpg",
-    "width": 16.1,
-    "x": -3.0,
-    "floor_px": 800,
-    "z": -5.0
-   },
+   "place": "train",
    "waves": [
     {
      "walker": 6
@@ -173,13 +171,7 @@
    "sub": "Продержись 75 секунд",
    "goal": "survive",
    "target": 75,
-   "bg": {
-    "file": "res://assets/backgrounds/metro_platform.jpg",
-    "width": 22.4,
-    "x": -3.0,
-    "floor_px": 585,
-    "z": -5.0
-   },
+   "place": "platform",
    "brief": "Держись 75 секунд. Лиса ищет выход.",
    "win": "Минута пятнадцать. Лиса, где мой выход?"
   },
@@ -189,13 +181,7 @@
    "sub": "Убей 40 заражённых",
    "goal": "kills",
    "target": 40,
-   "bg": {
-    "file": "res://assets/backgrounds/metro_train.jpg",
-    "width": 16.1,
-    "x": -3.0,
-    "floor_px": 800,
-    "z": -5.0
-   },
+   "place": "train",
    "brief": "Убей 40 заражённых. Считай вслух.",
    "win": "Сорок. Скидку на следующих не жду."
   },
@@ -203,13 +189,7 @@
    "id": "cemetery",
    "name": "Кладбище",
    "sub": "Могилы открыты",
-   "bg": {
-    "file": "res://assets/backgrounds/cemetery.jpg",
-    "width": 17.9,
-    "x": -3.0,
-    "floor_px": 660,
-    "z": -5.0
-   },
+   "place": "cemetery",
    "waves": [
     {
      "walker": 6,
@@ -242,13 +222,7 @@
    "sub": "Продержись 90 секунд",
    "goal": "survive",
    "target": 90,
-   "bg": {
-    "file": "res://assets/backgrounds/cemetery.jpg",
-    "width": 17.9,
-    "x": -3.0,
-    "floor_px": 660,
-    "z": -5.0
-   },
+   "place": "cemetery",
    "brief": "Продержись 90 секунд под красной луной.",
    "win": "Луна красная, куртка тоже. Совпадение."
   },
@@ -256,13 +230,7 @@
    "id": "checkpoint",
    "name": "Блокпост",
    "sub": "Прорвись через заслон",
-   "bg": {
-    "file": "res://assets/backgrounds/street.jpg",
-    "width": 19.6,
-    "x": -3.0,
-    "floor_px": 650,
-    "z": -5.0
-   },
+   "place": "street",
    "waves": [
     {
      "walker": 7,
@@ -295,13 +263,7 @@
    "sub": "Убей 60 заражённых",
    "goal": "kills",
    "target": 60,
-   "bg": {
-    "file": "res://assets/backgrounds/street.jpg",
-    "width": 19.6,
-    "x": -3.0,
-    "floor_px": 650,
-    "z": -5.0
-   },
+   "place": "street",
    "brief": "Убей 60 заражённых. Город сам не очистится.",
    "win": "Шестьдесят. Уборщикам надбавка."
   },
@@ -309,13 +271,7 @@
    "id": "halloween",
    "name": "Хэллоуин",
    "sub": "Ночь тыкв",
-   "bg": {
-    "file": "res://assets/backgrounds/pumpkins.jpg",
-    "width": 18.4,
-    "x": -3.0,
-    "floor_px": 640,
-    "z": -5.0
-   },
+   "place": "pumpkins",
    "waves": [
     {
      "walker": 8,
@@ -350,13 +306,7 @@
    "sub": "Продержись 120 секунд",
    "goal": "survive",
    "target": 120,
-   "bg": {
-    "file": "res://assets/backgrounds/pumpkins.jpg",
-    "width": 18.4,
-    "x": -3.0,
-    "floor_px": 640,
-    "z": -5.0
-   },
+   "place": "pumpkins",
    "brief": "Продержись 120 секунд среди тыкв.",
    "win": "Тыквы разбиты. Суп отменяется."
   }

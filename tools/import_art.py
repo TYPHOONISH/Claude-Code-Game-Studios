@@ -40,9 +40,9 @@ def trim(im):
     return im.crop(im.getchannel("A").point(lambda v: 255 * (v > 30)).getbbox())
 
 
-def pieces_at(a):
+def pieces_at(a, near=3):
     """Separate objects of a sheet with their left edge and top: [(picture, x, y)]."""
-    lab, _ = ndimage.label(ndimage.binary_dilation(a[..., 3] > 40, iterations=3))
+    lab, _ = ndimage.label(ndimage.binary_dilation(a[..., 3] > 40, iterations=near))
     out = []
     for i, s in enumerate(ndimage.find_objects(lab)):
         b = a[s].copy()

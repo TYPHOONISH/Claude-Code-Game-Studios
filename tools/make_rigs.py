@@ -25,20 +25,20 @@ FAR = 0.7                                                  # the far leg is draw
 # hip: where the legs hang in the torso; arms: shoulders on the torso; neck: on the head / on the torso;
 # jaw: centre on the head and radius, px; hair: same, several.
 RIGS = {
-    "walker": {"head": 1.42, "torso": 0.92, "arm": 0.95, "leg": 0.8, "hip": 0.66, "stand": 0.15, "arms": ((0.24, 0.22), (0.7, 0.2)),
-               "neck": ((0.62, 0.9), (0.44, 0.1)), "jaw": (0.3, 0.8, 44), "hair": [(0.1, 0.42, 50), (0.5, 0.04, 60), (0.92, 0.45, 55)]},
-    "builder": {"head": 1.1, "torso": 1.08, "arm": 1.0, "leg": 0.8, "hip": 0.68, "stand": 0.15, "arms": ((0.2, 0.2), (0.82, 0.2)),
-                "neck": ((0.6, 0.93), (0.45, 0.08)), "jaw": (0.3, 0.78, 50), "hair": []},
-    "runner": {"head": 1.18, "torso": 0.95, "arm": 1.05, "leg": 0.88, "hip": 0.72, "stand": 0.14, "arms": ((0.24, 0.32), (0.78, 0.3)),
-               "neck": ((0.62, 0.92), (0.52, 0.16)), "jaw": (0.38, 0.82, 40), "hair": [(0.08, 0.5, 50), (0.45, 0.05, 55), (0.9, 0.4, 55)]},
-    "butcher": {"head": 1.3, "torso": 1.05, "arm": 1.15, "leg": 0.98, "hip": 0.7, "stand": 0.17, "arms": ((0.17, 0.24), (0.85, 0.22)),
-                "neck": ((0.6, 0.88), (0.46, 0.12)), "jaw": (0.25, 0.68, 46), "hair": []},
-    "digger": {"head": 1.1, "torso": 1.0, "arm": 1.0, "leg": 0.76, "hip": 0.62, "stand": 0.13, "arms": ((0.27, 0.22), (0.68, 0.2)),
-               "neck": ((0.52, 0.93), (0.46, 0.1)), "jaw": (0.36, 0.84, 40), "hair": [(0.08, 0.7, 45), (0.93, 0.48, 50), (0.78, 0.78, 42)]},
-    "spitter": {"head": 1.1, "torso": 1.0, "arm": 1.0, "leg": 0.82, "hip": 0.68, "stand": 0.12, "arms": ((0.24, 0.32), (0.66, 0.34)),
-                "neck": ((0.62, 0.86), (0.4, 0.27)), "jaw": (0.25, 0.72, 46), "hair": [(0.92, 0.6, 50)]},
-    "boss": {"head": 1.12, "torso": 1.12, "arm": 1.1, "leg": 0.86, "hip": 0.66, "stand": 0.13, "arms": ((0.17, 0.22), (0.72, 0.22)),
-             "neck": ((0.62, 0.86), (0.43, 0.14)), "jaw": (0.32, 0.76, 48), "hair": []},
+    "walker": {"head": 1.0, "torso": 0.74, "arm": 0.72, "leg": 0.62, "hip": 0.68, "stand": 0.17, "arms": ((0.24, 0.26), (0.72, 0.26)),
+               "neck": ((0.55, 0.9), (0.45, 0.14)), "jaw": (0.3, 0.82, 44), "hair": [(0.1, 0.42, 50), (0.45, 0.06, 60), (0.93, 0.45, 55)]},
+    "builder": {"head": 1.0, "torso": 0.84, "arm": 0.76, "leg": 0.6, "hip": 0.68, "stand": 0.17, "arms": ((0.24, 0.24), (0.76, 0.24)),
+                "neck": ((0.52, 0.92), (0.45, 0.14)), "jaw": (0.28, 0.82, 50), "hair": []},
+    "runner": {"head": 1.0, "torso": 0.84, "arm": 0.8, "leg": 0.62, "hip": 0.7, "stand": 0.16, "arms": ((0.2, 0.46), (0.8, 0.44)),
+               "neck": ((0.54, 0.92), (0.47, 0.32)), "jaw": (0.35, 0.82, 44), "hair": [(0.08, 0.5, 50), (0.45, 0.05, 55), (0.92, 0.4, 55)]},
+    "butcher": {"head": 1.3, "torso": 0.92, "arm": 0.92, "leg": 0.68, "hip": 0.7, "stand": 0.19, "arms": ((0.16, 0.24), (0.84, 0.24)),
+                "neck": ((0.55, 0.9), (0.46, 0.17)), "jaw": (0.25, 0.7, 50), "hair": []},
+    "digger": {"head": 1.0, "torso": 0.74, "arm": 0.8, "leg": 0.58, "hip": 0.64, "stand": 0.15, "arms": ((0.3, 0.26), (0.68, 0.26)),
+               "neck": ((0.5, 0.93), (0.47, 0.14)), "jaw": (0.38, 0.86, 40), "hair": [(0.18, 0.72, 42), (0.93, 0.42, 50), (0.78, 0.78, 42)]},
+    "spitter": {"head": 1.12, "torso": 0.76, "arm": 0.8, "leg": 0.6, "hip": 0.7, "stand": 0.13, "arms": ((0.2, 0.44), (0.66, 0.44)),
+                "neck": ((0.6, 0.86), (0.4, 0.32)), "jaw": (0.25, 0.72, 48), "hair": [(0.92, 0.6, 50)]},
+    "boss": {"head": 1.12, "torso": 0.88, "arm": 0.9, "leg": 0.68, "hip": 0.7, "stand": 0.17, "arms": ((0.18, 0.26), (0.7, 0.26)),
+             "neck": ((0.55, 0.88), (0.42, 0.18)), "jaw": (0.3, 0.78, 50), "hair": []},
     "hero": {
         "files": ["hero", "hero_neon", "hero_toxic", "hero_gold"], "layers": True, "feet": 205,
         "parts": [
@@ -57,7 +57,7 @@ RIGS = {
 
 def chibi(name, rig):
     """Puts the loose parts together: layers from back to front and the bones that move them."""
-    ps = sorted((p for p in pieces_at(key("ch_" + name)) if p[0].width * p[0].height > 9000), key=lambda p: p[1])
+    ps = sorted((p for p in pieces_at(key("ch_" + name), 1) if p[0].width * p[0].height > 9000), key=lambda p: p[1])
     assert len(ps) == 6, "%s: %d parts" % (name, len(ps))
     _, head, torso, arm_b, arm_f, leg = [p[0] for p in ps]
     raw = lambda im, f: im.height * rig[f]                  # height of the figure once put together, on the sheet's scale

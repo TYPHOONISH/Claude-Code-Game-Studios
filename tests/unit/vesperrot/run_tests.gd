@@ -26,6 +26,9 @@ func _initialize() -> void:
 	_test_endless_flag(game)
 	_test_levels(game)
 	_test_rigs(game)
+	_test_reload(game)
+	_test_hands(game)
+	_test_living_pictures(game)
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -158,3 +161,74 @@ func _test_rigs(g: Node3D) -> void:
 		r.free()
 	var script: GDScript = rig_script
 	check(script.hit_curve(0.0) == 0.0 and script.hit_curve(0.25) == 1.0 and script.hit_curve(1.0) == 0.0, "blow curve: out and back")
+
+
+func _arm(g: Node3D, gun: String) -> void:
+	g.loadout = [gun]
+	g._start_run()
+	g._dress_gun()
+
+
+## An emptied magazine is refilled from the reserve after the reload time, never beyond it.
+func _test_reload(g: Node3D) -> void:
+	_arm(g, "rifle")
+	var mag := int(g.tuning.rifle.mag)
+	var all := int(g.tuning.rifle.ammo)
+	check(g.clip.rifle == mag and g.ammo.rifle == all, "run starts with a full magazine")
+	check(not g.start_reload(), "a full magazine is not changed")
+	g._shoot("rifle")
+	check(g.clip.rifle == mag - 1 and g.ammo.rifle == all - 1, "a shot takes one round")
+	g.clip.rifle = 0
+	g.ammo.rifle = 10
+	g._reload_update(0.01)
+	check(g.reload_t > 0.0, "an empty magazine starts a reload")
+	g._reload_update(float(g.tuning.rifle.reload) + 0.1)
+	check(g.reload_t <= 0.0 and g.clip.rifle == 10 and g.ammo.rifle == 10, "the reload takes only what is left")
+	g.clip.rifle = 0
+	g.ammo.rifle = 0
+	check(not g.start_reload(), "nothing to load without ammo")
+	_arm(g, "pistol")
+	g.clip.pistol = 0
+	check(g.start_reload(), "the pistol reloads from endless ammo")
+	g._reload_update(float(g.tuning.pistol.reload) + 0.1)
+	check(g.clip.pistol == int(g.tuning.pistol.mag), "the pistol magazine is full again")
+	_arm(g, "shotgun")
+	g.clip.shotgun = int(g.tuning.shotgun.mag) - 1
+	g.start_reload()
+	check(g.reload_d < float(g.tuning.shotgun.reload), "one shell loads faster than six")
+
+
+## Every gun picture is there; long guns are held with both hands, the pistol with one.
+func _test_hands(g: Node3D) -> void:
+	var spec: Dictionary = g.gun.spec()
+	for id in spec:
+		if id.begins_with("_"):
+			continue
+		var gd: Dictionary = spec[id]
+		var ok: bool = ResourceLoader.exists("res://assets/%s.png" % gd.src) and ResourceLoader.exists("res://assets/sprites/guns/%s_body.png" % id)
+		check(ok and ResourceLoader.exists("res://assets/sprites/props/%s.png" % gd.round), "pictures of " + id)
+		var long: bool = not id.begins_with("pistol")
+		check((int(gd.hands) == 2) == long, id + " hands")
+		g.gun.hold(id)
+		g.gun.level_now()
+		g.gun.reload = -1.0
+		g.gun.solve()
+		var rig: Node3D = g.hero_rig
+		rig.solve(0.0)
+		var fist: Vector2 = rig.glob[rig.data.ids.arm_b2] * Vector2(146, 326)
+		if long:
+			var grip: Vector2 = g.gun.at(Vector2(gd.grip[0], gd.grip[1]))
+			check(fist.distance_to(grip) < 40.0, "%s: near hand on the grip (%d px off)" % [id, fist.distance_to(grip)])
+		check(g.gun.muzzle.x > 0.6 and absf(g.gun.muzzle.y - g.MUZZLE_Y) < 0.35, id + " points forward at chest height")
+	_arm(g, "katana")
+	check(g.gun.id == "", "the katana is not a gun")
+
+
+## Every mission and menu picture has its motion maps, and its lamps fit the shader.
+func _test_living_pictures(g: Node3D) -> void:
+	var spec: Dictionary = g.LivingPicture.spec()
+	for m in g.tuning.missions:
+		check(spec.has(String(m.bg.file).get_file().get_basename()), "living picture for " + m.id)
+	for k in spec:
+		check(ResourceLoader.exists("res://assets/backgrounds/live/%s_a.png" % k) and ResourceLoader.exists("res://assets/backgrounds/live/%s_b.png" % k), "motion maps of " + k)
+		check(spec[k].get("lamps", []).size() <= 16 and spec[k].get("movers", []).size() <= 12, k + " fits the shader")

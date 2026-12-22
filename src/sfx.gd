@@ -22,6 +22,13 @@ func _ready() -> void:
 	_streams["slash"] = _make(0.18, 0.9, 2400.0, 900.0, 0.4, 1.2)
 	_streams["boom"] = _make(0.6, 0.9, 120.0, 30.0, 0.95, 1.6)
 	_streams["click"] = _make(0.04, 0.2, 1200.0, 900.0, 0.3, 1.5)
+	_streams["mag_out"] = _make(0.09, 0.55, 420.0, 160.0, 0.5, 2.4)
+	_streams["mag_in"] = _make(0.08, 0.5, 260.0, 520.0, 0.6, 2.6)
+	_streams["rack"] = _make(0.13, 0.75, 900.0, 380.0, 0.5, 1.6)
+	_streams["shell"] = _make(0.06, 0.45, 520.0, 300.0, 0.45, 2.2)
+	_streams["dry"] = _make(0.03, 0.3, 1600.0, 1300.0, 0.3, 2.0)
+	_streams["plasma"] = _make(0.16, 0.12, 1500.0, 240.0, 0.4, 1.8)
+	_streams["coin"] = _make(0.09, 0.0, 1300.0, 1900.0, 0.18, 1.4)
 	_streams["win"] = _make(0.5, 0.0, 440.0, 880.0, 0.4, 1.0)
 	_streams["lose"] = _make(0.7, 0.2, 300.0, 70.0, 0.6, 1.0)
 	for i in range(10):

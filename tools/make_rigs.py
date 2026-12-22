@@ -430,13 +430,14 @@ def build(name, rig):
             atlas[ay:ay + y1 - y0, ax:ax + x1 - x0] = st[i][y0:y1, x0:x1]
         Image.fromarray(atlas).save(OUT + "%s_%d.png" % (name, si), optimize=True)
 
-    verts, uvs, wts, tris = [], [], [], []
+    verts, uvs, wts, tris, spans = [], [], [], [], {}
     for i, part in enumerate(rig["parts"]):
         x0, y0, x1, y1 = boxes[i]
         al = np.max([st[i][..., 3] for st in states], axis=0) > 8
         nx, ny = max(1, round((x1 - x0) / CELL)), max(1, round((y1 - y0) / CELL))
         gx, gy = np.linspace(x0, x1, nx + 1), np.linspace(y0, y1, ny + 1)
         seen = {}
+        first = len(tris)
 
         def vid(cx, cy):
             if (cx, cy) not in seen:
@@ -452,9 +453,10 @@ def build(name, rig):
                 if al[int(gy[cy]):int(np.ceil(gy[cy + 1])), int(gx[cx]):int(np.ceil(gx[cx + 1]))].any():
                     q = [vid(cx, cy), vid(cx + 1, cy), vid(cx + 1, cy + 1), vid(cx, cy + 1)]
                     tris += [q[0], q[1], q[2], q[0], q[2], q[3]]
+        spans[part[0]] = [first, len(tris)]
     feet_y = max(int(np.where(l[..., 3].any(1))[0].max()) for l in states[0])
     json.dump({"w": w, "h": feet_y + 1, "feet": rig["feet"], "states": len(states), "bones": bones,
-               "verts": verts, "uvs": uvs, "weights": wts, "tris": tris},
+               "verts": verts, "uvs": uvs, "weights": wts, "tris": tris, "spans": spans},
               open(OUT + name + ".json", "w"), separators=(",", ":"))
     print("%-9s %2d bones %4d verts %4d tris atlas %dx%d" % (name, len(bones), len(verts), len(tris) // 3, aw, ah))
 

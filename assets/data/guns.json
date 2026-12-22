@@ -1,0 +1,21 @@
+{
+ "_note": "pixel coordinates of the gun picture turned muzzle-right. mag/pump/slide are cut-out polygons, hole = what is left behind",
+ "pistol": {"src": "sprites/props/pistol", "hands": 1, "scale": 0.68, "grip": [38,74], "fore": [60,60], "muzzle": [150,26], "eject": [82,18], "reload": "mag", "round": "round_small", "case": "case_small"},
+ "rifle": {"src": "sprites/hero/w_rifle", "hands": 2, "scale": 1.08, "grip": [86,110], "fore": [211,80], "muzzle": [318,49], "eject": [146,61], "reload": "mag", "round": "round_rifle", "case": "case_rifle",
+  "mag": [[137,101],[175,88],[193,132],[143,152]]},
+ "rifle_kraken": {"src": "sprites/weapons/rifle_kraken", "hands": 2, "scale": 1.08, "grip": [90,112], "fore": [204,82], "muzzle": [318,54], "eject": [146,61], "reload": "mag", "round": "round_rifle", "case": "case_rifle",
+  "mag": [[139,103],[173,90],[196,133],[150,150]]},
+ "rifle_kitty": {"src": "sprites/weapons/rifle_kitty", "hands": 2, "scale": 1.08, "grip": [90,114], "fore": [224,88], "muzzle": [318,51], "eject": [140,62], "reload": "shells", "port": [150,92], "round": "round_rifle", "case": "case_rifle"},
+ "shotgun": {"src": "sprites/hero/w_shotgun", "hands": 2, "scale": 1.12, "grip": [87,103], "fore": [211,75], "muzzle": [298,38], "eject": [141,51], "reload": "shells", "port": [135,78], "round": "shell", "case": "shell_case",
+  "pump": [[174,60],[242,46],[247,84],[178,92]]},
+ "shotgun_bolt": {"src": "sprites/weapons/shotgun_bolt", "hands": 2, "scale": 1.12, "grip": [83,106], "fore": [212,75], "muzzle": [298,42], "eject": [141,54], "reload": "shells", "port": [133,80], "round": "shell", "case": "shell_case",
+  "pump": [[174,59],[242,46],[247,84],[178,92]]},
+ "minigun": {"src": "sprites/weapons/minigun", "hands": 2, "scale": 1.04, "low": 26, "grip": [138,124], "fore": [168,16], "muzzle": [342,70], "eject": [96,62], "reload": "mag", "round": "round_rifle", "case": "case_rifle",
+  "mag": [[60,96],[99,85],[111,94],[111,158],[72,156],[54,125]], "spin": [325,70,22,33]},
+ "minigun_octo": {"src": "sprites/weapons/minigun_octo", "hands": 2, "scale": 1.04, "low": 26, "grip": [129,116], "fore": [160,18], "muzzle": [342,74], "eject": [96,62], "reload": "mag", "round": "round_rifle", "case": "case_rifle",
+  "mag": [[54,103],[92,88],[103,98],[103,155],[62,154],[49,126]], "spin": [325,74,21,34]},
+ "plasma": {"src": "sprites/weapons/plasma", "hands": 2, "scale": 1.08, "grip": [87,115], "fore": [214,86], "muzzle": [318,58], "eject": [146,61], "reload": "mag", "round": "cell", "case": "",
+  "mag": [[143,99],[178,87],[192,127],[152,148]]},
+ "plasma_abyss": {"src": "sprites/weapons/plasma_abyss", "hands": 2, "scale": 1.08, "grip": [87,111], "fore": [194,74], "muzzle": [316,50], "eject": [146,61], "reload": "mag", "round": "cell", "case": "",
+  "mag": [[129,96],[171,86],[189,129],[142,145]]}
+}

@@ -10,6 +10,9 @@ const CAM_SIZE := 7.2                 # visible height in world units (hero ~1/3
 const CAM_Y := 2.3
 const MUZZLE_Y := 1.32
 const SoftRig := preload("res://src/soft_rig.gd")
+const GunRig := preload("res://src/gun_rig.gd")
+const FxLayer := preload("res://src/fx_layer.gd")
+const LivingPicture := preload("res://src/living_picture.gd")
 const HERO_SKINS := ["hero", "hero_neon", "hero_toxic", "hero_gold"]   # order of the pictures in the hero rig
 const STEP_NAMES := ["banner", "fight", "gap"]
 
@@ -32,7 +35,7 @@ var walk_t := 0.0
 var moving := false
 
 var enemies: Array = []     # {node, x, hp, cd, face, flash}
-var bullets: Array = []     # {node, x, v, life, dmg}
+var bullets: Array = []     # {x, y, x0 (muzzle), v, life, age, gun, dmg}
 var wave := 0               # waves started
 var queue: Array = []
 var spawn_t := 0.0
@@ -81,7 +84,19 @@ var cur_mission := 0
 var cur_waves: Array = []
 var goal := "waves"         # waves | survive | kills
 var goal_target := 0
-var bg_node: Sprite3D
+var bg := {}                # the mission's picture and how it sits in the world
+var bg_pic: LivingPicture   # the living picture behind the fight
+var bg_layer: CanvasLayer
+var menu_layer: CanvasLayer
+var menu_pics := {}         # title and missions screens -> living picture
+var fxl: FxLayer            # sparks, brass, blood, bullets, pickups
+var gun: GunRig
+var clip := {}              # gun -> rounds in the magazine; ammo[] counts all rounds, magazine included
+var reload_t := 0.0         # s left of the current reload
+var reload_d := 1.0
+var idle_t := 0.0           # s since the last shot
+var case_t := -1.0          # s until the pump throws out a spent shell
+var dust_t := 0.0
 var result := {}            # filled when a run ends: win, stars, gain, hp_ok, combo_ok
 var loadout: Array = []     # up to loadout_max items: pistol rifle shotgun katana grenade
 var sel := "pistol"         # the gun the fire button uses
@@ -90,7 +105,7 @@ var grenades := 0
 var slash_cd := 0.0
 var slash_fx := 0.0
 var slash_node: MeshInstance3D
-var nades: Array = []       # {node, x, y, vx, vy, t}
+var nades: Array = []       # {x, y, vx, vy, t}
 var fx: Array = []          # {node, t, life}
 const GUNS := ["pistol", "rifle", "shotgun", "minigun", "plasma"]
 const HELD := ["pistol", "rifle", "shotgun", "minigun", "plasma", "katana"]   # items the fire button uses once selected
@@ -104,9 +119,8 @@ var floaters: Array = []      # damage numbers {node, t, life}
 const WINDUP := 0.35         # s before a blow when the enemy visibly draws back
 const DEATH_TIME := 0.95     # s, fall + crumble
 var dying: Array = []         # enemies falling over before they vanish
-var spits: Array = []         # thread globs {node, x, v, dmg, life}
-var loot: Array = []         # pickups {node, x, kind, t}
-var gibs: Array = []         # blood bits {node, x, y, vx, vy, t}
+var spits: Array = []         # thread globs {x, v, dmg, life}
+var loot: Array = []         # pickups {x, kind, t}
 var sfx: Node
 
 
@@ -120,7 +134,18 @@ func _ready() -> void:
 	ui = Control.new()
 	ui.set_script(script)
 	ui.main = self
+	var fx_canvas := CanvasLayer.new()
+	fx_canvas.layer = 2
+	add_child(fx_canvas)
+	fxl = FxLayer.new()
+	fxl.main = self
+	fx_canvas.add_child(fxl)
+	bg_layer.add_child(fxl.ground)
+	menu_layer = CanvasLayer.new()
+	menu_layer.layer = 3
+	add_child(menu_layer)
 	var layer := CanvasLayer.new()
+	layer.layer = 5
 	add_child(layer)
 	layer.add_child(ui)
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -360,10 +385,13 @@ func _sphere(r: float) -> SphereMesh:
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.32, 0.04, 0.18)
+	e.background_mode = Environment.BG_CANVAS      # the living picture is a canvas behind the 3D figures
+	e.background_canvas_max_layer = -1
 	env.environment = e
 	add_child(env)
+	bg_layer = CanvasLayer.new()
+	bg_layer.layer = -5
+	add_child(bg_layer)
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = CAM_SIZE
@@ -425,26 +453,51 @@ func _build_puppet(dir: String, height: float, only: Array) -> Dictionary:
 
 
 ## One wide picture behind the lane; its floor line is put on y = 0 where the hero stands.
-func _build_background(bg: Dictionary) -> void:
-	if bg_node != null:
-		bg_node.queue_free()
-	var sp := Sprite3D.new()
-	sp.texture = load(bg.file)
-	sp.centered = false
-	sp.shaded = false
-	sp.transparent = false
-	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	var ps: float = float(bg.width) / float(sp.texture.get_width())
-	sp.pixel_size = ps
-	sp.position = Vector3(bg.x, -(sp.texture.get_height() - float(bg.floor_px)) * ps, bg.z)
-	add_child(sp)
-	bg_node = sp
+func _build_background(cfg: Dictionary) -> void:
+	bg = cfg
+	if bg_pic != null:
+		bg_pic.queue_free()
+	bg_pic = LivingPicture.new()
+	bg_layer.add_child(bg_pic)
+	bg_layer.move_child(bg_pic, 0)
+	bg_pic.setup(String(cfg.file).get_file().get_basename())
+
+
+## Lines the canvases up with the camera and picks the living picture of the current screen.
+func _place_pictures() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var k := vs.y / CAM_SIZE
+	var ps: float = float(bg.width) / bg_pic.size.x * k
+	bg_pic.scale = Vector2(ps, ps)
+	bg_pic.position = Vector2(vs.x * 0.5 + (float(bg.x) - cam.position.x) * k, vs.y * 0.5 + cam.position.y * k - float(bg.floor_px) * ps)
+	fxl.follow(cam.position.x, cam.position.y, CAM_SIZE)
+	var key: String = {"title": "title", "missions": "pumpkins"}.get(mode, "")
+	if key != "" and not menu_pics.has(key):
+		menu_pics[key] = LivingPicture.new()
+		menu_layer.add_child(menu_pics[key])
+		menu_pics[key].setup(key)
+	for n in menu_pics:
+		var pic: LivingPicture = menu_pics[n]
+		pic.visible = n == key
+		if n != key:
+			continue
+		if n == "title":                          # the painted buttons must stay under the invisible ones
+			pic.scale = Vector2.ONE * (720.0 / pic.size.y)
+			var side := maxf(0.0, (vs.x - 1280.0) * 0.5)
+			pic.position = Vector2(side, 0.0)
+			pic.set_side(side)
+		else:
+			pic.scale = Vector2.ONE * maxf(vs.x / pic.size.x, vs.y / pic.size.y)
+			pic.position = (vs - pic.size * pic.scale) * 0.5
+	bg_pic.visible = key == ""
+	fxl.visible = key == ""
 
 
 ## Swaps the hero for the equipped colour skin (or the default look).
 func _apply_hero_skin() -> void:
 	var old := hero
 	hero_weapons.clear()
+	gun = null
 	hero = _make_hero()
 	add_child(hero)
 	old.queue_free()
@@ -463,25 +516,31 @@ func _make_hero() -> Node3D:
 	var sc: float = meta.scale
 	var arm: Node3D = hero_parts.front_arm.node
 	var apv: Array = meta.parts.front_arm.pivot
+	gun = GunRig.new()
+	pup.root.add_child(gun)
+	gun.setup(hero_rig, arm)
+	gun.line_y = float(hero_rig.data.h) - MUZZLE_Y / hero_rig.ps
 	for wname in meta.weapons:
+		if GunRig.spec().has(wname):
+			continue
 		var w: Dictionary = meta.weapons[wname]
 		var grip: Array = w.get("grip", [w.w * 0.5, 40.0])
 		var ws := _sprite(SPRITE_DIR + "w_" + wname + ".png",
 			Vector2((meta.fist[0] - grip[0] - apv[0]) * pup.ps_src, -(meta.fist[1] - grip[1] - apv[1]) * pup.ps_src), pup.ps_src / sc / float(w.get("res", 1.0)))
-		ws.position.z = -0.005
+		ws.sorting_offset = GunRig.Z_FAR - 1.0
 		arm.add_child(ws)
 		hero_weapons[wname] = ws
 	# extra weapon art (new guns and skins) from the user's concept folder
 	var wf := FileAccess.open("res://assets/sprites/weapons/weapons.json", FileAccess.READ)
 	var extra: Dictionary = JSON.parse_string(wf.get_as_text())
 	for wid in extra:
-		if hero_weapons.has(wid):
+		if hero_weapons.has(wid) or GunRig.spec().has(wid):
 			continue
 		var w2: Dictionary = extra[wid]
 		var g2: Array = w2.grip
 		var ws2 := _sprite("res://assets/sprites/weapons/" + wid + ".png",
 			Vector2((meta.fist[0] - g2[0] - apv[0]) * pup.ps_src, -(meta.fist[1] - g2[1] - apv[1]) * pup.ps_src), pup.ps_src / sc / float(w2.res))
-		ws2.position.z = -0.005
+		ws2.sorting_offset = GunRig.Z_FAR - 1.0
 		ws2.visible = false
 		arm.add_child(ws2)
 		hero_weapons[wid] = ws2
@@ -492,29 +551,18 @@ func _make_hero() -> Node3D:
 # ---------------------------------------------------------------- run control
 func _start_run() -> void:
 	for e in enemies:
-		if e.tele != null:
-			e.tele.queue_free()
 		e.node.queue_free()
-	for b in bullets:
-		b.node.queue_free()
-	for n in nades:
-		n.node.queue_free()
 	for f in fx:
 		f.node.queue_free()
-	for g in gibs:
-		g.node.queue_free()
-	gibs.clear()
+	if fxl != null:
+		fxl.clear()
 	for f in floaters:
 		f.node.queue_free()
 	floaters.clear()
 	for e in dying:
 		e.node.queue_free()
 	dying.clear()
-	for sp in spits:
-		sp.node.queue_free()
 	spits.clear()
-	for l in loot:
-		l.node.queue_free()
 	loot.clear()
 	shake = 0.0
 	nades.clear()
@@ -522,9 +570,13 @@ func _start_run() -> void:
 	enemies.clear()
 	bullets.clear()
 	ammo.clear()
+	clip.clear()
+	reload_t = 0.0
+	case_t = -1.0
 	for g in GUNS:
 		if loadout.has(g):
 			ammo[g] = int(tuning[g].ammo)
+			clip[g] = int(tuning[g].mag)
 	sel = "pistol"
 	for g in HELD:
 		if loadout.has(g):
@@ -725,13 +777,22 @@ func _hero_update(dt: float) -> void:
 	if dash_pressed() and dash_cd <= 0.0 and dash_t <= 0.0:
 		dash_t = th.dash_time
 		dash_cd = th.dash_cd
+		sfx.play("slash")
+		for i in range(5):
+			fxl.dust(hero_x, float(hero_face), 1.3)
 	if dash_t > 0.0:
 		hero_x += float(hero_face) * th.dash_speed * dt
+		fxl.rush(hero_x, float(hero_face))
+		fxl.rush(hero_x, float(hero_face))
 	else:
 		hero_x += a * th.speed * (1.0 + 0.12 * int(perks.get("speed", 0))) * dt
 	hero_x = clampf(hero_x, 0.8, WORLD_W - 0.8)
 	if moving:
 		walk_t += dt
+		dust_t -= dt
+		if dust_t <= 0.0:
+			dust_t = 0.2
+			fxl.dust(hero_x - hero_face * 0.2, float(hero_face), 0.8)
 		hero_face = 1 if a > 0.0 else -1
 	var target := _nearest_enemy()
 	if fire_held() and not target.is_empty() and sel != "katana":
@@ -740,43 +801,116 @@ func _hero_update(dt: float) -> void:
 	for i in range(3):
 		if ui.consume("slot%d" % i):
 			use_slot(i)
+	_reload_update(dt)
 	if fire_held() and dash_t <= 0.0:
 		if sel == "katana":
 			if slash_cd <= 0.0:
 				_slash()
-		elif fire_cd <= 0.0 and ammo.has(sel) and ammo[sel] != 0 and not target.is_empty():
+		elif fire_cd <= 0.0 and reload_t <= 0.0 and int(clip.get(sel, 0)) > 0 and not target.is_empty():
 			_shoot(sel)
+		elif fire_cd <= 0.0 and ammo.get(sel, -1) == 0:
+			fire_cd = 0.35
+			sfx.play("dry")
 
 
-func _shoot(gun: String) -> void:
-	var p: Dictionary = tuning[gun]
+func _shoot(id: String) -> void:
+	var p: Dictionary = tuning[id]
 	fire_cd = p.rate
+	idle_t = 0.0
 	kick = 1.0
-	if ammo[gun] > 0:
-		ammo[gun] -= 1
-	sfx.play("shotgun" if gun == "shotgun" else ("rifle" if gun in ["rifle", "minigun", "plasma"] else "shot"))
+	clip[id] = int(clip[id]) - 1
+	if ammo[id] > 0:
+		ammo[id] -= 1
+	sfx.play({"shotgun": "shotgun", "pistol": "shot", "plasma": "plasma"}.get(id, "rifle"))
+	_dress_gun()
+	aim_w = 1.0
+	gun.level_now()
+	gun.solve()                                  # the barrel is level before the first round leaves it
+	gun.fired()
+	var mz := Vector2(hero_x + hero_face * gun.muzzle.x, gun.muzzle.y)
+	fxl.flash(mz.x, mz.y, float(hero_face), id)
+	if id == "shotgun":
+		shake = maxf(shake, 0.3)
+		bg_pic.startle()
+		case_t = 0.2
+	else:
+		if id == "minigun":
+			shake = maxf(shake, 0.14)
+		fxl.brass(hero_x + hero_face * gun.eject.x, gun.eject.y, float(hero_face), gun.g.case)
 	var n := int(p.get("pellets", 1))
-	var fl := MeshInstance3D.new()
-	fl.mesh = _sphere(0.22)
-	var flm := StandardMaterial3D.new()
-	flm.albedo_color = Color(1.0, 0.85, 0.4)
-	flm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fl.material_override = flm
-	fl.position = Vector3(hero_x + hero_face * 0.85, MUZZLE_Y, 0.5)
-	add_child(fl)
-	fx.append({"node": fl, "t": 0.0, "life": 0.06})
 	for i in range(n):
-		var b := MeshInstance3D.new()
-		b.mesh = _sphere(0.09)
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(1.0, 0.35, 1.0) if gun == "plasma" else Color(1.0, 0.95, 0.66)
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		b.material_override = m
-		add_child(b)
 		var v := float(p.bullet_speed) * (1.0 + (rng.randf() - 0.5) * 0.25 if n > 1 else 1.0)
-		bullets.append({"node": b, "x": hero_x + hero_face * 0.9, "y": MUZZLE_Y + ((rng.randf() - 0.5) * 0.5 if n > 1 else 0.0),
-			"v": hero_face * v, "life": float(p.range) / float(p.bullet_speed), "dmg": float(p.dmg) * dmg_mult(gun),
+		# the round is counted from the hero's chest, so a zombie inside the barrel's length is hit too
+		bullets.append({"x": hero_x + hero_face * 0.2, "x0": mz.x, "y": mz.y + ((rng.randf() - 0.5) * 0.5 if n > 1 else 0.0),
+			"v": hero_face * v, "life": (float(p.range) + 0.7) / float(p.bullet_speed), "age": 0.0, "gun": id, "dmg": float(p.dmg) * dmg_mult(id),
 			"pierce": int(p.get("pierce", 1)), "hit": []})
+
+
+## Rounds the magazine of `id` could take now.
+func missing_rounds(id: String) -> int:
+	if not clip.has(id):
+		return 0
+	var full: int = int(tuning[id].mag)
+	if int(ammo[id]) >= 0:
+		full = mini(full, int(ammo[id]))
+	return maxi(0, full - int(clip[id]))
+
+
+## Starts swapping the magazine; loose shells take time by their number. False when there is nothing to load.
+func start_reload() -> bool:
+	var n := missing_rounds(sel)
+	if reload_t > 0.0 or n <= 0:
+		return false
+	reload_d = float(tuning[sel].reload)
+	_dress_gun()
+	gun.shells = 1
+	if gun.g.reload == "shells":
+		gun.shells = clampi(n, 1, 6) if int(tuning[sel].mag) <= 8 else 3
+		reload_d *= 0.4 + 0.6 * float(gun.shells) / 6.0 if int(tuning[sel].mag) <= 8 else 1.0
+	reload_t = reload_d
+	return true
+
+
+## An empty magazine is changed at once, a half-empty one when nobody is around to shoot at.
+func _reload_update(dt: float) -> void:
+	idle_t += dt
+	if case_t > 0.0:
+		case_t -= dt
+		if case_t <= 0.0 and gun.id != "":
+			fxl.brass(hero_x + hero_face * gun.eject.x, gun.eject.y, float(hero_face), gun.g.case)
+	if not sel in GUNS or not clip.has(sel):
+		return
+	if reload_t > 0.0:
+		reload_t -= dt
+		if reload_t <= 0.0:
+			clip[sel] = int(clip[sel]) + missing_rounds(sel)
+	elif int(clip[sel]) <= 0:
+		start_reload()
+	elif idle_t > 1.2 and enemies.is_empty() and missing_rounds(sel) > 0:
+		start_reload()
+
+
+## Puts the selected gun (with its skin) into the hero's hands.
+func _dress_gun() -> void:
+	gun.hold(art_for(sel) if sel in GUNS else "")
+
+
+## Sounds and falling parts of a reload, reported by the gun rig.
+func _gun_events() -> void:
+	for ev in gun.events:
+		match ev:
+			"out":
+				sfx.play("mag_out")
+				var m: Array = gun.magazine()
+				fxl.drop_mag(m[0], hero_x + hero_face * m[1].x, m[1].y, float(hero_face), m[2])
+			"in":
+				sfx.play("mag_in")
+				fxl.hit(hero_x + hero_face * gun.well.x, gun.well.y, float(hero_face), Color(1.0, 0.8, 0.4))
+			"shell":
+				sfx.play("shell")
+			"rack":
+				sfx.play("rack")
+	gun.events.clear()
 
 
 ## Slot i of the bottom row: a gun is selected, the katana swings, the grenade is thrown.
@@ -785,14 +919,17 @@ func use_slot(i: int) -> void:
 		return
 	var item: String = loadout[i]
 	if item in HELD:
+		if sel == item:                          # a second tap on the gun in hand: reload it
+			start_reload()
+		else:
+			reload_t = 0.0
+			case_t = -1.0
+			sfx.play("rack")
 		sel = item
 	elif item == "grenade" and grenades > 0:
 		grenades -= 1
-		var n := MeshInstance3D.new()
-		n.mesh = _sphere(0.18)
-		n.material_override = _mat(Color(0.3, 0.55, 0.3))
-		add_child(n)
-		nades.append({"node": n, "x": hero_x + hero_face * 0.6, "y": 1.4, "vx": hero_face * float(tuning.grenade.throw_speed),
+		sfx.play("slash")
+		nades.append({"x": hero_x + hero_face * 0.6, "y": 1.4, "vx": hero_face * float(tuning.grenade.throw_speed),
 			"vy": 4.5, "t": float(tuning.grenade.fuse)})
 
 
@@ -819,6 +956,7 @@ func _slash() -> void:
 	m.material_override = mm
 	m.position = Vector3(hero_x + hero_face * 0.25, MUZZLE_Y, 0.3)
 	m.scale.x = float(hero_face)
+	m.sorting_offset = 25.0
 	add_child(m)
 	fx.append({"node": m, "t": -0.05, "life": 0.2, "arc": true})
 
@@ -861,7 +999,6 @@ func _nades_update(dt: float) -> void:
 			g.vy = 0.0
 		if g.t <= 0.0:
 			_explode(g.x)
-			g.node.queue_free()
 		else:
 			keep.append(g)
 	nades = keep
@@ -874,46 +1011,31 @@ func _explode(x: float) -> void:
 	for e in enemies:
 		if e.hp > 0.0 and absf(e.x - x) < gd.radius:
 			_damage(e, float(gd.dmg) * dmg_mult("grenade"))
-	var s := MeshInstance3D.new()
-	s.mesh = _sphere(gd.radius)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(1.0, 0.6, 0.15, 0.7)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	s.material_override = m
-	s.position = Vector3(x, 0.9, 0.5)
-	add_child(s)
-	fx.append({"node": s, "t": 0.0, "life": 0.3})
+	fxl.boom(x, float(gd.radius))
+	bg_pic.startle()
 
 
 func _blood(x: float, y: float, n: int) -> void:
-	for i in range(n):
-		var q := MeshInstance3D.new()
-		q.mesh = _sphere(rng.randf_range(0.03, 0.075))
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.75, 0.08, 0.14)
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		q.material_override = m
-		q.position = Vector3(x, y, 0.4)
-		add_child(q)
-		gibs.append({"node": q, "x": x, "y": y, "vx": rng.randf_range(-3.0, 3.0), "vy": rng.randf_range(1.0, 4.5), "t": 0.0})
+	fxl.blood(x, y, n, signf(x - hero_x))
 
 
 ## A number or word that floats up from a hit and fades.
-func _floater(x: float, y: float, text: String, col: Color) -> void:
+func _floater(x: float, y: float, text: String, col: Color) -> Dictionary:
 	if floaters.size() > 24:
-		return
+		return {}
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = 64
-	l.pixel_size = 0.012
+	l.pixel_size = 0.0095
 	l.outline_size = 14
 	l.modulate = col
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.position = Vector3(x + rng.randf_range(-0.3, 0.3), y, 1.0)
 	add_child(l)
-	floaters.append({"node": l, "t": 0.0, "life": 0.7})
+	var f := {"node": l, "t": 0.0, "life": 0.7}
+	floaters.append(f)
+	return f
 
 
 func _fx_update(dt: float) -> void:
@@ -923,8 +1045,9 @@ func _fx_update(dt: float) -> void:
 		if f.t >= f.life:
 			f.node.queue_free()
 		else:
-			f.node.position.y += 1.6 * dt
-			(f.node as Label3D).modulate.a = 1.0 - f.t / f.life
+			f.node.position.y += 2.6 * dt * (1.0 - f.t / f.life)
+			f.node.scale = Vector3.ONE * (1.0 + 0.7 * maxf(0.0, 1.0 - f.t / 0.14))
+			(f.node as Label3D).modulate.a = 1.0 - pow(f.t / f.life, 3.0)
 			fk.append(f)
 	floaters = fk
 	var dk: Array = []
@@ -938,29 +1061,6 @@ func _fx_update(dt: float) -> void:
 			e.node.position.x += e.dir * 1.6 * dt * maxf(0.0, 1.0 - k * 2.0)
 			dk.append(e)
 	dying = dk
-	var gk: Array = []
-	for g in gibs:
-		g.t += dt
-		g.vy -= 14.0 * dt
-		g.x += g.vx * dt
-		g.y += g.vy * dt
-		if g.has("stay"):                       # gore chunk: bounces once, then lies on the floor
-			if g.y < 0.08:
-				g.y = 0.08
-				g.vx *= 0.5
-				g.vy = absf(g.vy) * 0.3 if absf(g.vy) > 2.0 else 0.0
-			if g.t > float(g.stay):
-				g.node.queue_free()
-			else:
-				g.node.position = Vector3(g.x, g.y, 0.45)
-				gk.append(g)
-			continue
-		if g.t > 0.8 or g.y < 0.0:
-			g.node.queue_free()
-		else:
-			g.node.position = Vector3(g.x, g.y, 0.4)
-			gk.append(g)
-	gibs = gk
 	var keep: Array = []
 	for f in fx:
 		f.t += dt
@@ -1121,11 +1221,13 @@ func _bullets_update(dt: float) -> void:
 	for b in bullets:
 		b.x += b.v * dt
 		b.life -= dt
+		b.age += dt
 		for e in enemies:
 			if e.hp > 0.0 and not b.hit.has(e) and absf(b.x - e.x) < float(tuning[e.kind].get("hit", 0.6)):
 				_damage(e, b.dmg)
 				b.hit.append(e)
 				b.pierce -= 1
+				fxl.hit(e.x - signf(b.v) * 0.3, b.y, signf(b.v), Color(1.0, 0.8, 0.4) if b.gun != "plasma" else Color(0.95, 0.4, 1.0))
 				if b.pierce <= 0:
 					b.life = 0.0
 					break
@@ -1133,8 +1235,6 @@ func _bullets_update(dt: float) -> void:
 	for b in bullets:
 		if b.life > 0.0:
 			keep.append(b)
-		else:
-			b.node.queue_free()
 	bullets = keep
 
 
@@ -1143,7 +1243,18 @@ func _damage(e: Dictionary, d: float) -> void:
 	e.flash = 0.08
 	e.x += float(sign(e.x - hero_x)) * 0.15
 	_blood(e.x, 1.2 if e.kind != "boss" else 2.2, 5 if e.hp > 0.0 else 14)
-	_floater(e.x, 2.2 if e.kind != "boss" else 4.2, str(int(round(d))), Color(1.0, 0.9, 0.3) if e.hp > 0.0 else Color(1.0, 0.4, 0.3))
+	# quick hits add up in one number instead of piling up
+	var num: Dictionary = e.get("num", {})
+	var hot := Color(1.0, 0.9, 0.3) if e.hp > 0.0 else Color(1.0, 0.4, 0.3)
+	if not num.is_empty() and num.t < 0.22 and is_instance_valid(num.node):
+		num.sum += d
+		num.t = 0.0
+		num.node.text = str(int(round(num.sum)))
+		num.node.modulate = hot
+	else:
+		num = _floater(e.x, 2.2 if e.kind != "boss" else 4.2, str(int(round(d))), hot)
+		num.sum = d
+		e.num = num
 	if e.kind == "boss" and not e.phase2 and e.hp > 0.0 and e.hp < e.hpmax * 0.5:
 		e.phase2 = true                          # the progenitor enrages and calls its brood
 		e.tone = Color(1.0, 0.3, 0.3)
@@ -1164,28 +1275,16 @@ func _damage(e: Dictionary, d: float) -> void:
 			_bark("combo")
 		_drop_loot(e)
 		_drop_gems(e)
-		_gore(e.x, 3 if e.kind == "boss" or e.kind == "krasnukh" else 2)
-		coins += int(round(int(tuning.coin_value) * (1 + mini(combo / 5, int(tuning.get("combo_cap", 4)) - 1)) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
-
-
-## A red strip on the floor warning where a slam will land.
-func _telegraph(x: float, radius: float) -> MeshInstance3D:
-	var q := MeshInstance3D.new()
-	q.mesh = _box(radius * 2.0, 0.05, 0.9)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(1.0, 0.1, 0.15, 0.4)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	q.material_override = m
-	q.position = Vector3(x, 0.04, 0.5)
-	add_child(q)
-	return q
+		fxl.gore(e.x, 5 if e.kind == "boss" or e.kind == "krasnukh" else 2)
+		var pay := int(round(int(tuning.coin_value) * (1 + mini(combo / 5, int(tuning.get("combo_cap", 4)) - 1)) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
+		coins += pay
+		fxl.reward("coin", e.x, clampi(pay / 2, 1, 8))
 
 
 func _slam(e: Dictionary, d: Dictionary) -> void:
-	if e.tele != null:
-		e.tele.queue_free()
-		e.tele = null
+	e.tele = null
+	fxl.slam(e.x, float(d.slam_radius))
+	bg_pic.startle()
 	sfx.play("boom")
 	shake = 1.0
 	e.atk = 0.4
@@ -1207,15 +1306,8 @@ func _hurt(dmg: float) -> void:
 
 ## A glob of thread the Нитевод spits toward the hero.
 func _spit(e: Dictionary, speed: float, dmg: float) -> void:
-	var b := MeshInstance3D.new()
-	b.mesh = _sphere(0.16)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.55, 0.9, 1.0)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	b.material_override = m
-	b.position = Vector3(e.x, 1.5, 0.3)
-	add_child(b)
-	spits.append({"node": b, "x": e.x, "v": float(sign(hero_x - e.x)) * speed, "dmg": dmg, "life": 3.0})
+	sfx.play("plasma")
+	spits.append({"x": e.x, "v": float(sign(hero_x - e.x)) * speed, "dmg": dmg, "life": 3.0})
 
 
 func _spits_update(dt: float) -> void:
@@ -1223,14 +1315,12 @@ func _spits_update(dt: float) -> void:
 	for sp in spits:
 		sp.x += sp.v * dt
 		sp.life -= dt
-		sp.node.position.x = sp.x
 		if absf(sp.x - hero_x) < 0.45 and inv <= 0.0 and dash_t <= 0.0:
 			_hurt(sp.dmg)
+			fxl.hit(hero_x, 1.5, signf(sp.v), Color(0.45, 0.85, 1.0))
 			sp.life = 0.0
 		if sp.life > 0.0:
 			keep.append(sp)
-		else:
-			sp.node.queue_free()
 	spits = keep
 
 
@@ -1266,7 +1356,7 @@ func _enemies_update(dt: float) -> void:
 			elif e.cd <= 0.0:
 				e.slam = float(d.windup)
 				e.cd = d.attack_cd
-				e.tele = _telegraph(e.x, float(d.slam_radius))
+				e.tele = {"x": e.x, "r": float(d.slam_radius)}      # drawn on the floor by the effects layer
 			continue
 		e.moving = absf(dx) > d.reach * 0.8
 		if e.moving:
@@ -1287,8 +1377,6 @@ func _enemies_update(dt: float) -> void:
 		if e.hp > 0.0:
 			alive.append(e)
 		else:
-			if e.tele != null:
-				e.tele.queue_free()
 			e.t = 0.0
 			e.dir = float(sign(e.x - hero_x)) if e.x != hero_x else 1.0
 			dying.append(e)
@@ -1329,11 +1417,11 @@ func _animate_hero(dt: float) -> void:
 	var fwd := absf(hero_x - hero_px)
 	hero_px = hero_x
 	swing_s = sin(rig.phase * TAU) * float(cfg.arm_swing) * rig.walk_w
-	var aiming := mode == "play" and sel != "katana" and fire_held()
+	_dress_gun()
+	var armed := gun.id != ""
+	var aiming := mode == "play" and armed and (fire_held() or idle_t < 0.35)
 	kick = maxf(0.0, kick - dt * 9.0)
-	var target := (0.6 if sel == "katana" else 1.25) + swing_s * 0.1
-	if aiming:
-		target = PI * 0.5
+	var target := 0.6 + swing_s * 0.1
 	target -= kick * 0.2
 	if slash_fx > 0.0:
 		slash_fx = maxf(0.0, slash_fx - dt)
@@ -1341,7 +1429,9 @@ func _animate_hero(dt: float) -> void:
 		target = lerpf(0.6, 3.0, p / 0.12) if p < 0.12 else (lerpf(3.0, 0.25, (p - 0.12) / 0.33) if p < 0.45 else lerpf(0.25, 0.6, (p - 0.45) / 0.55))
 		k = 1.0
 	var arm: Node3D = hero_parts.front_arm.node
-	arm.rotation.z = lerpf(arm.rotation.z, target, k)
+	if not armed:
+		arm.rotation.z = lerp_angle(arm.rotation.z, target, k)
+		arm.scale.y = 1.0
 	for wname in hero_weapons:
 		hero_weapons[wname].visible = wname == art_for(sel)
 	# the body follows the action: lean into a dash, brace when aiming, twist through a slash
@@ -1355,7 +1445,15 @@ func _animate_hero(dt: float) -> void:
 	hero_inv = inv
 	rig.extra = [[cfg.dash, dash_w], [cfg.aim, aim_w], [cfg.slash_wind, swing_in], [cfg.slash_hit, swing_out],
 		[{"x": -5.0, "chest": -0.05, "head": -0.03}, kick]]
+	gun.aim = aim_w
+	gun.swing = swing_s
+	gun.reload = 1.0 - reload_t / reload_d if reload_t > 0.0 and armed else -1.0
+	gun.empty = armed and int(clip.get(sel, 1)) <= 0
+	gun.tick(dt)
 	rig.animate(dt, moving and dash_t <= 0.0 and mode == "play", fwd, 0.0)
+	_gun_events()
+	if armed:                                    # the gun rig has placed both arms
+		return
 	var pv := Vector2(254.0, 246.0)              # the shoulder in rig pixels
 	arm.position = rig.point("chest", pv) + Vector3(0.0, 0.0, 0.06)
 
@@ -1368,23 +1466,19 @@ func _sync_nodes(dt: float) -> void:
 	for e in enemies:
 		e.node.position = Vector3(e.x, 0.0, e.z)
 		_animate_enemy(e, dt)
-	for g in nades:
-		g.node.position = Vector3(g.x, g.y, 0.0)
 	for f in fx:
 		var k: float = f.t / f.life
 		if f.has("arc"):
 			f.node.visible = k >= 0.0
 			f.node.rotation.z = -0.25 * k * f.node.scale.x
 			(f.node.material_override as StandardMaterial3D).albedo_color.a = 1.0 - k * k
-		elif f.node.mesh is SphereMesh:
-			f.node.scale = Vector3.ONE * (0.4 + k * 0.6)
-	for b in bullets:
-		b.node.position = Vector3(b.x, b.y, 0.0)
 	var target := clampf(hero_x, cam_half_w(), WORLD_W - cam_half_w())
 	cam.position.x = lerpf(cam.position.x, target, minf(1.0, dt * 6.0))
 	shake = maxf(0.0, shake - dt * 3.0)
-	cam.position.y = CAM_Y + sin(play_time * 90.0) * shake * 0.12
-	cam.position.x += cos(play_time * 70.0) * shake * 0.1
+	var jolt := maxf(shake, bg_pic.rumble * 0.16)
+	cam.position.y = CAM_Y + sin(bg_pic.clock * 90.0) * jolt * 0.12
+	cam.position.x += cos(bg_pic.clock * 70.0) * shake * 0.1
+	_place_pictures()
 
 
 ## Chance of a medkit or ammo crate when a zombie dies (tuning.loot).
@@ -1394,16 +1488,8 @@ func _drop_loot(e: Dictionary) -> void:
 	if randf() > chance:
 		return
 	var kind := "medkit" if randf() < float(lt.medkit_share) else "ammo"
-	var n := MeshInstance3D.new()
-	n.mesh = _box(0.5, 0.4, 0.4)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.9, 0.15, 0.2) if kind == "medkit" else Color(0.95, 0.75, 0.2)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	n.material_override = m
 	var lx := clampf(float(e.x), 1.0, WORLD_W - 1.0)
-	n.position = Vector3(lx, 0.3, 0.6)
-	add_child(n)
-	loot.append({"node": n, "x": lx, "kind": kind, "t": 0.0})
+	loot.append({"x": lx, "kind": kind, "t": 0.0})
 
 
 ## Bobbing pickups; walk over one to take it, they vanish after a while.
@@ -1411,7 +1497,6 @@ func _loot_update(dt: float) -> void:
 	var lt: Dictionary = tuning.loot
 	for l in loot.duplicate():
 		l.t += dt
-		l.node.position.y = 0.3 + 0.08 * sin(l.t * 5.0)
 		var gone: bool = l.t > float(lt.life)
 		if absf(l.x - hero_x) < 0.8 and not gone:
 			if l.kind == "medkit":
@@ -1424,44 +1509,11 @@ func _loot_update(dt: float) -> void:
 						ammo[g] = int(ammo[g]) + int(ceil(float(tuning[g].ammo) * float(lt.ammo_frac)))
 				grenades += 1 if loadout.has("grenade") else 0
 				_floater(l.x, 2.2, "ПАТРОНЫ", Color(1.0, 0.85, 0.3))
-			sfx.play("click")
+			sfx.play("mag_in")
+			fxl.sparkle(l.x, 0.6, Color(1.0, 0.5, 0.5) if l.kind == "medkit" else Color(1.0, 0.85, 0.4))
 			gone = true
 		if gone:
-			l.node.queue_free()
 			loot.erase(l)
-
-
-## Cartoon gore on a kill: eyeballs and limb bits fly out and lie on the floor for a while.
-func _gore(x: float, n: int) -> void:
-	for i in range(n):
-		var q := MeshInstance3D.new()
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		if i % 2 == 0:
-			var sp := SphereMesh.new()
-			sp.radius = 0.11
-			sp.height = 0.22
-			q.mesh = sp
-			m.albedo_color = Color(0.95, 0.93, 0.9)
-			var pupil := MeshInstance3D.new()
-			var pm := SphereMesh.new()
-			pm.radius = 0.05
-			pm.height = 0.1
-			pupil.mesh = pm
-			var pmat := StandardMaterial3D.new()
-			pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			pmat.albedo_color = Color(0.6, 0.05, 0.1)
-			pupil.material_override = pmat
-			pupil.position = Vector3(0.0, 0.0, 0.08)
-			q.add_child(pupil)
-		else:
-			q.mesh = _box(0.32, 0.1, 0.08)
-			m.albedo_color = Color(0.45, 0.55, 0.42)
-			q.rotation.z = rng.randf_range(-1.0, 1.0)
-		q.material_override = m
-		q.position = Vector3(x, 1.2, 0.45)
-		add_child(q)
-		gibs.append({"node": q, "x": x, "y": 1.2, "vx": rng.randf_range(-2.5, 2.5), "vy": rng.randf_range(3.0, 5.5), "t": 0.0, "stay": float(tuning.get("gore_life", 4.0))})
 
 
 ## Blue crystals: a small chance from any zombie, guaranteed from the big ones (tuning.gems).
@@ -1472,6 +1524,7 @@ func _drop_gems(e: Dictionary) -> void:
 		n = 1
 	if n > 0:
 		gems += n
+		fxl.reward("gem", e.x, n)
 		_floater(e.x, 3.0, "+%d кристалл" % n if n == 1 else "+%d кристалла" % n, Color(0.45, 0.8, 1.0))
 
 

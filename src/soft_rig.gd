@@ -45,6 +45,8 @@ var clock := 0.0
 var strike := 1.0             # 0 at the moment of the blow .. 1 done
 var hurt := 0.0
 var extra: Array = []         # [[pose, weight], ...] laid over the gait by the caller
+var body: MeshInstance3D
+var hook := Callable()         # called when the body stands but before the pose is final (hands, held things)
 var _gang := PackedFloat32Array()
 var _lag := PackedFloat32Array()
 var _lagv := PackedFloat32Array()
@@ -87,7 +89,7 @@ static func _load(rig: String) -> Dictionary:
 	var tex: Array = []
 	for i in range(int(d.states)):
 		tex.append(load(DIR + "%s_%d.png" % [rig, i]))
-	var out := {"mesh": mesh, "bones": d.bones, "ids": ids, "tex": tex, "h": float(d.h), "feet": float(d.feet)}
+	var out := {"arr": arr, "spans": d.spans, "mesh": mesh, "bones": d.bones, "ids": ids, "tex": tex, "h": float(d.h), "feet": float(d.feet)}
 	_cache[rig] = out
 	return out
 
@@ -116,6 +118,7 @@ func setup(key: String, height: float) -> void:
 	mi.mesh = data.mesh
 	mi.material_override = _mat
 	add_child(mi)
+	body = mi
 	clear_pose()
 	solve(0.0)
 
@@ -221,6 +224,45 @@ func plant(leg: String, target: Vector2, pitch: float) -> void:
 	ang[i3] = wrapf(pitch - g2, -PI, PI)
 
 
+## A copy of one body part with its own sorting offset, so a held thing can sit between body and hand.
+func overlay(part: String, z: float) -> MeshInstance3D:
+	var span: Array = data.spans[part]
+	var arr: Array = (data.arr as Array).duplicate()
+	arr[Mesh.ARRAY_INDEX] = (data.arr[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(int(span[0]), int(span[1]))
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mesh.custom_aabb = data.mesh.custom_aabb
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _mat
+	mi.sorting_offset = z
+	add_child(mi)
+	return mi
+
+
+## Bends a two-bone arm so that its rest point `palm` lands on `target` (px); the elbow hangs down.
+func reach(arm: String, palm: Vector2, target: Vector2, w: float) -> void:
+	if w <= 0.0:
+		return
+	var i1: int = data.ids[arm + "1"]
+	var i2: int = data.ids[arm + "2"]
+	var par: int = int(data.bones[i1].parent)
+	var sh := rest(arm + "1")
+	var el := rest(arm + "2")
+	var from: Vector2 = glob[par] * sh
+	var l1 := sh.distance_to(el)
+	var l2 := el.distance_to(palm)
+	var to := target - from
+	var d := clampf(to.length(), absf(l1 - l2) + 1.0, (l1 + l2) * 0.998)
+	var up := to.angle() + acos(clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0))
+	var k := from + Vector2.from_angle(up) * l1
+	var low := (from + to.normalized() * d - k).angle()
+	var g1 := wrapf(up - (el - sh).angle(), -PI, PI)
+	var g2 := wrapf(low - (palm - el).angle(), -PI, PI)
+	ang[i1] = lerp_angle(ang[i1], wrapf(g1 - _gang[par], -PI, PI), w)
+	ang[i2] = lerp_angle(ang[i2], wrapf(g2 - g1, -PI, PI), w)
+
+
 ## Turns the local angles into bone matrices, lets the loose bones trail, uploads the pose.
 func solve(dt: float) -> void:
 	var n: int = data.bones.size()
@@ -317,6 +359,8 @@ func animate(dt: float, moving: bool, fwd: float, wind: float) -> void:
 	for i in range(int(data.ids.chest) + 1):
 		_bone_xf(i)
 	_legs(face, w, step, duty)
+	if hook.is_valid():
+		hook.call()
 	solve(dt)
 
 

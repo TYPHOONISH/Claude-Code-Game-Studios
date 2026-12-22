@@ -254,6 +254,10 @@ func _test_dismember(g: Node3D) -> void:
 	for i in range(9):
 		g._damage(b, b.hpmax * 0.1)
 	check(b.node.lame == 0.0, "the boss never loses a leg")
+	b.hp = 1000.0
+	for i in range(900):
+		g._damage(b, 1.0)
+	check(b.x >= -1.5 and b.x <= g.WORLD_W + 1.5, "fire cannot push the boss out of the place")
 	g._start_run()
 	check(g.enemies.is_empty() and g.limbs.is_empty(), "a new run starts clean")
 

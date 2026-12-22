@@ -1310,7 +1310,8 @@ func _damage(e: Dictionary, d: float, how := "bullet") -> void:
 	e.hp -= d
 	_dismember(e, was, how)
 	e.flash = 0.08
-	e.x += float(sign(e.x - hero_x)) * 0.15
+	var push := 0.04 if e.kind in ["boss", "krasnukh"] else 0.15      # the giants hardly budge
+	e.x = clampf(e.x + float(sign(e.x - hero_x)) * push, -1.5, WORLD_W + 1.5)
 	_blood(e.x, 1.2 if e.kind != "boss" else 2.2, 5 if e.hp > 0.0 else 14)
 	# quick hits add up in one number instead of piling up
 	var num: Dictionary = e.get("num", {})

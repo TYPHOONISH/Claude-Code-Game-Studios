@@ -973,7 +973,7 @@ func _slash() -> void:
 			_damage(e, float(k.dmg) * dmg_mult("katana"), "katana")
 			fxl.hit(e.x, MUZZLE_Y + 0.2, -float(hero_face), Color(1.0, 0.85, 0.85))
 	var m := MeshInstance3D.new()
-	m.mesh = _slash_arc(3.3, gun.blade_up)
+	m.mesh = _slash_arc(2.55, gun.blade_up)
 	var mm := StandardMaterial3D.new()
 	mm.albedo_color = Color(1.0, 0.95, 0.96)
 	mm.vertex_color_use_as_albedo = true

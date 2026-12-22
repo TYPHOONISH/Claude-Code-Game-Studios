@@ -8,7 +8,7 @@ const DIR := "res://assets/sprites/guns/"
 const PROPS := "res://assets/sprites/props/"
 const FAR_ARM := 66.6              # px from the far shoulder to the fist in the arm picture
 const FAR_SHOULDER := Vector2(254, 246)
-const BLADE_LONG := 3.7            # the katana from pommel to tip, world units: longer than the hero is tall
+const BLADE_LONG := 2.5            # the katana from pommel to tip, world units: a little shorter than the hero
 const PALM := Vector2(146, 326)    # the near fist in the rest pose
 # drawing order: the hero is made of flat see-through pictures, so depth is given by hand
 const Z_BODY := 10.0

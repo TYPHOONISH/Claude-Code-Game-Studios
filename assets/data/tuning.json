@@ -54,7 +54,7 @@
  "katana": {
   "dmg": 42,
   "rate": 0.42,
-  "range": 3.8,
+  "range": 3.2,
   "behind": 1.0
  },
  "gore": {

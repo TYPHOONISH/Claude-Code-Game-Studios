@@ -226,7 +226,7 @@ func _test_hands(g: Node3D) -> void:
 		check(g.gun.muzzle.x > 0.6 and absf(g.gun.muzzle.y - g.MUZZLE_Y) < 0.35, id + " points forward at chest height")
 	_arm(g, "katana")
 	check(g.gun.id == "" and g.gun.blade == "katana", "the katana is a blade, not a gun")
-	check(g.gun.BLADE_LONG > 3.0 and float(g.tuning.katana.range) > 3.0, "the katana is longer than the hero is tall and reaches as far")
+	check(g.gun.BLADE_LONG < float(g.tuning.hero.height) and float(g.tuning.katana.range) > 3.0, "the katana is shorter than the hero, yet its cut reaches past the blade")
 	_arm(g, "rifle")
 	check(g.gun.id != "" and g.gun.blade == "", "a gun replaces the blade")
 

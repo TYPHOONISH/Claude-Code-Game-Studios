@@ -129,7 +129,7 @@ func _test_levels(g: Node3D) -> void:
 ## Every enemy kind has a sound skeleton: valid weights, feet that stay planted, a pose that recovers.
 func _test_rigs(g: Node3D) -> void:
 	var rig_script: GDScript = load("res://src/soft_rig.gd")
-	for kind in ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "selfie", "hero"]:
+	for kind in ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "hero"]:
 		var r: Node3D = rig_script.new()
 		r.setup(kind, float(g.tuning[kind].height))
 		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/rigs/" + r.cfg.rig + ".json"))

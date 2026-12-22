@@ -32,7 +32,7 @@ func _go() -> void:
 	cam.size = 7.6
 	cam.position = Vector3(10, 3.6, 10)
 	vp.add_child(cam)
-	for key in ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "selfie", "hero"]:
+	for key in ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "hero"]:
 		var box := Node3D.new()
 		vp.add_child(box)
 		for i in range(9):

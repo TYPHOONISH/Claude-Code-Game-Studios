@@ -267,8 +267,6 @@ func wave_def(n: int) -> Dictionary:
 		d["spitter"] = (n - 1) / 3
 	if n >= int(r.krasnukh_from):
 		d["krasnukh"] = 1 + (n - int(r.krasnukh_from)) / 4
-	if n >= int(r.get("selfie_from", 99)):
-		d["selfie"] = n / 2
 	if n >= int(r.get("hooded_from", 99)):
 		d["hooded"] = (n - 1) / 3
 	if n % int(r.boss_every) == 0:

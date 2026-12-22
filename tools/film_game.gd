@@ -2,7 +2,7 @@
 ## With a second argument "guns" every gun is fired and reloaded in turn on several backgrounds.
 ## xvfb-run godot --path . --write-movie /tmp/f.avi --fixed-fps 30 --resolution 1280x720 -s tools/film_game.gd
 extends SceneTree
-const CAST := [["walker", 0.0], ["walker", 0.6], ["sieve", 3.5], ["runner", 6.5], ["runner", 7.0], ["selfie", 9.0],
+const CAST := [["walker", 0.0], ["walker", 0.6], ["sieve", 3.5], ["runner", 6.5], ["runner", 7.0],
 	["hooded", 11.5], ["spitter", 15.0], ["krasnukh", 18.5], ["boss", 25.0]]
 var g: Node3D
 var t := 0.0

@@ -18,7 +18,6 @@ def full(path, pad=12):
 save(full(D + "1796984917637-oxsv8g.png"), "walker.png")
 save(trans(D + "1796984920938-ngzv4u.png"), "resheto.png")
 save(full(D + "1796984919643-e8uew1.png"), "hooded.png")
-save(full(D + "1796984477531-tj1p4o.png"), "selfie.png")
 
 
 def keyed(path, bg_like):

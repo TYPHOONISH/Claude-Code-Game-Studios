@@ -113,8 +113,7 @@
     {
      "walker": 5,
      "sieve": 1,
-     "runner": 2,
-     "selfie": 2
+     "runner": 4
     },
     {
      "walker": 5,
@@ -154,7 +153,7 @@
      "sieve": 3,
      "spitter": 2,
      "krasnukh": 1,
-     "selfie": 3
+     "runner": 3
     },
     {
      "walker": 6,
@@ -214,13 +213,12 @@
    "waves": [
     {
      "walker": 6,
-     "selfie": 2
+     "runner": 2
     },
     {
      "walker": 6,
      "hooded": 1,
-     "runner": 3,
-     "selfie": 2
+     "runner": 5
     },
     {
      "walker": 7,
@@ -272,8 +270,8 @@
     },
     {
      "walker": 7,
-     "selfie": 3,
-     "sieve": 2
+     "sieve": 2,
+     "runner": 3
     },
     {
      "walker": 8,
@@ -321,8 +319,7 @@
    "waves": [
     {
      "walker": 8,
-     "selfie": 3,
-     "runner": 2
+     "runner": 5
     },
     {
      "walker": 8,
@@ -334,7 +331,7 @@
      "walker": 9,
      "hooded": 2,
      "spitter": 3,
-     "selfie": 3
+     "runner": 3
     },
     {
      "walker": 8,
@@ -381,8 +378,7 @@
   "runner_from": 2,
   "spitter_from": 3,
   "krasnukh_from": 4,
-  "hooded_from": 3,
-  "selfie_from": 2
+  "hooded_from": 3
  },
  "minigun": {
   "mag": 100,
@@ -513,16 +509,6 @@
   "height": 3.45,
   "coin_mult": 2,
   "name": "Плакальщик"
- },
- "selfie": {
-  "hp": 40,
-  "speed": 1.5,
-  "dmg": 9,
-  "reach": 0.9,
-  "attack_cd": 0.8,
-  "hit": 0.7,
-  "height": 2.76,
-  "name": "Блогерша"
  },
  "gems": {
   "drop": 0.02,

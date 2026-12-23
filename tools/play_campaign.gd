@@ -94,6 +94,8 @@ func _career(loud: bool) -> void:
 			if r[0] > 0.0:
 				break
 		tries_ch += k
+		if k >= 4:
+			print("HARD %d %s %s %s tries=%d" % [i, list[i].id, list[i].get("goal", "waves"), list[i].get("mod", ""), k])
 		if k >= 40:
 			print("STUCK at ", list[i].id)
 			break

@@ -1,0 +1,1 @@
+Repaint the attached comic picture as a picture with the aspect ratio 16:9 (for example 1792 x 1008): exactly the same scene, characters seen from behind, colours and drawing style, but the camera a little further away: more morning sky above them and the dark calm roof edge in the lowest quarter. No text, no frame.

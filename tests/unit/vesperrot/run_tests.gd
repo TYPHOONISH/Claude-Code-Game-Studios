@@ -840,6 +840,11 @@ func _test_cards(g: Node3D) -> void:
 	check(int(s.spot().act) == 2 and g.ui._layout().has("place_%d" % g.chapter_sel), "the second act has its own map")
 	s._turn_act(1)
 	check(int(s.spot().act) == 1, "and the way back")
+	for x in ["grenade", "cryo", "rifle", "katana"]:
+		s.show.look(x, "weapon", [x])
+		s.show.on_hero = false
+		check(g.ui._layout().has("show_b") == (x in ["rifle", "katana"]), "the hero holds only what has a grip: " + x)
+	g.mode = "map"
 	g.stars_best = {}
 	g._front = -1
 	s._turn_act(3)

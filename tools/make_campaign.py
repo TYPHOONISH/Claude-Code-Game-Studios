@@ -52,7 +52,7 @@ def curve(i, n):
     """Strength of stage i of n: health and damage of everybody."""
     u = min(1.0, i / HALF)
     more = max(0, i - HALF) / HALF              # after two acts the hero is nearly full-grown: a gentler slope
-    return round(1.0 + 6.0 * u ** 1.05 + 4.0 * more, 3), round(1.0 + 2.5 * u ** 1.05 + 1.1 * more, 3)
+    return round(1.0 + 4.8 * u ** 1.05 + 2.2 * more, 3), round(1.0 + 1.8 * u ** 1.05 + 0.6 * more, 3)
 
 
 def crowd(rng, chapter, pos, budget):
@@ -149,6 +149,7 @@ def build(chapters, keys):
                 rule = "escape" if kind == "e" else "escort"
                 level[rule] += 1
                 s.update(rule=rule, goal="reach", level=level[rule], target=(100 if kind == "e" else 80) + min(96, 12 * (level[rule] - 1)))
+                s.update(level=min(5, level[rule]), hp=round(s["hp"] * 0.94, 3), dmg=round(s["dmg"] * 0.75, 3))      # nowhere to hide on the road
             elif kind == "m":
                 s.update(foe=row["foe"], boss_name=row["boss"], waves=waves(5 + round(4 * u ** 0.8), budget))
                 last = crowd(rng, c["id"], pos, budget * 0.7)

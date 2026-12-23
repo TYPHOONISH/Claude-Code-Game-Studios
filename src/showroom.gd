@@ -426,10 +426,16 @@ func item() -> String:
 	return id if main.ITEM_NAMES.has(id) else "hero"
 
 
+## Can the hero show this thing in the hands? Grenades and armour are only looked at.
+func holdable() -> bool:
+	return item().begins_with("katana") or HeroCast.spec().has(id) or HeroCast.spec().has(item())
+
+
 func layout_show(L: Dictionary) -> void:
 	var worn := item() == "hero"
-	L["show_a"] = screens._b(330, 640, 230, 74, Words.t("АРТ") if worn else Words.t("ОРУЖИЕ"), "gold" if not on_hero else "grey", {"size": 25})
-	L["show_b"] = screens._b(570, 640, 250, 74, Words.t("В ИГРЕ") if worn else Words.t("НА ГЕРОЕ"), "gold" if on_hero else "grey", {"size": 25})
+	if worn or holdable():
+		L["show_a"] = screens._b(330, 640, 230, 74, Words.t("АРТ") if worn else Words.t("ОРУЖИЕ"), "gold" if not on_hero else "grey", {"size": 25})
+		L["show_b"] = screens._b(570, 640, 250, 74, Words.t("В ИГРЕ") if worn else Words.t("НА ГЕРОЕ"), "gold" if on_hero else "grey", {"size": 25})
 	if list.size() > 1:
 		L["show_prev"] = screens._b(34 - ui._ox * 0.6, 290, 84, 84, "", "grey", {"arrow": -1.0})
 		L["show_next"] = screens._b(800, 290, 84, 84, "", "grey", {"arrow": 1.0})

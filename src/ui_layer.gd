@@ -888,6 +888,9 @@ func my_face() -> String:
 
 ## A part of a picture that fills `rc`, with round corners.
 func _crop(t: Texture2D, rc: Rect2, at := 0.5, radius := 18.0, down := 0.5) -> void:
+	if minf(rc.size.x, rc.size.y) < 4.0:                # still growing out of nothing
+		return
+	radius = minf(radius, minf(rc.size.x, rc.size.y) * 0.49)
 	var k := maxf(rc.size.x / t.get_width(), rc.size.y / t.get_height())
 	var sz := rc.size / k
 	var src := Rect2(Vector2((t.get_width() - sz.x) * at, (t.get_height() - sz.y) * down), sz)

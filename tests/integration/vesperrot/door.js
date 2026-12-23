@@ -46,6 +46,14 @@ const tag = Math.random().toString(36).slice(2, 8), nick = 'Тест ' + tag, ma
     await p.fill('[name=pass]', 'wrong-pass'); await p.tap('.go'); await p.waitForTimeout(1500); ok(/Неверный/.test(await p.textContent('.say')), 'deleting needs the password');
     await p.fill('[name=pass]', pass); await p.tap('.go'); await p.waitForSelector('[name=nick]'); ok(!(await saved(p)), 'the account is deleted');
   }
+  if (part === '4') {                   // the owner: node door.js <address> <folder> 4 <the mail in ADMINS of a test server>
+    const p = await phone(844, 390); await p.goto(url); await p.waitForSelector('#gate.on');
+    await p.waitForFunction(() => window.canvas && canvas.width > 400, { timeout: 60000 }); await p.waitForTimeout(5000);
+    await p.fill('[name=nick]', nick); await p.fill('[name=mail]', process.argv[5]); await p.fill('[name=pass]', pass); await p.tap('.go');
+    await p.waitForFunction(() => !document.querySelector('#gate.on')); await p.waitForTimeout(9000);
+    const me = await api(p, 'me'); ok(me.admin && /coins=1000000/.test(me.save) && /gems=1000000/.test(me.save) && /"gold": true/.test(me.save), 'the owner has a million, a million and the pass');
+    await api(p, 'forget', { pass });
+  }
   if (part === '3') {
     const p = await phone(844, 390); await p.route(/\/api\//, (r) => r.abort()); await p.goto(url); await p.waitForSelector('[data-do=guest]'); await p.waitForTimeout(600); await shot(p, 'guest');
     await p.waitForFunction(() => window.canvas && canvas.width > 400, { timeout: 60000 }); await p.waitForTimeout(6000);

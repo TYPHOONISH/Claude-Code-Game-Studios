@@ -416,6 +416,12 @@ func _go(to: String) -> void:
 	note_t = 0.0
 	if to == "pass":
 		show.open_pass()
+	if to == "diary":                                # the book opens where the story stands
+		var last := 0
+		for k in range(main.meta.story.order.size()):
+			if main.meta.s.scenes.get(main.meta.story.order[k], false):
+				last = k
+		diary_page = last / 8
 
 
 func act() -> void:
@@ -695,6 +701,7 @@ func _a_diary() -> void:
 			var i: int = main.mission_index(id)
 			if i >= 0:
 				main._set_mission(i)
+			main.scene_place(id)
 			main.play_scene(id, func() -> void: main.mode = "diary")
 			return
 
@@ -1561,7 +1568,7 @@ func _d_diary() -> void:
 		ui._frame("slot", r)
 		var th := Rect2(r.position + Vector2(16, 16), Vector2(r.size.x - 32, r.size.y - 68))
 		var pic := String(sc.lines[0].get("pic", ""))
-		var mi: int = main.mission_index(id)
+		var mi: int = main.scene_mission(id) if not id.begins_with("meet_") else -1
 		if pic != "" and ui._maybe(FACE_DIR + pic + ".webp") != null:
 			ui._crop(ui._maybe(FACE_DIR + pic + ".webp"), th)
 		elif mi >= 0:

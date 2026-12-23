@@ -707,6 +707,21 @@ func mission_index(id: String) -> int:
 	return _index.get(id, -1)
 
 
+## The stage beside which a scene happens, or -1.
+func scene_mission(id: String) -> int:
+	for h in meta.d.heroes:
+		if id == "meet_" + h.id:
+			return mission_index(h.get("after", ""))
+	return mission_index(id.trim_prefix("after_"))
+
+
+## Seen again from the book, a scene brings its own place with it.
+func scene_place(id: String) -> void:
+	var i := scene_mission(id)
+	if i >= 0:
+		_build_background(tuning.missions[i].place, tuning.missions[i].get("air", ""))
+
+
 ## Shows a scene of assets/data/story.json; `then` is called when it is over.
 func play_scene(id: String, then: Callable) -> void:
 	scene_id = id

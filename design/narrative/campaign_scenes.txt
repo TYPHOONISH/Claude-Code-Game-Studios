@@ -294,11 +294,11 @@ hero: Моргни им фонариком. Скажи, что мы идём. | 
 
 # ---------------------------------------------------------------- act III
 ## metro3_01 | За рекой | Across the River
--: Дождь смыл снег за три дня. Все говорили о ремонте, о картошке и ни слова о рации. А рация звала каждую ночь. | The rain washed the snow away in three days. Everyone talked about repairs and potatoes, and not a word about the radio. And the radio called every night.
-lisa: Одно и то же, в полночь. Женский голос читает погоду. А потом имена. Сотни имён. | Always the same, at midnight. A woman's voice reads the weather. Then names. Hundreds of names.
-hero: Зачем? | What for?
-lisa: Не знаю. Но вчера она сделала паузу и сказала: «Веспер, если ты слышишь, не приходи». | I don't know. But yesterday she paused and said: “Vesper, if you can hear me, don't come.”
-mefody: Ну всё. Теперь точно придётся идти. | That settles it. Now we have to go.
+-[17]: Дождь смыл снег за три дня. Все говорили о ремонте, о картошке и ни слова о рации. А рация звала каждую ночь. | The rain washed the snow away in three days. Everyone talked about repairs and potatoes, and not a word about the radio. And the radio called every night.
+lisa[17]: Одно и то же, в полночь. Женский голос читает погоду. А потом имена. Сотни имён. | Always the same, at midnight. A woman's voice reads the weather. Then names. Hundreds of names.
+hero[17]: Зачем? | What for?
+lisa[17]: Не знаю. Но вчера она сделала паузу и сказала: «Веспер, если ты слышишь, не приходи». | I don't know. But yesterday she paused and said: “Vesper, if you can hear me, don't come.”
+mefody[17]: Ну всё. Теперь точно придётся идти. | That settles it. Now we have to go.
 
 ## metro3_03 | Наоборот | The Wrong Way Round
 lisa: Это наша станция. Те же колонны, та же трещина. Только всё слева, что у нас справа. | This is our station. Same pillars, same crack. Only what's on our right is on their left.
@@ -346,9 +346,9 @@ third: Слева те, кто умер у вас. Справа их двойн�
 lisa: Меня сейчас стошнит. | I'm going to be sick.
 
 ## cemetery3_10 | Корки | Peel
--: На холмике лежали мандариновые корки. Свежие. Кто-то приходил сюда каждую ночь и чистил мандарин на двоих. | Tangerine peel lay on the little mound. Fresh. Somebody came here every night and peeled a tangerine for two.
-hero: Здесь пусто. Его раскопали изнутри. | It is empty. It was dug up from inside.
-mefody: Не изнутри, сынок. Снаружи. Маленькими руками так не копают. Это доктор забирал. | Not from inside, son. From outside. Small hands don't dig like that. It was the doctor, taking.
+-[18]: На холмике лежали мандариновые корки. Свежие. Кто-то приходил сюда каждую ночь и чистил мандарин на двоих. | Tangerine peel lay on the little mound. Fresh. Somebody came here every night and peeled a tangerine for two.
+hero[18]: Здесь пусто. Его раскопали изнутри. | It is empty. It was dug up from inside.
+mefody[18]: Не изнутри, сынок. Снаружи. Маленькими руками так не копают. Это доктор забирал. | Not from inside, son. From outside. Small hands don't dig like that. It was the doctor, taking.
 
 ## cemetery3_13 | Пальцами | By Touch
 mefody: И… Л… дальше сбито. И ещё «ноября». Мороз, руки не слушаются. | I… L… the rest is chipped off. And “November”. It's cold, my hands won't obey.
@@ -381,10 +381,10 @@ third: Нет. Первый этому где-то научился. | No. First
 grom: Привязала, чтобы курс не потерять. Бантом. Вот это офицер. | Tied it so as not to lose the course. With a ribbon. Now that's an officer.
 
 ## drain3_15 | Последняя кровать | The Last Bed
--: Алиса лежала, подложив ладонь под щёку. Корень держал её за палец, как держат младенцы. | Alice lay with a palm under her cheek. The root held her by the finger, the way babies do.
-hero: Капитан. Подъём. | Captain. Rise and shine.
--: «Ещё пять минут, — сказала Алиса, не открывая глаз. — Мне снится, что все живы». | “Five more minutes,” said Alice without opening her eyes. “I'm dreaming that everyone is alive.”
-lisa: Маленькая, не надо спать. Мы тебе утром всё расскажем. Утром. | Don't sleep, little one. We'll tell you everything in the morning. In the morning.
+-[19]: Алиса лежала, подложив ладонь под щёку. Корень держал её за палец, как держат младенцы. | Alice lay with a palm under her cheek. The root held her by the finger, the way babies do.
+hero[19]: Капитан. Подъём. | Captain. Rise and shine.
+-[19]: «Ещё пять минут, — сказала Алиса, не открывая глаз. — Мне снится, что все живы». | “Five more minutes,” said Alice without opening her eyes. “I'm dreaming that everyone is alive.”
+lisa[19]: Маленькая, не надо спать. Мы тебе утром всё расскажем. Утром. | Don't sleep, little one. We'll tell you everything in the morning. In the morning.
 
 ## drain3_18 | Одно зерно | One Seed
 third: Дай мне одно. | Give me one.
@@ -418,10 +418,10 @@ mefody: Коллега. | A colleague.
 hero: Вызовите. Пожалуйста. | Please do.
 
 ## city3_18 | Зарубки | The Notches
--: Кухня. Клеёнка в клетку. На косяке карандашом: «Илюша, 5 лет», «6 лет», «7 лет». Выше ничего. | A kitchen. A checked oilcloth. On the door frame in pencil: “Ilyusha, 5”, “6”, “7”. Nothing above.
--: Веспер встал к косяку. Не хватило сорока сантиметров. | Vesper stood against the door frame. It was forty centimetres short.
-yuki: … | …
--: Юки взяла карандаш и провела над его головой черту. | Yuki took the pencil and drew a line above his head.
+-[20]: Кухня. Клеёнка в клетку. На косяке карандашом: «Илюша, 5 лет», «6 лет», «7 лет». Выше ничего. | A kitchen. A checked oilcloth. On the door frame in pencil: “Ilyusha, 5”, “6”, “7”. Nothing above.
+-[20]: Веспер встал к косяку. Не хватило сорока сантиметров. | Vesper stood against the door frame. It was forty centimetres short.
+yuki[20]: … | …
+-[20]: Юки взяла карандаш и провела над его головой черту. | Yuki took the pencil and drew a line above his head.
 
 ## city3_19 | Лиса в эфире | Fox on the Air
 lisa: Раз, раз. Заречье, это Лиса. Я диспетчер метро. Я не умею читать погоду, но у вас в окнах свет, и это красиво. | One, two. Hello, city, this is Fox. I'm a metro dispatcher. I can't do weather, but there's light in your windows and it's beautiful.
@@ -455,9 +455,9 @@ hero: А что бы ты ответил? | And what would you answer?
 grom: Сказал бы, что обед. Хороший ответ. Всегда правда. | I'd say it's lunchtime. A good answer. Always true.
 
 ## base3_18 | Микрофон | The Microphone
--: Юки сняла маску. Впервые при всех. Поднесла микрофон к губам и долго дышала в него. | Yuki took off her mask. For the first time in front of everyone. She raised the microphone to her lips and breathed into it for a long time.
-yuki: Простите меня. | Forgive me.
-yuki: Я спела вам, чтобы не было страшно. А надо было, чтобы было кому держать за руку. Вставайте. Страшно, но вместе. | I sang so that you wouldn't be afraid. I should have made sure you had a hand to hold. Get up. It's scary, but we're together.
+-[21]: Юки сняла маску. Впервые при всех. Поднесла микрофон к губам и долго дышала в него. | Yuki took off her mask. For the first time in front of everyone. She raised the microphone to her lips and breathed into it for a long time.
+yuki[21]: Простите меня. | Forgive me.
+yuki[21]: Я спела вам, чтобы не было страшно. А надо было, чтобы было кому держать за руку. Вставайте. Страшно, но вместе. | I sang so that you wouldn't be afraid. I should have made sure you had a hand to hold. Get up. It's scary, but we're together.
 
 ## +base3_20 | Тысяча окон | A Thousand Windows
 -: Окна загорались по одному, потом улицами. Город кашлял, ругался, искал тапочки. Это был самый лучший шум на свете. | Windows lit up one by one, then street by street. The city coughed, swore and looked for its slippers. It was the best noise in the world.
@@ -500,18 +500,18 @@ hero: Мам. | Mum.
 -: «Она устала, Второй. Теперь говорю я. Я выучил все имена. Хочешь, назову твоё?» | “She is tired, Second. I do the talking now. I have learned all the names. Shall I say yours?”
 
 ## +lab3_20 | Имя | The Name
--: Башня замолчала. Веспер снял с неё наушники и три раза постучал по подлокотнику. | The Tower fell silent. Vesper took off her headphones and knocked three times on the armrest.
--: Она открыла глаза и долго смотрела на белую прядь. «Илюша, — сказала она. — Ты вырос. Я не успела сделать зарубку». | She opened her eyes and looked at the white lock for a long time. “Ilyusha,” she said. “You've grown. I missed the notch.”
-hero: Юки сделала. | Yuki did it.
-lisa: Извините… я плачу, но у меня плохие новости. Луна. Она была на месте, пока башня пела. А теперь растёт. | Sorry… I'm crying, but I have bad news. The Moon. It stayed put while the Tower sang. And now it's growing.
-third: Колыбельная была не для людей. Она была для неё. И мы её выключили. | The lullaby wasn't for people. It was for her. And we've switched it off.
+-[22]: Башня замолчала. Веспер снял с неё наушники и три раза постучал по подлокотнику. | The Tower fell silent. Vesper took off her headphones and knocked three times on the armrest.
+-[22]: Она открыла глаза и долго смотрела на белую прядь. «Илюша, — сказала она. — Ты вырос. Я не успела сделать зарубку». | She opened her eyes and looked at the white lock for a long time. “Ilyusha,” she said. “You've grown. I missed the notch.”
+hero[22]: Юки сделала. | Yuki did it.
+lisa[22]: Извините… я плачу, но у меня плохие новости. Луна. Она была на месте, пока башня пела. А теперь растёт. | Sorry… I'm crying, but I have bad news. The Moon. It stayed put while the Tower sang. And now it's growing.
+third[22]: Колыбельная была не для людей. Она была для неё. И мы её выключили. | The lullaby wasn't for people. It was for her. And we've switched it off.
 
 # ---------------------------------------------------------------- act IV
 ## metro4_01 | Полдень | Noon
--: Солнце не взошло. В полдень небо было цвета ржавчины, и луна занимала его половину. | The sun did not rise. At noon the sky was the colour of rust, and the Moon filled half of it.
-lisa: Она будет здесь через шесть дней. Мне это мама Веспера посчитала. На салфетке. | It will be here in six days. Vesper's mum worked it out. On a napkin.
-grom: Что делают, когда на тебя падает луна? | What do you do when the Moon falls on you?
-mefody: Детей вниз. Чайник на огонь. Дальше разберёмся. | Children downstairs. Kettle on the fire. We'll work out the rest.
+-[1]: Солнце не взошло. В полдень небо было цвета ржавчины, и луна занимала его половину. | The sun did not rise. At noon the sky was the colour of rust, and the Moon filled half of it.
+lisa[1]: Она будет здесь через шесть дней. Мне это мама Веспера посчитала. На салфетке. | It will be here in six days. Vesper's mum worked it out. On a napkin.
+grom[1]: Что делают, когда на тебя падает луна? | What do you do when the Moon falls on you?
+mefody[1]: Детей вниз. Чайник на огонь. Дальше разберёмся. | Children downstairs. Kettle on the fire. We'll work out the rest.
 
 ## metro4_03 | Два города | Two Cities
 -: На платформе стояли люди с двух берегов и смотрели друг на друга, как в зеркало. | People from both banks stood on the platform, staring at each other as if into a mirror.
@@ -524,10 +524,10 @@ third: Да. Но они стучат. Голодные не стучат. | Yes
 -: Веспер постучал в ответ. За дверью кто-то вздохнул с облегчением и поправил фуражку. | Vesper knocked back. Behind the door someone sighed with relief and straightened a uniform cap.
 
 ## metro4_11 | Контролёр | The Inspector
--: Контролёр стоял перед ним серый, с дыркой в груди, которую Веспер сам ему и сделал. Протянул руку. Ладонью вверх. | The Inspector stood before him, grey, with a hole in his chest that Vesper himself had made. He held out his hand. Palm up.
-hero: У меня нет билета. | I have no ticket.
--: Контролёр подумал. Оторвал корешок от своего и отдал ему. | The Inspector thought it over. He tore the stub off his own and gave it to him.
-lisa: Он… запомнил, кто он. Башня разбудила и их! | He… remembers who he is. The Tower woke them too!
+-[23]: Контролёр стоял перед ним серый, с дыркой в груди, которую Веспер сам ему и сделал. Протянул руку. Ладонью вверх. | The Inspector stood before him, grey, with a hole in his chest that Vesper himself had made. He held out his hand. Palm up.
+hero[23]: У меня нет билета. | I have no ticket.
+-[23]: Контролёр подумал. Оторвал корешок от своего и отдал ему. | The Inspector thought it over. He tore the stub off his own and gave it to him.
+lisa[23]: Он… запомнил, кто он. Башня разбудила и их! | He… remembers who he is. The Tower woke them too!
 
 ## metro4_13 | Не все | Not All of Them
 mefody: Как отличить-то? Который свой, который нет? | How do we tell? Which one's ours and which isn't?
@@ -566,10 +566,10 @@ hero: Покажите бок. | Show me your side.
 mefody: …Ну, задело. Ты только девочкам не говори. | …Well, it caught me. Just don't tell the girls.
 
 ## cemetery4_16 | Вальс | The Waltz
--: Анна пришла по снегу, которого не было. Села рядом. Старик попробовал встать, как положено, и не смог. | Anna came across snow that wasn't there. She sat down beside him. The old man tried to get up, as is proper, and could not.
-mefody: Ты за мной? | Have you come for me?
--: Она поправила ему воротник. И покачала головой: «Рано, Мефодий. Чай ещё не допит». | She straightened his collar. And shook her head: “Too early, Mefody. The tea isn't finished.”
-mefody: Тридцать лет спорю с женщиной. Ни разу не выиграл. | Thirty years I've argued with this woman. Never won once.
+-[24]: Анна пришла по снегу, которого не было. Села рядом. Старик попробовал встать, как положено, и не смог. | Anna came across snow that wasn't there. She sat down beside him. The old man tried to get up, as is proper, and could not.
+mefody[24]: Ты за мной? | Have you come for me?
+-[24]: Она поправила ему воротник. И покачала головой: «Рано, Мефодий. Чай ещё не допит». | She straightened his collar. And shook her head: “Too early, Mefody. The tea isn't finished.”
+mefody[24]: Тридцать лет спорю с женщиной. Ни разу не выиграл. | Thirty years I've argued with this woman. Never won once.
 
 ## +cemetery4_20 | Остывший чай | Cold Tea
 -: К утру, которого не было, рана затянулась белым шрамом в форме ладони. Врач долго чесал затылок. | By the morning that never came the wound had closed into a white scar in the shape of a hand. The doctor scratched his head for a long time.
@@ -601,10 +601,10 @@ lisa: Хочешь, дадим? Настоящее. Подумай, какое. 
 grom: Самая кривая плотина в моей жизни. И самая крепкая. | The crookedest dam of my life. And the strongest.
 
 ## +drain4_20 | Имя для Третьей | A Name for Third
-third: Я придумала. Можно… Заря? Это когда уже почти светло. | I've thought of one. Could it be… Zarya? It means the time when it is almost light.
--: Из кулака, который она не разжимала с самого Заречья, показался зелёный росток. Обычный. Не фиолетовый. | From the fist she had not opened since the twin city a green shoot peeped out. An ordinary one. Not violet.
-hero: Здравствуй, Заря. | Hello, Zarya.
-mefody: Росток это хорошо. Росток это к весне. | A shoot is good. A shoot means spring.
+third[25]: Я придумала. Можно… Заря? Это когда уже почти светло. | I've thought of one. Could it be… Zarya? It means the time when it is almost light.
+-[25]: Из кулака, который она не разжимала с самого Заречья, показался зелёный росток. Обычный. Не фиолетовый. | From the fist she had not opened since the twin city a green shoot peeped out. An ordinary one. Not violet.
+hero[25]: Здравствуй, Заря. | Hello, Zarya.
+mefody[25]: Росток это хорошо. Росток это к весне. | A shoot is good. A shoot means spring.
 
 ## base4_01 | Добровольцы | Volunteers
 grom: Живых двести. Проснувшихся четыреста. Детей из коконов шестьдесят, их не берём. Они уже в строю? Берём. | Two hundred living. Four hundred awakened. Sixty children from the cocoons, we don't take those. They're already in line? We take them.
@@ -637,10 +637,10 @@ grom: Товарищ капитан… Разрешите сдать пост. |
 -: «Пост принял», — сказал мёртвый капитан. И Гром заплакал, как ребёнок, которого наконец забрали из школы. | “Post accepted,” said the dead captain. And Grom wept like a child who has finally been picked up from school.
 
 ## +base4_20 | Дыра в луне | A Hole in the Moon
-lisa: Десять мимо! Десять! Юки, милая, одна осталась. Дыши. | Ten misses! Ten! Yuki, sweetie, one left. Breathe.
-yuki: Веспер. Стукни мне по плечу. Три раза. | Vesper. Knock on my shoulder. Three times.
--: Одиннадцатая ушла в красное небо. Стало тихо. А потом в луне загорелось крошечное чёрное окошко. | The eleventh went up into the red sky. It grew quiet. Then a tiny black window opened in the Moon.
-grom: Попала! ПОПАЛА! | She hit it! SHE HIT IT!
+lisa[26]: Десять мимо! Десять! Юки, милая, одна осталась. Дыши. | Ten misses! Ten! Yuki, sweetie, one left. Breathe.
+yuki[26]: Веспер. Стукни мне по плечу. Три раза. | Vesper. Knock on my shoulder. Three times.
+-[26]: Одиннадцатая ушла в красное небо. Стало тихо. А потом в луне загорелось крошечное чёрное окошко. | The eleventh went up into the red sky. It grew quiet. Then a tiny black window opened in the Moon.
+grom[26]: Попала! ПОПАЛА! | She hit it! SHE HIT IT!
 
 ## city4_02 | Соседи | Neighbours
 hero: Этого я уже укладывал. | I've laid this one to rest before.
@@ -689,10 +689,10 @@ mefody: Запоминай, девочка. Все запоминай. Это и
 third: Я запомню. Я Заря. Я для этого. | I will. I am Zarya. That is what I am for.
 
 ## lab4_12 | Ёлка | The Tree
--: Комната. Ёлка. Мандарины в вазе. За столом сидел мальчик с белой прядью и смотрел на дверь. | A room. A tree. Tangerines in a bowl. At the table sat a boy with a white lock, watching the door.
--: «Ты за мной? — спросил он. — Я тут давно. Она не злая. Она просто не знает, что можно попросить». | “Have you come for me?” he asked. “I've been here a long time. She isn't bad. She just doesn't know you can ask.”
-hero: Пойдём домой. | Let's go home.
--: Мальчик взял мандарин на дорогу. И стал тёплым местом в груди, которого раньше не было. | The boy took a tangerine for the road. And turned into a warm place in the chest that hadn't been there before.
+-[27]: Комната. Ёлка. Мандарины в вазе. За столом сидел мальчик с белой прядью и смотрел на дверь. | A room. A tree. Tangerines in a bowl. At the table sat a boy with a white lock, watching the door.
+-[27]: «Ты за мной? — спросил он. — Я тут давно. Она не злая. Она просто не знает, что можно попросить». | “Have you come for me?” he asked. “I've been here a long time. She isn't bad. She just doesn't know you can ask.”
+hero[27]: Пойдём домой. | Let's go home.
+-[27]: Мальчик взял мандарин на дорогу. И стал тёплым местом в груди, которого раньше не было. | The boy took a tangerine for the road. And turned into a warm place in the chest that hadn't been there before.
 
 ## lab4_15 | За тебя | On Your Side
 -: Они выходили из стен. Контролёр. Прохор. Машинист. Комбат. Все, кого он уложил. Встали рядом и повернулись лицом туда же, куда он. | They stepped out of the walls. The Inspector. Prokhor. The Driver. The Commander. Everyone he had laid to rest. They stood beside him and faced the same way.
@@ -709,16 +709,16 @@ yuki: Это та же колыбельная. Только я поменяла 
 third: Она слушает. Ей никогда не пели. | It's listening. No one has ever sung to it.
 
 ## lab4_20 | Голод | Hunger
--: В самой середине луны сидело что-то огромное и очень одинокое. Оно не знало слов. Оно знало только «ещё». | In the very middle of the Moon sat something enormous and very lonely. It knew no words. It only knew “more”.
-hero: Никто не постучал. Поэтому ты ела. | Nobody ever knocked. So you ate.
--: Веспер поднял руку и постучал. Три раза. И приготовился ко всему. | Vesper raised his hand and knocked. Three times. And got ready for anything.
+-[28]: В самой середине луны сидело что-то огромное и очень одинокое. Оно не знало слов. Оно знало только «ещё». | In the very middle of the Moon sat something enormous and very lonely. It knew no words. It only knew “more”.
+hero[28]: Никто не постучал. Поэтому ты ела. | Nobody ever knocked. So you ate.
+-[28]: Веспер поднял руку и постучал. Три раза. И приготовился ко всему. | Vesper raised his hand and knocked. Three times. And got ready for anything.
 
 ## +lab4_20 | Рассвет | Sunrise
 -: Луна вздохнула. И, как человек, который наконец наелся, отодвинулась. На своё место. Стала маленькой и белой. | The Moon sighed. And, like someone who has finally had enough, it moved away. Back to its place. It became small and white.
--: А потом взошло солнце. Обычное. На него никто не мог смотреть, и все смотрели. | And then the sun rose. An ordinary one. Nobody could look at it, and everybody did.
-lisa: Диспетчерская всем станциям. Доброе утро. Повторяю. Доброе утро! | Control room to all stations. Good morning. I repeat. Good morning!
-mefody: Горох взошёл. Я же говорил. | The peas have come up. I told you so.
-grom: Обед! | Lunchtime!
--: На косяке, прибитом к стене новой кухни, появились шесть новых зарубок. Одна ниже всех: «Заря». Ещё ниже: «кошка». | On the door frame, nailed to the wall of a new kitchen, six new notches appeared. The lowest said “Zarya”. Lower still: “the cat”.
-yuki: Башня просит смену. Не все ещё проснулись. Кто пойдёт сегодня? | The Tower asks for a watch. Not everyone is awake yet. Who goes tonight?
-hero: Я. Только мандарин доем. | I will. Just let me finish my tangerine.
+-[11]: А потом взошло солнце. Обычное. На него никто не мог смотреть, и все смотрели. | And then the sun rose. An ordinary one. Nobody could look at it, and everybody did.
+lisa[11]: Диспетчерская всем станциям. Доброе утро. Повторяю. Доброе утро! | Control room to all stations. Good morning. I repeat. Good morning!
+mefody[11]: Горох взошёл. Я же говорил. | The peas have come up. I told you so.
+grom[11]: Обед! | Lunchtime!
+-[11]: На косяке, прибитом к стене новой кухни, появились шесть новых зарубок. Одна ниже всех: «Заря». Ещё ниже: «кошка». | On the door frame, nailed to the wall of a new kitchen, six new notches appeared. The lowest said “Zarya”. Lower still: “the cat”.
+yuki[11]: Башня просит смену. Не все ещё проснулись. Кто пойдёт сегодня? | The Tower asks for a watch. Not everyone is awake yet. Who goes tonight?
+hero[11]: Я. Только мандарин доем. | I will. Just let me finish my tangerine.

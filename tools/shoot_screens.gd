@@ -2,7 +2,7 @@
 ## xvfb-run godot --path . --resolution 1560x720 -s tools/shoot_screens.gd -- <output folder> [screen ...]
 extends SceneTree
 const Words := preload("res://src/words.gd")
-const SCREENS := ["title", "map", "place0", "place2", "place4", "armory", "weapon", "wskins", "wskins_locked", "hero_pass", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop0", "shop1", "shop2", "settings", "ask",
+var SCREENS := ["title", "map", "place0", "place2", "place4", "armory", "weapon", "wskins", "wskins_locked", "hero_pass", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop0", "shop1", "shop2", "settings", "ask",
 	"scene_intro", "scene_metro_platform", "scene_lab_heart", "loadout", "howto", "perk", "win", "over", "win_mode", "pause", "radio", "bg0", "bg1", "bg4", "bg6", "bg8", "bg10", "bg0r", "bg4r", "bg10r",
 	"pass_end", "pass_mid", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "duo_lisa", "duo_mefody", "duo_grom", "duo_yuki", "duo_grom+grom_bear", "duo_yuki+yuki_kitsune", "scene_meet_grom", "scene_meet_yuki", "heroes_grom", "gallery", "gallery2", "scene_roof_third", "place_sewer", "place_base", "map2", "act2", "modes", "goals3", "comeback", "load", "hit", "collect", "clock", "marked", "tower_win", "event", "champs", "bg130", "bg150", "bg170", "bg200", "bg225", "flamer", "tesla", "bg12", "bg15", "bg17", "night", "night_off", "map3", "map4", "act4"]
 var g: Node3D
@@ -13,6 +13,7 @@ var skip := false
 
 func _initialize() -> void:
 	dir = OS.get_cmdline_user_args()[0]
+	SCREENS += Array(OS.get_cmdline_user_args()).slice(1).filter(func(n: String) -> bool: return not n in SCREENS and not n.begins_with("--"))
 	g = load("res://src/main.gd").new()
 	root.add_child(g)
 
@@ -256,6 +257,7 @@ func _show(s: String) -> void:
 		g.ui.screens.goal_tab = num
 		g.mode = "goals"
 	elif s.begins_with("scene_"):
+		g.scene_place(s.substr(6))
 		g.play_scene(s.substr(6), func() -> void: g.mode = "map")
 		g.scene_i = 1 if s != "scene_intro" else 0
 		g.scene_t = 9.0

@@ -530,7 +530,9 @@ func _test_menus(g: Node3D) -> void:
 		var L: Dictionary = g.ui._layout()
 		check(not L.is_empty(), m + " has buttons")
 		for n in L:
-			check(n == "scene" or Rect2(0, 0, 1280, 720).encloses(L[n].rect), "%s: %s is on the screen" % [m, n])
+			check(n == "scene" or n.begins_with("place_") or Rect2(0, 0, 1280, 720).encloses(L[n].rect), "%s: %s is on the screen" % [m, n])
+	for c in g.meta.d.chapters:                          # places keep clear of the edges a 16:9 phone cuts off
+		check(c.at[0] >= 200 and c.at[0] <= 1080 and c.at[1] >= 100 and c.at[1] <= 600, c.id + " is well inside the map")
 	for item in g.ui.screens.MENUS:                      # every menu opens from the map and leads back to it
 		g.mode = "map"
 		g.ui._edges["go_" + item[0]] = true

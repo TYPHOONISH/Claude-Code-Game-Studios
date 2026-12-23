@@ -14,6 +14,13 @@ var _ox := 0.0                   # left offset that centres the 1280x720 screen 
 var _t := 0.0                    # running clock for everything that breathes
 var _scr := ""                   # screen shown now and how long it has been up
 var _scr_t := 0.0
+## The menu picture always covers the whole phone; a point of its middle 1280x720 part, on this screen.
+func pic_point(p: Vector2) -> Vector2:
+	var vs := get_viewport_rect().size
+	var k := maxf(vs.x / main.MENU_PIC.x, vs.y / main.MENU_PIC.y)
+	return (vs * 0.5 + (p - Vector2(640, 360)) * k * main.MENU_PIC.y / 720.0 - _at) / _k
+
+
 var _press_k := {}               # button name -> 0 free .. 1 pushed in
 var _lag_hp := 1.0               # the pale part of the health bar that follows behind
 var _was_hp := 1.0
@@ -280,37 +287,68 @@ func _enter(after := 0.0, time := 0.32) -> float:
 	return 1.0 + 2.7 * x * x * x + 1.7 * x * x
 
 
-var _boxes := {}
+## Nine-patch pictures of tools/make_frames.py: size of a corner in units of this screen; each has 10 units of
+## shadow round it and is drawn twice as fine as the screen.
+const BOXES := {"panel": 44.0, "slot": 32.0, "slot_on": 32.0, "gold": 32.0, "red": 32.0, "violet": 32.0, "grey": 32.0, "bar": 22.0}
+const BOX_PAD := 10.0
 
-## A generated metal frame (assets/ui/frames) stretched over `rc`; its corners keep their size.
+## A rounded frame, button or bar stretched over `rc`; its corners keep their shape and shrink only in small boxes.
 func _frame(kind: String, rc: Rect2, tint := Color.WHITE) -> void:
-	if not _boxes.has(kind):
-		var b := StyleBoxTexture.new()
-		b.texture = load(FRAMES + kind + ".png")
-		b.set_texture_margin_all({"panel": 46.0, "slot": 27.0, "slot_on": 27.0, "bar": 23.0}.get(kind, 25.0))
-		b.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
-		b.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
-		_boxes[kind] = b
-	(_boxes[kind] as StyleBoxTexture).modulate_color = tint
-	draw_style_box(_boxes[kind], rc)
+	var tex := _bg_tex(FRAMES + kind + ".png")
+	var side: float = BOXES[kind]
+	var k := minf(1.0, minf(rc.size.x, rc.size.y) / (side * 2.0))
+	var a: float = (side + BOX_PAD) * 2.0            # corner in the picture, px
+	var ts := tex.get_size()
+	var box := rc.grow(BOX_PAD * k)
+	var b := (side + BOX_PAD) * k                    # corner on the screen
+	var sx := [0.0, a, ts.x - a, ts.x]
+	var sy := [0.0, a, ts.y - a, ts.y]
+	var dx := [box.position.x, box.position.x + b, box.end.x - b, box.end.x]
+	var dy := [box.position.y, box.position.y + b, box.end.y - b, box.end.y]
+	for y in range(3):
+		for x in range(3):
+			var to := Rect2(dx[x], dy[y], dx[x + 1] - dx[x], dy[y + 1] - dy[y])
+			if to.size.x > 0.01 and to.size.y > 0.01:
+				draw_texture_rect_region(tex, to, Rect2(sx[x], sy[y], sx[x + 1] - sx[x], sy[y + 1] - sy[y]), tint)
+
+
+## A round medallion of radius `rad`.
+func _disc(kind: String, c: Vector2, rad: float, tint := Color.WHITE) -> void:
+	var h := Vector2.ONE * rad * 70.0 / 60.0
+	draw_texture_rect(_bg_tex(FRAMES + kind + ".png"), Rect2(c - h, h * 2.0), false, tint)
+
+
+var _flat := StyleBoxFlat.new()
+
+## A plain rounded shape, by default as round as it can be; `edge` px of outline, `glow` px of light round it.
+func _pill(rc: Rect2, col: Color, radius := 999.0, edge := 0.0, edge_col := Color.WHITE, glow := 0.0) -> void:
+	if rc.size.x <= 0.0 or rc.size.y <= 0.0:
+		return
+	_flat.bg_color = col
+	_flat.set_corner_radius_all(int(minf(radius, minf(rc.size.x, rc.size.y) * 0.5)))
+	_flat.corner_detail = 10
+	_flat.set_border_width_all(int(edge))
+	_flat.border_color = edge_col
+	_flat.shadow_size = int(glow)
+	_flat.shadow_color = Color(edge_col, 0.28 * edge_col.a)
+	_flat.draw(get_canvas_item(), rc)
 
 
 ## Darkens the whole screen behind a window.
 func _veil(a: float) -> void:
-	draw_rect(Rect2(-900, -400, 3080, 1520), Color(0.0, 0.025, 0.035, a))
+	draw_rect(Rect2(-900, -400, 3080, 1520), Color(0.035, 0.015, 0.08, a))
 
 
-## A bar inside a metal frame; `lag` is the pale part that follows behind.
+## A bar in a rounded frame; `lag` is the pale part that follows behind.
 func _gauge(rc: Rect2, f: float, col: Color, lag := 0.0) -> void:
 	_frame("bar", rc)
-	var inner := rc.grow_individual(-15, -13, -15, -13)
+	var inner := rc.grow(-8.0)
 	if lag > f:
-		draw_rect(Rect2(inner.position, Vector2(inner.size.x * lag, inner.size.y)), Color(1.0, 0.86, 0.7, 0.9))
+		_pill(Rect2(inner.position, Vector2(maxf(inner.size.y, inner.size.x * lag), inner.size.y)), Color(1.0, 0.86, 0.7, 0.9))
 	if f > 0.0:
-		var fill := Rect2(inner.position, Vector2(inner.size.x * f, inner.size.y))
-		draw_rect(fill, col)
-		draw_rect(Rect2(fill.position, Vector2(fill.size.x, fill.size.y * 0.38)), Color(1, 1, 1, 0.22))
-		draw_rect(Rect2(fill.position + Vector2(0, fill.size.y * 0.76), Vector2(fill.size.x, fill.size.y * 0.24)), Color(0, 0, 0, 0.2))
+		_pill(Rect2(inner.position, Vector2(maxf(inner.size.y, inner.size.x * f), inner.size.y)), col.darkened(0.25))
+		_pill(Rect2(inner.position, Vector2(maxf(inner.size.y, inner.size.x * f), inner.size.y * 0.8)), col)
+		_pill(Rect2(inner.position + Vector2(7, 3), Vector2(maxf(4.0, inner.size.x * f - 14.0), inner.size.y * 0.24)), Color(1, 1, 1, 0.38))
 
 
 ## Size of a button now: pushed in under the finger, the main ones breathe.
@@ -455,7 +493,7 @@ func _draw_screen() -> void:
 		_text("%d" % main.combo, Vector2(24, 268), 54, cc)
 		_text("КОМБО", Vector2(24, 298), 30, cc)
 		_pop()
-		draw_rect(Rect2(24, 306, 120.0 * clampf(main.combo_t / main.tuning.combo_window, 0.0, 1.0), 6), cc)
+		_pill(Rect2(24, 306, 120.0 * clampf(main.combo_t / main.tuning.combo_window, 0.0, 1.0), 7), cc)
 	_sx = _ox * 0.85
 	_pop()
 	_draw_weapon_slot()
@@ -516,7 +554,7 @@ func _draw_screen() -> void:
 		var fade := lerpf(0.34, 1.0, clampf((absf(near - b.c.x) - b.r - 30.0) / 70.0, 0.0, 1.0))   # never hides the hero
 		_push(b.c, _btn_scale(n) * (1.0 + 0.05 * sin(_t * 9.0) if n == "rage" and main.rage >= 1.0 else 1.0))
 		var lit := (0.55 if on else 0.3) * fade
-		draw_texture_rect(_bg_tex(FRAMES + "ring.png"), Rect2(b.c - Vector2.ONE * b.r * 1.06, Vector2.ONE * b.r * 2.12), false, Color(1, 1, 1, 0.92 * fade))
+		_disc("ring", b.c, b.r, Color(1, 1, 1, 0.92 * fade))
 		Living.spot(self, b.c, b.r * 0.79, Color(b.col.r, b.col.g, b.col.b, lit if n != "fire" else lit + 0.3 * fade))
 		if b.has("arrow"):
 			_arrow(b.c, b.r * 0.42, b.arrow, fade)
@@ -671,17 +709,11 @@ func _para(s: String, rc: Rect2, size: int, col: Color, middle := false) -> void
 	draw_multiline_string(f, p, s, al, rc.size.x, size, -1, col)
 
 
-## A dark plate with cut corners and a glowing edge: the names on the world map.
+## A dark rounded plate with a glowing edge: the names on the world map.
 func _plate(r: Rect2, col: Color, on: bool) -> void:
-	var c := 12.0
-	var a := r.position
-	var b := r.end
-	var pts := PackedVector2Array([a + Vector2(c, 0), Vector2(b.x, a.y), Vector2(b.x, b.y - c), Vector2(b.x - c, b.y), Vector2(a.x, b.y), Vector2(a.x, a.y + c)])
-	draw_colored_polygon(pts, Color(0.02, 0.03, 0.05, 0.96))
-	pts.append(pts[0])
-	if on:
-		draw_polyline(pts, Color(col, 0.3 + 0.15 * sin(_t * 4.0)), 13.0)
-	draw_polyline(pts, col, 4.0)
+	_pill(r.grow(3.0), Color(0.04, 0.02, 0.09), 999.0, 0.0, col, (10.0 + 4.0 * sin(_t * 4.0)) if on else 0.0)
+	_pill(r, Color(0.11, 0.07, 0.23, 0.97), 999.0, 4.0, col)
+	_pill(Rect2(r.position + Vector2(r.size.y * 0.5, 7), Vector2(r.size.x - r.size.y, 4)), Color(1, 1, 1, 0.13))
 
 
 ## The outline of a flat ring lying on the ground.
@@ -704,11 +736,21 @@ func my_face() -> String:
 	return id if _maybe(FACES + id + ".png") != null else "hero"
 
 
-## A part of a picture that fills `rc`.
-func _crop(t: Texture2D, rc: Rect2, at := 0.5) -> void:
+## A part of a picture that fills `rc`, with round corners.
+func _crop(t: Texture2D, rc: Rect2, at := 0.5, radius := 18.0) -> void:
 	var k := maxf(rc.size.x / t.get_width(), rc.size.y / t.get_height())
 	var sz := rc.size / k
-	draw_texture_rect_region(t, rc, Rect2(Vector2((t.get_width() - sz.x) * at, (t.get_height() - sz.y) * 0.5), sz))
+	var src := Rect2(Vector2((t.get_width() - sz.x) * at, (t.get_height() - sz.y) * 0.5), sz)
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var mid := rc.size * 0.5 - Vector2(radius, radius)
+	for q in range(4):
+		for i in range(7):
+			var v := Vector2.from_angle((q + i / 6.0) * PI * 0.5) * radius
+			var p := mid * Vector2(1.0 if q in [0, 3] else -1.0, 1.0 if q < 2 else -1.0) + v + rc.size * 0.5
+			pts.append(rc.position + p)
+			uvs.append((src.position + p / k) / t.get_size())
+	draw_colored_polygon(pts, Color.WHITE, uvs, t)
 
 
 ## The slowly panning picture of a place.
@@ -754,9 +796,8 @@ func _draw_radio() -> void:
 	var who: String = main.radio[0]
 	var f := ThemeDB.fallback_font
 	var w := minf(600.0, f.get_string_size(main.radio[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x + 20.0)
-	var r := Rect2(640 - w * 0.5 - 40, 146, w + 100, 78)
-	draw_rect(r, Color(0.0, 0.03, 0.05, 0.72 * a))
-	draw_rect(Rect2(r.position, Vector2(4, r.size.y)), Color(0.95, 0.2, 0.25, a))
+	var r := Rect2(640 - w * 0.5 - 40, 100, w + 100, 78)
+	_pill(r, Color(0.11, 0.07, 0.23, 0.88 * a), 26.0, 3.0, Color(0.72, 0.64, 1.0, a))
 	var face := {"boss": "boss"}.get(who, who) as String
 	if _maybe(FACES + face + ".png") != null:
 		_face(face, r.position + Vector2(44, 39), 30.0, Color(1, 1, 1, a))
@@ -924,13 +965,15 @@ func _top_bar(y: float, money_x := 980.0) -> void:
 	var li: Dictionary = main.level_info(main.total_xp)
 	var c := Vector2(48, y + 24)
 	_gauge(Rect2(66, y + 2, 262, 44), float(li.into) / float(li.need), Color(0.95, 0.7, 0.1))
-	draw_texture_rect(_bg_tex(FRAMES + "ring.png"), Rect2(c - Vector2(31, 31), Vector2(62, 62)), false)
+	_disc("disc_gold", c, 31.0)
 	_text("%d" % li.level, c + Vector2(0, 10), 27, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("%d / %d XP" % [li.into, li.need], Vector2(204, y + 30), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_spinning_coin(Vector2(money_x, y + 24), 17.0)
-	_text("%d" % main.total_coins, Vector2(money_x + 22, y + 34), 26, Color(1.0, 0.82, 0.23))
-	_gem(Vector2(money_x + 150, y + 24), 14)
-	_text("%d" % main.total_gems, Vector2(money_x + 172, y + 34), 26, Color(0.45, 0.8, 1.0))
+	for q in [[0.0, 132.0], [150.0, 112.0]]:             # the wallet
+		_pill(Rect2(money_x + q[0] - 8.0, y + 6, q[1], 36), Color(0.1, 0.06, 0.2, 0.92), 999.0, 3.0, Color(0.42, 0.34, 0.72))
+	_spinning_coin(Vector2(money_x, y + 24), 21.0)
+	_text("%d" % main.total_coins, Vector2(money_x + 28, y + 33), 24, Color(1.0, 0.82, 0.23))
+	_gem(Vector2(money_x + 150, y + 24), 18)
+	_text("%d" % main.total_gems, Vector2(money_x + 178, y + 33), 24, Color(0.45, 0.8, 1.0))
 
 
 ## "+XP" and a level-up line on a results screen, centred on c.

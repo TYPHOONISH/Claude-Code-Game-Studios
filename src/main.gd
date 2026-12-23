@@ -61,6 +61,7 @@ const SAVE_PATH := "user://vesperrot.cfg"
 var total_coins := 0        # saved wallet
 var stars_best := {}        # mission id -> best star count (saved)
 var upgrades := {}          # item id or "armor" -> level (saved)
+const MENU_PIC := Vector2(1560, 720)          # size of the pictures of the title and the map
 const ARMORY_TABS := [
 	["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor"],
 	["rifle_kraken", "rifle_kitty", "shotgun_bolt", "plasma_abyss", "katana_wave", "katana_abyss", "minigun_octo", "pistol_ice", "rifle_gold", "katana_blood"],
@@ -746,13 +747,8 @@ func _place_pictures() -> void:
 		pic.visible = n == key
 		if n != key:
 			continue
-		if n == "title" or n == "map":                          # the painted buttons must stay under the invisible ones
-			pic.scale = Vector2.ONE * (720.0 / pic.size.y) * ui._k
-			pic.position = ui._at
-			pic.set_side(maxf(ui._at.x, vs.x - ui._at.x - 1280.0 * ui._k) / pic.scale.x + 1.0)
-		else:
-			pic.scale = Vector2.ONE * maxf(vs.x / pic.size.x, vs.y / pic.size.y)
-			pic.position = (vs - pic.size * pic.scale) * 0.5
+		pic.scale = Vector2.ONE * maxf(vs.x / pic.size.x, vs.y / pic.size.y)      # the whole phone, edge to edge
+		pic.position = (vs - pic.size * pic.scale) * 0.5
 	bg_pic.visible = key == ""
 	hero.visible = not mode in ["scene", "loadout", "howto"]
 	fxl.visible = key == ""

@@ -243,18 +243,6 @@ def blades():
         save(size(im, 460, 460 * im.height / im.width).rotate(-90, expand=True), SPR + ("hero/w_" if n == "katana" else "weapons/") + n + ".png")
 
 
-# name: box in the sheet's order (rows from top, then left to right), size scale, nine-slice margins are in src/ui_layer.gd
-FRAMES = ("panel", "red", "gold", "violet", "grey", "slot", "slot_on", "bar", "ring")
-
-
-def frames():
-    ps = [p for p in pieces_at(key("ui_frames")) if p[0].width > 120]
-    ps.sort(key=lambda p: (round((p[2] + p[0].height / 2) / 200), p[1]))
-    for (im, _, _), n in zip(ps, FRAMES):
-        save(size(im, im.width * 0.5, im.height * 0.5), "assets/ui/frames/%s.png" % n)
-        print(n, im.size)
-
-
 def title():
     a = np.asarray(Image.open(SRC + "title.webp").convert("RGB").resize((1280, 720), Image.LANCZOS)).copy()
     # the version is drawn by the game: painted, it showed up mirrored on wide phones
@@ -271,5 +259,4 @@ if __name__ == "__main__":
     story()
     heads()
     blades()
-    frames()
     title()

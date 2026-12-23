@@ -6,8 +6,8 @@ extends RefCounted
 const GOLD := Color(1.0, 0.82, 0.23)
 const DIM := Color(1, 1, 1, 0.72)
 ## The menus of the world map: rewards on the left edge of the screen, the squad on the right one.
-const MENUS := [["shop", "МАГАЗИН", "coins"], ["pass", "ПРОПУСК", "badge"], ["goals", "ЗАДАНИЯ", "done"], ["diary", "СЮЖЕТ", "scroll"],
-	["armory", "АРСЕНАЛ", "arms"], ["heroes", "ГЕРОИ", "skins"], ["skills", "НАВЫКИ", "skills"], ["bestiary", "БЕСТИАРИЙ", "book"]]
+const MENUS := [["shop", "МАГАЗИН", "coins", "disc_violet"], ["pass", "ПРОПУСК", "badge", "disc_blue"], ["goals", "ЗАДАНИЯ", "calendar", "disc_green"], ["diary", "СЮЖЕТ", "scroll", "disc_red"],
+	["armory", "АРСЕНАЛ", "arms", "disc_gold"], ["heroes", "ГЕРОИ", "skins", "disc_teal"], ["skills", "НАВЫКИ", "skills", "disc_blue"], ["bestiary", "БЕСТИАРИЙ", "book", "disc_pink"]]
 const FACE_DIR := "res://assets/ui/story/"
 const HEADS := "res://assets/ui/heads/"
 
@@ -112,31 +112,28 @@ func layout() -> Dictionary:
 		"shop": _l_shop(L)
 		"settings": _l_settings(L)
 	if m == "map":
-		L["gear"] = _b(968, 12, 74, 62, "", "grey", {"icon": "gear"})
+		L["gear"] = {"rect": Rect2(1170 + ui._ox * 0.72, 8, 84, 84), "label": "", "col": Color.WHITE, "round": "gear"}
 	elif m != "title" and not (m == "settings" and back_to == "pause"):
 		L["back"] = _b(34, 644, 230, 70, "НАЗАД", "grey", {"ic": "back", "size": 26})
 	return L
 
 
 func _l_title(L: Dictionary) -> void:
-	# the picture has these three painted on it: invisible areas over them
-	L["play"] = {"rect": Rect2(467, 329, 421, 107), "label": "", "hidden": true, "col": Color.WHITE}
-	L["go_armory"] = {"rect": Rect2(478, 452, 406, 88), "label": "", "hidden": true, "col": Color.WHITE}
-	L["go_settings"] = {"rect": Rect2(478, 559, 406, 88), "label": "", "hidden": true, "col": Color.WHITE}
+	L["play"] = _b(430, 566, 420, 122, "ИГРАТЬ", "gold", {"ic": "play", "size": 58})
 
 
 func _l_map(L: Dictionary) -> void:
 	var list: Array = main.meta.d.chapters
 	for i in range(list.size()):
-		var at := Vector2(list[i].at[0], list[i].at[1])
+		var at: Vector2 = ui.pic_point(Vector2(list[i].at[0], list[i].at[1]))
 		var w: float = 250.0 if list[i].id in ["cemetery", "city", "lab", "base"] else 190.0
 		L["place_%d" % i] = {"rect": Rect2(at.x - w * 0.5, at.y - 32, w, 64), "label": "", "col": Color.WHITE, "chapter": i}
 	for i in range(MENUS.size()):
-		var x: float = 1160.0 + ui._ox * 0.8 if i >= 4 else 8.0 - ui._ox * 0.8
-		L["go_" + MENUS[i][0]] = {"rect": Rect2(x, 92 + (i % 4) * 124, 112, 116), "label": "", "col": Color.WHITE, "menu": MENUS[i]}
-	L["go_title"] = _b(24, 634, 230, 74, "ГЛАВНАЯ", "grey", {"ic": "home", "size": 25})
+		var x: float = 1158.0 + ui._ox * 0.72 if i >= 4 else 14.0 - ui._ox * 0.72
+		L["go_" + MENUS[i][0]] = {"rect": Rect2(x, 100 + (i % 4) * 128, 108, 122), "label": "", "col": Color.WHITE, "menu": MENUS[i]}
+	L["go_title"] = {"rect": Rect2(26 - ui._ox * 0.72, 624, 84, 84), "label": "", "col": Color.WHITE, "round": "home"}
 	if chapter_open(chapter()):
-		L["enter"] = _b(1040, 618, 214, 84, "ИГРАТЬ", "gold", {"ic": "play", "size": 30})
+		L["enter"] = _b(1032, 616, 214, 82, "ИГРАТЬ", "gold", {"ic": "play", "size": 30})
 
 
 func _l_place(L: Dictionary) -> void:
@@ -687,36 +684,36 @@ func _chrome() -> void:
 		return
 	var L := layout()
 	for n in L:
+		var r: Rect2 = L[n].rect
+		var k: float = 1.0 - 0.1 * float(ui._press_k.get(n, 0.0))
 		if L[n].has("menu"):
-			var r: Rect2 = L[n].rect
-			ui._push(r.get_center(), 1.0 - 0.08 * float(ui._press_k.get(n, 0.0)))
-			ui._frame("slot", r)
-			ui._icon(L[n].menu[2], r.position + Vector2(56, 50), 31)
-			ui._fit(L[n].menu[1], r.position + Vector2(56, 99), 17, 92, Color.WHITE)
+			var mn: Array = L[n].menu
+			var c := r.position + Vector2(54, 50)
+			ui._push(c, k * maxf(0.01, ui._enter(0.03 * r.position.y / 128.0)))
+			ui._disc(mn[3], c, 48.0)
+			ui._icon(mn[2], c, 30)
+			ui._pill(Rect2(c.x - 58, c.y + 36, 116, 30), Color(0.1, 0.06, 0.2, 0.96), 999.0, 3.0, Color(0.05, 0.02, 0.1))
+			ui._fit(mn[1], Vector2(c.x, c.y + 57), 17, 100, Color.WHITE)
 			ui._pop()
-			if dots().get(L[n].menu[0], false):
-				_dot(r.position + Vector2(100, 12))
+			if dots().get(mn[0], false):
+				_dot(c + Vector2(36, -36))
+		elif L[n].has("round"):
+			ui._push(r.get_center(), k)
+			ui._disc("ring", r.get_center(), 38.0)
+			ui._icon(L[n].round, r.get_center(), 23)
+			ui._pop()
 
 
 func _title(s: String) -> void:
-	ui._veil(0.62)
-	ui._fit(s, Vector2(466, 60), 36, 240, Color.WHITE)
+	ui._veil(0.55)
+	ui._frame("violet", Rect2(346, 10, 240, 64))
+	ui._fit(s, Vector2(466, 52), 32, 204, Color.WHITE)
 
 
 func _d_title() -> void:
-	ui._text("v1.1", Vector2(1262, 704), 18, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_RIGHT)
-	var L := layout()
-	for n in ["play", "go_armory", "go_settings"]:
-		if not L.has(n):
-			continue
-		var r: Rect2 = L[n].rect
-		if n == "play":
-			var g := 0.5 + 0.5 * sin(ui._t * 3.0)
-			for i in range(3):
-				ui.draw_rect(r.grow(2.0 + i * 5.0), Color(1.0, 0.75, 0.25, (0.5 - i * 0.15) * g), false, 5.0)
-		ui._glint(r.grow(-8.0), {"play": 0.0, "go_armory": 2.4, "go_settings": 1.8}[n], 3.6)
-		if ui._press_k.get(n, 0.0) > 0.0:
-			ui.draw_rect(r.grow(-6.0), Color(0.0, 0.05, 0.06, 0.4 * ui._press_k[n]))
+	ui._text("v1.2", Vector2(1262, 704), 18, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_RIGHT)
+	var beat := 0.5 + 0.5 * sin(ui._t * 3.0)
+	ui._pill(Rect2(430, 566, 420, 122), Color(0, 0, 0, 0), 44.0, 0.0, Color(1.0, 0.75, 0.2, 0.5 + 0.5 * beat), 26.0)
 
 
 # ---------------------------------------------------------------- the world map
@@ -763,7 +760,7 @@ func _d_map() -> void:
 			ui._text("ЕЖЕДНЕВНАЯ", at + Vector2(14, 7), 19, Color(0.7, 1.0, 0.75) if not done else DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	# what is chosen
 	var c := chapter()
-	ui._frame("slot", Rect2(820, 606, 448, 106))
+	ui._frame("slot", Rect2(820, 604, 440, 106))
 	ui._fit(c.name, Vector2(934, 651), 26, 190, Color.WHITE)
 	if not chapter_open(c):
 		ui._fit("Пройди предыдущую локацию", Vector2(1044, 686), 20, 400, Color(1.0, 0.6, 0.6))
@@ -795,14 +792,14 @@ func _d_place() -> void:
 		var th := Rect2(r.position + Vector2(17, 66), Vector2(r.size.x - 34, r.size.y - 118))
 		ui._thumb(k.place, th, i)
 		if not k.open:
-			ui.draw_rect(th, Color(0.0, 0.03, 0.04, 0.62))
+			ui._pill(th, Color(0.0, 0.03, 0.04, 0.62), 18.0)
 			ui._lock(th.get_center(), 34)
 		elif k.has("mission"):
-			ui.draw_rect(Rect2(th.position.x, th.end.y - 34, th.size.x, 34), Color(0, 0, 0, 0.55))
+			ui._pill(Rect2(th.position.x + 8, th.end.y - 40, th.size.x - 16, 34), Color(0.05, 0.02, 0.12, 0.7))
 			for q in range(3):
-				ui._star(Vector2(th.get_center().x - 44 + q * 44, th.end.y - 17), 13, q < k.stars)
+				ui._star(Vector2(th.get_center().x - 44 + q * 44, th.end.y - 23), 13, q < k.stars)
 		else:
-			ui.draw_rect(th, Color(0.0, 0.03, 0.04, 0.35))
+			ui._pill(th, Color(0.0, 0.03, 0.04, 0.35), 18.0)
 			ui._icon(k.icon, th.get_center(), 52)
 		ui._fit(k.name, Vector2(r.get_center().x, r.position.y + 48), 25, r.size.x - 34, Color(0.6, 1.0, 0.7) if k.get("daily", false) else (Color.WHITE if k.open else Color(1, 1, 1, 0.55)))
 		ui._fit(k.sub, Vector2(r.get_center().x, r.end.y - 24), 17, r.size.x - 34, DIM)
@@ -878,7 +875,7 @@ func _d_armory() -> void:
 					var y := r.position.y + 164 + q * 20
 					ui._icon(axes()[q].icon, Vector2(mid - 82, y + 6), 10)
 					for z in range(5):
-						ui.draw_rect(Rect2(mid - 62 + z * 30, y, 26, 11), GOLD if z < main.upgrade_level(id + axes()[q].id) else Color(0.18, 0.22, 0.25))
+						ui._pill(Rect2(mid - 62 + z * 30, y, 26, 11), GOLD if z < main.upgrade_level(id + axes()[q].id) else Color(0.09, 0.05, 0.19))
 		ui._pop()
 
 
@@ -906,7 +903,7 @@ func _d_weapon() -> void:
 		ui._text(a.name, r.position + Vector2(104, 44), 25, Color.WHITE)
 		ui._text(String(a.text) % int(lv * float(a.step)), r.position + Vector2(456, 82), 23, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 		for z in range(5):
-			ui.draw_rect(Rect2(r.position.x + 104 + z * 48, r.position.y + 64, 42, 16), GOLD if z < lv else Color(0.18, 0.22, 0.25))
+			ui._pill(Rect2(r.position.x + 104 + z * 48, r.position.y + 64, 42, 16), GOLD if z < lv else Color(0.09, 0.05, 0.19))
 
 
 # ---------------------------------------------------------------- heroes
@@ -935,7 +932,7 @@ func _d_heroes() -> void:
 		k += 1
 		ui._frame("slot_on" if hero_sel == h.id else "slot", r)
 		_portrait(h.face, Rect2(r.position + Vector2(20, 18), Vector2(r.size.x - 40, 166)), Color.WHITE if has and ready else Color(0.25, 0.32, 0.36))
-		ui.draw_rect(Rect2(r.position.x + 14, r.position.y + 184, r.size.x - 28, 46), Color(0, 0, 0, 0.55))
+		ui._pill(Rect2(r.position.x + 14, r.position.y + 184, r.size.x - 28, 46), Color(0.05, 0.02, 0.12, 0.75))
 		ui._fit(h.name, Vector2(r.get_center().x, r.position.y + 215), 24, r.size.x - 40, Color.WHITE)
 		if main.meta.s.hero == h.id:
 			ui._icon("done", r.position + Vector2(r.size.x - 34, 34), 20)
@@ -989,15 +986,15 @@ func _d_skills() -> void:
 			var have: int = meta.rank(id)
 			var open: bool = meta.skill_open(id)
 			if n > 0:
-				ui.draw_line(c - Vector2(110, 0), c - Vector2(48, 0), col if open else Color(0.25, 0.3, 0.33), 7.0)
+				ui.draw_line(c - Vector2(110, 0), c - Vector2(48, 0), col if open else Color(0.24, 0.19, 0.42), 7.0)
 			ui._push(c, ui._btn_scale("node_" + id) * (1.08 if node_sel == id else 1.0))
 			if node_sel == id:
 				ui.Living.spot(ui, c, 58 + 3 * sin(ui._t * 4.0), Color(col, 0.35))
-			ui.draw_texture_rect(ui._bg_tex(ui.FRAMES + "ring.png"), Rect2(c - Vector2(50, 50), Vector2(100, 100)), false, Color.WHITE if open else Color(0.45, 0.5, 0.55))
+			ui._disc("ring" if not open else ["disc_red", "disc_gold", "disc_teal"][b], c, 48.0, Color.WHITE if open else Color(0.62, 0.6, 0.72))
 			ui._icon(nd.icon, c, 28, Color.WHITE if open else Color(0.4, 0.45, 0.5))
 			for q in range(int(nd.max)):
 				ui.Living.spot(ui, c + Vector2((q - (int(nd.max) - 1) * 0.5) * 20.0, 54), 8.0, Color(0.03, 0.05, 0.06))
-				ui.Living.spot(ui, c + Vector2((q - (int(nd.max) - 1) * 0.5) * 20.0, 54), 5.5, col if q < have else Color(0.25, 0.3, 0.33))
+				ui.Living.spot(ui, c + Vector2((q - (int(nd.max) - 1) * 0.5) * 20.0, 54), 5.5, col if q < have else Color(0.24, 0.19, 0.42))
 			ui._pop()
 	ui._frame("panel", Rect2(872, 96, 390, 546))
 	var nd: Dictionary = meta.d.skills.nodes[node_sel]
@@ -1064,8 +1061,8 @@ func _d_goals() -> void:
 			ui._text(f.name, r.position + Vector2(106, 44), 23, Color.WHITE)
 			ui._text(f.text, r.position + Vector2(106, 70), 17, DIM)
 			var have: int = mini(meta.stat(f.what), int(f.n))
-			ui.draw_rect(Rect2(r.position + Vector2(106, 84), Vector2(250, 14)), Color(0.1, 0.14, 0.17))
-			ui.draw_rect(Rect2(r.position + Vector2(106, 84), Vector2(250.0 * have / int(f.n), 14)), Color(0.2, 0.75, 0.7))
+			ui._pill(Rect2(r.position + Vector2(106, 84), Vector2(250, 14)), Color(0.09, 0.05, 0.19))
+			ui._pill(Rect2(r.position + Vector2(106, 84), Vector2(250.0 * have / int(f.n), 14)), Color(0.2, 0.75, 0.7))
 			ui._text("%d/%d" % [have, int(f.n)], r.position + Vector2(366, 98), 17, DIM)
 			if got:
 				ui._icon("done", r.position + Vector2(526, 63), 30)
@@ -1102,7 +1099,7 @@ func _d_bestiary() -> void:
 		ui._push(r.get_center(), maxf(0.01, ui._enter(0.02 * i)) * ui._btn_scale(n))
 		ui._frame("slot_on" if beast == i else "slot", r)
 		var head: Texture2D = ui._bg_tex(HEADS + id + ".png")
-		ui.draw_texture_rect(head, Rect2(r.position + Vector2(17, 20), Vector2(92, 92)), false, Color.WHITE if rank > 0 else Color(0.02, 0.05, 0.07))
+		ui.draw_texture_rect(head, Rect2(r.position + Vector2(17, 20), Vector2(92, 92)), false, Color.WHITE if rank > 0 else Color(0.05, 0.03, 0.11))
 		ui._fit(list[i].name if rank > 0 else "?", Vector2(r.get_center().x, r.position.y + 132), 18, 104, Color.WHITE)
 		for q in range(3):
 			ui._star(r.position + Vector2(41 + q * 22, 150), 8, q < rank)
@@ -1163,10 +1160,10 @@ func _d_diary() -> void:
 		elif mi >= 0:
 			ui._thumb(main.tuning.missions[mi].place, th, mi)
 		else:
-			ui.draw_rect(th, Color(0.05, 0.12, 0.14))
+			ui._pill(th, Color(0.05, 0.12, 0.14), 18.0)
 			_portrait("lisa" if id == "meet_lisa" else ("mefody" if id == "meet_mefody" else "hero"), th)
 		if not seen:
-			ui.draw_rect(th, Color(0.0, 0.03, 0.04, 0.88))
+			ui._pill(th, Color(0.0, 0.03, 0.04, 0.88), 18.0)
 			ui._lock(th.get_center(), 28)
 		ui._fit(sc.title if seen else "Ещё не случилось", Vector2(r.get_center().x, r.end.y - 22), 21, r.size.x - 30, Color.WHITE if seen else Color(1, 1, 1, 0.5))
 		ui._pop()
@@ -1203,11 +1200,11 @@ func _d_pass() -> void:
 				ui._icon("gem" if g else "coins", c - Vector2(0, 8), 22)
 				ui._text(str(int(rw.gems if g else rw.coins)), r.position + Vector2(39.5, 130), 20, Color(0.45, 0.8, 1.0) if g else GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 			if got:
-				ui.draw_rect(r.grow(-10), Color(0, 0.03, 0.04, 0.55))
+				ui._pill(r.grow(-8), Color(0.04, 0.02, 0.1, 0.6), 20.0)
 				ui._icon("done", c, 22)
 			elif locked:
 				ui._lock(r.position + Vector2(62, 22), 10)
-		ui.Living.spot(ui, Vector2(x + 39.5, 348), 19, GOLD if on else Color(0.2, 0.26, 0.3))
+		ui.Living.spot(ui, Vector2(x + 39.5, 348), 19, GOLD if on else Color(0.09, 0.05, 0.19))
 		ui._text(str(i + 1), Vector2(x + 39.5, 355), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	ui._text("Верхний ряд бесплатный, нижний золотой.", Vector2(40, 596), 19, DIM)
 	ui._text("Очки дают бои и задания.", Vector2(40, 622), 19, DIM)
@@ -1244,8 +1241,8 @@ func _d_shop() -> void:
 		else:
 			ui._icon(g.icon, Vector2(mid, r.position.y + 94 + (4.0 * sin(ui._t * 3.0) if g.id == "chest" and not gone else 0.0)), 48)
 		if g.has("tag") and not gone:
-			ui.draw_rect(Rect2(r.position.x + 16, r.position.y + 16, r.size.x - 32, 26), Color(0.8, 0.1, 0.16))
-			ui._text(g.tag, Vector2(mid, r.position.y + 36), 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+			ui._pill(Rect2(r.position.x + 34, r.position.y - 8, r.size.x - 68, 32), Color(0.9, 0.13, 0.26), 999.0, 3.0, Color(0.05, 0.02, 0.1))
+			ui._text(g.tag, Vector2(mid, r.position.y + 15), 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		ui._fit(nm, Vector2(mid, r.position.y + 174), 23, r.size.x - 34, Color.WHITE)
 		var about: String = g.get("about", "2000 монет и 50 кр." if g.id == "starter" else ("монеты и кристалл" if g.id == "chest" else ""))
 		ui._fit(about, Vector2(mid, r.position.y + 198), 17, r.size.x - 34, DIM)
@@ -1259,7 +1256,8 @@ func _d_shop() -> void:
 # ---------------------------------------------------------------- settings
 func _d_settings() -> void:
 	ui._veil(0.7)
-	ui._fit("НАСТРОЙКИ", Vector2(466 if back_to != "pause" else 640, 60), 36, 240, Color.WHITE)
+	ui._frame("violet", Rect2(346 if back_to != "pause" else 510, 10, 260 if back_to == "pause" else 240, 64))
+	ui._fit("НАСТРОЙКИ", Vector2(466 if back_to != "pause" else 640, 52), 32, 204, Color.WHITE)
 	ui._frame("panel", Rect2(24, 94, 1232, 546))
 	for i in range(ROWS.size()):
 		var x := 60.0 + (i % 2) * 600.0
@@ -1269,7 +1267,7 @@ func _d_settings() -> void:
 		if i < 2:
 			var v := int(round(float(main.meta.s.set[ROWS[i][0]]) * 5.0))
 			for k in range(5):
-				ui.draw_rect(Rect2(x + 354 + k * 24, y + 52 - k * 7, 18, 10 + k * 7), GOLD if k < v else Color(0.2, 0.26, 0.3))
+				ui._pill(Rect2(x + 354 + k * 24, y + 52 - k * 7, 18, 10 + k * 7), GOLD if k < v else Color(0.09, 0.05, 0.19))
 	if back_to == "pause":
 		_buttons()
 
@@ -1317,17 +1315,14 @@ func _d_scene() -> void:
 				ui._walker("boss", Vector2(box.get_center().x, 540), 420.0, -1.0, col)
 			else:
 				_portrait(cast[i], box, col)
-	# cinema bars and the line itself
-	ui.draw_rect(Rect2(-900, -400, 3080, 426), Color.BLACK)
-	ui.draw_rect(Rect2(-900, 520, 3080, 600), Color(0.0, 0.02, 0.03, 0.9))
-	ui.draw_rect(Rect2(-900, 518, 3080, 3), Color(0.8, 0.12, 0.18))
+	ui._frame("panel", Rect2(90, 512, 1100, 192))         # what is being said
 	var said := String(ln.text).left(int(t * 42.0))
 	if who != "":
 		var name: String = main.meta.story.names[who]
 		var w: float = ui.font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 70.0
-		ui._frame({"hero": "grey", "boss": "red", "lisa": "gold", "mefody": "violet"}.get(who, "grey"), Rect2(110, 486, w, 62))
-		ui._text(name, Vector2(110 + w * 0.5, 526), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	ui._para(said, Rect2(130, 562, 1020, 140), 29, Color.WHITE, who == "")
+		ui._frame({"hero": "grey", "boss": "red", "lisa": "gold", "mefody": "violet"}.get(who, "grey"), Rect2(130, 482, w, 62))
+		ui._text(name, Vector2(130 + w * 0.5, 521), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	ui._para(said, Rect2(140, 554, 1000, 130), 29, Color.WHITE, who == "")
 	if t > _line_time():
-		ui._arrow(Vector2(1210, 680 + 4.0 * sin(ui._t * 6.0)), 18, 1.0)
+		ui._arrow(Vector2(1158, 672 + 4.0 * sin(ui._t * 6.0)), 18, 1.0)
 	_buttons(["skip"])

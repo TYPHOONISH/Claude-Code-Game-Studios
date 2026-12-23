@@ -672,10 +672,26 @@ func _add_shadow(node: Node3D, width: float) -> void:
 	node.add_child(q)
 
 
+## Where the camera wants to be for the hero's place.
+func cam_goal() -> float:
+	return clampf(hero_x, cam_half_w() - CAM_OVER, WORLD_W - cam_half_w() + CAM_OVER)
+
+
+## A point past the edge of the picture, wherever the hero stands: the view is taken both as it is
+## and as it will be once the camera has caught up, and the whole width of the body stays outside.
+func off_screen(left: bool, height: float) -> float:
+	var out := cam_half_w() + maxf(1.8, height * 0.55)
+	return minf(cam.position.x, cam_goal()) - out if left else maxf(cam.position.x, cam_goal()) + out
+
+
+func in_view(x: float) -> bool:
+	return absf(x - cam.position.x) < cam_half_w() - 0.7
+
+
 func _spawn(kind: String) -> void:
 	var left := rng.randf() < 0.5
-	var x := cam.position.x + (-(cam_half_w() + 1.2) if left else cam_half_w() + 1.2)
 	var d: Dictionary = tuning[kind]
+	var x := off_screen(left, float(d.height))
 	var node: Node3D
 	var tone := Color.WHITE
 	var hmul := 1.0 + (float(tuning.rogue.hp_growth) * (wave - 1) if endless() else 0.0)
@@ -693,7 +709,7 @@ func _spawn(kind: String) -> void:
 	node = rig
 	_add_shadow(node, float(d.get("height", 2.4)) * 0.55)
 	add_child(node)
-	enemies.append({"node": node, "px": x, "z": -0.05 - rng.randf() * 0.3, "atk": 0.0, "moving": false, "x": clampf(x, -1.0, WORLD_W + 1.0), "hp": float(d.hp) * hmul, "hpmax": float(d.hp) * hmul, "cd": 1.0 + rng.randf(),
+	enemies.append({"node": node, "px": x, "z": -0.05 - rng.randf() * 0.3, "atk": 0.0, "moving": false, "x": x, "hp": float(d.hp) * hmul, "hpmax": float(d.hp) * hmul, "cd": 1.0 + rng.randf(),
 		"face": 1, "flash": 0.0, "tone": tone, "lit": 0.0, "slam": 0.0, "tele": null, "phase2": false, "kind": kind, "seed": rng.randf() * 10.0})
 
 
@@ -1320,7 +1336,7 @@ func _damage(e: Dictionary, d: float, how := "bullet") -> void:
 	_dismember(e, was, how)
 	e.flash = 0.08
 	var push := 0.04 if e.kind in ["boss", "krasnukh"] else 0.15      # the giants hardly budge
-	e.x = clampf(e.x + float(sign(e.x - hero_x)) * push, -1.5, WORLD_W + 1.5)
+	e.x = clampf(e.x + float(sign(e.x - hero_x)) * push, minf(e.x, -1.5), maxf(e.x, WORLD_W + 1.5))
 	_blood(e.x, 1.2 if e.kind != "boss" else 2.2, 5 if e.hp > 0.0 else 14)
 	# quick hits add up in one number instead of piling up
 	var num: Dictionary = e.get("num", {})
@@ -1478,7 +1494,7 @@ func _hurt(dmg: float) -> void:
 func _hatch(e: Dictionary) -> void:
 	_spawn(tuning[e.kind].hatch)
 	var out: Dictionary = enemies.back()
-	out.x = clampf(e.x, -1.0, WORLD_W + 1.0)
+	out.x = e.x
 	out.px = out.x
 	out.node.position = Vector3(out.x, 0.0, out.z)
 	_floater(e.x, 3.4, "СЮРПРИЗ!", Color(0.8, 0.55, 1.0))
@@ -1519,12 +1535,14 @@ func _enemies_update(dt: float) -> void:
 		e.face = 1 if dx >= 0.0 else -1
 		var rng_d: float = float(d.get("range", 0.0))
 		if rng_d > 0.0:                          # ranged: come into range, back off when crowded, spit
-			e.moving = absf(dx) > rng_d * 0.85 or absf(dx) < rng_d * 0.4
-			if absf(dx) > rng_d * 0.85:
+			var seen := in_view(e.x)             # it neither shoots from outside the picture nor hides there
+			var back := in_view(e.x - float(sign(dx)) * 0.3)
+			e.moving = not seen or absf(dx) > rng_d * 0.85 or (absf(dx) < rng_d * 0.4 and back)
+			if not seen or absf(dx) > rng_d * 0.85:
 				e.x += float(sign(dx)) * pace * dt
-			elif absf(dx) < rng_d * 0.4:
+			elif absf(dx) < rng_d * 0.4 and back:
 				e.x -= float(sign(dx)) * pace * dt
-			if absf(dx) < rng_d and e.cd <= 0.0:
+			if seen and absf(dx) < rng_d and e.cd <= 0.0:
 				e.cd = d.attack_cd
 				e.atk = 0.4
 				_spit(e, float(d.spit_speed), float(d.dmg))
@@ -1656,7 +1674,7 @@ func _sync_nodes(dt: float) -> void:
 			f.node.visible = k >= 0.0
 			f.node.rotation.z = -0.25 * k * f.node.scale.x
 			(f.node.material_override as StandardMaterial3D).albedo_color.a = 1.0 - k * k
-	var target := clampf(hero_x, cam_half_w() - CAM_OVER, WORLD_W - cam_half_w() + CAM_OVER)
+	var target := cam_goal()
 	cam.position.x = lerpf(cam.position.x, target, minf(1.0, dt * 6.0))
 	shake = maxf(0.0, shake - dt * 3.0)
 	var jolt := maxf(shake, bg_pic.rumble * 0.16)

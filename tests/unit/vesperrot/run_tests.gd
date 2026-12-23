@@ -26,6 +26,8 @@ func _initialize() -> void:
 	_test_endless_flag(game)
 	_test_levels(game)
 	_test_rigs(game)
+	_test_monsters(game)
+	_test_spawn_off_screen(game)
 	_test_reload(game)
 	_test_hands(game)
 	_test_dismember(game)
@@ -127,6 +129,36 @@ func _test_levels(g: Node3D) -> void:
 	g.total_gems = gems0
 
 
+## Wherever the hero and the camera are, a new enemy appears outside the picture and then walks in.
+func _test_spawn_off_screen(g: Node3D) -> void:
+	g._start_run()
+	var worst := 99.0
+	for place in [0.8, 3.0, 8.0, 12.0, 16.0, 21.0, 23.2]:
+		for cam_at in [g.cam_half_w() - g.CAM_OVER, 12.0, g.WORLD_W - g.cam_half_w() + g.CAM_OVER]:
+			g.hero_x = place
+			for kind in ["walker", "suitcase", "coffin", "bride", "granny", "boss"]:
+				for i in range(4):
+					g.cam.position.x = cam_at
+					g._spawn(kind)
+					var x: float = g.enemies.back().x
+					worst = minf(worst, minf(absf(x - cam_at), absf(x - g.cam_goal())) - g.cam_half_w())
+					g.enemies.pop_back().node.queue_free()
+	check(worst >= 1.5, "enemies always appear outside the picture (%.2f)" % worst)
+	g.hero_x = 0.8
+	g.cam.position.x = g.cam_goal()
+	g._spawn("spitter")
+	var e: Dictionary = g.enemies.back()
+	e.x = g.off_screen(true, 2.9)
+	e.cd = 0.0
+	g._damage(e, 1.0)
+	check(not g.in_view(e.x), "a hit does not throw an enemy into the picture")
+	g._enemies_update(0.02)
+	check(g.spits.is_empty() and e.moving, "nobody shoots from outside the picture")
+	for i in range(400):
+		g._enemies_update(0.02)
+	check(g.in_view(e.x) and not g.spits.is_empty(), "the shooter walks in first, then shoots")
+
+
 func _check_legless(r: Node3D, kind: String) -> void:
 	var worst := 0.0
 	var top := 0.0
@@ -151,7 +183,7 @@ func _test_monsters(g: Node3D) -> void:
 	var c: Dictionary = g.enemies.back()
 	c.x = 9.0
 	g._damage(c, 9999.0)
-	check(g.enemies.back().kind == "walker" and absf(g.enemies.back().x - 9.0) < 0.01, "a walker climbs out of the broken coffin")
+	check(g.enemies.back().kind == "walker" and absf(g.enemies.back().x - c.x) < 0.01, "a walker climbs out of the broken coffin")
 	g._spawn("granny")
 	g.inv = 0.0
 	g.dash_t = 0.0
@@ -294,6 +326,7 @@ func _test_dismember(g: Node3D) -> void:
 	g._start_run()
 	g._spawn("boss")
 	var b: Dictionary = g.enemies.back()
+	b.x = g.WORLD_W - 0.5
 	for i in range(9):
 		g._damage(b, b.hpmax * 0.1)
 	check(b.node.lame == 0.0, "the boss never loses a leg")

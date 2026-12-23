@@ -831,7 +831,9 @@ func _dye_face(id: String, c: Vector2, r: float) -> void:
 ## The portrait shown in the fight: the chosen hero in what he wears.
 func my_face() -> String:
 	var h: Dictionary = main.meta.hero()
-	var id: String = main.skin.get("hero", "hero") if h.look == "hunter" else h.id
+	var id: String = main.costume()
+	if id == "":
+		id = h.id
 	return id if _maybe(FACES + id + ".png") != null else "hero"
 
 

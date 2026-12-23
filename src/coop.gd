@@ -218,8 +218,7 @@ func _got(m: Dictionary) -> void:
 
 # ---------------------------------------------------------------- the room
 func _my_look() -> String:
-	var who: Dictionary = main.meta.hero()
-	return main.skin.get("hero", "") if who.look == "hunter" else ""
+	return main.costume()
 
 
 ## I am dressed and armed. When both are, the host starts the fight.
@@ -281,7 +280,7 @@ func begin() -> void:
 	var dye := Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0)
 	if sd.has("look") and FileAccess.file_exists("res://assets/data/cast_%s.json" % sd.look):
 		look = sd.look
-	root.setup(look, float(main.tuning.hero.height) * float(sd.get("tall", _hero(mate.get("hero", "vesper")).tall)), dye)
+	root.setup(look, float(main.tuning.hero.height) * float(_hero(mate.get("hero", "vesper")).tall), dye)
 	main._add_shadow(root, float(main.tuning.hero.height) * 0.5)
 	main.add_child(root)
 	var x := 13.0 if host else 10.8
@@ -327,7 +326,9 @@ func _hero(id: String) -> Dictionary:
 ## Portrait of the mate: a file of assets/ui/avatars.
 func mate_face() -> String:
 	var h := _hero(mate.get("hero", "vesper"))
-	var id: String = mate.get("skin", "") if h.look == "hunter" else String(h.id)
+	var id: String = mate.get("skin", "")
+	if id == "":
+		id = h.id
 	return id if id != "" and ResourceLoader.exists("res://assets/ui/avatars/%s.png" % id) else "hero"
 
 

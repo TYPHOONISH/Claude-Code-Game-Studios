@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://3tqgw33bf8m3"
-path="res://.godot/imported/hero_grom.png-584a1186d82d68e18d85bb0e7f2e9a6e.ctex"
+uid="uid://ijplack8evko"
+path="res://.godot/imported/plasma.png-73365ea17a447f6d0b737f79bceda572.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/avatars/hero_grom.png"
-dest_files=["res://.godot/imported/hero_grom.png-584a1186d82d68e18d85bb0e7f2e9a6e.ctex"]
+source_file="res://assets/sprites/cast/bear/plasma.png"
+dest_files=["res://.godot/imported/plasma.png-73365ea17a447f6d0b737f79bceda572.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

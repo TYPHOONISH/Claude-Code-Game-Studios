@@ -127,7 +127,7 @@ func _hero(look: String, weapon: String, foot: Vector2, h: float, what: String, 
 		if _cast != null:
 			_cast.free()
 		_cast = HeroCast.new()
-		_cast.setup(look, float(main.tuning.hero.height) * float(main.tuning.skins.get(id, {}).get("tall", 1.0)))
+		_cast.setup(look, float(main.tuning.hero.height) * float(_wearer().tall if item() == "hero" else 1.0))
 		_cast_key = key
 	if what == "blade" or weapon.begins_with("katana"):
 		_cast.hold("")
@@ -281,7 +281,8 @@ func draw_pass() -> void:
 	if big != null:
 		ui._crop(big, inner, 0.5, 26.0, 0.12)
 	_shade(inner, 26.0, 250.0)
-	ui._text("ГЛАВНЫЙ ПРИЗ", Vector2(mid, 494), 19, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var whose: String = main.meta.hero(main.tuning.skins[p.main].get("who", "vesper")).name
+	ui._fit("ГЛАВНЫЙ ПРИЗ · СКИН " + whose.to_upper(), Vector2(mid, 494), 19, inner.size.x - 40, GOLD)
 	ui._fit(_name(p.main), Vector2(mid, 534), 36, 270, Color.WHITE)
 	ui._frame("violet", Rect2(346, 10, 240, 64))
 	ui._fit("ПРОПУСК", Vector2(466, 52), 32, 172, Color.WHITE)
@@ -444,7 +445,7 @@ func act_show() -> void:
 		elif not main.is_owned(id):
 			screens.buy_skin(id, screens.offer_price(id) if id == screens.offer() else float(main.tuning.skins[id].usd))
 		elif main.armory_act(id):
-			screens.say("Надето" if main.skin.get(item(), "") == id else "Снято")
+			screens.say("Надето" if main.skin.get(main.slot_of(id), "") == id else "Снято")
 
 
 func draw_show() -> void:
@@ -498,11 +499,16 @@ func draw_show() -> void:
 			ui._para("Награда сезона, уровень %d" % lv, Rect2(942, 372, 288, 60), 20, GOLD, true)
 
 
-## What it is, in words: a costume of Vesper, a skin of a weapon, or a hero with a trade of their own.
+## What it is, in words: a costume of a hero, a skin of a weapon, or a hero with a trade of their own.
 func _kind() -> String:
 	if main.tuning.skins.has(id):
-		return "Наряд Веспера" if item() == "hero" else "Скин: " + String(main.ITEM_NAMES[item()])
+		return "Скин · " + String(_wearer().name) if item() == "hero" else "Скин: " + String(main.ITEM_NAMES[item()])
 	return "Герой · " + String(main.meta.hero(id).role) if item() == "hero" else "Оружие"
+
+
+## The hero on the stage: the one looked at, or the one the costume was sewn for.
+func _wearer() -> Dictionary:
+	return main.meta.hero(main.tuning.skins.get(id, {}).get("who", "vesper" if main.tuning.skins.has(id) else id))
 
 
 func _face() -> String:

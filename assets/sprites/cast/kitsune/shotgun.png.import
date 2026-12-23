@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2mlgfvvvkcxa"
-path="res://.godot/imported/hero_grom.webp-2e511063d2151785d26206e2bc85eb04.ctex"
+uid="uid://bfostmalunf38"
+path="res://.godot/imported/shotgun.png-0055728b0d6dd3575b5780dcb6614853.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/art/hero_grom.webp"
-dest_files=["res://.godot/imported/hero_grom.webp-2e511063d2151785d26206e2bc85eb04.ctex"]
+source_file="res://assets/sprites/cast/kitsune/shotgun.png"
+dest_files=["res://.godot/imported/shotgun.png-0055728b0d6dd3575b5780dcb6614853.ctex"]
 
 [params]
 

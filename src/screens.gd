@@ -212,12 +212,14 @@ func _l_heroes(L: Dictionary) -> void:
 	elif has:
 		if main.meta.s.hero != h.id:
 			L["pick_hero"] = _b(980, 380, 260, 84, "ВЫБРАТЬ", "gold")
-	if h.look == "hunter":
-		var i := 0
-		for id in main.tuning.skins:
-			if main.tuning.skins[id].item == "hero":
-				L["dress_" + id] = {"rect": Rect2(32 + i * 152, 504, 148, 134), "label": "", "col": Color.WHITE, "skin": id}
-				i += 1
+	var sewn := dresses(h.id)
+	for i in range(sewn.size()):
+		L["dress_" + sewn[i]] = {"rect": Rect2(642 - sewn.size() * 100 + i * 200, 504, 192, 134), "label": "", "col": Color.WHITE, "skin": sewn[i]}
+
+
+## The costumes made for a hero.
+func dresses(who: String) -> Array:
+	return main.tuning.skins.keys().filter(func(id: String) -> bool: return main.tuning.skins[id].item == "hero" and main.tuning.skins[id].get("who", "vesper") == who)
 
 
 func _l_skills(L: Dictionary) -> void:
@@ -472,7 +474,7 @@ func _a_heroes() -> void:
 		say(h.name + " идёт в бой")
 	for id in main.tuning.skins:
 		if main.tuning.skins[id].item == "hero" and ui.consume("dress_" + id):
-			show.look(id, "heroes", main.tuning.skins.keys().filter(func(k: String) -> bool: return main.tuning.skins[k].item == "hero"))
+			show.look(id, "heroes", dresses(h.id))
 
 
 func _a_skills() -> void:
@@ -919,7 +921,7 @@ func _d_place() -> void:
 func _skin_state(id: String) -> Array:
 	var sd: Dictionary = main.tuning.skins[id]
 	if main.is_owned(id):
-		return ["СНЯТЬ" if main.skin.get(sd.item, "") == id else "НАДЕТЬ", "", true]
+		return ["СНЯТЬ" if main.skin.get(main.slot_of(id), "") == id else "НАДЕТЬ", "", true]
 	if sd.has("pass"):
 		return ["В ПРОПУСКЕ", "badge", false]
 	if not showcase().has(id):
@@ -1076,8 +1078,8 @@ func _d_heroes() -> void:
 	elif main.meta.s.hero == h.id:
 		ui._text("В БОЮ", Vector2(1110, 434), 34, Color(0.5, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
 	elif h.has("after") and not main.meta.s.heroes.get(h.id, false):
-		ui._para("Откроется по сюжету", Rect2(980, 386, 250, 80), 23, DIM, true)
-	if h.look != "hunter":
+		ui._para("Придёт в отряд после миссии «%s»" % main.tuning.missions[main.mission_index(h.after)].name, Rect2(960, 380, 280, 90), 22, DIM, true)
+	if dresses(h.id).is_empty():
 		ui._text("Наряды для этого героя появятся позже", Vector2(640, 578), 22, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	for n in L:
 		if not L[n].has("skin"):
@@ -1087,10 +1089,10 @@ func _d_heroes() -> void:
 		var sd: Dictionary = main.tuning.skins[id]
 		var st := _skin_state(id)
 		ui._push(r.get_center(), ui._btn_scale(n))
-		ui._frame("slot_on" if main.skin.get("hero", "") == id else "slot", r)
+		ui._frame("slot_on" if main.skin.get(main.slot_of(id), "") == id else "slot", r)
 		ui._dye_face(id, Vector2(r.get_center().x, r.position.y + 46), 30)
-		ui._fit(sd.name, Vector2(r.get_center().x, r.position.y + 96), 19, 124, Color.WHITE)
-		_price(st[0], "", Vector2(r.get_center().x, r.position.y + 119), 19 if st[0].begins_with("$") else 14, GOLD if st[2] else Color(1, 1, 1, 0.55))
+		ui._fit(sd.name, Vector2(r.get_center().x, r.position.y + 96), 21, 170, Color.WHITE)
+		_price(st[0], "", Vector2(r.get_center().x, r.position.y + 119), 21 if st[0].begins_with("$") else 17, GOLD if st[2] else Color(1, 1, 1, 0.55))
 		ui._pop()
 
 
@@ -1289,7 +1291,7 @@ func _d_diary() -> void:
 			ui._thumb(main.tuning.missions[mi].place, th, mi)
 		else:
 			ui._pill(th, Color(0.05, 0.12, 0.14), 18.0)
-			_portrait("lisa" if id == "meet_lisa" else ("mefody" if id == "meet_mefody" else "hero"), th)
+			_portrait(id.trim_prefix("meet_") if id.begins_with("meet_") else "hero", th)
 		if not seen:
 			ui._pill(th, Color(0.0, 0.03, 0.04, 0.88), 18.0)
 			ui._lock(th.get_center(), 28)
@@ -1322,7 +1324,7 @@ func _d_shop() -> void:
 		var pic: String = g.get("skin", offer() if g.id == "offer" else (sale() if g.id == "sale" else ""))
 		if pic != "":
 			nm = "«%s»" % main.tuning.skins[pic].name
-			about = "Костюм Веспера" if main.tuning.skins[pic].item == "hero" else String(main.ITEM_NAMES[main.tuning.skins[pic].item])
+			about = "Скин · Веспер" if main.tuning.skins[pic].item == "hero" else String(main.ITEM_NAMES[main.tuning.skins[pic].item])
 		if g.id == "chest":
 			price[0] = "ОТКРЫТЬ"
 		elif g.id == "offer" and pic != "":

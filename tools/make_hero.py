@@ -239,10 +239,13 @@ def build(look, fixes):
 GLOW = {"hunter": (0x8c, 0x23, 0x38), "lisa": (0xb8, 0x6a, 0x1c), "mefody": (0x3c, 0x6b, 0x4a), "grom": (0x9a, 0x55, 0x1a), "yuki": (0x4a, 0x35, 0x9a)}
 
 
+SIDE = {"yuki": 58}      # px the window moves right, so that a long ponytail does not push the face out
+
+
 def faces(look):
     """The round portrait of a hero, cut from the first rifle pose (costumes: tools/import_show.py)."""
     f = figures(key(SRC + look + "_rifle.webp"), UPPER)[0]
-    im = Image.fromarray(f).crop((-8, -14, 232, 226)).resize((192, 192), Image.LANCZOS)
+    im = Image.fromarray(f).crop((-8 + SIDE.get(look, 0), -14, 232 + SIDE.get(look, 0), 226)).resize((192, 192), Image.LANCZOS)
     a = np.asarray(im).astype(float) / 255
     yy, xx = np.mgrid[:192, :192]
     glow = np.clip(1 - np.hypot(xx - 96, yy - 90) / 130, 0, 1)[..., None]

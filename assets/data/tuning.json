@@ -744,45 +744,45 @@
    "usd": 2.99,
    "pass": true
   },
-  "hero_grom": {
+  "grom_bear": {
    "item": "hero",
-   "name": "Гром",
-   "look": "grom",
-   "tall": 1.07,
-   "glow": "#ff8a3a",
-   "about": "Каска с фонарём и ленты патронов крест-накрест. Сержант с блокпоста одобряет.",
+   "who": "grom",
+   "name": "Белый медведь",
+   "look": "bear",
+   "glow": "#6ac8ff",
+   "about": "Шкура, клыки и когти на ремнях. Мёртвые уступают дорогу.",
    "aura": {
     "rate": 8,
-    "up": 1.2,
-    "g": -0.4,
-    "size": 0.7,
-    "shape": "spark",
+    "up": -0.3,
+    "g": 1.0,
+    "size": 0.8,
+    "shape": "dot",
     "colors": [
-     "#ffd24a",
-     "#ff8a3a",
-     "#fff0b0"
+     "#ffffff",
+     "#cfeeff",
+     "#8ad8ff"
     ]
    },
    "usd": 4.99,
    "pass": true
   },
-  "hero_yuki": {
+  "yuki_kitsune": {
    "item": "hero",
-   "name": "Юки",
-   "look": "yuki",
-   "tall": 0.93,
-   "glow": "#ff3a5a",
-   "about": "Маска лисы, алая лента и шаг, которого не слышно.",
+   "who": "yuki",
+   "name": "Кицунэ",
+   "look": "kitsune",
+   "glow": "#38e0d0",
+   "about": "Чёрная маска, серебряные волосы и хвосты с холодным огнём.",
    "aura": {
     "rate": 8,
-    "up": 0.2,
-    "g": 0.7,
+    "up": 0.8,
+    "g": -0.4,
     "size": 0.8,
     "shape": "leaf",
     "colors": [
-     "#ff5a7a",
-     "#ffb0c0",
-     "#d01838"
+     "#5affea",
+     "#ffd86a",
+     "#ffffff"
     ]
    },
    "usd": 4.99,

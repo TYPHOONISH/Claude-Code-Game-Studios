@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ln8c2nruks2n"
-path="res://.godot/imported/hero_yuki.webp-5ef7be66908be58c99942cbf83e7b86c.ctex"
+uid="uid://cn5b1cln0tbv8"
+path="res://.godot/imported/katana.png-ae9a3900dd9d4fd86f864feb00c3ea01.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/art/hero_yuki.webp"
-dest_files=["res://.godot/imported/hero_yuki.webp-5ef7be66908be58c99942cbf83e7b86c.ctex"]
+source_file="res://assets/sprites/cast/bear/katana.png"
+dest_files=["res://.godot/imported/katana.png-ae9a3900dd9d4fd86f864feb00c3ea01.ctex"]
 
 [params]
 

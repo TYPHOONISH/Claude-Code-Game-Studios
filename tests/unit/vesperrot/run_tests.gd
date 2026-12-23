@@ -557,15 +557,34 @@ func _test_economy(g: Node3D) -> void:
 	check(m.s.boost == 0 and twice == 2 * int(g.result.gain), "a booster doubles the pay of one run")
 	check(m.first_win("escape", 50) and not m.first_win("escape", 50) and m.first_win("escape", 51), "crystals of a mode once a day")
 	# a skin won again pays crystals
-	g.owned.erase("hero_yuki")
+	g.owned.erase("yuki_kitsune")
 	g.total_gems = 0
-	g.grant({"skin": "hero_yuki"})
-	check(g.is_owned("hero_yuki") and g.total_gems == 0, "the pass brings a costume")
-	g.grant({"skin": "hero_yuki"})
-	check(g.total_gems == ceili(float(g.tuning.skins.hero_yuki.usd) * float(m.d.shop.again_per_usd)), "a second time crystals")
+	g.grant({"skin": "yuki_kitsune"})
+	check(g.is_owned("yuki_kitsune") and g.total_gems == 0, "the pass brings a costume")
+	g.grant({"skin": "yuki_kitsune"})
+	check(g.total_gems == ceili(float(g.tuning.skins.yuki_kitsune.usd) * float(m.d.shop.again_per_usd)), "a second time crystals")
 	# heroes come with the story only
 	for h in m.d.heroes:
 		check(h.id == "vesper" or h.has("after"), h.id + " joins in the story")
+		if h.has("after"):
+			check(m.story.after[h.after] == "meet_" + h.id and m.story.scenes.has("meet_" + h.id), h.id + " is met in a scene of his own")
+			m.s.heroes.erase(h.id)
+			g.play_scene("meet_" + h.id, func() -> void: g.mode = "map")
+			g.scene_next(true)
+			check(m.s.heroes.get(h.id, false), h.id + " is in the squad after the scene")
+	# a costume belongs to the hero it was sewn for
+	g.owned["grom_bear"] = true
+	g.owned["hero_frost"] = true
+	g.skin.clear()
+	g.armory_act("grom_bear")
+	check(g.costume() == "" and g.skin == {"grom": "grom_bear"}, "Vesper does not wear the bear")
+	m.s.hero = "grom"
+	check(g.costume() == "grom_bear" and scr.dresses("grom") == ["grom_bear"], "Grom does")
+	g.armory_act("hero_frost")
+	check(g.costume() == "grom_bear", "the frost of Vesper does not touch him")
+	m.s.hero = "vesper"
+	check(g.costume() == "hero_frost", "and is on Vesper")
+	g.skin.clear()
 	# the shop changes every night
 	g.owned.clear()
 	var seen := {}
@@ -580,7 +599,7 @@ func _test_economy(g: Node3D) -> void:
 			check(not g.tuning.skins[sid].has("pass"), "skins of the pass are not in the shop")
 	for sid in g.tuning.skins:
 		check(seen.has(sid) or g.tuning.skins[sid].has("pass"), sid + " can be got")
-	check(scr._skin_state("hero_yuki")[2] == false, "a costume of the pass has no price")
+	check(scr._skin_state("yuki_kitsune")[2] == false, "a costume of the pass has no price")
 	check(m.to_reset() > 0 and m.to_reset() <= 86400, "the clock of the shop runs")
 	# a weapon shows its skins
 	scr.item = "pistol"

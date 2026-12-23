@@ -216,12 +216,13 @@ func _load_save() -> void:
 	tutorial_done = cf.get_value("settings", "tutorial_done", false)
 	music_on = cf.get_value("settings", "music", true)
 	meta.restore(cf.get_value("meta", "state", {}))
-	for id in ["grom", "yuki"]:                  # they were heroes once and are costumes now
-		if meta.s.heroes.erase(id):
-			owned["hero_" + id] = true
-			if meta.s.hero == id:
-				meta.s.hero = "vesper"
-				skin.hero = "hero_" + id
+	for h in meta.d.heroes:                      # whoever the story has already brought is in the squad
+		if h.has("after") and won(h.after):
+			meta.s.heroes[h.id] = true
+		if owned.erase("hero_" + h.id):          # for a day Grom and Yuki were costumes
+			meta.s.heroes[h.id] = true
+		if skin.get("hero", "") == "hero_" + h.id:
+			skin.erase("hero")
 	if muted or not music_on:                    # the old sound button became two volumes
 		meta.s.set.music = 0.0
 		meta.s.set.sound = 0.0 if muted else meta.s.set.sound
@@ -328,10 +329,21 @@ func accent_for(item: String) -> Color:
 	return Color(sk.accent) if sk.has("accent") else Color(0, 0, 0, 0)
 
 
+## Where a skin is worn: its weapon, or the hero it was sewn for ("hero" = Vesper).
+func slot_of(id: String) -> String:
+	var sd: Dictionary = tuning.skins[id]
+	return sd.get("who", sd.item)
+
+
+## The costume on the chosen hero, "" = his own clothes.
+func costume() -> String:
+	return skin.get("hero" if meta.hero().id == "vesper" else meta.hero().id, "")
+
+
 ## Armory card action: unlock a locked weapon, put an owned skin on or off, otherwise upgrade. Skins are bought in the shop.
 func armory_act(id: String) -> bool:
 	if tuning.skins.has(id):
-		var it: String = tuning.skins[id].item
+		var it := slot_of(id)
 		if not is_owned(id):
 			return false
 		if skin.get(it, "") == id:
@@ -339,7 +351,7 @@ func armory_act(id: String) -> bool:
 		else:
 			skin[it] = id
 		_write_save()
-		if it == "hero":
+		if tuning.skins[id].item == "hero":
 			_apply_hero_skin()
 		return true
 	if not is_owned(id):
@@ -884,11 +896,11 @@ func _apply_hero_skin() -> void:
 
 func _make_hero() -> Node3D:
 	var who: Dictionary = meta.hero()
-	var sk: String = skin.get("hero", "") if who.look == "hunter" else ""
+	var sk := costume()
 	var sd: Dictionary = tuning.skins.get(sk, {})
 	var root := Node3D.new()
 	gun = HeroCast.new()
-	gun.setup(sd.look if FileAccess.file_exists("res://assets/data/cast_%s.json" % sd.get("look", "-")) else who.look, float(tuning.hero.height) * float(sd.get("tall", who.tall)), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
+	gun.setup(sd.look if FileAccess.file_exists("res://assets/data/cast_%s.json" % sd.get("look", "-")) else who.look, float(tuning.hero.height) * float(who.tall), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
 	root.add_child(gun)
 	_add_shadow(root, float(tuning.hero.height) * 0.5)
 	return root
@@ -2257,7 +2269,7 @@ func _sync_nodes(dt: float) -> void:
 	_animate_hero(dt)
 	coop.sync(dt)
 	hero.visible = not (inv > 0.0 and int(inv * 18.0) % 2 == 0)
-	var aura: Dictionary = tuning.skins.get(skin.get("hero", ""), {}).get("aura", {})
+	var aura: Dictionary = tuning.skins.get(costume(), {}).get("aura", {})
 	if not aura.is_empty() and mode == "play" and hero.visible and rng_fx.randf() < dt * float(aura.rate):
 		fxl.aura(hero_x - hero_face * 0.12, 2.35, aura, -hero_face if moving else 0)
 	for e in enemies:

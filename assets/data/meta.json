@@ -814,13 +814,45 @@
    },
    "perk": "+30% здоровья, +25% ближнего урона, идёт не спеша",
    "tall": 1.0
+  },
+  {
+   "id": "grom",
+   "name": "Гром",
+   "look": "grom",
+   "face": "grom",
+   "role": "Сержант с блокпоста",
+   "about": "Последний, кто не ушёл с поста. Патроны считает ящиками.",
+   "mul": {
+    "ammo": 1.4,
+    "gun": 1.1,
+    "dash": 1.25
+   },
+   "perk": "+40% патронов, +10% урона пушек",
+   "tall": 1.07,
+   "after": "checkpoint"
+  },
+  {
+   "id": "yuki",
+   "name": "Юки",
+   "look": "yuki",
+   "face": "yuki",
+   "role": "Мечница в маске лисы",
+   "about": "Не разговаривает. За неё говорит катана.",
+   "mul": {
+    "katana": 1.45,
+    "speed": 1.06,
+    "hp": 0.8
+   },
+   "perk": "+45% урона катаны, быстрая, но хрупкая",
+   "tall": 0.93,
+   "after": "halloween"
   }
  ],
  "pass": {
   "name": "Багровая зима",
   "usd": 4.99,
   "tier_xp": 1300,
-  "main": "hero_yuki",
+  "main": "yuki_kitsune",
   "start": 20808,
   "days": 35,
   "tiers": [
@@ -917,7 +949,7 @@
      "coins": 220
     },
     "gold": {
-     "skin": "hero_grom"
+     "skin": "grom_bear"
     }
    },
    {
@@ -1061,7 +1093,7 @@
      "gems": 25
     },
     "gold": {
-     "skin": "hero_yuki"
+     "skin": "yuki_kitsune"
     }
    }
   ]
@@ -1117,7 +1149,7 @@
     "icon": "badge",
     "usd": 4.99,
     "about": "7 скинов, чертежи, 270 кр.",
-    "art": "hero_yuki"
+    "art": "yuki_kitsune"
    },
    {
     "id": "starter",

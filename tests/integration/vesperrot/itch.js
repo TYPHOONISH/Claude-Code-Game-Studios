@@ -13,7 +13,7 @@ const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/pn
   await c.route('https://html-classic.itch.zone/**', (r) => { const f = path.join(dir, path.basename(new URL(r.request().url()).pathname)); fs.existsSync(f) ? r.fulfill({ path: f, contentType: TYPE[path.extname(f)] }) : r.fulfill({ status: 404, body: '' }); });
   await p.goto('https://vesperrot-test.itch.io/');
   let f; while (!(f = p.frames().find((x) => x.url().includes('itch.zone')))) await p.waitForTimeout(100);
-  await f.waitForSelector('#gate.on'); ok(/^https:.*privacy\.html$/.test(await f.getAttribute('.note a', 'href')) && (await f.getAttribute('.note a', 'href')).startsWith(SITE), 'the privacy link leads to our site');
+  await f.waitForSelector('#gate.on'); ok(/^https:.*privacy\.html(#en)?$/.test(await f.getAttribute('.note a', 'href')) && (await f.getAttribute('.note a', 'href')).startsWith(SITE), 'the privacy link leads to our site');
   const tag = Math.random().toString(36).slice(2, 8), pass = 'itch-' + tag;
   await f.waitForFunction(() => window.canvas && canvas.width > 400, null, { timeout: 60000 }); await p.waitForTimeout(6000);
   await p.screenshot({ path: out + '/itch_door.png' });

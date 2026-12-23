@@ -1,0 +1,70 @@
+{
+ "_note": "what tools/make_hero.py cannot see for itself: at = joint of a figure in px of the sheet, scale = correction, pink = the sheet holds glowing pink things",
+ "hunter": {
+  "plasma": {
+   "pink": true,
+   "at": {
+    "0": [
+     158,
+     352
+    ]
+   }
+  },
+  "minigun": {
+   "at": {
+    "0": [
+     158,
+     346
+    ]
+   }
+  },
+  "plasma_abyss": {
+   "pink": true
+  },
+  "rifle_kitty": {
+   "pink": true
+  },
+  "minigun_octo": {
+   "at": {
+    "0": [
+     158,
+     346
+    ]
+   }
+  },
+  "katana_abyss": {
+   "pink": true
+  }
+ },
+ "toy": {
+  "rifle": {
+   "at": {
+    "0": [
+     172,
+     441
+    ],
+    "1": [
+     182,
+     431
+    ],
+    "2": [
+     216,
+     444
+    ],
+    "3": [
+     199,
+     457
+    ],
+    "4": [
+     218,
+     451
+    ],
+    "5": [
+     204,
+     449
+    ]
+   },
+   "scale": 1.12
+  }
+ }
+}

@@ -49,7 +49,6 @@ var strike := 1.0             # 0 at the moment of the blow .. 1 done
 var hurt := 0.0
 var extra: Array = []         # [[pose, weight], ...] laid over the gait by the caller
 var body: MeshInstance3D
-var hook := Callable()         # called when the body stands but before the pose is final (hands, held things)
 var _gang := PackedFloat32Array()
 var _lag := PackedFloat32Array()
 var _lagv := PackedFloat32Array()
@@ -58,7 +57,6 @@ var _tex: Array = []
 var _state := -1
 var lost := {}                 # limbs torn off -> the red cut that is left
 var hem := Vector2.ZERO        # how far the legs push the skirt out, front and rear
-var stance := 0.0             # px each foot stands further out
 var lame := 0.0                # 1 with a leg missing: the body hops
 
 
@@ -301,44 +299,6 @@ func _seat_stumps() -> void:
 		lost[part].position = Vector3(p.x, p.y, lost[part].position.z)
 
 
-## A copy of one body part with its own sorting offset, so a held thing can sit between body and hand.
-func overlay(part: String, z: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = _mesh_of(part, [])
-	mi.material_override = _mat
-	mi.sorting_offset = z
-	add_child(mi)
-	return mi
-
-
-## Leaves these parts out of the body (they are shown by overlays of their own); an empty list brings them back.
-func without(parts: Array) -> void:
-	body.mesh = _mesh_of("", lost.keys() + parts)
-
-
-## Bends a two-bone arm so that its rest point `palm` lands on `target` (px); the elbow hangs down.
-func reach(arm: String, palm: Vector2, target: Vector2, w: float) -> void:
-	if w <= 0.0:
-		return
-	var i1: int = data.ids[arm + "1"]
-	var i2: int = data.ids[arm + "2"]
-	var par: int = int(data.bones[i1].parent)
-	var sh := rest(arm + "1")
-	var el := rest(arm + "2")
-	var from: Vector2 = glob[par] * sh
-	var l1 := sh.distance_to(el)
-	var l2 := el.distance_to(palm)
-	var to := target - from
-	var d := clampf(to.length(), absf(l1 - l2) + 1.0, (l1 + l2) * 0.998)
-	var up := to.angle() + acos(clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0))
-	var k := from + Vector2.from_angle(up) * l1
-	var low := (from + to.normalized() * d - k).angle()
-	var g1 := wrapf(up - (el - sh).angle(), -PI, PI)
-	var g2 := wrapf(low - (palm - el).angle(), -PI, PI)
-	ang[i1] = lerp_angle(ang[i1], wrapf(g1 - _gang[par], -PI, PI), w)
-	ang[i2] = lerp_angle(ang[i2], wrapf(g2 - g1, -PI, PI), w)
-
-
 ## Turns the local angles into bone matrices, lets the loose bones trail, uploads the pose.
 func solve(dt: float) -> void:
 	var n: int = data.bones.size()
@@ -458,8 +418,6 @@ func animate(dt: float, moving: bool, fwd: float, wind: float) -> void:
 	for i in range(int(data.ids.chest) + 1):
 		_bone_xf(i)
 	_legs(face, w, step, duty)
-	if hook.is_valid():
-		hook.call()
 	solve(dt)
 
 
@@ -495,7 +453,6 @@ func _legs(face: float, w: float, step: float, duty: float) -> void:
 		var f := foot(phase + float(beat.get(l, 0.0 if l == "leg_f" else 0.5)), duty)
 		var gather: float = float(cfg.gather) * w
 		var home := lerpf(a.x, mid, gather) + float(cfg.get("feet_x", 0.0)) * w
-		home += signf(a.x - mid) * stance * (1.0 - w)
 		var t := Vector2(home + face * f.x * step * w, a.y - f.y * float(cfg.lift) * w)
 		# heel first on landing, toes last on leaving
 		var p := face * (f.y * float(cfg.toe) - maxf(0.0, f.x - 0.7) * 0.5 * (1.0 if f.y > 0.0 else 0.4)) * w

@@ -33,7 +33,7 @@ func _go() -> void:
 	cam.position = Vector3(10, 3.6, 10)
 	vp.add_child(cam)
 	var keys := OS.get_cmdline_user_args().slice(1)
-	for key in keys if not keys.is_empty() else ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "suitcase", "coffin", "bride", "granny", "hero"] as Array:
+	for key in keys if not keys.is_empty() else ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "suitcase", "coffin", "bride", "granny"] as Array:
 		var box := Node3D.new()
 		vp.add_child(box)
 		for i in range(9):

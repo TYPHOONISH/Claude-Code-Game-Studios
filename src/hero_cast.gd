@@ -1,0 +1,294 @@
+## The hero as whole drawn poses (tools/make_hero.py): one picture of the upper body with the weapon in both hands,
+## laid at the belt buckle over one picture of the coat tails and legs. No arm is ever a part of its own.
+## The game sets the inputs below each frame; tick() and solve() pick the pictures and report reload events.
+extends Node3D
+
+const DIR := "res://assets/sprites/cast/"
+const PROPS := "res://assets/sprites/props/"
+# drawing order against the other see-through pictures
+const Z_LOW := 10.0
+const Z_UP := 12.0
+# upper pictures of a gun
+enum {CARRY, AIM, GRIP, FRESH, PUSH, RACK}
+# lower pictures of the "stand" sheet
+enum {STAND, BRACED, LUNGE, DASH, CROUCH, STAGGER}
+const STRIDE := 2.7                # world units one full running cycle covers
+const SHADER_CODE := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+uniform sampler2D sheet : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec4 part;                  // uv rect of this pose
+uniform float sway = 0.0;           // the coat tails lag behind the body
+uniform vec3 cloth = vec3(0.0);     // colour skins: the teal of the coat becomes this
+uniform float dyed = 0.0;
+void vertex() {
+	float low = UV.y * UV.y;
+	VERTEX.x += sway * low;
+	UV = part.xy + UV * part.zw;
+}
+void fragment() {
+	vec4 c = texture(sheet, UV);
+	float top = max(c.r, max(c.g, c.b));
+	float teal = smoothstep(0.012, 0.05, min(c.g, c.b) - c.r) * (1.0 - smoothstep(0.3, 0.5, top)) * dyed;
+	ALBEDO = mix(c.rgb, cloth * top * 1.7, teal);
+	ALPHA = c.a;
+}
+"""
+
+static var _tex := {}
+static var _spec := {}
+static var _data := {}
+static var _shader: Shader
+
+# inputs
+var aim := 0.0                # 0 carried low .. 1 levelled
+var reload := -1.0            # 0..1 while reloading, below 0 otherwise
+var shells := 1               # rounds pushed in one by one during this reload
+var blade_up := false         # this cut goes from below
+var cut := 1.0                # 0..1 through the cut
+var dash := 0.0               # 0..1
+var hurt := 0.0               # 1 at a blow, fades by itself
+# outputs, world units from the hero's feet, facing right
+var muzzle := Vector2.ZERO
+var eject := Vector2.ZERO
+var well := Vector2.ZERO
+var events: Array = []        # "out", "in", "shell", "rack" since the last read
+
+var id := ""                  # the gun in the hands, by art id
+var blade := ""               # or the sword
+var g := {}                   # its line of guns.json
+var phase := 0.0              # 0..1 through the running cycle: two steps
+var walk_w := 0.0
+var clock := 0.0
+var ps := 0.01                # world units per picture px
+var sheets := {}
+var upper := -1               # the pictures shown now
+var lower := ""
+var _dir := ""
+var _up: MeshInstance3D
+var _low: MeshInstance3D
+var _kick := 0.0
+var _pump := 1.0
+var _snap := 0.0              # a new pose arrives with a little swing
+var _was := -1.0
+var _drag := 0.0
+
+
+static func picture(path: String) -> Texture2D:
+	if not _tex.has(path):
+		_tex[path] = load(path) if ResourceLoader.exists(path) else null
+	return _tex[path]
+
+
+## How each gun is loaded and what it throws out (assets/data/guns.json).
+static func spec() -> Dictionary:
+	if _spec.is_empty():
+		_spec = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/guns.json"))
+	return _spec
+
+
+## look: a set of poses (assets/data/cast_<look>.json); dye: the colour of the coat, transparent = as drawn.
+func setup(look: String, height: float, dye := Color(0, 0, 0, 0)) -> void:
+	_dir = DIR + look + "/"
+	if not _data.has(look):
+		_data[look] = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/cast_%s.json" % look))
+	sheets = _data[look].sheets
+	ps = height / float(_data[look].tall)
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = SHADER_CODE
+	_low = _layer(Z_LOW, dye)
+	_up = _layer(Z_UP, dye)
+
+
+func _layer(z: float, dye: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	q.center_offset = Vector3(0.5, -0.5, 0.0)      # hangs from its top left corner
+	q.subdivide_depth = 6
+	q.custom_aabb = AABB(Vector3(-6, -6, -1), Vector3(12, 12, 2))
+	mi.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = _shader
+	m.set_shader_parameter("cloth", Vector3(dye.r, dye.g, dye.b))
+	m.set_shader_parameter("dyed", dye.a)
+	mi.material_override = m
+	mi.sorting_offset = z
+	add_child(mi)
+	return mi
+
+
+## The sheet of a weapon; a look without this weapon shows the nearest one it has.
+func _sheet_of(art: String) -> String:
+	if sheets.has(art):
+		return art
+	var base := art.get_slice("_", 0)
+	return base if sheets.has(base) else "rifle"
+
+
+## Puts frame `i` of a sheet on a layer with its buckle at `at` (world units), turned around the buckle.
+func _show(mi: MeshInstance3D, sheet: String, i: int, at: Vector2, turn: float, tall := 1.0, sway := 0.0) -> void:
+	var f: Dictionary = sheets[sheet][i]
+	var t := picture(_dir + sheet + ".png")
+	var m: ShaderMaterial = mi.material_override
+	var r: Array = f.rect
+	m.set_shader_parameter("sheet", t)
+	m.set_shader_parameter("part", Vector4(r[0] / t.get_width(), r[1] / t.get_height(), r[2] / t.get_width(), r[3] / t.get_height()))
+	m.set_shader_parameter("sway", sway / float(r[2]))
+	var size := Vector2(r[2], r[3] * tall) * ps
+	var corner := Vector2(-f.at[0], f.at[1] * tall) * ps
+	mi.transform = Transform3D(Basis(Vector3.BACK, turn), Vector3(at.x, at.y, 0.0)) * Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), Vector3(corner.x, corner.y, 0.0))
+
+
+## Takes gun `art` (a key of guns.json) into the hands; "" puts it away.
+func hold(art: String) -> void:
+	if art == id:
+		return
+	id = art
+	_was = -1.0
+	_pump = 1.0
+	_snap = 1.0
+	if art != "":
+		blade = ""
+		g = spec()[art]
+
+
+## Takes a sword into both hands; "" puts it away.
+func hold_blade(art: String) -> void:
+	if art == blade:
+		return
+	blade = art
+	_snap = 1.0
+
+
+## A shot went off: recoil, and the pump goes back.
+func fired() -> void:
+	_kick = 1.0
+	_pump = 0.0
+
+
+func aim_now() -> void:
+	aim = 1.0
+	_snap = 0.0
+
+
+static func _ramp(p: float, a: float, b: float) -> float:
+	return smoothstep(0.0, 1.0, clampf((p - a) / (b - a), 0.0, 1.0))
+
+
+func _crossed(p: float, mark: float) -> bool:
+	return _was < mark and p >= mark
+
+
+## Which picture a gun shows; also reports what a reload does on the way.
+func _gun_pose() -> int:
+	var p := reload
+	if p < 0.0:
+		_was = p
+		if aim < 0.5:
+			return CARRY
+		return GRIP if g.reload == "shells" and not g.has("magless") and _pump > 0.2 and _pump < 0.75 else AIM
+	var pose := AIM
+	if g.reload == "mag":
+		if _crossed(p, 0.2):
+			events.append("out")
+		if _crossed(p, 0.62):
+			events.append("in")
+			_kick = 0.35
+		if _crossed(p, 0.8):
+			events.append("rack")
+			_kick = 0.25
+		pose = GRIP if p < 0.2 else FRESH if p < 0.46 else PUSH if p < 0.7 else RACK if p < 0.92 else AIM
+	else:
+		var each := 0.76 / shells
+		pose = RACK if p < 0.86 else GRIP if p < 0.94 else AIM
+		for i in range(shells):
+			var a0 := 0.06 + i * each
+			if p >= a0 and p < a0 + each:
+				pose = FRESH if p < a0 + each * 0.5 else PUSH
+			if _crossed(p, a0 + each * 0.62):
+				events.append("shell")
+				_kick = 0.2
+		if _crossed(p, 0.87):
+			events.append("rack")
+	_was = p
+	return pose
+
+
+func _blade_pose() -> int:
+	if cut >= 0.72:
+		return 0
+	if cut < 0.14:
+		return 4 if blade_up else 1
+	if cut < 0.26:
+		return 2
+	return 5 if blade_up else 3
+
+
+## One frame. fwd: distance run forward this frame, world units (below 0 backwards).
+func tick(dt: float, moving: bool, fwd: float) -> void:
+	clock += dt
+	hurt = maxf(0.0, hurt - dt * 4.0)
+	_kick = maxf(0.0, _kick - dt * 9.0)
+	_pump = minf(1.0, _pump + dt / 0.42)
+	_snap = maxf(0.0, _snap - dt * 9.0)
+	walk_w = move_toward(walk_w, 1.0 if moving else 0.0, dt * 8.0)
+	phase = fposmod(phase + fwd / STRIDE, 1.0)
+	_drag = lerpf(_drag, clampf(fwd / maxf(dt, 0.001) * 0.1, -1.0, 1.0), minf(1.0, dt * 7.0))
+	solve()
+
+
+## Places both pictures for the present state.
+func solve() -> void:
+	var sheet := _sheet_of(blade if blade != "" else id if id != "" else "rifle")
+	var pose := _blade_pose() if blade != "" else _gun_pose() if id != "" else CARRY
+	if pose != upper:
+		if upper >= 0:
+			_snap = maxf(_snap, 0.6)
+		upper = pose
+	var cutting := blade != "" and cut < 0.72
+	var low := "stand"
+	var f := STAND
+	if dash > 0.4:
+		f = DASH
+	elif walk_w > 0.35:
+		low = "legs"
+		f = int(phase * sheets.legs.size()) % sheets.legs.size()
+	elif hurt > 0.45:
+		f = STAGGER
+	elif cutting and cut > 0.12:
+		f = LUNGE
+	elif cutting:
+		f = CROUCH
+	elif aim > 0.4 or reload >= 0.0 or blade != "":
+		f = BRACED
+	lower = low + str(f)
+	var lf: Dictionary = sheets[low][f]
+	var breath := sin(clock * 2.4) * (1.0 - walk_w)
+	var belt := (float(lf.rect[3]) - float(lf.at[1])) * ps          # soles on the ground
+	var bob := absf(sin(phase * TAU)) * 0.05 * walk_w if low == "legs" else 0.0
+	var at := Vector2(-_kick * 0.035, belt + bob)
+	var lean := -0.05 * walk_w - 0.2 * dash + hurt * 0.14 + _kick * 0.035 + breath * 0.006
+	lean += _snap * _snap * (0.1 if blade == "" else 0.05)
+	_show(_low, low, f, at, 0.0, 1.0, -_drag * 9.0 + sin(clock * 2.0) * 3.0 * (1.0 - walk_w))
+	_show(_up, sheet, upper, at, lean, 1.0 + breath * 0.007)
+	var turn := func(p: Vector2) -> Vector2: return at + (p * ps).rotated(lean)
+	var tip: Array = sheets[sheet][AIM].tip
+	muzzle = turn.call(Vector2(tip[0], -tip[1]))
+	eject = turn.call(Vector2(tip[0] * 0.42, -tip[1] + 8.0))
+	well = turn.call(Vector2(tip[0] * 0.36, -tip[1] - 40.0))
+
+
+## The loose magazine: [picture cropped to its pixels, its middle in world units, units per pixel].
+func magazine() -> Array:
+	var path := "res://assets/sprites/guns/" + id + "_mag.png"
+	var t := picture(path)
+	if t == null:
+		return [null, well, ps]
+	if not _tex.has(path + "#"):
+		var piece := AtlasTexture.new()
+		piece.atlas = t
+		piece.region = Rect2(t.get_image().get_used_rect())
+		_tex[path + "#"] = piece
+	return [_tex[path + "#"], well, float(g.scale) * ps * 1.1]

@@ -168,12 +168,11 @@ def icons():
 
 
 def blades():
-    """The great katanas: lying flat for the hands, standing tip down for the shop."""
+    """The great katanas, standing tip down for the shop."""
     rows = sorted((p for p in pieces_at(key("katanas")) if p[0].width > 900), key=lambda p: p[2])
     for (im, _, _), n in zip(rows, ("katana", "katana_wave", "katana_abyss")):
         im = im.rotate(-2.5, expand=True, resample=Image.BICUBIC)
         im = trim(im)
-        save(size(im, 760, 760 * im.height / im.width), SPR + "guns/blade_%s.png" % n)
         save(size(im, 460, 460 * im.height / im.width).rotate(-90, expand=True), SPR + ("hero/w_" if n == "katana" else "weapons/") + n + ".png")
 
 
@@ -189,33 +188,12 @@ def frames():
         print(n, im.size)
 
 
-def hands():
-    """The hero's gripping hands: one picture each; joints for src/gun_rig.gd are in assets/data/hands.json."""
-    a = key("hero_hands")
-    face = key("ch_hero")                                   # the same skin as the face
-    skin = lambda p: np.median(p[(p[..., 3] > 250) & (p[..., 0] > 235) & (p[..., 2] < 185) & (p[..., 1] > 170)][:, :3].astype(float), axis=0)
-    a[..., :3] = (a[..., :3] * (skin(face) / skin(a))).clip(0, 255).astype(np.uint8)
-    def cut(x0, y0, x1, y1):
-        return Image.fromarray(a[y0:y1, x0:x1])
-    box = {"trigger": (0, 198, 434, 516), "sword": (886, 211, 1320, 517)}
-    out = {n: (cut(*b), b[:2]) for n, b in box.items()}
-    tips, palm = cut(540, 190, 850, 317).transpose(Image.FLIP_TOP_BOTTOM), cut(428, 358, 845, 582)
-    for n, im, at in (("support", palm, (0, 76)), ("fingers", tips, (100, 0))):   # the palm goes under the barrel, the fingers over it
-        c = Image.new("RGBA", (417, 300))
-        c.alpha_composite(im, at)
-        out[n] = (c, (428, 282))
-    joints = {"trigger": ((256, 390), (66, 396)), "sword": ((1208, 335), (970, 412)), "support": ((690, 376), (525, 520)), "fingers": ((690, 376), (525, 520))}
-    k, spec = 0.4, {"_note": "written by tools/import_art.py: grip and wrist in picture pixels; scale: hero pixels per picture pixel", "scale": 0.4}
-    for n, (im, o) in out.items():
-        save(size(im, im.width * k, im.height * k), "assets/sprites/hands/%s.png" % n)
-        spec[n] = {"grip": [round((joints[n][0][i] - o[i]) * k, 1) for i in (0, 1)], "wrist": [round((joints[n][1][i] - o[i]) * k, 1) for i in (0, 1)]}
-    json.dump(spec, open("assets/data/hands.json", "w"), indent=1)
-
-
 def avatars():
     im = Image.open(SRC + "avatars.webp").convert("RGB")
     s = im.width / 4
-    for i, n in enumerate(("hero", "hero_neon", "hero_toxic", "hero_gold", "builder", "digger", "spitter", "boss")):
+    for i, n in enumerate((None, None, None, None, "builder", "digger", "spitter", "boss")):      # the hero: tools/make_hero.py
+        if n is None:
+            continue
         x, y = i % 4 * s, i // 4 * s
         save(im.crop((round(x + 10), round(y + 10), round(x + s - 10), round(y + s - 10))).resize((192, 192), Image.LANCZOS), "assets/ui/avatars/%s.png" % n)
 
@@ -234,6 +212,5 @@ if __name__ == "__main__":
     icons()
     blades()
     frames()
-    hands()
     avatars()
     title()

@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""The hero as whole drawn poses: the upper body (head, both arms, the weapon in the hands) is one picture per pose,
+the lower body (belt, coat tails, legs) another; the game lays one over the other at the belt buckle, so he can shoot
+while he runs and no arm is ever a loose part.
+Sources: design/art/sources/<look>_<sheet>.webp on magenta. Output: assets/sprites/cast/<look>/<sheet>.png and
+assets/data/cast_<look>.json (px of the finished pictures; buckle = the joint).
+usage: python3 tools/make_hero.py [look ...]"""
+import json, os, sys
+import cv2
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+SRC = os.path.join(ROOT, "design/art/sources/")
+OUT = os.path.join(ROOT, "assets/sprites/cast/")
+LOWER = {"legs": 8, "stand": 6}
+UPPER = 6
+UP = 290              # every upper body is scaled so that it stands this many px over its buckle
+LOW = 262             # and the standing legs so many below it; the run cycle keeps the scale of its own sheet
+
+
+def key(path, pink=False):
+    """Takes the flat magenta away. A glowing pink thing inside a figure stays: only the backdrop's own colour goes."""
+    a = np.asarray(Image.open(path).convert("RGB")).astype(float)
+    bg = np.median(a[:12].reshape(-1, 3), 0)
+    k = np.minimum(a[..., 0], a[..., 2]) - a[..., 1]
+    lab, n = ndimage.label(k > (170 if pink else 110))
+    size = ndimage.sum(k > (170 if pink else 110), lab, range(1, n + 1))
+    dist = np.abs(a - bg).max(2)
+    pure = ndimage.sum(dist < 40, lab, range(1, n + 1)) / np.maximum(size, 1)
+    hard = np.isin(lab, [i + 1 for i in range(n) if size[i] > 4000 or (size[i] > (20 if pink else 5) and pure[i] > (0.55 if pink else -1))])
+    near = ndimage.binary_dilation(hard, iterations=4)
+    al = np.ones(k.shape)
+    al[near] = np.clip(1 - (k[near] - 8) / 190, 0, 1)
+    al[hard] = 0
+    for c in (0, 2):
+        a[..., c] = np.where(near, np.minimum(a[..., c], a[..., 1] + 18), a[..., c])
+    e = near & ~hard
+    a[e] = a[e] * 0.45 + 6
+    return np.dstack([a, al * 255]).clip(0, 255).astype(np.uint8)
+
+
+def figures(a, count):
+    """The figures of a sheet in reading order."""
+    lab, n = ndimage.label(ndimage.binary_dilation(a[..., 3] > 40, iterations=3))
+    size = ndimage.sum(a[..., 3] > 40, lab, range(1, n + 1))
+    big = sorted(np.argsort(-size)[:count] + 1)
+    boxes = ndimage.find_objects(lab)
+    out = []
+    for i in big:
+        s = boxes[i - 1]
+        p = a[s].copy()
+        p[lab[s] != i, 3] = 0
+        out.append((p, s[1].start, s[0].start, s[0].stop))
+    assert len(out) == count, "%d figures" % len(out)
+    mid = (min(f[2] for f in out) + max(f[3] for f in out)) / 2
+    return [f[0] for f in sorted(out, key=lambda f: ((f[2] + f[3]) / 2 > mid, f[1]))]
+
+
+def buckle(p, low):
+    """The middle of the light square of the belt: near the bottom of an upper body, the top of a lower one."""
+    h, w = p.shape[:2]
+    grey = (p[..., 3] > 200) & (p[..., :3].min(2) > 135) & (np.ptp(p[..., :3].astype(int), 2) < 30)
+    band = np.zeros((h, w), bool)
+    if low:
+        band[round(h * 0.84):] = True
+    else:
+        band[:round(h * 0.2)] = True
+    lab, n = ndimage.label(ndimage.binary_dilation(grey & band, iterations=1))
+    best = None
+    for i, s in enumerate(ndimage.find_objects(lab)):
+        bh, bw = s[0].stop - s[0].start, s[1].stop - s[1].start
+        area = (lab[s] == i + 1).sum()
+        if bw < 9 or bh < 9 or not 0.6 < bw / bh < 1.7:
+            continue
+        if best is None or area > best[0]:
+            best = (area, (s[1].start + s[1].stop) / 2, (s[0].start + s[0].stop) / 2)
+    return best and best[1:]
+
+
+def build(look, fixes):
+    os.makedirs(OUT + look, exist_ok=True)
+    out = {"_note": "written by tools/make_hero.py; px of the pictures; at = the belt buckle inside the cell; tall = head to sole", "tall": UP + LOW, "sheets": {}}
+    names = sorted(f[len(look) + 1:-5] for f in os.listdir(SRC) if f.startswith(look + "_") and f.endswith(".webp"))
+    for n in names:
+        lower = n in LOWER
+        fix = fixes.get(n, {})
+        figs = figures(key(SRC + "%s_%s.webp" % (look, n), fix.get("pink", False)), LOWER.get(n, UPPER))
+        pts = [fix.get("at", {}).get(str(i)) or buckle(f, not lower) for i, f in enumerate(figs)]
+        tall = [f.shape[0] - q[1] if lower else q[1] for f, q in zip(figs, pts) if q]
+        k = (LOW / max(tall) if lower else UP / np.median(tall)) * fix.get("scale", 1.0)
+        assert all(pts), "%s: no buckle in %s" % (n, [i for i, q in enumerate(pts) if not q])
+        cells = []
+        for f, q in zip(figs, pts):
+            im = Image.fromarray(f)
+            im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+            cells.append((im, (q[0] * k, q[1] * k)))
+        x = y = row = 0
+        W = 1024
+        rects = []
+        for im, q in cells:
+            if x + im.width + 2 > W:
+                x, y, row = 0, y + row + 2, 0
+            rects.append((x, y))
+            x, row = x + im.width + 2, max(row, im.height)
+        sheet = Image.new("RGBA", (W, y + row))
+        frames = []
+        for (im, q), (rx, ry) in zip(cells, rects):
+            sheet.paste(im, (rx, ry))
+            a = np.asarray(im)[..., 3] > 120
+            tip = int(np.nonzero(a.any(0))[0].max())
+            ys = np.nonzero(a[:, max(0, tip - 6):tip + 1].any(1))[0]
+            frames.append({"rect": [rx, ry, im.width, im.height], "at": [round(q[0], 1), round(q[1], 1)],
+                "tip": [round(tip - q[0], 1), round(float(ys.mean()) - q[1], 1)]})
+        sheet.save(OUT + "%s/%s.png" % (look, n))
+        out["sheets"][n] = frames
+        print("%-8s %-14s scale %.2f sheet %dx%d buckles %s" % (look, n, k, *sheet.size, [tuple(round(v) for v in q) for q in pts]))
+    json.dump(out, open(os.path.join(ROOT, "assets/data/cast_%s.json" % look), "w"), indent=1)
+
+
+def faces():
+    """The round portraits of the hero and his coat colours, cut from the first rifle pose."""
+    skins = json.load(open(os.path.join(ROOT, "assets/data/tuning.json")))["skins"]
+    f = figures(key(SRC + "hunter_rifle.webp"), UPPER)[0]
+    im = Image.fromarray(f).crop((-8, -14, 232, 226)).resize((192, 192), Image.LANCZOS)
+    a = np.asarray(im).astype(float) / 255
+    yy, xx = np.mgrid[:192, :192]
+    glow = np.clip(1 - np.hypot(xx - 96, yy - 90) / 130, 0, 1)[..., None]
+    for name, back in (("hero", "#8c2338"), ("hero_neon", "#5a2ad0"), ("hero_toxic", "#3f8a1c"), ("hero_gold", "#b07a18")):
+        c = a[..., :3].copy()
+        if name in skins:                                    # the same dye as in src/hero_cast.gd
+            step = lambda lo, hi, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - lo) / (hi - lo), 0, 1))
+            top = c.max(2)
+            teal = step(0.012, 0.05, np.minimum(c[..., 1], c[..., 2]) - c[..., 0]) * (1 - step(0.3, 0.5, top))
+            dye = np.array([int(skins[name]["dye"][i:i + 2], 16) / 255 for i in (1, 3, 5)])
+            c += teal[..., None] * (dye * top[..., None] * 1.7 - c)
+        b = np.array([int(back[i:i + 2], 16) / 255 for i in (1, 3, 5)]) * (0.35 + 0.85 * glow)
+        out = b * (1 - a[..., 3:]) + c * a[..., 3:]
+        Image.fromarray((out.clip(0, 1) * 255).astype(np.uint8)).save(os.path.join(ROOT, "assets/ui/avatars/%s.png" % name))
+
+
+if __name__ == "__main__":
+    fx = json.load(open(SRC + "hero_fixes.json")) if os.path.exists(SRC + "hero_fixes.json") else {}
+    for l in sys.argv[1:] or ["hunter"]:
+        build(l, fx.get(l, {}))
+    faces()

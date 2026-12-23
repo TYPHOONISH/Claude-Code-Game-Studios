@@ -201,7 +201,7 @@ func _test_monsters(g: Node3D) -> void:
 ## Every enemy kind has a sound skeleton: valid weights, feet that stay planted, a pose that recovers.
 func _test_rigs(g: Node3D) -> void:
 	var rig_script: GDScript = load("res://src/soft_rig.gd")
-	for kind in ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "suitcase", "coffin", "bride", "granny", "hero"]:
+	for kind in ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "suitcase", "coffin", "bride", "granny"]:
 		var r: Node3D = rig_script.new()
 		r.setup(kind, float(g.tuning[kind].height))
 		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/rigs/" + r.cfg.rig + ".json"))
@@ -277,38 +277,52 @@ func _test_reload(g: Node3D) -> void:
 	check(g.reload_d < float(g.tuning.shotgun.reload), "one shell loads faster than six")
 
 
-## Every gun picture is there; long guns are held with both hands, the pistol with one.
+## Every weapon and weapon skin has six whole poses of the hero; the barrel points forward; reloads tell their steps.
 func _test_hands(g: Node3D) -> void:
-	var spec: Dictionary = g.gun.spec()
+	var c: Node3D = g.gun
+	var arts: Array = ["pistol", "rifle", "shotgun", "minigun", "plasma", "katana"]
+	for sk in g.tuning.skins:
+		if g.tuning.skins[sk].item != "hero":
+			arts.append(sk)
+	for art in arts:
+		check(c.sheets.has(art) and c.sheets[art].size() == 6, art + " has six poses of its own")
+	check(c.sheets.legs.size() == 8 and c.sheets.stand.size() == 6, "eight running steps and six stands")
+	var spec: Dictionary = c.spec()
 	for id in spec:
 		if id.begins_with("_"):
 			continue
-		var gd: Dictionary = spec[id]
-		var ok: bool = ResourceLoader.exists("res://assets/%s.png" % gd.src) and ResourceLoader.exists("res://assets/sprites/guns/%s_body.png" % id)
-		check(ok and ResourceLoader.exists("res://assets/sprites/props/%s.png" % gd.round), "pictures of " + id)
-		var long: bool = not id.begins_with("pistol")
-		check((int(gd.hands) == 2) == long, id + " hands")
-		g.gun.hold(id)
-		g.gun.level_now()
-		g.gun.reload = -1.0
-		g.gun.solve()
-		var rig: Node3D = g.hero_rig
-		rig.solve(0.0)
-		var arm := "arm_b" if long else "arm_f"          # the hand on the trigger: near for long guns, far for the pistol
-		var at: Vector2 = g.gun.near_at if long else g.gun.far_at
-		var cuff: Vector2 = rig.glob[rig.data.ids[arm + "2"]] * (g.gun.near_wrist if long else g.gun.far_wrist)
-		check(g.gun._hand["trigger" if long else "trigger_far"].visible and at.distance_to(g.gun.at(Vector2(gd.grip[0], gd.grip[1]))) < 2.0, id + ": a finger on the trigger")
-		check(cuff.distance_to(at) < 42.0, "%s: that hand is on its arm (%d px)" % [id, cuff.distance_to(at)])
-		check(g.gun._hand.support.visible == long, id + ": the other hand carries long guns only")
-		if long:
-			var cuff2: Vector2 = rig.glob[rig.data.ids.arm_f2] * g.gun.far_wrist
-			check(cuff2.distance_to(g.gun.at(Vector2(gd.fore[0], gd.fore[1]))) < 48.0, "%s: the far hand is on its arm (%d px)" % [id, cuff2.distance_to(g.gun.far_at)])
-		check(g.gun.muzzle.x > 0.6 and absf(g.gun.muzzle.y - g.MUZZLE_Y) < 0.35, id + " points forward at chest height")
+		check(ResourceLoader.exists("res://assets/sprites/props/%s.png" % spec[id].round), "the rounds of " + id)
+		c.hold(id)
+		c.aim_now()
+		c.reload = -1.0
+		c.tick(1.0, false, 0.0)
+		check(c.muzzle.x > 0.8 and c.muzzle.y > 1.4 and c.muzzle.y < 2.6, "%s points forward (%.2f, %.2f)" % [id, c.muzzle.x, c.muzzle.y])
+		var seen := {}
+		c.shells = 2
+		c.events.clear()
+		for i in range(101):
+			c.reload = i / 100.0
+			c.solve()
+			seen[c.upper] = true
+		var want: Array = ["out", "in", "rack"] if spec[id].reload == "mag" else ["shell", "shell", "rack"]
+		check(c.events == want and seen.size() >= 4, id + ": the reload shows and tells every step")
+		c.reload = -1.0
+		c.events.clear()
 	_arm(g, "katana")
 	check(g.gun.id == "" and g.gun.blade == "katana", "the katana is a blade, not a gun")
-	check(g.gun.BLADE_LONG < float(g.tuning.hero.height) and float(g.tuning.katana.range) > 3.0, "the katana is shorter than the hero, yet its cut reaches past the blade")
+	var cuts := {}
+	for up in [false, true]:
+		c.blade_up = up
+		for i in range(30):
+			c.cut = i / 30.0
+			c.solve()
+			cuts[c.upper] = true
+	check(cuts.size() == 6, "both cuts together use all six poses of the blade")
+	c.cut = 1.0
 	_arm(g, "rifle")
 	check(g.gun.id != "" and g.gun.blade == "", "a gun replaces the blade")
+	c.tick(0.5, true, 0.3)
+	check(c.lower.begins_with("legs"), "he runs on his legs")
 
 
 ## Limbs come off with the damage, the body goes on, and the pieces are cleaned up.

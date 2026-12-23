@@ -7,7 +7,7 @@ const PROPS := "res://assets/sprites/props/"
 const U := 100.0
 const MAX_BITS := 280
 const Living := preload("res://src/living_picture.gd")
-const GunRig := preload("res://src/gun_rig.gd")
+const HeroCast := preload("res://src/hero_cast.gd")
 
 var main: Node3D
 var light := Node2D.new()     # additive, above
@@ -69,7 +69,7 @@ const GIBS := ["bone", "eye", "blob", "ribs", "jaw", "brain"]
 
 func gore(x: float, n: int) -> void:
 	for i in range(n):
-		var tex := GunRig.picture(PROPS + "gib_%s.png" % GIBS[_rng.randi() % GIBS.size()])
+		var tex := HeroCast.picture(PROPS + "gib_%s.png" % GIBS[_rng.randi() % GIBS.size()])
 		_bit("sprite", x + rnd(-0.3, 0.3), 1.3, Vector2(rnd(-3.4, 3.4), rnd(3.0, 6.4)), 4.0, {"tex": tex, "s": rnd(0.42, 0.56), "vr": rnd(-14, 14), "bounce": true, "fade": true})
 
 
@@ -80,7 +80,7 @@ func drop(x: float, y: float) -> void:
 
 ## A flying picture that bounces and lies on the floor for a while: brass, magazine.
 func toss(tex_path: String, x: float, y: float, v: Vector2, s: float, life := 2.6, rot := 0.0) -> void:
-	var tex := GunRig.picture(tex_path)
+	var tex := HeroCast.picture(tex_path)
 	if tex != null:
 		_bit("sprite", x, y, v, life, {"tex": tex, "s": s, "vr": rnd(-16, 16), "bounce": true, "r": rot, "snd": "hull" if tex_path.contains("shell") else "brass"})
 
@@ -142,7 +142,7 @@ func rush(x: float, dir: float) -> void:
 ## Coins or crystals that jump out of a body and then fly to the hero.
 func reward(kind: String, x: float, n: int) -> void:
 	for i in range(n):
-		_bit("reward", x, 1.1, Vector2(rnd(-2.4, 2.4), rnd(3.4, 5.6)), 1.5 + i * 0.05, {"tex": GunRig.picture(PROPS + kind + ".png"), "s": 0.62 if kind == "coin" else 0.8, "coin": kind == "coin"})
+		_bit("reward", x, 1.1, Vector2(rnd(-2.4, 2.4), rnd(3.4, 5.6)), 1.5 + i * 0.05, {"tex": HeroCast.picture(PROPS + kind + ".png"), "s": 0.62 if kind == "coin" else 0.8, "coin": kind == "coin"})
 
 
 func sparkle(x: float, y: float, c: Color) -> void:
@@ -243,7 +243,7 @@ func _draw() -> void:
 	if main == null:
 		return
 	for l in main.loot:
-		var tex := GunRig.picture(PROPS + String(l.kind) + ".png")
+		var tex := HeroCast.picture(PROPS + String(l.kind) + ".png")
 		var pop := minf(1.0, l.t * 5.0)
 		var grow := pop * (1.0 + 0.25 * sin(pop * PI))
 		var left: float = float(main.tuning.loot.life) - l.t
@@ -251,7 +251,7 @@ func _draw() -> void:
 			var sq := 1.0 + 0.06 * sin(l.t * 5.0)
 			_spr(tex, at(l.x, 0.42 + 0.08 * sin(l.t * 3.0)), 0.06 * sin(l.t * 2.0), Vector2(grow * sq, grow / sq) * 0.95)
 	for n in main.nades:
-		_spr(GunRig.picture(PROPS + "grenade.png"), at(n.x, n.y + 0.08), n.t * 13.0, Vector2.ONE * 0.62)
+		_spr(HeroCast.picture(PROPS + "grenade.png"), at(n.x, n.y + 0.08), n.t * 13.0, Vector2.ONE * 0.62)
 	for b in bits:
 		var p := at(b.p.x, b.p.y)
 		var u: float = b.t / b.life

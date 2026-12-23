@@ -9,13 +9,12 @@ const WORLD_W := 24.0                 # world units; one unit is 80 px of the br
 const CAM_SIZE := 7.2                 # visible height in world units (hero ~1/3 of the screen)
 const CAM_Y := 2.3
 const CAM_OVER := 2.8                 # the camera looks past both ends so the hero never stands under the buttons
-const MUZZLE_Y := 1.42
+const HIT_Y := 1.6                    # rounds sink from the muzzle to the chest of the zombies
 const SoftRig := preload("res://src/soft_rig.gd")
-const GunRig := preload("res://src/gun_rig.gd")
+const HeroCast := preload("res://src/hero_cast.gd")
 const FxLayer := preload("res://src/fx_layer.gd")
 const LivingPicture := preload("res://src/living_picture.gd")
 const Place3D := preload("res://src/world_3d.gd")
-const HERO_SKINS := ["hero", "hero_neon", "hero_toxic", "hero_gold"]   # order of the pictures in the hero rig
 const STEP_NAMES := ["banner", "fight", "gap"]
 
 var tuning: Dictionary = {}
@@ -95,7 +94,7 @@ var bg_layer: CanvasLayer
 var menu_layer: CanvasLayer
 var menu_pics := {}         # title and missions screens -> living picture
 var fxl: FxLayer            # sparks, brass, blood, bullets, pickups
-var gun: GunRig
+var gun: HeroCast
 var clip := {}              # gun -> rounds in the magazine; ammo[] counts all rounds, magazine included
 var reload_t := 0.0         # s left of the current reload
 var reload_d := 1.0
@@ -419,14 +418,8 @@ func _build_world() -> void:
 	add_child(hero)
 
 
-## The hero is a soft rig like the zombies (tools/make_rigs.py, hero): one picture of it per colour skin.
-var hero_rig: SoftRig
-var swing_s := 0.0
 var hero_px := 0.0
 var hero_inv := 0.0
-var dash_w := 0.0
-var aim_w := 0.0
-var kick := 0.0
 
 
 ## Builds the 3D place of a mission (assets/data/world.json) behind the lane.
@@ -479,16 +472,11 @@ func _apply_hero_skin() -> void:
 
 func _make_hero() -> Node3D:
 	var sk: String = skin.get("hero", "")
-	var dir: String = tuning.skins[sk].dir if sk != "" and tuning.skins.has(sk) else "hero"
+	var sd: Dictionary = tuning.skins.get(sk, {})
 	var root := Node3D.new()
-	hero_rig = SoftRig.new()
-	hero_rig.setup("hero", float(tuning.hero.height))
-	hero_rig.set_state(maxi(0, HERO_SKINS.find(dir)))
-	root.add_child(hero_rig)
-	gun = GunRig.new()
+	gun = HeroCast.new()
+	gun.setup(sd.get("look", "hunter"), float(tuning.hero.height), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
 	root.add_child(gun)
-	gun.setup(hero_rig)
-	gun.line_y = float(hero_rig.data.h) - MUZZLE_Y / hero_rig.ps
 	_add_shadow(root, float(tuning.hero.height) * 0.5)
 	return root
 
@@ -791,14 +779,12 @@ func _shoot(id: String) -> void:
 	var p: Dictionary = tuning[id]
 	fire_cd = p.rate
 	idle_t = 0.0
-	kick = 1.0
 	clip[id] = int(clip[id]) - 1
 	if ammo[id] > 0:
 		ammo[id] -= 1
 	sfx.play({"pistol": "shot"}.get(id, id))
 	_dress_gun()
-	aim_w = 1.0
-	gun.level_now()
+	gun.aim_now()
 	gun.solve()                                  # the barrel is level before the first round leaves it
 	gun.fired()
 	var mz := Vector2(hero_x + hero_face * gun.muzzle.x, gun.muzzle.y)
@@ -816,7 +802,7 @@ func _shoot(id: String) -> void:
 	for i in range(n):
 		var v := float(p.bullet_speed) * (1.0 + (rng.randf() - 0.5) * 0.25 if n > 1 else 1.0)
 		# the round is counted from the hero's chest, so a zombie inside the barrel's length is hit too
-		bullets.append({"x": hero_x + hero_face * 0.2, "x0": mz.x, "y": mz.y + ((rng.randf() - 0.5) * 0.5 if n > 1 else 0.0),
+		bullets.append({"x": hero_x + hero_face * 0.2, "x0": mz.x, "y": mz.y, "off": (rng.randf() - 0.5) * 0.9 if n > 1 else 0.0,
 			"v": hero_face * v, "life": (float(p.range) + 0.7) / float(p.bullet_speed), "age": 0.0, "gun": id, "dmg": float(p.dmg) * dmg_mult(id),
 			"pierce": int(p.get("pierce", 1)), "hit": []})
 
@@ -926,7 +912,7 @@ func _slash() -> void:
 		var dx: float = (e.x - hero_x) * hero_face
 		if e.hp > 0.0 and dx > -float(k.behind) and dx < k.range:
 			_damage(e, float(k.dmg) * dmg_mult("katana"), "katana")
-			fxl.hit(e.x, MUZZLE_Y + 0.2, -float(hero_face), Color(1.0, 0.85, 0.85))
+			fxl.hit(e.x, HIT_Y, -float(hero_face), Color(1.0, 0.85, 0.85))
 	var m := MeshInstance3D.new()
 	m.mesh = _slash_arc(2.55, gun.blade_up)
 	var mm := StandardMaterial3D.new()
@@ -936,7 +922,7 @@ func _slash() -> void:
 	mm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.material_override = mm
-	m.position = Vector3(hero_x + hero_face * 0.3, 1.0, 0.3)
+	m.position = Vector3(hero_x + hero_face * 0.3, 1.4, 0.3)
 	m.scale.x = float(hero_face)
 	m.sorting_offset = 25.0
 	add_child(m)
@@ -1243,6 +1229,7 @@ func _bullets_update(dt: float) -> void:
 		b.x += b.v * dt
 		b.life -= dt
 		b.age += dt
+		b.y = lerpf(b.y, HIT_Y + float(b.get("off", 0.0)), 1.0 - exp(-dt * 7.0))
 		for e in enemies:
 			if e.hp > 0.0 and not b.hit.has(e) and absf(b.x - e.x) < float(tuning[e.kind].get("hit", 0.6)):
 				_damage(e, b.dmg, "shotgun" if b.gun == "shotgun" else "bullet")
@@ -1542,39 +1529,24 @@ func _animate_enemy(e: Dictionary, dt: float) -> void:
 
 
 func _animate_hero(dt: float) -> void:
-	var rig := hero_rig
-	var cfg: Dictionary = rig.cfg
-	var fwd := absf(hero_x - hero_px)
+	var fwd := (hero_x - hero_px) * float(hero_face)
 	hero_px = hero_x
-	if int(rig.phase * 2.0) != step_n:
-		step_n = int(rig.phase * 2.0)
+	var step := int(gun.phase * 2.0)
+	if step != step_n:
+		step_n = step
 		if mode == "play" and moving and dash_t <= 0.0:
 			sfx.play("step")
-	swing_s = sin(rig.phase * TAU) * float(cfg.arm_swing) * rig.walk_w
 	_dress_gun()
 	var armed := gun.id != ""
-	var aiming := mode == "play" and armed and (fire_held() or idle_t < 0.35)
-	kick = maxf(0.0, kick - dt * 9.0)
 	slash_fx = maxf(0.0, slash_fx - dt)
 	gun.cut = 1.0 - slash_fx / SLASH_TIME
-	# the body follows the action: lean into a dash, brace when aiming, twist through a slash
-	dash_w = move_toward(dash_w, 1.0 if dash_t > 0.0 else 0.0, dt * 9.0)
-	aim_w = move_toward(aim_w, 1.0 if aiming else 0.0, dt * 8.0)
-	var sl := 1.0 - slash_fx / SLASH_TIME if slash_fx > 0.0 else 1.0
-	var swing_in := sin(minf(sl / 0.12, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.12, 0.3, sl))
-	var swing_out := smoothstep(0.12, 0.35, sl) * (1.0 - smoothstep(0.55, 1.0, sl))
+	gun.aim = move_toward(gun.aim, 1.0 if mode == "play" and armed and (fire_held() or idle_t < 0.35) else 0.0, dt * 8.0)
+	gun.dash = move_toward(gun.dash, 1.0 if dash_t > 0.0 else 0.0, dt * 9.0)
 	if inv > hero_inv:
-		rig.hurt = 1.0
+		gun.hurt = 1.0
 	hero_inv = inv
-	rig.extra = [[cfg.dash, dash_w], [cfg.aim, aim_w], [cfg.slash_wind, swing_in], [cfg.slash_hit, swing_out],
-		[{"x": -5.0, "chest": -0.05, "head": -0.03}, kick]]
-	rig.stance = maxf(aim_w * 10.0, maxf(swing_in * 12.0, swing_out * 30.0))
-	gun.aim = aim_w
-	gun.swing = swing_s
 	gun.reload = 1.0 - reload_t / reload_d if reload_t > 0.0 and armed else -1.0
-	gun.empty = armed and int(clip.get(sel, 1)) <= 0
-	gun.tick(dt)
-	rig.animate(dt, moving and dash_t <= 0.0 and mode == "play", fwd, 0.0)
+	gun.tick(dt, moving and dash_t <= 0.0 and mode == "play", fwd)
 	_gun_events()
 
 

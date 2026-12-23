@@ -1,4 +1,4 @@
-"""Builds the skinned 2D rigs (mesh + bones + weights) of the zombies and the hero.
+"""Builds the skinned 2D rigs (mesh + bones + weights) of the zombies.
 
 Every zombie is drawn as a sheet of loose parts (design/art/sources/ch_<name>.webp): the whole figure for
 reference, head, shouting head, torso with a hem that hangs like a skirt, two arms, one leg in profile. The legs stand
@@ -230,103 +230,8 @@ def weights(v, part, soft, ids, tail=None):
     return ids[a], ids[b], round(t, 3)
 
 
-# The hero: drawn at his final size, so guns.json and gun_rig.gd can use the same pixels. Near hand = arm_b, far = arm_f.
-# item of the sheet, factor on the sheet's scale
-HERO = {"head": (1, 0.605), "torso": (2, 0.63), "arm_b": (3, 0.5), "arm_f": (4, 0.5), "leg_f": (5, 0.47), "leg_b": (6, 0.47)}
-HERO_SOLE, HERO_MID = 440, 205
-HERO_SKINS = {"": 0, "neon": 175, "toxic": 110, "gold": 48}    # the red of the clothes turned by so many degrees
-HERO_HEM = 0.795                                               # the jacket ends here, the trousers below lie under the legs
-
-
-def recolour(im, deg):
-    """Turns the hue of the saturated reds; skin, hair and greys stay."""
-    a = np.asarray(im).copy()
-    hsv = cv2.cvtColor(a[..., :3], cv2.COLOR_RGB2HSV)
-    h, s, v = hsv[..., 0].astype(int) * 2, hsv[..., 1], hsv[..., 2]
-    red = ((h < 14) | (h > 335)) & (s > 128) & (v > 64)
-    hsv[..., 0] = np.where(red, ((h + deg) % 360) // 2, hsv[..., 0])
-    a[..., :3] = np.where(red[..., None], cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB), a[..., :3])
-    return Image.fromarray(a)
-
-
-def hero():
-    ps = sorted((p for p in pieces_at(key("ch_hero"), 1) if p[0].width * p[0].height > 9000), key=lambda p: p[1])
-    assert len(ps) == 7, "hero: %d parts" % len(ps)
-    im = {n: size(ps[i][0], ps[i][0].width * f, ps[i][0].height * f) for n, (i, f) in HERO.items()}
-    layers, parts, places = [], [], {}
-
-    def put(n, pic, anchor, place, chain, tip, parent, shade=1.0):
-        x0, y0 = round(place[0] - anchor[0] * pic.width), round(place[1] - anchor[1] * pic.height)
-        c = Image.new("RGBA", (470, HERO_SOLE + 6))
-        c.alpha_composite(pic, (x0, y0))
-        a = np.asarray(c).copy()
-        a[..., :3] = (a[..., :3] * shade).astype(np.uint8)
-        layers.append(Image.fromarray(a))
-        at = lambda fx, fy: (round(x0 + fx * pic.width), round(y0 + fy * pic.height))
-        places[n] = at
-        parts.append((n, None, [(b,) + at(fx, fy) for b, fx, fy in chain], parent, at(*tip)))
-
-    def part_of(pic, y0, y1):
-        a = np.asarray(pic).copy()
-        a[:round(y0 * pic.height), :, 3] = 0
-        a[round(y1 * pic.height):, :, 3] = 0
-        return Image.fromarray(a)
-
-    def sleeve(pic, x0, x1):
-        """Opens the shoulder: no outline from x0 to x1 at the top, the cloth runs into the jacket."""
-        a = np.asarray(pic).copy()
-        h, w = a.shape[:2]
-        rim = ndimage.distance_transform_edt(np.pad(a[..., 3] > 90, 1))[1:-1, 1:-1] < 6.5
-        yy, xx = np.mgrid[0:h, 0:w]
-        gone = rim & (yy < 0.33 * h) & (xx >= x0 * w) & (xx <= x1 * w)
-        a[..., 3] = (a[..., 3] * (1 - ndimage.gaussian_filter(gone.astype(float), 0.8))).astype(np.uint8)
-        a[gone, 3] = 0
-        return Image.fromarray(a)
-
-    im["arm_b"], im["arm_f"] = sleeve(im["arm_b"], 0.25, 1.0), sleeve(im["arm_f"], 0.0, 0.62)
-    hood = np.asarray(part_of(im["torso"], 0.0, 0.46)).copy()   # the grey hood lies over the near shoulder
-    grey = (hood[..., 3] > 60) & (hood[..., :3].min(2) > 100)
-    grey[:, round(0.6 * hood.shape[1]):] = False
-    lab, _ = ndimage.label(ndimage.binary_closing(grey, iterations=2))
-    lab[:, round(0.5 * hood.shape[1]):] = 0
-    grey = lab == np.argmax(np.bincount(lab.ravel())[1:]) + 1
-    hood[..., 3] = np.where(ndimage.binary_dilation(ndimage.binary_fill_holes(grey), iterations=5), hood[..., 3], 0)
-    hood = Image.fromarray(hood)
-    im["hood"] = size(hood, hood.width * 1.16, hood.height * 1.16)   # wide, as on the character picture
-    leg = lambda n: [(n + "1", 0.52, 0.16), (n + "2", 0.5, 0.44), (n + "3", 0.4, 0.72)]
-    arm = lambda n: [(n + "1", 0.5, 0.14), (n + "2", 0.48, 0.46)]
-    hips = (0.5, 0.78)
-    chest = [("root", 0.5, 0.82), ("chest", 0.5, 0.6)]
-    put("hips", part_of(im["torso"], 0.74, 1.0), hips, (206, 311), [], (0.5, 1.0), "root")
-    put("leg_b", im["leg_b"], (0.52, 0.16), (248, 301), leg("leg_b"), (0.9, 0.95), "root", 0.88)
-    put("leg_f", im["leg_f"], (0.52, 0.16), (166, 301), leg("leg_f"), (0.9, 0.95), "root")
-    put("torso", part_of(im["torso"], 0.0, HERO_HEM), hips, (206, 311), chest, (0.5, 0.1), "")
-    # the fists are parts of their own: a hand that holds something is another picture (assets/sprites/hands)
-    put("hand_f", part_of(im["arm_f"], 0.6, 1.0), (0.5, 0.14), (260, 232), [], (0.5, 1.0), "arm_f2")
-    put("arm_f", part_of(im["arm_f"], 0.0, 0.685), (0.5, 0.14), (260, 232), arm("arm_f"), (0.48, 0.82), "chest")
-    put("hand_b", part_of(im["arm_b"], 0.6, 1.0), (0.5, 0.14), (150, 240), [], (0.5, 1.0), "arm_b2")
-    put("arm_b", part_of(im["arm_b"], 0.0, 0.685), (0.5, 0.14), (150, 240), arm("arm_b"), (0.48, 0.82), "chest")
-    put("hood", im["hood"], (0.3, 0.28), (165, 206), [], (0.5, 0.1), "chest")
-    put("head", im["head"], (0.55, 0.9), (214, 184), [("head", 0.55, 0.92)], (0.5, 0.2), "chest")
-    names = [q[0] for q in parts]                            # the hood is also drawn over the gun: never over the face
-    face = ndimage.binary_erosion(np.asarray(layers[names.index("head")])[..., 3] > 60, iterations=3)
-    h = np.asarray(layers[names.index("hood")]).copy()
-    h[face, 3] = 0
-    layers[names.index("hood")] = Image.fromarray(h)
-    at, (hx, hy) = places["head"], (214, 188)
-    soft = []
-    for i, (fx, fy, r) in enumerate([(0.12, 0.4, 62), (0.12, 0.72, 55), (0.68, 0.06, 52), (0.95, 0.36, 55), (0.3, 0.1, 50)]):
-        cx, cy = at(fx, fy)
-        soft.append(("hair%d" % (i + 1), "head", "head", (round(cx + (hx - cx) * 0.45), round(cy + (at(0, 0.5)[1] - cy) * 0.5)), (cx, cy), r))
-    bare = ("head", "hand_b", "hand_f")
-    states = [[np.asarray(recolour(l, d) if d and n not in bare else l) for n, l in zip(names, layers)] for d in HERO_SKINS.values()]
-    return states, {"parts": parts, "soft": soft, "feet": HERO_MID}
-
-
 def build(name, rig):
-    if name == "hero":
-        states, rig = hero()
-    elif name in MONSTERS:
+    if name in MONSTERS:
         states, rig = monster(name, rig)
     else:
         states, rig = chibi(name, rig)
@@ -415,4 +320,4 @@ def build(name, rig):
 if __name__ == "__main__":
     from multiprocessing import Pool
     with Pool(4) as pool:
-        pool.starmap(build, [("hero", HERO)] + list(RIGS.items()) + list(MONSTERS.items()))
+        pool.starmap(build, list(RIGS.items()) + list(MONSTERS.items()))

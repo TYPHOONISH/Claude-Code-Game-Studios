@@ -401,19 +401,19 @@
   "hero_neon": {
    "item": "hero",
    "name": "Неон",
-   "dir": "hero_neon",
+   "dye": "#7a3cff",
    "gems": 20
   },
   "hero_toxic": {
    "item": "hero",
    "name": "Токсик",
-   "dir": "hero_toxic",
+   "dye": "#5fd02a",
    "gems": 20
   },
   "hero_gold": {
    "item": "hero",
    "name": "Золото",
-   "dir": "hero_gold",
+   "dye": "#f0b030",
    "gems": 40
   },
   "rifle_kraken": {

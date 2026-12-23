@@ -32,7 +32,8 @@ func _go() -> void:
 	cam.size = 7.6
 	cam.position = Vector3(10, 3.6, 10)
 	vp.add_child(cam)
-	for key in ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "hero"]:
+	var keys := OS.get_cmdline_user_args().slice(1)
+	for key in keys if not keys.is_empty() else ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "suitcase", "coffin", "bride", "granny", "hero"] as Array:
 		var box := Node3D.new()
 		vp.add_child(box)
 		for i in range(9):
@@ -40,7 +41,7 @@ func _go() -> void:
 			if i == 0:
 				for f in range(40): r.animate(DT, false, 0.0, 0.0)
 			else:
-				var cyc: float = 2.0 * float(r.cfg.step) / float(r.cfg.duty) * r.ps
+				var cyc: float = (float(r.cfg.step) if r.cfg.has("hop") else 2.0 * float(r.cfg.step) / float(r.cfg.duty)) * r.ps
 				for f in range(120 + i * 6): r.animate(DT, true, cyc / 48.0, 0.0)
 		for i in range(11):
 			var r := _make(key, 0.9 + i * 1.82, 0.4, box)

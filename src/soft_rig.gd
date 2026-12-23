@@ -95,7 +95,11 @@ static func _load(rig: String) -> Dictionary:
 	var tex: Array = []
 	for i in range(int(d.states)):
 		tex.append(load(DIR + "%s_%d.png" % [rig, i]))
-	var out := {"arr": arr, "spans": d.spans, "mesh": mesh, "bones": d.bones, "ids": ids, "tex": tex, "h": float(d.h), "feet": float(d.feet)}
+	var legs: Array = []
+	for b in ids:
+		if (b as String).begins_with("leg_") and (b as String).ends_with("1"):
+			legs.append((b as String).left(-1))
+	var out := {"legs": legs, "arr": arr, "spans": d.spans, "mesh": mesh, "bones": d.bones, "ids": ids, "tex": tex, "h": float(d.h), "feet": float(d.feet)}
 	_cache[rig] = out
 	return out
 
@@ -257,7 +261,7 @@ func _stump(part: String, on: Node3D, z: float) -> Sprite3D:
 	s.texture = load(CUT)
 	s.shaded = false
 	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	s.pixel_size = ps * {"head": 1.15, "leg_f": 0.9, "leg_b": 0.9}.get(part, 0.72) * float(data.h) / 555.0 * 0.62
+	s.pixel_size = ps * {"head": 1.15, "leg_f": 0.9, "leg_b": 0.9}.get(part, 0.72) * float(data.h) / 555.0 * 0.62 * float(cfg.get("cut", 1.0))
 	s.scale.y = 0.8
 	s.position.z = z
 	on.add_child(s)
@@ -364,6 +368,8 @@ func _trail(i: int, dt: float, amount: float) -> void:
 		_lag[i] += _lagv[i] * h
 		left -= h
 	var wind := sin(clock * 2.3 + float(i) * 1.7) * 0.035
+	if (data.bones[i].name as String).begins_with("cloth"):      # a ghost's tail swims
+		wind += sin(clock * 3.6 - float(i) * 0.9) * float(cfg.get("wave", 0.0))
 	ang[i] = clampf((_lag[i] - goal) * 1.5, -0.45, 0.45) * amount + wind * amount
 
 
@@ -395,7 +401,8 @@ func animate(dt: float, moving: bool, fwd: float, wind: float) -> void:
 	walk_w = move_toward(walk_w, 1.0 if moving else 0.0, dt * 6.0)
 	var step: float = cfg.step
 	var duty: float = cfg.duty
-	phase = fposmod(phase + fwd / ps * duty / (2.0 * step), 1.0)
+	var hop: float = cfg.get("hop", 0.0)
+	phase = fposmod(phase + fwd / ps * (1.0 / step if hop > 0.0 else duty / (2.0 * step)), 1.0)
 	clear_pose()
 	var face: float = cfg.face
 	var w := walk_w
@@ -406,6 +413,15 @@ func animate(dt: float, moving: bool, fwd: float, wind: float) -> void:
 	add_pose(cfg.walk, w)
 	shift("root", Vector2(0.0, w * float(cfg.bob) * c2 + (1.0 - w) * (breath + 1.0) * float(cfg.breath_y)))
 	turn("root", w * s * float(cfg.sway))
+	if hop > 0.0:
+		_hop(face, w, step, duty, hop)
+	if cfg.has("float"):                         # hangs in the air, rising and sinking
+		shift("root", Vector2(sin(clock * 1.3) * 6.0, -float(cfg.float) + sin(clock * 2.1) * 9.0))
+		turn("neck1", sin(clock * 1.7) * 0.07)
+		turn("neck2", sin(clock * 1.7 - 0.8) * 0.12)
+		turn("neck3", sin(clock * 1.7 - 1.6) * 0.14)
+	if cfg.has("clack"):                         # the lid snaps while it runs
+		turn("head", -float(cfg.clack) * (0.25 * (1.0 - w) * (0.5 + 0.5 * breath) + w * absf(sin(phase * TAU))))
 	if lame > 0.0:                               # one leg left: sink on the missing side, jerk up on the good one
 		var dip := (s if lost.has("leg_f") else -s) * w
 		shift("root", Vector2(0.0, 10.0 + 16.0 * maxf(0.0, dip)))
@@ -441,11 +457,27 @@ func animate(dt: float, moving: bool, fwd: float, wind: float) -> void:
 	solve(dt)
 
 
+## Jumping in one piece: stands still and squats for `duty` of the cycle, then flies one `step` ahead.
+func _hop(face: float, w: float, step: float, duty: float, high: float) -> void:
+	var sq := 0.0
+	var there := 0.0
+	if phase < duty:
+		sq = sin(phase / duty * PI) * 0.16
+	else:
+		var u := (phase - duty) / (1.0 - duty)
+		there = u
+		sq = -sin(u * PI) * 0.07
+		shift("root", Vector2(0.0, -sin(u * PI) * high * w))
+		turn("root", face * cos(u * PI) * 0.16 * w)
+		turn("arm_f1", face * sin(u * PI) * 0.9 * w)
+		turn("arm_b1", face * -sin(u * PI) * 0.9 * w)
+	shift("root", Vector2(face * (there - phase) * step * w, 0.0))
+	body.scale = Vector3(1.0 + sq * 0.6 * w, 1.0 - sq * w, 1.0)
+
+
 func _legs(face: float, w: float, step: float, duty: float) -> void:
-	var legs: Array = []
-	for l in ["leg_f", "leg_b"]:
-		if has_bone(l + "3"):
-			legs.append(l)
+	var legs: Array = data.legs
+	var beat: Dictionary = cfg.get("beat", {})          # when each leg of a many-legged one steps
 	if legs.is_empty():
 		return
 	var mid := 0.0
@@ -454,7 +486,7 @@ func _legs(face: float, w: float, step: float, duty: float) -> void:
 	hem = Vector2.ZERO
 	for l in legs:
 		var a := rest(l + "3")
-		var f := foot(phase + (0.0 if l == "leg_f" else 0.5), duty)
+		var f := foot(phase + float(beat.get(l, 0.0 if l == "leg_f" else 0.5)), duty)
 		var gather: float = float(cfg.gather) * w
 		var home := lerpf(a.x, mid, gather) + float(cfg.get("feet_x", 0.0)) * w
 		var t := Vector2(home + face * f.x * step * w, a.y - f.y * float(cfg.lift) * w)
@@ -474,7 +506,8 @@ func animate_death(dt: float, k: float) -> void:
 	var fall := u * u
 	if k > FALL and k < FALL + 0.12:
 		fall = 1.0 - sin((k - FALL) / 0.12 * PI) * 0.09
-	turn("root", -face * 1.42 * fall)
+	turn("root", -face * float(cfg.get("topple", 1.42)) * fall)
+	body.scale = Vector3.ONE
 	var lie: float = data.h - rest("root").y - float(cfg.get("lie", 45.0))
 	shift("root", Vector2(-face * 40.0 * fall, lie * fall - sin(u * PI) * 26.0))
 	var fl := sin(minf(k / 0.17, 1.0) * PI * 0.5)
@@ -489,6 +522,12 @@ func animate_death(dt: float, k: float) -> void:
 	turn("leg_f2", face * 0.5 * fall)
 	turn("leg_b1", face * -0.35 * sin(u * PI) + face * 0.12 * fall)
 	turn("jaw", face * -float(cfg.jaw) * 0.8)
+	var curl: float = float(cfg.get("curl", 0.0)) * fall         # a spider on its back draws the legs in
+	if curl > 0.0:
+		for l in data.legs:
+			var out := signf(rest(l + "3").x - rest(l + "1").x)
+			turn(l + "1", out * curl * (0.4 + 0.12 * sin(k * 40.0 + rest(l + "1").x)))
+			turn(l + "2", out * -curl)
 	if cfg.get("shout", false):
 		set_state(1 if k < FALL + 0.12 else 0)       # shouts while falling, sleeps on the ground
 	set_flash(maxf(0.0, 0.8 - k * 14.0))

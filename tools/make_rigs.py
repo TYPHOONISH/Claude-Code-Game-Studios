@@ -115,13 +115,94 @@ def chibi(name, rig):
     return [layers, layers[:4] + [loud] + layers[5:]], {"parts": parts, "soft": soft, "feet": MID}
 
 
+# Monsters with a body plan of their own. Items of the sheet count from 1 (0 is the whole figure). A layer, back to front:
+# part, item (and the one for the angry picture), height px, anchor on the item, its place on the canvas, shade, mirrored,
+# bones as fractions of the item, tip, parent. "tail": bones below the hips; "hair": bone, parent, part, item place, radius.
+def spider_leg(n, x, y, h, shade, flip):
+    return (n, 4, h, (0.85, 0.5), (x, y), shade, flip, [(n + "1", 0.85, 0.5), (n + "2", 0.42, 0.04), (n + "3", 0.08, 0.86)], (0.0, 1.0), "root")
+
+
+def hanging_arm(n, item, h, x, y, shade=1.0):
+    return (n, item, h, (0.5, 0.13), (x, y), shade, False, [(n + "1", 0.5, 0.13), (n + "2", 0.5, 0.44), (n + "3", 0.5, 0.7)], (0.5, 0.97), "chest")
+
+
+def stub(n, item, h, x, shade):
+    return (n, item, h, (0.62, 1.0), (x, SOLE), shade, False, [(n + "1", 0.62, 0.1), (n + "2", 0.58, 0.36), (n + "3", 0.62, 0.62)], (0.1, 0.9), "root")
+
+
+MONSTERS = {
+    "suitcase": {"items": 5, "feet": 320, "plan": [
+        stub("leg_b", 4, 84, 385, FAR), stub("leg_f", 4, 84, 275, 1.0), hanging_arm("arm_b", 3, 225, 176, 376, 0.85),
+        ("head", 1, 268, (0.0, 1.0), (150, 366), 1.0, False, [("head", 0.9, 0.93)], (0.1, 0.3), "chest"),
+        ("torso", 2, 212, (0.5, 1.0), (320, 530), 1.0, False, [("root", 0.5, 0.92), ("chest", 0.5, 0.5)], (0.5, 0.0), ""),
+        hanging_arm("arm_f", 3, 225, 452, 376)], "hair": []},
+    "coffin": {"items": 4, "feet": 320, "plan": [
+        hanging_arm("arm_b", 3, 265, 176, 300, 0.85),
+        ("torso", (1, 2), 560, (0.5, 1.0), (320, SOLE), 1.0, False, [("root", 0.45, 0.94), ("chest", 0.5, 0.5)], (0.5, 0.0), ""),
+        hanging_arm("arm_f", 3, 265, 442, 300)], "hair": []},
+    "bride": {"items": 6, "feet": 320, "plan": [
+        hanging_arm("arm_b", 5, 165, 288, 380, 0.85),
+        ("neck", 3, 225, (0.65, 0.95), (322, 365), 1.0, False, [("neck1", 0.66, 0.9), ("neck2", 0.72, 0.5), ("neck3", 0.4, 0.16)], (0.25, 0.0), "chest"),
+        ("torso", 4, 285, (0.44, 0.0), (320, 320), 1.0, False, [("root", 0.45, 0.4), ("chest", 0.45, 0.2)], (0.45, 0.0), ""),
+        hanging_arm("arm_f", 5, 165, 352, 380),
+        ("head", (1, 2), 225, (0.27, 0.64), (306, 168), 1.0, False, [("head", 0.29, 0.62)], (0.3, 0.0), "neck3")],
+        "tail": [("cloth1", 0.46, 0.56), ("cloth2", 0.48, 0.72), ("cloth3", 0.48, 0.86)],
+        "hair": [("hair1", (0.95, 0.78), 60), ("hair2", (0.72, 0.6), 55), ("hair3", (0.06, 0.66), 45), ("hair4", (0.48, 0.9), 45)]},
+    "granny": {"items": 5, "feet": 340, "plan": [
+        spider_leg("leg_c", 282, 500, 200, FAR, False), spider_leg("leg_d", 395, 500, 200, FAR, True), spider_leg("leg_e", 462, 505, 185, FAR, True),
+        ("torso", 3, 335, (0.5, 1.0), (365, 535), 1.0, False, [("root", 0.5, 0.75), ("chest", 0.35, 0.5)], (0.2, 0.2), ""),
+        spider_leg("leg_g", 355, 505, 195, 1.4, False), spider_leg("leg_f", 245, 495, 210, 1.4, False), spider_leg("leg_b", 440, 495, 210, 1.4, True),
+        ("head", (1, 2), 300, (0.75, 0.85), (300, 340), 1.0, False, [("head", 0.75, 0.75)], (0.4, 0.2), "chest")],
+        "hair": [("hair1", (0.76, 0.12), 55)]},
+}
+
+
+def monster(name, m):
+    """Lays the parts of a monster on the canvas; returns both pictures of every layer and the bones."""
+    ps = sorted((p for p in pieces_at(key("ch_" + name), 1) if p[0].width * p[0].height > 9000), key=lambda p: p[1])
+    assert len(ps) == m["items"], "%s: %d parts" % (name, len(ps))
+    states, parts, box = [[], []], [], {}
+    for n, item, h, anchor, place, shade, flip, chain, tip, parent in m["plan"]:
+        pair = item if isinstance(item, tuple) else (item, item)
+        for st, it in enumerate(pair):
+            im = ps[it][0]
+            w0, h0 = size(ps[pair[0]][0], ps[pair[0]][0].width * h / ps[pair[0]][0].height, h).size
+            im = size(im, w0, h0)
+            if flip:
+                im = im.transpose(Image.FLIP_LEFT_RIGHT)
+            ax = 1 - anchor[0] if flip else anchor[0]
+            x0, y0 = place[0] - ax * w0, place[1] - anchor[1] * h0
+            c = Image.new("RGBA", (W + 40, SOLE + 6))
+            c.alpha_composite(im, (max(0, round(x0)), max(0, round(y0))))
+            a = np.asarray(c).copy()
+            a[..., :3] = (a[..., :3] * shade).clip(0, 255).astype(np.uint8)
+            states[st].append(a)
+        box[n] = (x0, y0, w0, h0)
+        at = lambda fx, fy: (round(x0 + (1 - fx if flip else fx) * w0), round(y0 + fy * h0))
+        parts.append((n, None, [(b,) + at(fx, fy) for b, fx, fy in chain], parent, at(*tip)))
+    rig = {"parts": parts, "soft": [], "feet": m["feet"]}
+    if "tail" in m:
+        x0, y0, w0, h0 = box["torso"]
+        rig["tail"] = [(b, round(x0 + fx * w0), round(y0 + fy * h0)) for b, fx, fy in m["tail"]]
+        rig["tail_tip"] = (round(x0 + m["tail"][-1][1] * w0), round(y0 + h0))
+    x0, y0, w0, h0 = box.get("head", (0, 0, 0, 0))
+    hx, hy = next((p[2][0][1:] for p in parts if p[0] == "head"), (0, 0))
+    for b, f, r in m["hair"]:
+        cx, cy = x0 + f[0] * w0, y0 + f[1] * h0
+        rig["soft"].append((b, "head", "head", (round(cx + (hx - cx) * 0.5), round(cy + (y0 + h0 * 0.4 - cy) * 0.6)), (cx, cy), r))
+    two = any(isinstance(l[1], tuple) for l in m["plan"])
+    return (states if two else states[:1]), rig
+
+
 def smooth(t):
     t = np.clip(t, 0, 1)
     return t * t * (3 - 2 * t)
 
 
-def weights(v, part, soft, ids):
+def weights(v, part, soft, ids, tail=None):
     """(bone a, bone b, weight of b) for one vertex."""
+    if tail and part[0] == "torso" and v[1] > (part[2][0][2] + tail[0][0][2]) / 2:
+        return weights(v, ("tail", None, tail[0], "root", tail[1]), [], ids)
     _, _, chain, parent = part[:4]
     tip = part[-1]
     p = np.array(v, float)
@@ -208,6 +289,8 @@ def hero_layers(folder, rig):
 def build(name, rig):
     if "layers" in rig:
         states = [hero_layers(f, rig) for f in rig["files"]]
+    elif name in MONSTERS:
+        states, rig = monster(name, rig)
     else:
         states, rig = chibi(name, rig)
     h, w = states[0][0].shape[:2]
@@ -227,6 +310,11 @@ def build(name, rig):
         for c in p[2]:
             add(c[0], par, c[1], c[2])
             par = c[0]
+    tail = None
+    if "tail" in rig:
+        for i, c in enumerate(rig["tail"]):
+            add(c[0], rig["tail"][i - 1][0] if i else "root", c[1], c[2])
+        tail = (rig["tail"], rig["tail_tip"])
     for s in rig["soft"]:
         add(s[0], s[1], *s[3])
 
@@ -271,7 +359,7 @@ def build(name, rig):
                 seen[(cx, cy)] = len(verts)
                 verts.append([round(px, 1), round(py, 1)])
                 uvs.append([round((px - x0 + at[i][0]) / aw, 5), round((py - y0 + at[i][1]) / ah, 5)])
-                wts.append(list(weights((px, py), part, rig["soft"], ids)))
+                wts.append(list(weights((px, py), part, rig["soft"], ids, tail)))
             return seen[(cx, cy)]
 
         for cy in range(ny):
@@ -290,4 +378,4 @@ def build(name, rig):
 if __name__ == "__main__":
     from multiprocessing import Pool
     with Pool(4) as pool:
-        pool.starmap(build, RIGS.items())
+        pool.starmap(build, list(RIGS.items()) + list(MONSTERS.items()))

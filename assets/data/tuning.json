@@ -60,7 +60,7 @@
  "gore": {
   "limb_at": [0.66, 0.36],
   "leg_chance": 0.35,
-  "keep_legs": ["boss", "krasnukh"],
+  "keep_legs": ["boss", "krasnukh", "coffin", "bride", "granny"],
   "lame_speed": 0.55,
   "arm_loss": 0.2,
   "death_parts": {"bullet": 2, "shotgun": 4, "katana": 3, "grenade": 5},
@@ -112,21 +112,26 @@
    "place": "platform",
    "waves": [
     {
-     "walker": 4
+     "walker": 3,
+     "suitcase": 1
     },
     {
-     "walker": 5,
+     "walker": 3,
      "sieve": 1,
-     "runner": 4
+     "runner": 4,
+     "suitcase": 2
     },
     {
-     "walker": 5,
+     "walker": 2,
      "sieve": 2,
      "runner": 3,
-     "hooded": 1
+     "hooded": 1,
+     "suitcase": 2,
+     "granny": 1
     },
     {
-     "boss": 1
+     "boss": 1,
+     "suitcase": 1
     }
    ],
    "brief": "Станция «Северная». Свет мигает, мертвецы пришли первыми.",
@@ -139,27 +144,32 @@
    "place": "train",
    "waves": [
     {
-     "walker": 6
+     "walker": 4,
+     "suitcase": 2
     },
     {
-     "walker": 6,
+     "walker": 3,
      "sieve": 2,
-     "runner": 3
+     "runner": 3,
+     "suitcase": 3
     },
     {
-     "walker": 8,
+     "walker": 4,
      "sieve": 3,
      "spitter": 2,
      "krasnukh": 1,
-     "runner": 3
+     "runner": 3,
+     "suitcase": 3,
+     "granny": 1
     },
     {
-     "walker": 6,
+     "walker": 4,
      "sieve": 3,
      "boss": 1,
      "spitter": 2,
      "krasnukh": 1,
-     "hooded": 2
+     "hooded": 2,
+     "suitcase": 2
     }
    ],
    "brief": "Заражённый состав. Билеты проверять нечем, стреляй.",
@@ -192,25 +202,31 @@
    "place": "cemetery",
    "waves": [
     {
-     "walker": 6,
-     "runner": 2
+     "walker": 5,
+     "runner": 2,
+     "coffin": 1
     },
     {
-     "walker": 6,
+     "walker": 4,
      "hooded": 1,
-     "runner": 5
+     "runner": 5,
+     "coffin": 1,
+     "bride": 1
     },
     {
-     "walker": 7,
+     "walker": 3,
      "sieve": 2,
      "hooded": 2,
-     "spitter": 2
+     "spitter": 2,
+     "coffin": 2,
+     "bride": 2
     },
     {
-     "walker": 6,
+     "walker": 5,
      "hooded": 2,
      "krasnukh": 1,
-     "boss": 1
+     "boss": 1,
+     "bride": 1
     }
    ],
    "brief": "Могилы открыты. Мефодий говорит: это не он.",
@@ -233,25 +249,30 @@
    "place": "street",
    "waves": [
     {
-     "walker": 7,
-     "runner": 3
+     "walker": 5,
+     "runner": 3,
+     "suitcase": 2
     },
     {
-     "walker": 7,
+     "walker": 5,
      "sieve": 2,
-     "runner": 3
+     "runner": 3,
+     "bride": 2
     },
     {
-     "walker": 8,
+     "walker": 4,
      "hooded": 2,
      "spitter": 2,
-     "runner": 3
+     "runner": 3,
+     "suitcase": 2,
+     "bride": 2
     },
     {
-     "walker": 6,
+     "walker": 5,
      "krasnukh": 2,
      "hooded": 1,
-     "boss": 1
+     "boss": 1,
+     "granny": 1
     }
    ],
    "brief": "Прорвись через заслон. Шлагбаум закрыт навсегда.",
@@ -274,27 +295,34 @@
    "place": "pumpkins",
    "waves": [
     {
-     "walker": 8,
-     "runner": 5
+     "walker": 6,
+     "runner": 5,
+     "coffin": 1,
+     "bride": 1
     },
     {
-     "walker": 8,
+     "walker": 6,
      "hooded": 2,
      "sieve": 2,
-     "runner": 3
+     "runner": 3,
+     "granny": 1,
+     "coffin": 1
     },
     {
-     "walker": 9,
+     "walker": 5,
      "hooded": 2,
      "spitter": 3,
-     "runner": 3
+     "runner": 3,
+     "bride": 2,
+     "granny": 2
     },
     {
-     "walker": 8,
+     "walker": 6,
      "krasnukh": 2,
      "hooded": 2,
      "spitter": 2,
-     "boss": 1
+     "boss": 1,
+     "coffin": 2
     }
    ],
    "brief": "Ночь тыкв. Конфеты отдай, иначе зубы.",
@@ -328,7 +356,15 @@
   "runner_from": 2,
   "spitter_from": 3,
   "krasnukh_from": 4,
-  "hooded_from": 3
+  "hooded_from": 3,
+  "locals_from": 2,
+  "locals": {
+   "platform": ["suitcase", "granny"],
+   "train": ["suitcase"],
+   "cemetery": ["coffin", "bride"],
+   "street": ["suitcase", "bride"],
+   "pumpkins": ["coffin", "granny", "bride"]
+  }
  },
  "minigun": {
   "mag": 100,
@@ -459,6 +495,55 @@
   "coin_mult": 2,
   "name": "Могильщик"
  },
+ "suitcase": {
+  "hp": 34,
+  "speed": 1.7,
+  "dmg": 9,
+  "reach": 1.1,
+  "attack_cd": 1.0,
+  "hit": 0.75,
+  "height": 2.3,
+  "coin_mult": 2,
+  "name": "Чемодан"
+ },
+ "coffin": {
+  "hp": 110,
+  "speed": 1.05,
+  "dmg": 14,
+  "reach": 1.2,
+  "attack_cd": 1.3,
+  "hit": 0.9,
+  "height": 3.4,
+  "coin_mult": 1,
+  "hatch": "walker",
+  "name": "Гроб"
+ },
+ "bride": {
+  "hp": 60,
+  "speed": 1.2,
+  "dmg": 10,
+  "reach": 1.9,
+  "attack_cd": 1.5,
+  "hit": 0.7,
+  "height": 4.1,
+  "coin_mult": 1,
+  "name": "Невеста"
+ },
+ "granny": {
+  "hp": 95,
+  "speed": 1.1,
+  "dmg": 7,
+  "reach": 0.0,
+  "attack_cd": 2.6,
+  "hit": 1.2,
+  "height": 2.7,
+  "range": 5.8,
+  "spit_speed": 7.0,
+  "web": 1.6,
+  "coin_mult": 1,
+  "name": "Бабка"
+ },
+ "web_slow": 0.4,
  "gems": {
   "drop": 0.02,
   "big_kinds": {

@@ -27,6 +27,15 @@ func _process(dt: float) -> bool:
 	g.phase = "staged"
 	var args := OS.get_cmdline_user_args()
 	var secs := float(args[0]) if args.size() > 0 else 34.0
+	if args.size() > 1 and args[1] == "monsters":      # each of the four, let near and then shot
+		var kinds := ["suitcase", "coffin", "bride", "granny"]
+		g.ui.visible = false
+		g.sel = "rifle"
+		if t > idx * 6.0 and idx < 8:
+			g._spawn(kinds[idx % 4])
+			idx += 1
+		g.ui._down["fire"] = fmod(t, 6.0) > 4.3
+		return t > secs
 	if args.size() > 1 and args[1] == "katana":      # only the blade, no buttons in the way
 		g.ui.visible = false
 		g.sel = "katana"

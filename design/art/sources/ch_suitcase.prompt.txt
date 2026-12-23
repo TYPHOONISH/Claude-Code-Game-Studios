@@ -1,0 +1,8 @@
+Attached image 1 is the hero of the game, the master of the style. Attached image 2 is the approved design of a monster. Draw EXACTLY the monster of image 2: same shapes, same colours, same details, in the clean chibi drawing style of image 1 (thick smooth black outline, large flat colour areas, one sharp-edged shadow tone, very few details). Cartoon spooky, no gore.
+TASK: a cut-out animation sheet of this one monster, seen from the same angle, facing LEFT. A wide picture with a perfectly flat solid #00FF00 green background, no shadows, no text, no lines, no labels, and no green inside the items. Separate items in one row, very WIDE green gaps between them, nothing touches, overlaps or is cut by the edge. Every item has its own complete closed black outline, also where it was hidden behind another part. All parts at the SAME SCALE. Items from left to right, exactly these and no others:
+1. The COMPLETE monster: old leather suitcase, lid open as a toothy mouth, two pale hands, two stubby feet. Leather warmer and brighter than in image 2.
+2. LID alone: the upper half of the suitcase as in item 1, tilted open the same way, with its handle, metal corners, upper row of simple teeth, and in the dark inside two big wicked white eyes.
+3. BOTTOM alone: the lower box of the suitcase with the lower row of simple teeth, dark red inside, metal corners, orange sticker; no lid, no arms, no feet.
+4. ONE ARM alone, hanging straight down, vertical: thin pale grey-lilac arm with rounded shoulder on top and a big simple hand at the bottom, thick fingers slightly curled.
+5. ONE FOOT alone in strict side profile facing left: a very short thick black stump with a rounded closed top and a big rounded dark shoe, sole flat, toe pointing LEFT.
+FIVE items in total.

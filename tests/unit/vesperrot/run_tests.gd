@@ -127,10 +127,49 @@ func _test_levels(g: Node3D) -> void:
 	g.total_gems = gems0
 
 
+func _check_legless(r: Node3D, kind: String) -> void:
+	var worst := 0.0
+	var top := 0.0
+	for f in range(90):
+		r.animate(1.0 / 60.0, true, 0.01, 0.0)
+	for f in range(240):
+		var p0: float = r.phase
+		var a: Vector3 = r.point("root", r.rest("root"))
+		r.animate(1.0 / 60.0, true, 0.01, 0.0)
+		var b: Vector3 = r.point("root", r.rest("root"))
+		top = maxf(top, b.y - r.ps * (r.data.h - r.rest("root").y))
+		if r.cfg.has("hop") and p0 < r.phase and r.phase < float(r.cfg.duty):
+			worst = maxf(worst, absf((b.x - a.x) * float(r.cfg.face) + 0.01))
+	check(top > 0.2, "%s: leaves the ground (%.2f)" % [kind, top])
+	check(worst < 0.005, "%s: stands still between hops (%.4f)" % [kind, worst])
+
+
+## The monsters of the places: a broken coffin lets a walker out, a web slows the hero until he dashes.
+func _test_monsters(g: Node3D) -> void:
+	g._start_run()
+	g._spawn("coffin")
+	var c: Dictionary = g.enemies.back()
+	c.x = 9.0
+	g._damage(c, 9999.0)
+	check(g.enemies.back().kind == "walker" and absf(g.enemies.back().x - 9.0) < 0.01, "a walker climbs out of the broken coffin")
+	g._spawn("granny")
+	g.inv = 0.0
+	g.dash_t = 0.0
+	g.enemies.back().x = g.hero_x + 0.5
+	g._spit(g.enemies.back(), 7.0, 1.0)
+	g._spits_update(0.03)
+	check(g.web_t > 1.0, "the web sticks to the hero")
+	for m in g.tuning.missions:
+		for w in m.get("waves", []):
+			for kind in w:
+				check(g.tuning.has(kind) and g.tuning[kind].has("hp"), "%s: %s is a known enemy" % [m.id, kind])
+		check(g.tuning.rogue.locals.has(m.place), m.place + " has monsters of its own")
+
+
 ## Every enemy kind has a sound skeleton: valid weights, feet that stay planted, a pose that recovers.
 func _test_rigs(g: Node3D) -> void:
 	var rig_script: GDScript = load("res://src/soft_rig.gd")
-	for kind in ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "hero"]:
+	for kind in ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "suitcase", "coffin", "bride", "granny", "hero"]:
 		var r: Node3D = rig_script.new()
 		r.setup(kind, float(g.tuning[kind].height))
 		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/rigs/" + r.cfg.rig + ".json"))
@@ -144,6 +183,10 @@ func _test_rigs(g: Node3D) -> void:
 			for b in r.cfg[pose]:
 				ok = ok and (b in ["x", "y", "jaw"] or r.has_bone(b))
 		check(ok, kind + ": every bone named in anim.json exists")
+		if r.data.legs.is_empty():               # hops or floats: nothing to plant
+			_check_legless(r, kind)
+			r.free()
+			continue
 		# walk: while the foot is down it must move back exactly as fast as the body moves forward
 		var dist := 0.004
 		for f in range(120):

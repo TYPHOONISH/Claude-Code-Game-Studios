@@ -47,7 +47,7 @@ def load(path=TUNING, overrides=None):
     return t
 
 
-def rogue_wave(t, n):
+def rogue_wave(t, n, place=""):
     """Mirror of main.gd wave_def for generated waves."""
     r = t["rogue"]
     d = {"walker": int(r["walker_base"] + r["walker_per_wave"] * n)}
@@ -61,6 +61,11 @@ def rogue_wave(t, n):
         d["krasnukh"] = 1 + (n - r["krasnukh_from"]) // 4
     if n >= r.get("hooded_from", 99):
         d["hooded"] = (n - 1) // 3
+    own = r["locals"].get(place, [])
+    for i, k in enumerate(own):
+        many = (n - r["locals_from"] + len(own) - i) // len(own)
+        if n >= r["locals_from"] and many > 0:
+            d[k] = many
     if n % r["boss_every"] == 0:
         d["boss"] = 1
     return d
@@ -81,7 +86,7 @@ def kill_list(t, m):
     if goal == "kills":
         n = 1
         while len(kinds) < m["target"]:
-            for k, c in rogue_wave(t, n).items():
+            for k, c in rogue_wave(t, n, m.get("place", "")).items():
                 kinds += [k] * c
             n += 1
         return kinds[: m["target"]]
@@ -89,7 +94,7 @@ def kill_list(t, m):
     want = int(m["target"] / 1.3)
     n = 1
     while len(kinds) < want:
-        for k, c in rogue_wave(t, n).items():
+        for k, c in rogue_wave(t, n, m.get("place", "")).items():
             kinds += [k] * c
         n += 1
     return kinds[:want]
@@ -261,7 +266,7 @@ def main():
         for wmax in (4, 8, 12):
             kinds, coins = [], 0
             for n in range(1, wmax + 1):
-                for k, c in rogue_wave(t, n).items():
+                for k, c in rogue_wave(t, n, "platform").items():
                     kinds += [k] * c
             coins, kills, _, _ = run_coins(t, kinds, prof, random.Random(7))
             print(f"  wave {wmax:>2}: kills={kills:>4} raw={coins:>5} paid={int(coins * t['rogue']['coin_frac']):>5}")

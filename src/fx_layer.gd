@@ -307,8 +307,14 @@ func _draw_light() -> void:
 		light.draw_polygon(PackedVector2Array([p + Vector2(0, -w), back, p + Vector2(0, w)]), PackedColorArray([Color(1.0, 0.7, 0.25, 0.85), Color(1.0, 0.4, 0.1, 0.0), Color(1.0, 0.7, 0.25, 0.85)]))
 		_dot(light, p, 17.0, Color(1.0, 0.65, 0.2, 0.75))
 		light.draw_colored_polygon(PackedVector2Array([p + Vector2(-dir * 10, -3.4), p + Vector2(dir * 4, -3.4), p + Vector2(dir * 12, 0), p + Vector2(dir * 4, 3.4), p + Vector2(-dir * 10, 3.4)]), Color(1.0, 0.96, 0.8))
+	if main.web_t > 0.0:
+		_web(at(main.hero_x, 1.1), 95.0, minf(1.0, main.web_t * 3.0), 0.0)
 	for s in main.spits:
 		var p := at(s.x, 1.5 + 0.06 * sin(clock * 12.0))
+		if s.web > 0.0:
+			light.draw_line(p, p - Vector2(signf(s.v) * 90.0, 6.0 * sin(clock * 20.0)), Color(0.9, 0.92, 1.0, 0.5), 3.0)
+			_web(p, 30.0, 1.0, clock * 9.0)
+			continue
 		for i in range(6):
 			_dot(light, p + Vector2(-signf(s.v) * i * 13.0, 7.0 * sin(clock * 16.0 - i * 0.9)), 27.0 - i * 3.6, Color(0.45, 1.0, 0.1, 0.6 - i * 0.08))
 		_dot(light, p, 14.0, Color(0.95, 1, 0.7, 1))
@@ -342,3 +348,15 @@ func _draw_light() -> void:
 				light.draw_line(p + Vector2(0, -r), p + Vector2(0, r), b.c, 2.0)
 			"reward":
 				_dot(light, p, 32.0, Color(1.0, 0.75, 0.2, 0.4) if b.coin else Color(0.3, 0.7, 1.0, 0.6))
+
+
+## A spider web: spokes and three sagging rings.
+func _web(p: Vector2, r: float, a: float, turn: float) -> void:
+	var c := Color(0.93, 0.95, 1.0, 0.8 * a)
+	for i in range(8):
+		var v := Vector2.from_angle(turn + i * TAU / 8.0)
+		var n := Vector2.from_angle(turn + (i + 1) * TAU / 8.0)
+		light.draw_line(p, p + v * r, c, 2.0)
+		for k in [0.35, 0.65, 0.95]:
+			var m: Vector2 = p + (v + n) * 0.42 * r * k
+			light.draw_polyline(PackedVector2Array([p + v * r * k, m, p + n * r * k]), c, 1.8)

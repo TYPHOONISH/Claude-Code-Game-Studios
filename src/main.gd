@@ -126,6 +126,7 @@ const WINDUP := 0.35         # s before a blow when the enemy visibly draws back
 const DEATH_TIME := 1.7      # s, fall, lie, crumble
 var limbs: Array = []         # torn-off parts in flight and on the floor {node, v, spin, t, life, drip}
 var dying: Array = []         # enemies falling over before they vanish
+var web_t := 0.0               # the hero is stuck in a web: slow until it runs out
 var spits: Array = []         # acid globs {x, v, dmg, life}
 var loot: Array = []         # pickups {x, kind, t}
 var sfx: Node
@@ -272,6 +273,11 @@ func wave_def(n: int) -> Dictionary:
 		d["krasnukh"] = 1 + (n - int(r.krasnukh_from)) / 4
 	if n >= int(r.get("hooded_from", 99)):
 		d["hooded"] = (n - 1) / 3
+	var own: Array = r.locals.get(bg, [])        # monsters that live only in this place
+	for i in range(own.size()):
+		var many := (n - int(r.locals_from) + own.size() - i) / own.size()
+		if n >= int(r.locals_from) and many > 0:
+			d[own[i]] = many
 	if n % int(r.boss_every) == 0:
 		d["boss"] = 1
 	return d
@@ -575,6 +581,7 @@ func _start_run() -> void:
 		l.node.queue_free()
 	limbs.clear()
 	spits.clear()
+	web_t = 0.0
 	loot.clear()
 	shake = 0.0
 	nades.clear()
@@ -795,6 +802,7 @@ func _hero_update(dt: float) -> void:
 	moving = absf(a) > 0.1
 	if dash_pressed() and dash_cd <= 0.0 and dash_t <= 0.0:
 		dash_t = th.dash_time
+		web_t = 0.0                              # a dash tears the web
 		dash_cd = th.dash_cd
 		sfx.play("dash")
 		for i in range(5):
@@ -804,7 +812,8 @@ func _hero_update(dt: float) -> void:
 		fxl.rush(hero_x, float(hero_face))
 		fxl.rush(hero_x, float(hero_face))
 	else:
-		hero_x += a * th.speed * (1.0 + 0.12 * int(perks.get("speed", 0))) * dt
+		web_t = maxf(0.0, web_t - dt)
+		hero_x += a * (float(tuning.web_slow) if web_t > 0.0 else 1.0) * th.speed * (1.0 + 0.12 * int(perks.get("speed", 0))) * dt
 	hero_x = clampf(hero_x, 0.8, WORLD_W - 0.8)
 	if moving:
 		walk_t += dt
@@ -1350,6 +1359,8 @@ func _damage(e: Dictionary, d: float, how := "bullet") -> void:
 			_bark("combo")
 		_drop_loot(e)
 		_drop_gems(e)
+		if tuning[e.kind].has("hatch"):
+			_hatch(e)
 		fxl.gore(e.x, 5 if e.kind == "boss" or e.kind == "krasnukh" else 2)
 		var pay := int(round(int(tuning.coin_value) * (1 + mini(combo / 5, int(tuning.get("combo_cap", 4)) - 1)) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
 		coins += pay
@@ -1463,10 +1474,20 @@ func _hurt(dmg: float) -> void:
 	_blood(hero_x, 1.1, 8)
 
 
-## A glob of acid the Плевун spits toward the hero.
+## What was shut in the coffin climbs out when it breaks.
+func _hatch(e: Dictionary) -> void:
+	_spawn(tuning[e.kind].hatch)
+	var out: Dictionary = enemies.back()
+	out.x = clampf(e.x, -1.0, WORLD_W + 1.0)
+	out.px = out.x
+	out.node.position = Vector3(out.x, 0.0, out.z)
+	_floater(e.x, 3.4, "СЮРПРИЗ!", Color(0.8, 0.55, 1.0))
+
+
+## A glob of acid the Плевун spits toward the hero, or the web of the Бабка.
 func _spit(e: Dictionary, speed: float, dmg: float) -> void:
 	sfx.play("spit")
-	spits.append({"x": e.x, "v": float(sign(hero_x - e.x)) * speed, "dmg": dmg, "life": 3.0})
+	spits.append({"x": e.x, "v": float(sign(hero_x - e.x)) * speed, "dmg": dmg, "life": 3.0, "web": float(tuning[e.kind].get("web", 0.0))})
 
 
 func _spits_update(dt: float) -> void:
@@ -1476,7 +1497,10 @@ func _spits_update(dt: float) -> void:
 		sp.life -= dt
 		if absf(sp.x - hero_x) < 0.45 and inv <= 0.0 and dash_t <= 0.0:
 			_hurt(sp.dmg)
-			fxl.hit(hero_x, 1.5, signf(sp.v), Color(0.45, 0.85, 1.0))
+			fxl.hit(hero_x, 1.5, signf(sp.v), Color(0.45, 0.85, 1.0) if sp.web == 0.0 else Color(0.95, 0.95, 1.0))
+			if sp.web > 0.0:
+				web_t = sp.web
+				_floater(hero_x, 3.2, "ПАУТИНА!", Color(0.95, 0.95, 1.0))
 			sp.life = 0.0
 		if sp.life > 0.0:
 			keep.append(sp)

@@ -17,6 +17,7 @@ OUT = os.path.join(ROOT, "assets/sprites/cast/")
 LOWER = {"legs": 8, "stand": 6}
 UPPER = 6
 UP = 290              # every upper body is scaled so that it stands this many px over its buckle
+STRAY = 18            # a buckle found further than this from the hunter's is some other bright thing
 LOW = 262             # and the standing legs so many below it; the run cycle keeps the scale of its own sheet
 
 
@@ -191,11 +192,15 @@ def build(look, fixes):
         sheet = key(SRC + "%s_%s.webp" % (look, n), fix.get("pink", look in ("kraken", "volt")))
         figs = figures(sheet, LOWER.get(n, UPPER))
         pts = [fix.get("at", {}).get(str(i)) or buckle(f, not lower) for i, f in enumerate(figs)]
-        if look != "hunter" and not all(pts):                 # the buckle is covered: it is where the hunter's is
+        if look not in ("hunter", "toy"):                     # painted over the hunter's sheet: the buckle is where the hunter's is
             base = key(SRC + "hunter_%s.webp" % n)
             old, mine = figures(base, LOWER.get(n, UPPER), True), figures(sheet, LOWER.get(n, UPPER), True)
             was = [fixes["hunter"].get(n, {}).get("at", {}).get(str(i)) or buckle(f, not lower) for i, f in enumerate(figures(base, LOWER.get(n, UPPER)))]
-            pts = [q or (w[0] + o[0] - m[0], w[1] + o[1] - m[1]) for q, w, o, m in zip(pts, was, old, mine)]
+            there = [(w[0] + o[0] - m[0], w[1] + o[1] - m[1]) for w, o, m in zip(was, old, mine)]
+            for i, (q, t) in enumerate(zip(pts, there)):
+                if str(i) not in fix.get("at", {}) and (not q or np.hypot(q[0] - t[0], q[1] - t[1]) > STRAY):
+                    print("  %s_%s %d: buckle %s, taken from the hunter %s" % (look, n, i, q and tuple(round(v) for v in q), tuple(round(v) for v in t)))
+                    pts[i] = t
         tall = [f.shape[0] - q[1] if lower else q[1] for f, q in zip(figs, pts) if q]
         k = (LOW / max(tall) if lower else UP / np.median(tall)) * fix.get("scale", 1.0)
         assert all(pts), "%s: no buckle in %s" % (n, [i for i, q in enumerate(pts) if not q])

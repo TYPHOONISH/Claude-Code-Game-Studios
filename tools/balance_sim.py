@@ -4,7 +4,7 @@
 Reads assets/data/tuning.json and models, in line with src/main.gd:
   coin per kill  = round(coin_value * (1 + combo // 5) * kind.coin_mult)      (main.gd ~1127)
   win payout     = coins; loss payout = coins * death_coin_frac               (_finish)
-  upgrade_cost   = cost_base * (level + 1), max_level levels                  (upgrade_cost)
+  upgrade_cost   = costs[level], max_level levels                  (upgrade_cost)
   xp_for_level   = round(level_base * level_growth ** (level - 1))            (xp_for_level)
   xp per run     = kills*per_kill + (win_bonus + stars*per_star if win)       (_finish)
   crystals       = gems.drop per ordinary kill + big_kinds + level_gems/level up
@@ -162,14 +162,9 @@ def purchases(t):
     items = []
     for it in UPGRADABLE:
         for lv in range(a["max_level"]):
-            items.append((f"{it} ур.{lv + 1}", a["cost_base"] * (lv + 1), "coins"))
+            items.append((f"{it} ур.{lv + 1}", a["costs"][lv], "coins"))
     for it in ("minigun", "plasma"):
         items.append((f"разблок. {it}", t[it]["cost"], "coins"))
-    for sid, s in t["skins"].items():
-        if "gems" in s:
-            items.append((f"скин {sid}", s["gems"], "gems"))
-        else:
-            items.append((f"скин {sid}", s["cost"], "coins"))
     return items
 
 
@@ -191,7 +186,7 @@ def main():
     t = load(args[0] if args else TUNING, overrides)
     a = t["armory"]
     print("=== Vesperrot economy sim ===")
-    print(f"coin_value={t['coin_value']} cost_base={a['cost_base']} dmg/lvl={a['dmg_per_level']} "
+    print(f"coin_value={t['coin_value']} costs={a['costs']} dmg/lvl={a['dmg_per_level']} "
           f"death_frac={t['death_coin_frac']} rogue_frac={t['rogue']['coin_frac']}")
 
     summary = {}
@@ -247,10 +242,10 @@ def main():
                 flags.append((name, tag))
         print(f"\nTotal coin sinks: {total_coin_cost}  -> time-to-max: {total_coin_cost / avg_c:.0f} missions "
               f"(~{total_coin_cost / avg_c * avg_s / 3600:.1f} h)")
-        arm = sum(a['cost_base'] * (l + 1) for l in range(a['max_level'])) * len(UPGRADABLE)
+        arm = sum(a['costs'][l] for l in range(a['max_level'])) * len(UPGRADABLE)
         print(f"  armory upgrades only: {arm} coins -> {arm / avg_c:.0f} missions; "
-              f"one item to max: {a['cost_base'] * sum(range(1, a['max_level'] + 1))} coins "
-              f"({a['cost_base'] * sum(range(1, a['max_level'] + 1)) / avg_c:.1f} missions)")
+              f"one item to max: {sum(a['costs'])} coins "
+              f"({sum(a['costs']) / avg_c:.1f} missions)")
         print(f"  gem income/mission: kills {avg_g:.2f} + levels {gem_per_mission_lv:.2f} = {gem_rate:.2f}")
 
         print("\nXP / level pace (missions needed to reach level):")

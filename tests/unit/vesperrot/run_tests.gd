@@ -30,6 +30,7 @@ func _initialize() -> void:
 	_test_spawn_off_screen(game)
 	_test_edges(game)
 	_test_meta(game)
+	_test_economy(game)
 	_test_story(game)
 	_test_modes(game)
 	_test_journeys(game)
@@ -81,7 +82,7 @@ func _test_unlocks_and_costs(g: Node3D) -> void:
 	g.upgrades.clear()
 	check(g.is_owned("pistol"), "pistol owned by default")
 	check(not g.is_owned("minigun"), "minigun locked by default")
-	check(g.upgrade_cost("pistol") == int(g.tuning.armory.cost_base), "first upgrade costs the base")
+	check(g.upgrade_cost("pistol") == int(g.tuning.armory.costs[0]), "first upgrade costs the base")
 	var coins_before: int = g.total_coins
 	g.total_coins = 0
 	check(not g.armory_act("minigun"), "cannot unlock without coins")
@@ -485,13 +486,98 @@ func _test_meta(g: Node3D) -> void:
 	check(m.take_pass().size() == 2, "the golden track opens what is behind")
 	for t in m.d["pass"].tiers:
 		for way in ["free", "gold"]:
-			check(not t[way].has("skin") or g.tuning.skins.has(t[way].skin), "the pass gives a real reward")
+			check(not t[way].has("skin"), "skins are sold in the shop, not given by the pass")
+			check(not t[way].has("hero") or m.hero(t[way].hero).id == t[way].hero, "the pass gives a real reward")
 	var copy: RefCounted = g.Meta.new()
 	copy.restore(m.s)
 	check(copy.s.pass_xp == m.s.pass_xp and copy.rank("hp") == 1, "the state survives a save")
 	copy.restore({"skills": 5})
 	check(copy.s.skills is Dictionary, "a broken save does no harm")
 	check(m.trial(5, {}) == m.trial(5, {}), "the trial is the same all day")
+
+
+## Money: skins only for dollars, a sale for crystals, seasons, blueprints, boosters, the privilege for a time.
+func _test_economy(g: Node3D) -> void:
+	var scr: RefCounted = g.ui.screens
+	g.wipe()
+	for id in g.tuning.skins:
+		var sd: Dictionary = g.tuning.skins[id]
+		check(float(sd.usd) > 0.0 and not sd.has("cost") and not sd.has("gems") and not sd.has("pass"), id + " is sold for dollars only")
+	g.total_coins = 99999
+	g.total_gems = 99999
+	check(not g.armory_act("rifle_gold") and g.total_coins == 99999, "coins do not buy a skin")
+	for good in g.meta.d.shop.items:
+		check(not (good.get("give", {}).has("gems") and good.has("cost")), good.id + ": crystals are never sold for game money")
+	scr.ask = {}
+	scr.buy_skin("rifle_gold", 2.99)
+	check(not g.is_owned("rifle_gold") and "$2.99" in scr.ask.text, "a skin asks for its price in dollars")
+	scr.ask.yes.call()
+	scr.ask = {}
+	check(g.is_owned("rifle_gold") and g.total_gems == 99999, "and is given after the consent, crystals untouched")
+	var m: RefCounted = g.meta
+	var keep: int = g.day
+	var friday: int = m.day_of("2027-02-05")
+	check(m.sale_on(friday) and m.sale_on(friday + 2) and not m.sale_on(friday + 3) and not m.sale_on(friday - 1), "the sale runs from Friday to Sunday")
+	check(m.sale_on(m.day_of("2026-12-30")), "and on the holidays")
+	check(m.week(friday) == m.week(friday + 2) and m.week(friday + 3) == m.week(friday) + 1, "a week begins on Monday")
+	g.day = friday
+	var id: String = scr.sale()
+	check(id != "" and not g.is_owned(id) and id != scr.offer(), "the sale has its own skin")
+	scr._buy({"id": "sale"})
+	scr.ask.yes.call()
+	scr.ask = {}
+	check(g.is_owned(id) and g.total_gems == 99999 - scr.sale_price(id) and scr.sale() == "", "one skin a week for crystals")
+	g.day = friday + 4
+	check(scr.sale() == "", "no sale on a Tuesday")
+	for i in range(40):
+		g.day = friday + i
+		check(scr.offer_price(scr.offer()) < float(g.tuning.skins[scr.offer()].usd), "the skin of the day is cheaper")
+	m.add_vip(100)
+	check(m.vip(100) and m.vip(99 + int(m.d.vip.days)) and not m.vip(100 + int(m.d.vip.days)), "the privilege lasts its days")
+	m.add_vip(110)
+	check(m.vip(99 + 2 * int(m.d.vip.days)), "a second one is added to the first")
+	# blueprints pay only for the dear levels
+	g.upgrades.clear()
+	m.s.plans = 1
+	g.total_coins = 0
+	check(not g.buy_upgrade("rifle") and m.s.plans == 1, "a cheap level does not take a blueprint")
+	g.upgrades["rifle"] = 2
+	check(g.buy_upgrade("rifle") and m.s.plans == 0 and g.upgrade_level("rifle") == 3, "a blueprint pays for a dear one")
+	check(not g.buy_upgrade("rifle"), "without it coins are needed")
+	# a booster doubles one run
+	g.goal = "waves"
+	g.game_mode = "story"
+	g.rogue = false
+	m.s.boost = 1
+	g.coins = 100
+	g._finish(true)
+	var twice: int = g.result.gain
+	g.coins = 100
+	g._finish(true)
+	check(m.s.boost == 0 and twice == 2 * int(g.result.gain), "a booster doubles the pay of one run")
+	check(m.first_win("escape", 50) and not m.first_win("escape", 50) and m.first_win("escape", 51), "crystals of a mode once a day")
+	# a hero who is already there pays his price
+	m.s.heroes.erase("yuki")
+	g.total_gems = 0
+	g.grant({"hero": "yuki"})
+	check(m.s.heroes.yuki and g.total_gems == 0, "the pass brings a hero")
+	g.grant({"hero": "yuki"})
+	check(g.total_gems == int(m.hero("yuki").gems), "a second time the crystals")
+	# seasons
+	var p: Dictionary = m.d["pass"]
+	var first := int(p.start)
+	check(m.season_of(first) == 1 and m.season_of(first + int(p.days) - 1) == 1 and m.season_of(first + int(p.days)) == 2, "a season lasts its days")
+	check(m.season_left(first) == int(p.days) and m.season_left(first + int(p.days) - 1) == 1, "the last day is counted")
+	m.s.season = 1
+	m.s.pass_xp = int(p.tier_xp) * 3
+	m.s.pass_free = {}
+	m.s.pass_gold = {}
+	m.s.gold = true
+	var rest: Array = m.new_season(first + int(p.days))
+	check(rest.size() == 6 and m.s.pass_xp == 0 and not m.s.gold and m.s.season == 2, "a new season pays what was left and starts over")
+	check(m.new_season(first + int(p.days) + 1).is_empty(), "only once")
+	g.day = keep
+	g.wipe()
 
 
 ## Every scene, beast, chapter and icon the data names exists.
@@ -718,10 +804,10 @@ func _test_menus(g: Node3D) -> void:
 	g.total_gems = 0
 	for good in g.meta.d.shop.items:
 		g.ui.screens._buy(good)
-		if good.has("rub"):
+		if good.has("usd"):
 			check(not g.ui.screens.ask.is_empty(), good.id + " asks first")
 			g.ui.screens.ask.yes.call()
 			g.ui.screens.ask = {}
-	check(g.meta.s.vip and g.meta.s.gold and g.total_gems > 1000, "the test purchases are handed out")
+	check(g.meta.vip(g.day) and g.meta.s.gold and g.total_gems > 1000, "the test purchases are handed out")
 	g.wipe()
 	check(g.total_gems == 0 and not g.meta.s.vip and g.mode == "title", "a wiped game is new")

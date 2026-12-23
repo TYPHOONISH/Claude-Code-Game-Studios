@@ -1,6 +1,16 @@
 {
  "_note": "Every gameplay number lives here. Values were carried over from the browser prototype (prototypes/vesperrot/config.js); units: px/s there, world units here (1 unit = 80 px).",
- "swarm": {"time": 2.9, "spots": [0.85, -0.85, 1.6, -1.6], "smell": 7.0, "hurry": 2.4},
+ "swarm": {
+  "time": 2.9,
+  "spots": [
+   0.85,
+   -0.85,
+   1.6,
+   -1.6
+  ],
+  "smell": 7.0,
+  "hurry": 2.4
+ },
  "hero": {
   "hp_max": 100,
   "speed": 3.75,
@@ -112,7 +122,8 @@
  },
  "stars": {
   "hp_frac": 0.4,
-  "combo": 8
+  "combo": 8,
+  "gems": 2
  },
  "death_coin_frac": 0.25,
  "missions": [
@@ -442,10 +453,17 @@
   }
  ],
  "armory": {
-  "cost_base": 150,
   "max_level": 5,
   "dmg_per_level": 0.2,
-  "hp_per_level": 15
+  "hp_per_level": 15,
+  "costs": [
+   200,
+   450,
+   900,
+   1600,
+   2600
+  ],
+  "plan_from": 2
  },
  "rogue": {
   "walker_base": 3,
@@ -505,7 +523,7 @@
   "bullet_speed": 20,
   "range": 12,
   "ammo": 300,
-  "cost": 300
+  "cost": 2500
  },
  "plasma": {
   "mag": 20,
@@ -515,35 +533,34 @@
   "bullet_speed": 18,
   "range": 13,
   "ammo": 80,
-  "cost": 250,
+  "cost": 1800,
   "pierce": 3
  },
  "skins": {
   "pistol_ice": {
    "item": "pistol",
    "name": "Лёд",
-   "pass": true,
    "glow": "#4ac8ff",
-   "about": "Вырезан из вечного льда. В руке не тает, а вот враги трескаются."
+   "about": "Вырезан из вечного льда. В руке не тает, а вот враги трескаются.",
+   "usd": 0.99
   },
   "rifle_gold": {
    "item": "rifle",
    "name": "Дракон",
-   "pass": true,
    "glow": "#ff9a2a",
-   "about": "В стволе живёт маленький дракон. Кормить патронами."
+   "about": "В стволе живёт маленький дракон. Кормить патронами.",
+   "usd": 2.99
   },
   "katana_blood": {
    "item": "katana",
    "name": "Аметист",
-   "pass": true,
    "glow": "#b04bff",
-   "about": "Клинок из цельного кристалла. Поёт на каждом взмахе."
+   "about": "Клинок из цельного кристалла. Поёт на каждом взмахе.",
+   "usd": 1.99
   },
   "hero_frost": {
    "item": "hero",
    "name": "Иней",
-   "pass": true,
    "look": "frost",
    "glow": "#58b8ff",
    "about": "Волосы из ледяных кристаллов и мех на воротнике.",
@@ -558,12 +575,12 @@
      "#8ad8ff",
      "#ffffff"
     ]
-   }
+   },
+   "usd": 2.99
   },
   "hero_blood": {
    "item": "hero",
    "name": "Пламя",
-   "pass": true,
    "look": "fire",
    "glow": "#ff6a1e",
    "about": "Волосы горят живым огнём, по плащу бегут трещины лавы.",
@@ -578,12 +595,12 @@
      "#ff8a1c",
      "#ff4a12"
     ]
-   }
+   },
+   "usd": 3.99
   },
   "hero_night": {
    "item": "hero",
    "name": "Кракен",
-   "pass": true,
    "look": "kraken",
    "glow": "#9a4bff",
    "about": "На голове устроился живой осьминог. Он за тебя.",
@@ -597,26 +614,26 @@
      "#5ad6e8",
      "#b07cff"
     ]
-   }
+   },
+   "usd": 4.99
   },
   "katana_wave": {
    "item": "katana",
    "name": "Волны",
-   "cost": 200,
    "glow": "#2a9aff",
-   "about": "По клинку бегут морские волны."
+   "about": "По клинку бегут морские волны.",
+   "usd": 0.99
   },
   "minigun_octo": {
    "item": "minigun",
    "name": "Осьминог",
-   "cost": 350,
    "glow": "#ff4a7a",
-   "about": "Шесть стволов и восемь щупалец."
+   "about": "Шесть стволов и восемь щупалец.",
+   "usd": 2.99
   },
   "hero_neon": {
    "item": "hero",
    "name": "Неон",
-   "gems": 40,
    "look": "volt",
    "glow": "#ff3ad0",
    "about": "Неоновые волосы, визор и светящиеся швы.",
@@ -630,12 +647,12 @@
      "#ff3ad0",
      "#3ae0ff"
     ]
-   }
+   },
+   "usd": 3.99
   },
   "hero_toxic": {
    "item": "hero",
    "name": "Мох",
-   "gems": 40,
    "look": "moss",
    "glow": "#6ad03a",
    "about": "Мох, папоротник и грибы растут прямо на герое.",
@@ -650,12 +667,12 @@
      "#4a9a2a",
      "#ff8ac0"
     ]
-   }
+   },
+   "usd": 2.99
   },
   "hero_gold": {
    "item": "hero",
    "name": "Сёгун",
-   "gems": 60,
    "look": "shogun",
    "glow": "#ffc23a",
    "about": "Золотой рогатый шлем и доспех последнего сёгуна.",
@@ -670,56 +687,57 @@
      "#ff5a5a",
      "#fff0b0"
     ]
-   }
+   },
+   "usd": 4.99
   },
   "rifle_kraken": {
    "item": "rifle",
    "name": "Спрут",
-   "cost": 1000,
    "glow": "#3ad0b0",
-   "about": "Щупальца сами держат прицел."
+   "about": "Щупальца сами держат прицел.",
+   "usd": 1.99
   },
   "rifle_kitty": {
    "item": "rifle",
    "name": "Котик",
-   "cost": 1000,
    "glow": "#ff7ac8",
-   "about": "Мурлычет очередями."
+   "about": "Мурлычет очередями.",
+   "usd": 1.99
   },
   "shotgun_bolt": {
    "item": "shotgun",
    "name": "Молния",
-   "cost": 1000,
    "glow": "#ffe03a",
-   "about": "Залп с разрядом молнии."
+   "about": "Залп с разрядом молнии.",
+   "usd": 0.99
   },
   "plasma_abyss": {
    "item": "plasma",
    "name": "Бездна",
-   "cost": 1000,
    "glow": "#8a3aff",
-   "about": "Стреляет тьмой с самого дна."
+   "about": "Стреляет тьмой с самого дна.",
+   "usd": 2.99
   },
   "katana_abyss": {
    "item": "katana",
    "name": "Щупальца",
-   "cost": 1000,
    "glow": "#c03aff",
-   "about": "Живой клинок, который тянется к врагу."
+   "about": "Живой клинок, который тянется к врагу.",
+   "usd": 2.99
   },
   "shotgun_moss": {
    "item": "shotgun",
    "name": "Леший",
-   "pass": true,
    "glow": "#7ad03a",
-   "about": "Вырос в старом лесу. Не любит, когда шумят."
+   "about": "Вырос в старом лесу. Не любит, когда шумят.",
+   "usd": 1.99
   },
   "minigun_shark": {
    "item": "minigun",
    "name": "Акула",
-   "pass": true,
    "glow": "#4aa0ff",
-   "about": "Плавник, зубы и очень плохой характер."
+   "about": "Плавник, зубы и очень плохой характер.",
+   "usd": 2.99
   }
  },
  "runner": {
@@ -825,11 +843,11 @@
  },
  "web_slow": 0.4,
  "gems": {
-  "drop": 0.02,
+  "drop": 0.01,
   "big_kinds": {
    "hooded": 0,
-   "krasnukh": 1,
-   "boss": 3
+   "krasnukh": 0,
+   "boss": 1
   }
  },
  "xp": {
@@ -838,7 +856,7 @@
   "per_star": 30,
   "level_base": 120,
   "level_growth": 1.18,
-  "level_gems": 1
+  "level_gems": 3
  },
  "barks": {
   "boss": [

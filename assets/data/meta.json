@@ -7,7 +7,7 @@
    "street",
    "pumpkins"
   ],
-  "gems": 3,
+  "gems": 5,
   "waves": [
    {
     "krasnukh": 1,
@@ -47,8 +47,8 @@
  },
  "daily": {
   "target": 40,
-  "coins": 150,
-  "gems": 2,
+  "coins": 200,
+  "gems": 5,
   "places": [
    "platform",
    "train",
@@ -319,26 +319,27 @@
  },
  "gifts": [
   {
-   "coins": 60
+   "coins": 100
   },
   {
-   "coins": 90
+   "coins": 150,
+   "gems": 2
   },
   {
-   "coins": 120
+   "coins": 200
   },
   {
-   "gems": 1
+   "gems": 5
   },
   {
-   "coins": 180
+   "coins": 250
   },
   {
-   "coins": 210
+   "boost": 2
   },
   {
-   "coins": 240,
-   "gems": 3
+   "coins": 300,
+   "gems": 10
   }
  ],
  "gift_grace": 1,
@@ -349,42 +350,48 @@
    "n": 60,
    "text": "Убей %d заражённых",
    "icon": "skull",
-   "coins": 80
+   "coins": 80,
+   "gems": 2
   },
   {
    "what": "by_katana",
    "n": 20,
    "text": "Заруби катаной %d врагов",
    "icon": "damage",
-   "coins": 90
+   "coins": 90,
+   "gems": 2
   },
   {
    "what": "by_shotgun",
    "n": 20,
    "text": "Убей %d врагов из дробовика",
    "icon": "arms",
-   "coins": 90
+   "coins": 90,
+   "gems": 2
   },
   {
    "what": "by_pistol",
    "n": 20,
    "text": "Убей %d врагов из пистолета",
    "icon": "aim",
-   "coins": 90
+   "coins": 90,
+   "gems": 2
   },
   {
    "what": "by_rifle",
    "n": 35,
    "text": "Убей %d врагов из автомата",
    "icon": "rate",
-   "coins": 90
+   "coins": 90,
+   "gems": 2
   },
   {
    "what": "by_grenade",
    "n": 8,
    "text": "Взорви гранатами %d врагов",
    "icon": "flame",
-   "coins": 100
+   "coins": 100,
+   "gems": 2
   },
   {
    "what": "combo",
@@ -392,28 +399,30 @@
    "text": "Собери комбо x%d",
    "icon": "combo",
    "coins": 100,
-   "best": true
+   "best": true,
+   "gems": 2
   },
   {
    "what": "wins",
    "n": 2,
    "text": "Победи в %d боях",
    "icon": "cup",
-   "gems": 1
+   "gems": 5
   },
   {
    "what": "bosses",
    "n": 1,
    "text": "Одолей босса",
    "icon": "king",
-   "gems": 1
+   "gems": 5
   },
   {
    "what": "heads",
    "n": 15,
    "text": "Снеси %d голов",
    "icon": "crit",
-   "coins": 90
+   "coins": 90,
+   "gems": 2
   }
  ],
  "feats": [
@@ -424,7 +433,7 @@
    "name": "Разминка",
    "text": "Убить 100 заражённых",
    "icon": "skull",
-   "gems": 1
+   "gems": 3
   },
   {
    "id": "blood2",
@@ -433,7 +442,7 @@
    "name": "Санитар города",
    "text": "Убить 1000 заражённых",
    "icon": "horde",
-   "gems": 5
+   "gems": 15
   },
   {
    "id": "boss1",
@@ -442,7 +451,7 @@
    "name": "Корона набок",
    "text": "Одолеть первого босса",
    "icon": "king",
-   "gems": 1
+   "gems": 3
   },
   {
    "id": "boss2",
@@ -451,7 +460,7 @@
    "name": "Цареубийца",
    "text": "Одолеть 15 боссов",
    "icon": "king",
-   "gems": 5
+   "gems": 15
   },
   {
    "id": "combo1",
@@ -460,7 +469,7 @@
    "name": "Серия",
    "text": "Комбо x15",
    "icon": "combo",
-   "gems": 1
+   "gems": 3
   },
   {
    "id": "combo2",
@@ -469,7 +478,7 @@
    "name": "Мясорубка",
    "text": "Комбо x40",
    "icon": "combo",
-   "gems": 4
+   "gems": 12
   },
   {
    "id": "katana",
@@ -478,7 +487,7 @@
    "name": "Путь клинка",
    "text": "150 врагов катаной",
    "icon": "damage",
-   "gems": 2
+   "gems": 6
   },
   {
    "id": "heads",
@@ -487,7 +496,7 @@
    "name": "Без головы",
    "text": "Снести 100 голов",
    "icon": "crit",
-   "gems": 2
+   "gems": 6
   },
   {
    "id": "boom",
@@ -496,7 +505,7 @@
    "name": "Громкий сосед",
    "text": "50 врагов гранатами",
    "icon": "flame",
-   "gems": 2
+   "gems": 6
   },
   {
    "id": "stars1",
@@ -505,7 +514,7 @@
    "name": "Звёздное небо",
    "text": "Собрать 12 звёзд",
    "icon": "star",
-   "gems": 3
+   "gems": 9
   },
   {
    "id": "stars2",
@@ -514,7 +523,7 @@
    "name": "Безупречный",
    "text": "Собрать все 36 звёзд",
    "icon": "star",
-   "gems": 10
+   "gems": 30
   },
   {
    "id": "rogue",
@@ -523,7 +532,7 @@
    "name": "Вечный ходок",
    "text": "Рогалик: дойти до волны 10",
    "icon": "endless",
-   "gems": 3
+   "gems": 9
   },
   {
    "id": "hunt",
@@ -532,7 +541,7 @@
    "name": "Последний король",
    "text": "Пройти охоту на боссов",
    "icon": "hard",
-   "gems": 5
+   "gems": 15
   },
   {
    "id": "timed",
@@ -541,7 +550,7 @@
    "name": "Быстрее смерти",
    "text": "На время: 45 убийств",
    "icon": "hourglass",
-   "gems": 3
+   "gems": 9
   },
   {
    "id": "book",
@@ -550,7 +559,7 @@
    "name": "Натуралист",
    "text": "Открыть весь бестиарий",
    "icon": "book",
-   "gems": 3
+   "gems": 9
   },
   {
    "id": "level",
@@ -559,7 +568,7 @@
    "name": "Ветеран",
    "text": "Достичь 10 уровня",
    "icon": "badge",
-   "gems": 3
+   "gems": 9
   },
   {
    "id": "days",
@@ -568,7 +577,7 @@
    "name": "Свой человек",
    "text": "Заходить 7 дней подряд",
    "icon": "calendar",
-   "gems": 3
+   "gems": 9
   },
   {
    "id": "end",
@@ -577,7 +586,7 @@
    "name": "Рассвет",
    "text": "Дойти до конца истории",
    "icon": "scroll",
-   "gems": 10
+   "gems": 30
   }
  ],
  "study": {
@@ -598,8 +607,8 @@
   ],
   "gems": [
    0,
-   1,
-   2
+   2,
+   5
   ]
  },
  "weak_mult": 1.3,
@@ -771,7 +780,8 @@
    "about": "Укушен, но не взят. Ровный во всём, злой по настроению.",
    "mul": {},
    "perk": "Ярость копится на 20% быстрее",
-   "rage": 1.2
+   "rage": 1.2,
+   "tall": 1.0
   },
   {
    "id": "lisa",
@@ -786,7 +796,8 @@
     "dash": 0.75,
     "hp": 0.85
    },
-   "perk": "+15% скорости, рывок чаще, здоровья меньше"
+   "perk": "+15% скорости, рывок чаще, здоровья меньше",
+   "tall": 0.95
   },
   {
    "id": "mefody",
@@ -801,7 +812,8 @@
     "katana": 1.25,
     "speed": 0.92
    },
-   "perk": "+30% здоровья, +25% ближнего урона, идёт не спеша"
+   "perk": "+30% здоровья, +25% ближнего урона, идёт не спеша",
+   "tall": 1.0
   },
   {
    "id": "grom",
@@ -816,14 +828,15 @@
     "gun": 1.1,
     "dash": 1.25
    },
-   "perk": "+40% патронов, +10% урона пушек"
+   "perk": "+40% патронов, +10% урона пушек",
+   "tall": 1.07
   },
   {
    "id": "yuki",
    "name": "Юки",
    "look": "yuki",
    "face": "yuki",
-   "gems": 60,
+   "gems": 300,
    "role": "Мечница в маске лисы",
    "about": "Не разговаривает. За неё говорит катана.",
    "mul": {
@@ -831,28 +844,24 @@
     "speed": 1.06,
     "hp": 0.8
    },
-   "perk": "+45% урона катаны, быстрая, но хрупкая"
+   "perk": "+45% урона катаны, быстрая, но хрупкая",
+   "tall": 0.93
   }
  ],
  "pass": {
-  "name": "Сезон 1: Багровая зима",
-  "tier_xp": 160,
-  "gems": 120,
+  "name": "Багровая зима",
+  "usd": 4.99,
+  "tier_xp": 1300,
+  "main": "yuki",
+  "start": 20808,
+  "days": 35,
   "tiers": [
    {
     "free": {
-     "coins": 80
+     "coins": 100
     },
     "gold": {
-     "coins": 200
-    }
-   },
-   {
-    "free": {
-     "gems": 1
-    },
-    "gold": {
-     "skin": "pistol_ice"
+     "gems": 60
     }
    },
    {
@@ -860,7 +869,7 @@
      "coins": 120
     },
     "gold": {
-     "gems": 6
+     "coins": 340
     }
    },
    {
@@ -868,87 +877,15 @@
      "coins": 120
     },
     "gold": {
-     "skin": "shotgun_moss"
+     "plans": 1
     }
    },
    {
     "free": {
-     "skin": "hero_frost"
+     "plans": 1
     },
     "gold": {
-     "gems": 8
-    }
-   },
-   {
-    "free": {
-     "coins": 150
-    },
-    "gold": {
-     "coins": 350
-    }
-   },
-   {
-    "free": {
-     "gems": 2
-    },
-    "gold": {
-     "skin": "rifle_gold"
-    }
-   },
-   {
-    "free": {
-     "coins": 180
-    },
-    "gold": {
-     "gems": 8
-    }
-   },
-   {
-    "free": {
-     "coins": 180
-    },
-    "gold": {
-     "coins": 400
-    }
-   },
-   {
-    "free": {
-     "gems": 3
-    },
-    "gold": {
-     "skin": "hero_blood"
-    }
-   },
-   {
-    "free": {
-     "coins": 200
-    },
-    "gold": {
-     "coins": 450
-    }
-   },
-   {
-    "free": {
-     "gems": 3
-    },
-    "gold": {
-     "skin": "minigun_shark"
-    }
-   },
-   {
-    "free": {
-     "coins": 220
-    },
-    "gold": {
-     "skin": "katana_blood"
-    }
-   },
-   {
-    "free": {
-     "coins": 240
-    },
-    "gold": {
-     "coins": 500
+     "coins": 380
     }
    },
    {
@@ -956,113 +893,394 @@
      "gems": 5
     },
     "gold": {
-     "skin": "hero_night"
+     "gems": 20
+    }
+   },
+   {
+    "free": {
+     "coins": 160
+    },
+    "gold": {
+     "boost": 3
+    }
+   },
+   {
+    "free": {
+     "coins": 160
+    },
+    "gold": {
+     "coins": 440
+    }
+   },
+   {
+    "free": {
+     "boost": 2
+    },
+    "gold": {
+     "coins": 460
+    }
+   },
+   {
+    "free": {
+     "coins": 180
+    },
+    "gold": {
+     "plans": 1
+    }
+   },
+   {
+    "free": {
+     "gems": 5
+    },
+    "gold": {
+     "gems": 30
+    }
+   },
+   {
+    "free": {
+     "coins": 200
+    },
+    "gold": {
+     "coins": 520
+    }
+   },
+   {
+    "free": {
+     "coins": 220
+    },
+    "gold": {
+     "hero": "grom"
+    }
+   },
+   {
+    "free": {
+     "coins": 220
+    },
+    "gold": {
+     "plans": 2
+    }
+   },
+   {
+    "free": {
+     "plans": 1
+    },
+    "gold": {
+     "coins": 580
+    }
+   },
+   {
+    "free": {
+     "gems": 10
+    },
+    "gold": {
+     "gems": 30
+    }
+   },
+   {
+    "free": {
+     "coins": 260
+    },
+    "gold": {
+     "boost": 3
+    }
+   },
+   {
+    "free": {
+     "coins": 260
+    },
+    "gold": {
+     "coins": 640
+    }
+   },
+   {
+    "free": {
+     "boost": 2
+    },
+    "gold": {
+     "coins": 660
+    }
+   },
+   {
+    "free": {
+     "coins": 280
+    },
+    "gold": {
+     "plans": 2
+    }
+   },
+   {
+    "free": {
+     "gems": 10
+    },
+    "gold": {
+     "gems": 40
+    }
+   },
+   {
+    "free": {
+     "coins": 300
+    },
+    "gold": {
+     "boost": 3
+    }
+   },
+   {
+    "free": {
+     "coins": 320
+    },
+    "gold": {
+     "coins": 740
+    }
+   },
+   {
+    "free": {
+     "coins": 320
+    },
+    "gold": {
+     "plans": 2
+    }
+   },
+   {
+    "free": {
+     "plans": 1
+    },
+    "gold": {
+     "coins": 780
+    }
+   },
+   {
+    "free": {
+     "gems": 15
+    },
+    "gold": {
+     "gems": 50
+    }
+   },
+   {
+    "free": {
+     "coins": 360
+    },
+    "gold": {
+     "boost": 3
+    }
+   },
+   {
+    "free": {
+     "coins": 360
+    },
+    "gold": {
+     "plans": 3
+    }
+   },
+   {
+    "free": {
+     "boost": 2
+    },
+    "gold": {
+     "coins": 860
+    }
+   },
+   {
+    "free": {
+     "coins": 380
+    },
+    "gold": {
+     "gems": 40
+    }
+   },
+   {
+    "free": {
+     "gems": 25
+    },
+    "gold": {
+     "hero": "yuki"
     }
    }
-  ],
-  "main": "hero_night"
+  ]
  },
  "shop": {
   "chest": [
    60,
    160
   ],
+  "chest_gems": 2,
   "offer_cut": 0.7,
+  "sale": {
+   "per_usd": 90,
+   "days": [
+    5,
+    6,
+    0
+   ],
+   "holidays": [
+    [
+     "2026-12-25",
+     "2027-01-08"
+    ]
+   ]
+  },
   "items": [
    {
     "id": "chest",
+    "tab": 0,
     "name": "Сундук дня",
     "icon": "gift",
-    "tag": "БЕСПЛАТНО"
+    "tag": "БЕСПЛАТНО",
+    "about": "монеты и кристаллы"
    },
    {
     "id": "offer",
+    "tab": 0,
     "name": "Скин дня",
     "icon": "skins",
     "tag": "СКИДКА 30%"
    },
    {
-    "id": "to_coins",
-    "name": "400 монет",
-    "icon": "coins",
-    "cost": {
-     "gems": 10
-    },
-    "give": {
-     "coins": 400
-    }
+    "id": "sale",
+    "tab": 0,
+    "name": "Акция",
+    "icon": "gem",
+    "tag": "ЗА КРИСТАЛЛЫ"
    },
    {
-    "id": "to_gems",
-    "name": "10 кристаллов",
-    "icon": "gem",
-    "cost": {
-     "coins": 1000
-    },
-    "give": {
-     "gems": 10
-    }
+    "id": "pass",
+    "tab": 0,
+    "name": "Золотой пропуск",
+    "icon": "badge",
+    "usd": 4.99,
+    "about": "герои, чертежи, 270 кр.",
+    "art": "yuki"
    },
    {
     "id": "starter",
+    "tab": 0,
     "name": "Набор новичка",
     "icon": "arms",
-    "rub": 149,
+    "usd": 1.99,
     "give": {
      "coins": 2000,
-     "gems": 50
+     "gems": 100,
+     "plans": 3
     },
     "once": true,
-    "tag": "ВЫГОДНО"
+    "tag": "ВЫГОДНО",
+    "about": "2000 монет, 100 кр., 3 чертежа"
+   },
+   {
+    "id": "vip",
+    "tab": 0,
+    "name": "VIP на 30 дней",
+    "icon": "king",
+    "usd": 2.99,
+    "about": "+50% монет и XP, сундук x2"
    },
    {
     "id": "gems_s",
-    "name": "80 кристаллов",
+    "tab": 2,
+    "name": "100 кристаллов",
     "icon": "gem",
-    "rub": 99,
+    "art": "gems",
+    "usd": 0.99,
     "give": {
-     "gems": 80
+     "gems": 100
     }
    },
    {
     "id": "gems_m",
-    "name": "300 кристаллов",
+    "tab": 2,
+    "name": "330 кристаллов",
     "icon": "gem",
-    "rub": 299,
+    "art": "gems",
+    "usd": 2.99,
     "give": {
-     "gems": 300
-    }
+     "gems": 330
+    },
+    "tag": "+10%"
    },
    {
     "id": "gems_l",
-    "name": "1000 кристаллов",
+    "tab": 2,
+    "name": "600 кристаллов",
     "icon": "gem",
-    "rub": 799,
+    "art": "gems",
+    "usd": 4.99,
     "give": {
-     "gems": 1000
+     "gems": 600
     },
-    "tag": "ВЫГОДНО"
+    "tag": "+20%"
    },
    {
-    "id": "vip",
-    "name": "Привилегия VIP",
-    "icon": "badge",
-    "rub": 249,
-    "once": true,
-    "about": "+50% монет и XP, сундук x2"
+    "id": "gems_xl",
+    "tab": 2,
+    "name": "1300 кристаллов",
+    "icon": "gem",
+    "art": "gems",
+    "usd": 9.99,
+    "give": {
+     "gems": 1300
+    },
+    "tag": "+30%"
    },
    {
-    "id": "pass",
-    "name": "Золотой пропуск",
-    "icon": "star",
-    "rub": 399,
-    "once": true,
-    "about": "все золотые награды сезона"
+    "id": "coins_s",
+    "tab": 2,
+    "name": "500 монет",
+    "icon": "coins",
+    "art": "coins",
+    "cost": {
+     "gems": 20
+    },
+    "give": {
+     "coins": 500
+    }
+   },
+   {
+    "id": "coins_l",
+    "tab": 2,
+    "name": "3000 монет",
+    "icon": "coins",
+    "art": "coins",
+    "cost": {
+     "gems": 100
+    },
+    "give": {
+     "coins": 3000
+    },
+    "tag": "+20%"
+   },
+   {
+    "id": "plans",
+    "tab": 2,
+    "name": "3 чертежа",
+    "icon": "wrench",
+    "art": "plans",
+    "cost": {
+     "gems": 90
+    },
+    "give": {
+     "plans": 3
+    },
+    "about": "прокачка без монет"
+   },
+   {
+    "id": "boost",
+    "tab": 2,
+    "name": "Ускоритель",
+    "icon": "rate",
+    "art": "boost",
+    "cost": {
+     "gems": 30
+    },
+    "give": {
+     "boost": 3
+    },
+    "about": "x2 монет и XP на 3 боя"
    }
   ]
  },
  "vip": {
-  "mult": 1.5
+  "mult": 1.5,
+  "days": 30
  },
  "escape": {
   "length": 100,
@@ -1074,7 +1292,7 @@
   ],
   "behind": 0.25,
   "coins": 80,
-  "gems": 2,
+  "gems": 3,
   "places": [
    "street",
    "cemetery",
@@ -1119,7 +1337,7 @@
   ],
   "behind": 0.3,
   "coins": 110,
-  "gems": 3,
+  "gems": 4,
   "hp": 100,
   "soft": 0.7,
   "regen": 4,
@@ -1163,7 +1381,7 @@
   "waves": 4,
   "hp": 300,
   "coins": 100,
-  "gems": 2,
+  "gems": 3,
   "places": [
    "street",
    "pumpkins",
@@ -1183,11 +1401,20 @@
   "hp": 1.15,
   "boss_hp": 1.2,
   "coins": 150,
-  "gems": 3,
+  "gems": 4,
   "max_hit": 3000,
   "help_reach": 1.5,
   "help_time": 2.5,
   "help_hp": 0.4,
-  "patience": 14, "gnaw": [1.1, -1.0], "seated_slow": 1.7, "lost_time": 2.2
+  "patience": 14,
+  "gnaw": [
+   1.1,
+   -1.0
+  ],
+  "seated_slow": 1.7,
+  "lost_time": 2.2
+ },
+ "boost": {
+  "mult": 2.0
  }
 }

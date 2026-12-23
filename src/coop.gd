@@ -281,7 +281,7 @@ func begin() -> void:
 	var dye := Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0)
 	if sd.has("look") and FileAccess.file_exists("res://assets/data/cast_%s.json" % sd.look):
 		look = sd.look
-	root.setup(look, float(main.tuning.hero.height), dye)
+	root.setup(look, float(main.tuning.hero.height) * float(_hero(mate.get("hero", "vesper")).tall), dye)
 	main._add_shadow(root, float(main.tuning.hero.height) * 0.5)
 	main.add_child(root)
 	var x := 13.0 if host else 10.8

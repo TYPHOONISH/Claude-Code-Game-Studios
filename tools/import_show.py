@@ -25,12 +25,14 @@ if __name__ == "__main__":
     for p in sorted(glob.glob(SRC + "show_*.webp")):
         n = os.path.basename(p)[5:-5]
         im = trim(cut(p))
-        im.thumbnail((800, 440) if n not in ("coins", "gems") else (300, 300), Image.LANCZOS)
+        im.thumbnail((800, 440) if n not in ("coins", "gems", "plans", "boost") else (300, 300), Image.LANCZOS)
         im.save(ART + n + ".webp", quality=90)
     for p in sorted(glob.glob(SRC + "splash_*.webp")):
         n = os.path.basename(p)[7:-5]
         im = Image.open(p).convert("RGB")
         im.resize((600, round(600 * im.height / im.width)), Image.LANCZOS).save(ART + n + ".webp", quality=88)
+        if n not in FACES:                        # the portraits of the other heroes come from make_hero.py
+            continue
         x, y, r = (v * im.width for v in FACES[n])
         im.crop((round(x - r), round(y * 1.0 - r * .75), round(x + r), round(y + r * 1.25))).resize((192, 192), Image.LANCZOS).save(os.path.join(ROOT, "assets/ui/avatars/%s.png" % n))
     for n, f in zip(("post", "arrow", "flare"), figures(cut(SRC + "signs.webp"), 3, 1)):

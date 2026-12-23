@@ -185,7 +185,7 @@ func glow_of(what: String) -> Color:
 func _tier_of(what: String) -> int:
 	var tiers: Array = main.meta.d["pass"].tiers
 	for i in range(tiers.size()):
-		if tiers[i].free.get("skin", "") == what or tiers[i].gold.get("skin", "") == what:
+		if tiers[i].free.get("hero", "") == what or tiers[i].gold.get("hero", "") == what:
 			return i + 1
 	return 0
 
@@ -208,8 +208,7 @@ func layout_pass(L: Dictionary) -> void:
 	if main.meta.pass_waiting():
 		L["take_pass"] = screens._b(330, 640, 290, 74, "ЗАБРАТЬ ВСЁ", "gold", {"size": 26})
 	if not main.meta.s.gold:
-		L["gold_gems"] = screens._b(760, 640, 240, 74, str(int(p.gems)), "violet", {"ic": "gem", "size": 28, "off": main.total_gems < int(p.gems)})
-		L["gold_rub"] = screens._b(1010, 640, 240, 74, "399 руб.", "gold", {"size": 26})
+		L["gold_usd"] = screens._b(890, 640, 360, 74, "ЗОЛОТОЙ  " + screens.usd(p.usd), "gold", {"ic": "badge", "size": 27})
 	for i in range(p.tiers.size()):
 		var x := FROM_X + 10.0 + i * STEP - scroll
 		if x < FROM_X - CARD.x or x > 1290.0 + ui._ox:
@@ -272,13 +271,15 @@ func draw_pass() -> void:
 		ui.draw_rect(Rect2(FROM_X - 20 + i * 5, -200, 5, 1200), Color(dark, 0.75 - i * 0.16))
 	var mid: float = 155.0 - ui._ox * 0.5
 	ui._text("ГЛАВНЫЙ ПРИЗ", Vector2(mid, 500), 19, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	ui._fit("«%s»" % String(main.tuning.skins[p.main].name), Vector2(mid, 540), 36, 270, Color.WHITE)
+	ui._fit(_name(p.main), Vector2(mid, 540), 36, 270, Color.WHITE)
 	ui._frame("violet", Rect2(346, 10, 240, 64))
 	ui._fit("ПРОПУСК", Vector2(466, 52), 32, 172, Color.WHITE)
 	ui._gauge(Rect2(20 - ui._ox * 0.5, 14, 310, 50), 1.0 if tier >= n else float(int(s.pass_xp) % need) / need, Color(0.35, 0.6, 1.0))
 	ui._text("Уровень %d  ·  %s" % [tier, "МАКС" if tier >= n else "%d/%d" % [int(s.pass_xp) % need, need]], Vector2(175 - ui._ox * 0.5, 47), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	if s.gold:
 		ui._text("Золотой пропуск открыт", Vector2(1240, 686), 24, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	ui._text("Сезон %d" % main.meta.season_of(main.day), Vector2(777, 672), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	ui._text("осталось дней: %d" % main.meta.season_left(main.day), Vector2(777, 698), 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _card(k: String, b: Dictionary, tier: int) -> void:
@@ -314,17 +315,20 @@ func _card(k: String, b: Dictionary, tier: int) -> void:
 		if not got:
 			ui._icon("aim", r.position + Vector2(36, 36), 15)
 	else:
-		var gems: bool = rw.has("gems")
-		var col := Color(0.2, 0.45, 1.0) if gems else Color(1.0, 0.62, 0.12)
+		var sort := "gems"
+		for q in ["coins", "plans", "boost"]:
+			if rw.has(q):
+				sort = q
+		var col: Color = {"gems": Color(0.2, 0.45, 1.0), "coins": Color(1.0, 0.62, 0.12), "plans": Color(0.1, 0.7, 0.75), "boost": Color(1.0, 0.35, 0.15)}[sort]
 		ui._pill(inner, col.darkened(0.72), 24.0)
 		ui.draw_texture_rect(ui.Living.soft_dot(), Rect2(c - Vector2(100, 82), Vector2(200, 164)), false, Color(col, 0.6))
-		var pic := art("gems" if gems else "coins")
+		var pic := art(sort)
 		if pic != null:
 			var q := minf(170.0 / pic.get_width(), 124.0 / pic.get_height())
 			ui.draw_texture_rect(pic, Rect2(c - pic.get_size() * q * 0.5, pic.get_size() * q), false)
 		else:
-			ui._icon("gem" if gems else "coins", c, 46)
-		ui._text(str(int(rw.gems if gems else rw.coins)), Vector2(c.x, r.end.y - 26), 32, Color(0.6, 0.86, 1.0) if gems else GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			ui._icon({"gems": "gem", "coins": "coins", "plans": "wrench", "boost": "rate"}[sort], c, 46)
+		ui._fit({"gems": "%d", "coins": "%d", "plans": "ЧЕРТЁЖ x%d", "boost": "x2 НА %d БОЯ"}[sort] % int(rw[sort]), Vector2(c.x, r.end.y - 26), 32 if sort in ["gems", "coins"] else 23, inner.size.x - 20, Color(0.6, 0.86, 1.0) if sort == "gems" else GOLD)
 	if got:
 		ui._pill(inner, Color(0.04, 0.02, 0.1, 0.62), 24.0)
 		ui._icon("done", c, 34)
@@ -380,16 +384,16 @@ func layout_show(L: Dictionary) -> void:
 			L["do_" + ACTS[i][0]] = screens._b(940, 250 + i * 74, 280, 66, ACTS[i][1], "violet" if doing == ACTS[i][0] else "grey", {"size": 23})
 	var st := _state()
 	if st[0] != "":
-		L["wear"] = screens._b(930, 634, 310, 80, st[0], "gold" if st[2] else "grey", {"ic": st[1], "size": 26, "off": not st[2]})
+		L["wear"] = screens._b(930, 634, 310, 80, ("КУПИТЬ  " if st[0].begins_with("$") else "") + st[0], "gold" if st[2] else "grey", {"ic": st[1], "size": 26, "off": not st[2]})
 
 
 ## [label, icon, can be pressed] of the main button.
 func _state() -> Array:
 	if main.tuning.skins.has(id):
 		var st: Array = screens._skin_state(id)
-		if st[0] == "В ПРОПУСКЕ":
-			return ["УРОВЕНЬ %d" % _tier_of(id), "badge", false]
 		return st
+	if _tier_of(id) > 0 and back == "pass" and not main.meta.s.heroes.get(id, false):
+		return ["УРОВЕНЬ %d" % _tier_of(id), "badge", false]
 	return ["", "", false]
 
 
@@ -411,11 +415,10 @@ func act_show() -> void:
 	if ui.consume("wear"):
 		if not main.tuning.skins.has(id):
 			return
-		var had: bool = main.is_owned(id)
-		if main.armory_act(id):
-			screens.say("Куплено и надето!" if not had else ("Надето" if main.skin.get(item(), "") == id else "Снято"))
-		else:
-			screens.say("Награда сезонного пропуска" if main.tuning.skins[id].has("pass") else ("Не хватает кристаллов" if main.tuning.skins[id].has("gems") else "Не хватает монет"), false)
+		if not main.is_owned(id):
+			screens.buy_skin(id, screens.offer_price(id) if id == screens.offer() else float(main.tuning.skins[id].usd))
+		elif main.armory_act(id):
+			screens.say("Надето" if main.skin.get(item(), "") == id else "Снято")
 
 
 func draw_show() -> void:

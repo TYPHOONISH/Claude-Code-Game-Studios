@@ -21,7 +21,8 @@ func _init() -> void:
 func fresh() -> Dictionary:
 	return {"stats": {}, "seen": {}, "study": {}, "skills": {}, "set": (d.settings as Dictionary).duplicate(),
 		"gift_day": 0, "gift_n": 0, "task_day": 0, "tasks": [], "feats": {}, "scenes": {}, "heroes": {"vesper": true}, "hero": "vesper",
-		"pass_xp": 0, "pass_free": {}, "pass_gold": {}, "gold": false, "vip": false, "daily_day": 0, "chest_day": 0, "bought": {}}
+		"pass_xp": 0, "pass_free": {}, "pass_gold": {}, "gold": false, "vip": false, "vip_day": 0, "daily_day": 0, "chest_day": 0, "bought": {},
+		"season": 0, "plans": 0, "boost": 0, "sale_week": 0, "won_day": {}}
 
 
 ## Takes a saved state; keys a newer version added keep their first values.
@@ -197,7 +198,77 @@ func trial(day: int, places: Dictionary) -> Dictionary:
 	return {"place": place, "mod": mods[r.randi() % mods.size()], "chapter": places.get(place, "metro")}
 
 
+# ---------------------------------------------------------------- money
+## The privilege is on: bought for some days (or for good in the first versions of the game).
+func vip(day: int) -> bool:
+	return s.vip or int(s.vip_day) >= day
+
+
+## Adds the days of a bought privilege; days left are kept.
+func add_vip(day: int) -> void:
+	s.vip_day = maxi(int(s.vip_day), day - 1) + int(d.vip.days)
+
+
+## The week a day belongs to, Monday first.
+static func week(day: int) -> int:
+	return (day + 3) / 7
+
+
+## Is a skin sold for crystals on this day? On the days of the week named in the data and on holidays.
+func sale_on(day: int) -> bool:
+	if d.shop.sale.days.has(float((day + 4) % 7)):
+		return true
+	for h in d.shop.sale.holidays:
+		if day >= day_of(h[0]) and day <= day_of(h[1]):
+			return true
+	return false
+
+
+## "2026-12-25" as days since 1970.
+static func day_of(date: String) -> int:
+	return int(Time.get_unix_time_from_datetime_string(date + "T00:00:00") / 86400)
+
+
+## Crystals of a side mode are paid for its first victory of the day.
+func first_win(what: String, day: int) -> bool:
+	if int(s.won_day.get(what, 0)) >= day:
+		return false
+	s.won_day[what] = day
+	return true
+
+
+## What a thing gives when it is already there: the hero's price back.
+func instead(id: String) -> Dictionary:
+	var h := hero(id)
+	return {"coins": int(h.coins)} if h.has("coins") else {"gems": int(h.get("gems", 0))}
+
+
 # ---------------------------------------------------------------- season pass
+## The number of the season a day falls into, from 1.
+func season_of(day: int) -> int:
+	return maxi(0, day - int(d["pass"].start)) / int(d["pass"].days) + 1
+
+
+## Days until the season ends, today included.
+func season_left(day: int) -> int:
+	return int(d["pass"].start) + season_of(day) * int(d["pass"].days) - day
+
+
+## Begins a new season when its day has come; returns the rewards of the old one that were earned and not taken.
+func new_season(day: int) -> Array:
+	var n := season_of(day)
+	if int(s.season) >= n:
+		return []
+	var left: Array = take_pass() if int(s.season) > 0 else []
+	if int(s.season) > 0:                         # a pass from before the seasons stays valid for the first one
+		s.gold = false
+	s.season = n
+	s.pass_xp = 0
+	s.pass_free = {}
+	s.pass_gold = {}
+	return left
+
+
 func tier() -> int:
 	return mini(int(s.pass_xp) / int(d["pass"].tier_xp), d["pass"].tiers.size())
 

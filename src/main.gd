@@ -62,6 +62,7 @@ var bark_t := 0.0          # seconds until the hero may speak again
 var low_hp_said := false
 var gems := 0              # blue crystals found this run
 var total_gems := 0        # saved wallet
+var boosted := false       # this run was paid double by a booster
 var total_xp := 0          # saved player experience; the level is derived from it
 var combo := 0
 var combo_t := 0.0
@@ -194,7 +195,7 @@ func _ready() -> void:
 	add_child(sfx)
 	loadout = (tuning.loadout_default as Array).duplicate()
 	_load_save()
-	meta.new_day(day)
+	_new_day()
 	apply_settings()
 	_apply_hero_skin()
 	_set_mission(0)
@@ -227,6 +228,13 @@ func _load_save() -> void:
 		music_on = true
 
 
+## Today's tasks, and the season: rewards left in the old one are handed out.
+func _new_day() -> void:
+	meta.new_day(day)
+	for r in meta.new_season(day):
+		grant(r)
+
+
 ## Forgets everything and starts from the first day.
 func wipe() -> void:
 	total_coins = 0
@@ -240,7 +248,7 @@ func wipe() -> void:
 	tutorial_done = false
 	loadout = (tuning.loadout_default as Array).duplicate()
 	meta.restore({})
-	meta.new_day(day)
+	_new_day()
 	chapter_sel = 0
 	card_sel = 0
 	apply_settings()
@@ -272,7 +280,7 @@ func _write_save() -> void:
 	cf.save(SAVE_PATH)
 
 
-## Pays out a reward {coins, gems, skin, hero}; returns it in words.
+## Pays out a reward {coins, gems, plans, boost, skin, hero}; returns it in words. A hero who is already there pays his price.
 func grant(what: Dictionary) -> String:
 	var said: Array = []
 	if what.has("coins"):
@@ -284,8 +292,17 @@ func grant(what: Dictionary) -> String:
 	if what.has("skin"):
 		owned[what.skin] = true
 		said.append("Скин «%s»" % tuning.skins[what.skin].name)
+	if what.has("plans"):
+		meta.s.plans += int(what.plans)
+		said.append("Чертежи: +%d" % int(what.plans))
+	if what.has("boost"):
+		meta.s.boost += int(what.boost)
+		said.append("Ускоритель на %d боя" % int(what.boost))
 	if what.has("hero"):
+		if meta.s.heroes.get(what.hero, false):
+			return grant(meta.instead(what.hero))
 		meta.s.heroes[what.hero] = true
+		said.append(String(meta.hero(what.hero).name) + " в отряде!")
 	_write_save()
 	return ", ".join(said)
 
@@ -310,23 +327,12 @@ func accent_for(item: String) -> Color:
 	return Color(sk.accent) if sk.has("accent") else Color(0, 0, 0, 0)
 
 
-## Armory card action: unlock a locked item or skin, equip an owned skin, otherwise upgrade.
+## Armory card action: unlock a locked weapon, put an owned skin on or off, otherwise upgrade. Skins are bought in the shop.
 func armory_act(id: String) -> bool:
 	if tuning.skins.has(id):
 		var it: String = tuning.skins[id].item
 		if not is_owned(id):
-			var sk: Dictionary = tuning.skins[id]
-			if sk.has("pass"):                   # only the season pass gives these
-				return false
-			if sk.has("gems"):
-				if total_gems < int(sk.gems):
-					return false
-				total_gems -= int(sk.gems)
-			else:
-				if total_coins < int(sk.cost):
-					return false
-				total_coins -= int(sk.cost)
-			owned[id] = true
+			return false
 		if skin.get(it, "") == id:
 			skin.erase(it)
 		else:
@@ -445,13 +451,24 @@ func _take_perk(id: String) -> void:
 
 
 func upgrade_cost(id: String) -> int:
-	return int(tuning.armory.cost_base) * (upgrade_level(id) + 1)
+	var c: Array = tuning.armory.costs
+	return int(c[mini(upgrade_level(id), c.size() - 1)])
+
+
+## A blueprint pays for this upgrade instead of coins: only for the dear ones, so none is wasted.
+func by_plan(id: String) -> bool:
+	return int(meta.s.plans) > 0 and upgrade_level(id) >= int(tuning.armory.plan_from)
 
 
 func buy_upgrade(id: String) -> bool:
-	if upgrade_level(id) >= int(tuning.armory.max_level) or total_coins < upgrade_cost(id):
+	if upgrade_level(id) >= int(tuning.armory.max_level):
 		return false
-	total_coins -= upgrade_cost(id)
+	if by_plan(id):
+		meta.s.plans -= 1
+	elif total_coins < upgrade_cost(id):
+		return false
+	else:
+		total_coins -= upgrade_cost(id)
 	upgrades[id] = upgrade_level(id) + 1
 	_write_save()
 	return true
@@ -629,9 +646,9 @@ func show_chapter(id: String) -> void:
 			card_sel = k
 
 
-## Pay of a run: condition, privilege.
+## Pay of a run: condition, privilege, booster.
 func _bonus() -> float:
-	return (1.0 + mod_v("reward", 0.0)) * (float(meta.d.vip.mult) if meta.s.vip else 1.0)
+	return (1.0 + mod_v("reward", 0.0)) * (float(meta.d.vip.mult) if meta.vip(day) else 1.0) * (float(meta.d.boost.mult) if boosted else 1.0)
 
 
 ## The side modes end here: records, rewards, and three lines for the results screen.
@@ -651,7 +668,7 @@ func _finish_mode(win: bool) -> void:
 			var n := wave if win else maxi(0, wave - 1)
 			head = "КОРОЛИ ПАЛИ" if win else head
 			meta.best("hunt", n)
-			extra = int(meta.d.bosses.gems) if win else 0
+			extra = int(meta.d.bosses.gems) if win and meta.first_win("bosses", day) else 0
 			line = "Схваток выиграно: %d из %d" % [n, cur_waves.size()]
 			rec = "Рекорд: %d" % meta.stat("hunt")
 		"timed":
@@ -678,9 +695,9 @@ func _finish_mode(win: bool) -> void:
 			rec = "Упал друг? Встань рядом, и он поднимется" if not win else ""
 			if win:
 				g += int(meta.d.coop.coins) + 25 * mini(coop.level, 12)
-				extra = int(meta.d.coop.gems)
+				extra = int(meta.d.coop.gems) if meta.first_win("coop", day) else 0
 				meta.best("coop", maxi(coop.level, meta.stat("coop")))
-				rec = "Награда: +%d кр. Дальше труднее" % extra
+				rec = "Первая победа дня: +%d кр." % extra if extra > 0 else "Дальше будет труднее"
 		"escape", "escort", "defend":
 			var lv := mode_level(game_mode)
 			var words: Dictionary = {"escape": ["СПАСЁН!", "Осталось пройти: %d м" % metres_left()], "escort": ["ОБА СПАСЕНЫ!", "Осталось пройти: %d м" % metres_left()], "defend": ["ЛАГЕРЬ УСТОЯЛ!", "Волна %d из %d" % [wave, cur_waves.size()]]}
@@ -690,9 +707,9 @@ func _finish_mode(win: bool) -> void:
 			rec = "Следующий будет труднее" if win else "Уровень %d" % lv
 			if win:
 				g += int(meta.d[game_mode].coins) + 20 * mini(lv, 10)
-				extra = int(meta.d[game_mode].gems)
+				extra = int(meta.d[game_mode].gems) if meta.first_win(game_mode, day) else 0
 				meta.best(game_mode, lv)
-				rec = "Награда: +%d кр. Дальше уровень %d" % [extra, lv + 1]
+				rec = "Первая победа дня: +%d кр. Дальше уровень %d" % [extra, lv + 1] if extra > 0 else "Дальше уровень %d" % (lv + 1)
 	g = int(g * _bonus())
 	gems += extra
 	total_coins += g
@@ -708,6 +725,9 @@ func _finish_mode(win: bool) -> void:
 
 ## Closes a run: stars by three conditions, coins into the saved wallet.
 func _finish(win: bool) -> void:
+	boosted = int(meta.s.boost) > 0
+	if boosted:
+		meta.s.boost -= 1
 	meta.add("runs")
 	meta.best("combo", best_combo)
 	if win:
@@ -726,8 +746,9 @@ func _finish(win: bool) -> void:
 	total_coins += gain
 	var xw := (int(tuning.xp.win_bonus) + n * int(tuning.xp.per_star)) if win else 0
 	var xr := _grant_xp(int((kills * int(tuning.xp.per_kill) + xw) * _bonus()))
-	total_gems += gems
 	var id: String = tuning.missions[cur_mission].id
+	gems += maxi(0, n - int(stars_best.get(id, 0))) * int(st.gems)      # every new star brings crystals
+	total_gems += gems
 	stars_best[id] = maxi(n, int(stars_best.get(id, 0)))
 	var sum := 0
 	for k in stars_best:
@@ -866,7 +887,7 @@ func _make_hero() -> Node3D:
 	var sd: Dictionary = tuning.skins.get(sk, {})
 	var root := Node3D.new()
 	gun = HeroCast.new()
-	gun.setup(sd.look if FileAccess.file_exists("res://assets/data/cast_%s.json" % sd.get("look", "-")) else who.look, float(tuning.hero.height), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
+	gun.setup(sd.look if FileAccess.file_exists("res://assets/data/cast_%s.json" % sd.get("look", "-")) else who.look, float(tuning.hero.height) * float(who.tall), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
 	root.add_child(gun)
 	_add_shadow(root, float(tuning.hero.height) * 0.5)
 	return root

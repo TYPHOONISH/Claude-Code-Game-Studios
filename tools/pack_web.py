@@ -6,7 +6,7 @@ pck travel inside .js files as base64 and fetch() for them is answered from ther
 Usage: python3 tools/pack_web.py   (needs `godot` on PATH and the 4.7.2 web export templates)
 Output: build/web/ (ready to publish as the page's files)
 """
-import base64, gzip, os, re, subprocess, sys
+import base64, gzip, json, os, re, subprocess, sys
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 out = os.path.join(root, "build", "web")
@@ -105,8 +105,21 @@ page = page.replace("user-scalable=no, initial-scale=1.0", "user-scalable=no, in
 page = page.replace("<title>", """<meta name="mobile-web-app-capable" content="yes">
 		<meta name="apple-mobile-web-app-capable" content="yes">
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+		<meta name="apple-mobile-web-app-title" content="Vesperrot">
+		<meta name="theme-color" content="#0d0618">
+		<link rel="manifest" href="app.webmanifest">
 		<title>""", 1)
 open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(page)
+# the picture on the phone's home screen, drawn for it (design/art/sources/app_icon.webp)
+from PIL import Image
+face = Image.open(os.path.join(root, "design", "art", "sources", "app_icon.webp")).convert("RGB")
+for name, px in (("index.apple-touch-icon.png", 180), ("index.icon.png", 192), ("app_512.png", 512)):
+    face.resize((px, px), Image.LANCZOS).quantize(255, dither=Image.Dither.NONE).save(os.path.join(out, name), optimize=True)
+json.dump({"name": "Vesperrot", "short_name": "Vesperrot", "start_url": "./", "display": "fullscreen", "orientation": "landscape",
+           "background_color": "#0d0618", "theme_color": "#0d0618", "lang": "ru",
+           "icons": [{"src": "index.icon.png", "sizes": "192x192", "type": "image/png"},
+                     {"src": "app_512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]},
+          open(os.path.join(out, "app.webmanifest"), "w"))
 engine = open(os.path.join(out, "index.js"), encoding="utf-8").read()
 for old, new in (
     ("width=Math.floor(window.innerWidth*scale);height=Math.floor(window.innerHeight*scale)",

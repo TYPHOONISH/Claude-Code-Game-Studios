@@ -1,7 +1,7 @@
 ## Photographs every screen and every location of the real game, at 1280x720 or a wide phone size:
 ## xvfb-run godot --path . --resolution 1560x720 -s tools/shoot_screens.gd -- <output folder> [screen ...]
 extends SceneTree
-const SCREENS := ["title", "map", "place0", "place2", "place4", "armory0", "armory1", "weapon", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop", "settings", "ask",
+const SCREENS := ["title", "map", "place0", "place2", "place4", "armory0", "armory1", "weapon", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop0", "shop1", "shop2", "settings", "ask",
 	"scene_intro", "scene_metro_platform", "scene_lab_heart", "loadout", "howto", "perk", "win", "over", "win_mode", "pause", "radio", "bg0", "bg1", "bg4", "bg6", "bg8", "bg10", "bg0r", "bg4r", "bg10r",
 	"pass_end", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "duo_lisa", "duo_mefody", "duo_grom", "duo_yuki"]
 var g: Node3D
@@ -45,7 +45,10 @@ func _show(s: String) -> void:
 	g.stars_best = {"metro_platform": 3, "metro_train": 2, "siege": 2, "purge": 1, "cemetery": 3}
 	m.s.seen = {"walker": 130, "runner": 40, "sieve": 12, "hooded": 3, "suitcase": 26, "boss": 1}
 	m.s.skills = {"hp": 2, "heal": 1, "dmg": 1}
-	m.s.pass_xp = 900
+	m.s.pass_xp = 6000
+	m.s.plans = 2
+	g.owned = {"rifle_gold": true, "katana_wave": true, "hero_frost": true, "minigun": true}
+	g.upgrades = {"rifle": 3, "rifle_mag": 1}
 	m.s.heroes = {"vesper": true, "lisa": true}
 	m.s.stats = {"kills": 212, "combo": 23, "stars": 11, "met": 6, "wins": 5}
 	for id in m.story.order.slice(0, 6):
@@ -152,9 +155,12 @@ func _show(s: String) -> void:
 		g.play_scene(s.substr(6), func() -> void: g.mode = "map")
 		g.scene_i = 1 if s != "scene_intro" else 0
 		g.scene_t = 9.0
+	elif s.begins_with("shop"):
+		g.mode = "shop"
+		g.ui.screens.shop_tab = num
 	elif s == "ask":
 		g.mode = "shop"
-		g.ui.screens._pay({"id": "vip", "name": "Привилегия VIP"})
+		g.ui.screens._pay({"id": "vip", "name": "VIP на 30 дней", "usd": 2.99})
 	elif s == "win_mode":
 		g.game_mode = "bosses"
 		g.result.merge({"rogue": true, "head": "КОРОЛИ ПАЛИ", "line": "Схваток выиграно: 6 из 6", "rec": "Рекорд: 6"})

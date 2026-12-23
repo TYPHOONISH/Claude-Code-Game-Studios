@@ -127,7 +127,7 @@ func _hero(look: String, weapon: String, foot: Vector2, h: float, what: String, 
 		if _cast != null:
 			_cast.free()
 		_cast = HeroCast.new()
-		_cast.setup(look, float(main.tuning.hero.height))
+		_cast.setup(look, float(main.tuning.hero.height) * float(main.tuning.skins.get(id, {}).get("tall", 1.0)))
 		_cast_key = key
 	if what == "blade" or weapon.begins_with("katana"):
 		_cast.hold("")
@@ -185,7 +185,7 @@ func glow_of(what: String) -> Color:
 func _tier_of(what: String) -> int:
 	var tiers: Array = main.meta.d["pass"].tiers
 	for i in range(tiers.size()):
-		if tiers[i].free.get("hero", "") == what or tiers[i].gold.get("hero", "") == what:
+		if tiers[i].free.get("skin", "") == what or tiers[i].gold.get("skin", "") == what:
 			return i + 1
 	return 0
 
@@ -202,19 +202,30 @@ func prizes() -> Array:
 	return out
 
 
+## The framed picture of the main prize, from the safe edge of the phone to the ribbon.
+func _prize() -> Rect2:
+	return Rect2(10.0 - ui._ox, 92, FROM_X - 28.0 + ui._ox, 540)
+
+
+## Cards that leave to the left grow small at the edge of the ribbon instead of sliding under the picture.
+func _shrunk(x: float) -> float:
+	return clampf(1.0 - (FROM_X - x) / CARD.x, 0.0, 1.0)
+
+
 func layout_pass(L: Dictionary) -> void:
 	var p: Dictionary = main.meta.d["pass"]
-	L["main_prize"] = screens._b(20 - ui._ox * 0.5, 556, 270, 66, "СМОТРЕТЬ", "violet", {"ic": "aim", "size": 24})
+	L["main_prize"] = screens._b(_prize().get_center().x - 135, 548, 270, 66, "СМОТРЕТЬ", "violet", {"ic": "aim", "size": 24})
 	if main.meta.pass_waiting():
 		L["take_pass"] = screens._b(330, 640, 290, 74, "ЗАБРАТЬ ВСЁ", "gold", {"size": 26})
 	if not main.meta.s.gold:
 		L["gold_usd"] = screens._b(890, 640, 360, 74, "ЗОЛОТОЙ  " + screens.usd(p.usd), "gold", {"ic": "badge", "size": 27})
 	for i in range(p.tiers.size()):
 		var x := FROM_X + 10.0 + i * STEP - scroll
-		if x < FROM_X - CARD.x or x > 1290.0 + ui._ox:
+		var k := _shrunk(x)
+		if k < 0.12 or x > 1290.0 + ui._ox:
 			continue
 		for row in range(2):
-			L["tier_%d_%d" % [i, row]] = {"rect": Rect2(Vector2(x, ROW_Y[row]), CARD), "label": "", "col": Color.WHITE, "tier": [i, row]}
+			L["tier_%d_%d" % [i, row]] = {"rect": Rect2(Vector2(x + CARD.x * (1.0 - k), ROW_Y[row] + CARD.y * (1.0 - k) * 0.5), CARD * k), "small": k, "label": "", "col": Color.WHITE, "tier": [i, row]}
 
 
 func act_pass() -> void:
@@ -246,44 +257,58 @@ func draw_pass() -> void:
 	var y0 := 336.0                                  # the road between the two rows
 	var n: int = p.tiers.size()
 	var xa := FROM_X + 10.0 + CARD.x * 0.5 - scroll
-	ui._pill(Rect2(xa, y0 - 7, STEP * (n - 1), 14), Color(0.08, 0.05, 0.17))
+	var x0 := maxf(xa, FROM_X + 6.0)
+	ui._pill(Rect2(x0, y0 - 7, maxf(14.0, xa + STEP * (n - 1) - x0), 14), Color(0.08, 0.05, 0.17))
 	var done := clampf(tier - 1 + float(int(s.pass_xp) % need) / need, 0.0, n - 1.0) if tier > 0 else 0.0
-	ui._pill(Rect2(xa, y0 - 5, maxf(10.0, STEP * done), 10), Color(0.35, 0.6, 1.0))
+	if xa + STEP * done > x0:
+		ui._pill(Rect2(x0, y0 - 5, maxf(10.0, xa + STEP * done - x0), 10), Color(0.35, 0.6, 1.0))
 	var L: Dictionary = screens.layout()
 	for k in L:
 		if L[k].has("tier"):
 			_card(k, L[k], tier)
 	for i in range(n):
 		var c := Vector2(xa + i * STEP, y0)
-		if c.x < FROM_X - 40.0 or c.x > 1330.0 + ui._ox:
+		var k := clampf((c.x - FROM_X) / 30.0, 0.0, 1.0)
+		if k < 0.2 or c.x > 1330.0 + ui._ox:
 			continue
-		ui._disc("disc_gold" if i < tier else "ring", c, 25.0)
-		ui._text(str(i + 1), c + Vector2(0, 8), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	# the main prize covers the left end of the ribbon
-	var left: float = -ui._ox - 80.0
-	ui.draw_rect(Rect2(left, -200, FROM_X - 20.0 - left, 1200), Color(0.05, 0.025, 0.11))
+		ui._disc("disc_gold" if i < tier else "ring", c, 25.0 * k)
+		ui._text(str(i + 1), c + Vector2(0, 8 * k), int(22 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	var box := _prize()
+	var mid := box.get_center().x
+	ui._frame("slot_on", box, Color(1.0, 0.9, 0.55))
+	var inner := box.grow(-13.0)
 	var big: Texture2D = art(p.main)
 	if big != null:
-		ui._crop(big, Rect2(left, 84, FROM_X - 20.0 - left, 546), 0.5, 1.0, 0.05)
-	var dark := Color(0.05, 0.025, 0.11)
-	ui.draw_polygon(PackedVector2Array([Vector2(left, 400), Vector2(FROM_X - 20, 400), Vector2(FROM_X - 20, 632), Vector2(left, 632)]), PackedColorArray([Color(dark, 0), Color(dark, 0), dark, dark]))
-	for i in range(5):
-		ui.draw_rect(Rect2(FROM_X - 20 + i * 5, -200, 5, 1200), Color(dark, 0.75 - i * 0.16))
-	var mid: float = 155.0 - ui._ox * 0.5
-	ui._text("ГЛАВНЫЙ ПРИЗ", Vector2(mid, 500), 19, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	ui._fit(_name(p.main), Vector2(mid, 540), 36, 270, Color.WHITE)
+		ui._crop(big, inner, 0.5, 26.0, 0.12)
+	_shade(inner, 26.0, 250.0)
+	ui._text("ГЛАВНЫЙ ПРИЗ", Vector2(mid, 494), 19, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	ui._fit(_name(p.main), Vector2(mid, 534), 36, 270, Color.WHITE)
 	ui._frame("violet", Rect2(346, 10, 240, 64))
 	ui._fit("ПРОПУСК", Vector2(466, 52), 32, 172, Color.WHITE)
-	ui._gauge(Rect2(20 - ui._ox * 0.5, 14, 310, 50), 1.0 if tier >= n else float(int(s.pass_xp) % need) / need, Color(0.35, 0.6, 1.0))
-	ui._text("Уровень %d  ·  %s" % [tier, "МАКС" if tier >= n else "%d/%d" % [int(s.pass_xp) % need, need]], Vector2(175 - ui._ox * 0.5, 47), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	ui._gauge(Rect2(mid - 150, 14, 300, 50), 1.0 if tier >= n else float(int(s.pass_xp) % need) / need, Color(0.35, 0.6, 1.0))
+	ui._text("Уровень %d  ·  %s" % [tier, "МАКС" if tier >= n else "%d/%d" % [int(s.pass_xp) % need, need]], Vector2(mid, 47), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	if s.gold:
 		ui._text("Золотой пропуск открыт", Vector2(1240, 686), 24, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	ui._text("Сезон %d" % main.meta.season_of(main.day), Vector2(777, 672), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	ui._text("осталось дней: %d" % main.meta.season_left(main.day), Vector2(777, 698), 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
+## Darkens the lower `h` px of a rounded picture, for the words on it.
+func _shade(r: Rect2, rad: float, h: float) -> void:
+	var pts := PackedVector2Array([Vector2(r.position.x, r.end.y - h), Vector2(r.end.x, r.end.y - h)])
+	for q in range(2):
+		for i in range(7):
+			var c := Vector2(r.end.x - rad if q == 0 else r.position.x + rad, r.end.y - rad)
+			pts.append(c + Vector2.from_angle((q + i / 6.0) * PI * 0.5) * rad)
+	var cols := PackedColorArray()
+	for v in pts:
+		cols.append(Color(0.05, 0.025, 0.11, clampf((v.y - r.end.y + h) / (h * 0.7), 0.0, 1.0) * 0.92))
+	ui.draw_polygon(pts, cols)
+
+
 func _card(k: String, b: Dictionary, tier: int) -> void:
-	var r: Rect2 = b.rect
+	var small: float = b.small
+	var r := Rect2(b.rect.get_center() - CARD * 0.5, CARD)      # drawn full size, scaled as a whole
 	var i: int = b.tier[0]
 	var gold: bool = b.tier[1] == 1
 	var s: Dictionary = main.meta.s
@@ -292,7 +317,7 @@ func _card(k: String, b: Dictionary, tier: int) -> void:
 	var got: bool = (s.pass_gold if gold else s.pass_free).get(i, false)
 	var locked: bool = gold and not s.gold
 	var ready: bool = i < tier and not got and not locked
-	ui._push(r.get_center(), ui._btn_scale(k) * (1.0 + (0.012 * sin(ui._t * 5.0) if ready else 0.0)))
+	ui._push(r.get_center(), small * ui._btn_scale(k) * (1.0 + (0.012 * sin(ui._t * 5.0) if ready else 0.0)))
 	var what: String = rw.get("skin", rw.get("hero", ""))
 	var inner := r.grow(-13.0)
 	if ready:
@@ -309,7 +334,7 @@ func _card(k: String, b: Dictionary, tier: int) -> void:
 			ui._pill(inner, g.darkened(0.62), 24.0)
 			ui.draw_texture_rect(ui.Living.soft_dot(), Rect2(c - Vector2(105, 82), Vector2(210, 164)), false, Color(g, 0.75))
 			_weapon(what, c, Vector2(204, 110), 0.0, -0.16 + 0.03 * sin(ui._t * 1.5 + i))
-			ui._push(r.get_center(), ui._btn_scale(k))
+			ui._push(r.get_center(), small * ui._btn_scale(k))
 		ui._pill(Rect2(inner.position.x, r.end.y - 58, inner.size.x, 45), Color(0.05, 0.02, 0.12, 0.8), 20.0)
 		ui._fit(_name(what), Vector2(c.x, r.end.y - 28), 23, inner.size.x - 24, Color.WHITE)
 		if not got:
@@ -390,10 +415,9 @@ func layout_show(L: Dictionary) -> void:
 ## [label, icon, can be pressed] of the main button.
 func _state() -> Array:
 	if main.tuning.skins.has(id):
-		var st: Array = screens._skin_state(id)
-		return st
-	if _tier_of(id) > 0 and back == "pass" and not main.meta.s.heroes.get(id, false):
-		return ["УРОВЕНЬ %d" % _tier_of(id), "badge", false]
+		if main.tuning.skins[id].has("pass") and not main.is_owned(id):
+			return ["УРОВЕНЬ %d" % _tier_of(id) if back == "pass" else "В ПРОПУСКЕ", "badge", false]
+		return screens._skin_state(id)
 	return ["", "", false]
 
 
@@ -415,7 +439,9 @@ func act_show() -> void:
 	if ui.consume("wear"):
 		if not main.tuning.skins.has(id):
 			return
-		if not main.is_owned(id):
+		if not _state()[2]:
+			screens.say("Награда золотого пропуска" if main.tuning.skins[id].has("pass") else "Вернётся в магазин в другой день", false)
+		elif not main.is_owned(id):
 			screens.buy_skin(id, screens.offer_price(id) if id == screens.offer() else float(main.tuning.skins[id].usd))
 		elif main.armory_act(id):
 			screens.say("Надето" if main.skin.get(item(), "") == id else "Снято")
@@ -461,13 +487,22 @@ func draw_show() -> void:
 	# what it is
 	ui._frame("panel", Rect2(912, 92, 348, 140 if on_hero else 380))
 	ui._fit("«%s»" % _name(id) if main.tuning.skins.has(id) else _name(id), Vector2(1086, 150), 36, 300, Color.WHITE)
-	ui._fit("Наряд героя" if worn else "Скин: " + String(main.ITEM_NAMES[item()]) if main.tuning.skins.has(id) else "", Vector2(1086, 184), 21, 300, g.lightened(0.45))
+	ui._fit(_kind(), Vector2(1086, 184), 21, 300, g.lightened(0.45))
 	if not on_hero:
-		var about: String = main.tuning.skins.get(id, {}).get("about", "")
-		ui._para(about, Rect2(942, 206, 288, 150), 21, Color.WHITE, true)
+		var h: Dictionary = {} if main.tuning.skins.has(id) or not worn else main.meta.hero(id)
+		ui._para(main.tuning.skins.get(id, h).get("about", ""), Rect2(942, 206, 288, 100), 21, Color.WHITE, true)
+		if h.has("perk"):
+			ui._para(h.perk, Rect2(942, 306, 288, 64), 20, Color(0.5, 0.95, 0.9), true)
 		var lv := _tier_of(id)
 		if lv > 0:
 			ui._para("Награда сезона, уровень %d" % lv, Rect2(942, 372, 288, 60), 20, GOLD, true)
+
+
+## What it is, in words: a costume of Vesper, a skin of a weapon, or a hero with a trade of their own.
+func _kind() -> String:
+	if main.tuning.skins.has(id):
+		return "Наряд Веспера" if item() == "hero" else "Скин: " + String(main.ITEM_NAMES[item()])
+	return "Герой · " + String(main.meta.hero(id).role) if item() == "hero" else "Оружие"
 
 
 func _face() -> String:

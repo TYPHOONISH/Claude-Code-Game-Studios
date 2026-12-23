@@ -18,8 +18,8 @@ var item := "pistol"            # shown on the weapon screen
 var hero_sel := "vesper"
 var node_sel := "hp"
 var goal_tab := 0
+var skins_open := false          # the weapon shows its skins instead of its upgrades
 var shop_tab := 0                # offers, skins, currency
-var shop_page := 0
 var goal_page := 0
 var beast := 0
 var diary_page := 0
@@ -166,26 +166,27 @@ func _l_place(L: Dictionary) -> void:
 
 
 func _l_armory(L: Dictionary) -> void:
-	L["arm0"] = _b(330, 92, 300, 56, "ОРУЖИЕ", "gold" if main.armory_tab == 0 else "grey", {"ic": "arms", "size": 25})
-	L["arm1"] = _b(650, 92, 300, 56, "СКИНЫ", "gold" if main.armory_tab == 1 else "grey", {"ic": "skins", "size": 25})
-	var ids: Array = armory_ids()
-	if main.armory_tab == 1:
-		L["to_shop"] = _b(970, 640, 276, 74, "ВСЕ СКИНЫ", "gold", {"ic": "coins", "size": 24})
-	var row: int = 5 if ids.size() <= 10 else 6
-	var w: float = 1212.0 / row
-	for k in range(ids.size()):
-		L["up_" + ids[k]] = {"rect": Rect2(34 + (k % row) * w, 156 + (k / row) * 246, w - 8, 238), "label": "", "col": Color.WHITE}
+	for k in range(main.ARMORY.size()):
+		L["up_" + main.ARMORY[k]] = {"rect": Rect2(34 + (k % 4) * 304, 100 + (k / 4) * 268, 296, 256), "label": "", "col": Color.WHITE}
 
 
-## The weapons, or the skins the player has: the others are sold in the shop.
-func armory_ids() -> Array:
-	var ids: Array = main.ARMORY_TABS[main.armory_tab]
-	return ids if main.armory_tab == 0 else ids.filter(func(id: String) -> bool: return main.is_owned(id))
+## The skins made for a weapon, bought or not.
+func skins_of(what: String) -> Array:
+	return main.tuning.skins.keys().filter(func(id: String) -> bool: return main.tuning.skins[id].item == what)
 
 
 func _l_weapon(L: Dictionary) -> void:
 	if ResourceLoader.exists("res://assets/ui/art/%s.webp" % item):
 		L["look3d"] = _b(330, 640, 300, 74, "ПОСМОТРЕТЬ", "violet", {"ic": "aim", "size": 25})
+	var skins := skins_of(item)
+	if not skins.is_empty():
+		var have: int = skins.filter(func(id: String) -> bool: return main.is_owned(id)).size()
+		L["wtab"] = _b(650, 640, 330, 74, ("УЛУЧШЕНИЯ" if main.is_owned(item) else "ОРУЖИЕ") if skins_open else "СКИНЫ  %d/%d" % [have, skins.size()], "gold", {"ic": "damage" if skins_open else "skins", "size": 25})
+	if skins_open:
+		skins.push_front("")                         # the weapon as it was made
+		for i in range(skins.size()):
+			L["wskin%d" % i] = {"rect": Rect2(524 + (i % 2) * 364, 100 + (i / 2) * 224, 356, 216), "label": "", "col": Color.WHITE, "wskin": skins[i]}
+		return
 	if not main.is_owned(item):
 		L["buy"] = _b(700, 380, 400, 90, "КУПИТЬ: %d" % int(main.tuning[item].cost), "gold", {"ic": "coin", "off": main.total_coins < int(main.tuning[item].cost)})
 		return
@@ -203,7 +204,7 @@ func axes() -> Array:
 func _l_heroes(L: Dictionary) -> void:
 	var list: Array = main.meta.d.heroes
 	for i in range(list.size()):
-		L["hero_" + list[i].id] = {"rect": Rect2(30 + i * 246, 92, 236, 246), "label": "", "col": Color.WHITE, "hero": list[i]}
+		L["hero_" + list[i].id] = {"rect": Rect2(645 - list.size() * 123 + i * 246, 92, 236, 246), "label": "", "col": Color.WHITE, "hero": list[i]}
 	var h: Dictionary = main.meta.hero(hero_sel)
 	var has: bool = main.meta.s.heroes.get(h.id, false)
 	if not main.meta.drawn(h):
@@ -211,15 +212,11 @@ func _l_heroes(L: Dictionary) -> void:
 	elif has:
 		if main.meta.s.hero != h.id:
 			L["pick_hero"] = _b(980, 380, 260, 84, "ВЫБРАТЬ", "gold")
-	elif h.has("coins"):
-		L["buy_hero"] = _b(980, 380, 260, 84, str(int(h.coins)), "gold", {"ic": "coin", "off": main.total_coins < int(h.coins)})
-	elif h.has("gems"):
-		L["buy_hero"] = _b(980, 380, 260, 84, str(int(h.gems)), "gold", {"ic": "gem", "off": main.total_gems < int(h.gems)})
 	if h.look == "hunter":
 		var i := 0
 		for id in main.tuning.skins:
 			if main.tuning.skins[id].item == "hero":
-				L["dress_" + id] = {"rect": Rect2(40 + i * 202, 506, 192, 132), "label": "", "col": Color.WHITE, "skin": id}
+				L["dress_" + id] = {"rect": Rect2(32 + i * 152, 504, 148, 134), "label": "", "col": Color.WHITE, "skin": id}
 				i += 1
 
 
@@ -272,16 +269,19 @@ func _l_shop(L: Dictionary) -> void:
 		L["stab%d" % i] = _b(180 + i * 312, 88, 300, 54, ["АКЦИИ", "СКИНЫ", "ВАЛЮТА"][i], "gold" if shop_tab == i else "grey", {"size": 23})
 	var list: Array = []
 	if shop_tab == 1:
-		for id in main.tuning.skins.keys().slice(shop_page * 10, shop_page * 10 + 10):
-			list.append({"id": "skin_" + id, "skin": id, "name": "", "usd": main.tuning.skins[id].usd})
-		L["sprev"] = _b(500, 646, 80, 62, "", "grey", {"arrow": -1.0})
-		L["snext"] = _b(700, 646, 80, 62, "", "grey", {"arrow": 1.0})
+		for id in showcase():
+			list.append({"id": "skin_" + id, "skin": id, "name": "", "usd": offer_price(id) if id == offer() else main.tuning.skins[id].usd})
+			if id == offer():
+				list.back()["tag"] = "СКИДКА 30%"
 	else:
 		list = main.meta.d.shop.items.filter(func(g: Dictionary) -> bool: return int(g.tab) == shop_tab)
 	var row := 5 if list.size() > 8 else (4 if list.size() > 6 else 3)
 	var w := 244.0 if row > 3 else 330.0
+	if shop_tab == 1:
+		row = 5
+		w = 244.0
 	for i in range(list.size()):
-		L["shop%d" % i] = {"rect": Rect2(640 - row * w * 0.5 + 4 + (i % row) * w, 158 + (i / row) * 244, w - 8, 234), "label": "", "col": Color.WHITE, "good": list[i]}
+		L["shop%d" % i] = {"rect": Rect2(640 - row * w * 0.5 + 4 + (i % row) * w, 158 + (i / row) * 244, w - 8, 234 if shop_tab != 1 else 440), "label": "", "col": Color.WHITE, "good": list[i]}
 
 
 const ROWS := [["music", "Музыка", "music"], ["sound", "Звуки", "sound"], ["vibro", "Вибрация", "vibro"], ["shake", "Тряска экрана", "hard"], ["numbers", "Цифры урона", "crit"], ["adult", "Режим 18+", "blood"], ["big", "Крупные кнопки", "hand"]]
@@ -424,26 +424,29 @@ func _begin(c: Dictionary) -> void:
 
 
 func _a_armory() -> void:
-	for i in range(2):
-		if ui.consume("arm%d" % i):
-			main.armory_tab = i
-	if ui.consume("to_shop"):
-		shop_tab = 1
-		main.mode = "shop"
-		return
-	for id in armory_ids():
+	for id in main.ARMORY:
 		if ui.consume("up_" + id):
-			if main.tuning.skins.has(id):
-				show.look(id, "armory", armory_ids())
-			else:
-				item = id
-				main.mode = "weapon"
+			item = id
+			skins_open = false
+			main.mode = "weapon"
 
 
 func _a_weapon() -> void:
 	if ui.consume("look3d"):
-		show.look(item, "weapon", main.ARMORY_TABS[0].filter(func(k: String) -> bool: return not k in ["grenade", "armor"]))
+		show.look(item, "weapon", main.ARMORY.filter(func(k: String) -> bool: return not k in ["grenade", "armor"]))
 		return
+	if ui.consume("wtab"):
+		skins_open = not skins_open
+		return
+	var L := layout()
+	for n in L:
+		if L[n].has("wskin") and ui.consume(n):
+			if L[n].wskin != "":
+				show.look(L[n].wskin, "weapon", skins_of(item))
+			elif main.skin.has(item):
+				main.armory_act(main.skin[item])     # taking the skin off
+				say("Обычный вид")
+			return
 	if ui.consume("buy"):
 		if main.armory_act(item):
 			say("Куплено!")
@@ -467,15 +470,6 @@ func _a_heroes() -> void:
 		main._write_save()
 		main._apply_hero_skin()
 		say(h.name + " идёт в бой")
-	if ui.consume("buy_hero"):
-		var price := int(h.get("coins", h.get("gems", 0)))
-		var purse: String = "total_coins" if h.has("coins") else "total_gems"
-		if int(main.get(purse)) < price:
-			say("Не хватает средств", false)
-		else:
-			main.set(purse, int(main.get(purse)) - price)
-			main.grant({"hero": h.id})
-			say(h.name + " в отряде!")
 	for id in main.tuning.skins:
 		if main.tuning.skins[id].item == "hero" and ui.consume("dress_" + id):
 			show.look(id, "heroes", main.tuning.skins.keys().filter(func(k: String) -> bool: return main.tuning.skins[k].item == "hero"))
@@ -576,24 +570,31 @@ func _a_shop() -> void:
 		if ui.consume("stab%d" % i):
 			shop_tab = i
 			return
-	for way in [["sprev", -1], ["snext", 1]]:
-		if ui.consume(way[0]):
-			shop_page = posmod(shop_page + way[1], _skin_pages())
-			return
 	for n in L:
 		if L[n].has("good") and ui.consume(n):
 			_buy(L[n].good)
 			return
 
 
-## Skins that can still be bought, the dear and the cheap ones mixed the same way for everyone.
+## Skins the shop sells: those of the season pass are won there.
 func _wanted() -> Array:
-	return main.tuning.skins.keys().filter(func(id: String) -> bool: return not main.is_owned(id))
+	return main.tuning.skins.keys().filter(func(id: String) -> bool: return not main.tuning.skins[id].has("pass") and not main.is_owned(id))
 
 
-## The skin sold cheaper today, or "" when everything is bought.
+## The skins in the shop today, the same for everyone. Each night the window moves on, so tomorrow all of them are others.
+func showcase() -> Array:
+	var out: Array = []
+	for sort in ["hero", "weapon"]:
+		var pool: Array = main.tuning.skins.keys().filter(func(id: String) -> bool: return not main.tuning.skins[id].has("pass") and (main.tuning.skins[id].item == "hero") == (sort == "hero"))
+		var n := mini(int(main.meta.d.shop.show[sort]), pool.size())
+		for i in range(n):
+			out.append(pool[(main.day * n + i) % pool.size()])
+	return out
+
+
+## The skin sold cheaper today, one of the showcase, or "" when the player has them all.
 func offer() -> String:
-	var left := _wanted()
+	var left := showcase().filter(func(id: String) -> bool: return not main.is_owned(id))
 	return left[main.day * 7 % left.size()] if not left.is_empty() else ""
 
 
@@ -639,7 +640,7 @@ func _spend(cost: Dictionary) -> bool:
 
 func _buy(g: Dictionary) -> void:
 	if g.has("skin"):
-		show.look(g.skin, "shop", main.tuning.skins.keys())
+		show.look(g.skin, "shop", showcase())
 	elif g.id == "sale" and sold(g):
 		say("Акция бывает по выходным и праздникам", false)
 	elif sold(g):
@@ -919,6 +920,10 @@ func _skin_state(id: String) -> Array:
 	var sd: Dictionary = main.tuning.skins[id]
 	if main.is_owned(id):
 		return ["СНЯТЬ" if main.skin.get(sd.item, "") == id else "НАДЕТЬ", "", true]
+	if sd.has("pass"):
+		return ["В ПРОПУСКЕ", "badge", false]
+	if not showcase().has(id):
+		return ["НЕ СЕГОДНЯ", "", false]
 	return [usd(offer_price(id) if id == offer() else float(sd.usd)), "", true]
 
 
@@ -935,15 +940,12 @@ func _d_armory() -> void:
 	_title("АРСЕНАЛ")
 	var L := layout()
 	var k := 0
-	if armory_ids().is_empty():
-		ui._text("Здесь появятся твои скины. Купить их можно в магазине.", Vector2(640, 380), 28, DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	for id in armory_ids():
+	for id in main.ARMORY:
 		var n: String = "up_" + id
 		if not L.has(n):
 			continue
 		var r: Rect2 = L[n].rect
 		var mid := r.get_center().x
-		var is_skin: bool = main.tuning.skins.has(id)
 		var have: bool = main.is_owned(id)
 		var come: float = ui._enter(0.02 * k)
 		k += 1
@@ -951,28 +953,21 @@ func _d_armory() -> void:
 			continue
 		var zoom: float = come * ui._btn_scale(n)
 		ui._push(r.get_center(), zoom)
-		ui._frame("slot_on" if is_skin and main.skin.get(main.tuning.skins[id].item, "") == id else "slot", r)
-		ui._pic(id, r.position + Vector2(r.size.x * 0.5, 66), Vector2(188, 78), Color.WHITE if have else Color(0.55, 0.64, 0.66), k * 1.3)
+		ui._frame("slot", r)
+		ui._pic(main.skin.get(id, id), r.position + Vector2(r.size.x * 0.5, 76), Vector2(230, 94), Color.WHITE if have else Color(0.55, 0.64, 0.66), k * 1.3)
 		ui._push(r.get_center(), zoom)
 		if not have:
 			ui._lock(r.position + Vector2(r.size.x - 34, 34), 13)
-		if is_skin:
-			var sd: Dictionary = main.tuning.skins[id]
-			var st := _skin_state(id)
-			ui._fit("«%s»" % sd.name, Vector2(mid, r.position.y + 142), 25, r.size.x - 30, Color.WHITE)
-			ui._text(main.ITEM_NAMES[sd.item], Vector2(mid, r.position.y + 168), 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
-			_price(st[0], st[1], Vector2(mid, r.position.y + 208), 23, GOLD if st[2] else Color(1, 1, 1, 0.5))
+		ui._text("Броня" if id == "armor" else main.ITEM_NAMES[id], Vector2(mid, r.position.y + 158), 27, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		if not have:
+			_price(str(int(main.tuning[id].cost)), "coin", Vector2(mid, r.position.y + 212), 25, GOLD if main.total_coins >= int(main.tuning[id].cost) else Color(1, 1, 1, 0.5))
 		else:
-			ui._text("Броня" if id == "armor" else main.ITEM_NAMES[id], Vector2(mid, r.position.y + 142), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-			if not have:
-				_price(str(int(main.tuning[id].cost)), "coin", Vector2(mid, r.position.y + 198), 25, GOLD if main.total_coins >= int(main.tuning[id].cost) else Color(1, 1, 1, 0.5))
-			else:
-				item = id if main.mode == "armory" else item
-				for q in range(3):                   # the three upgrades at a glance
-					var y := r.position.y + 164 + q * 20
-					ui._icon(axes()[q].icon, Vector2(mid - 82, y + 6), 10)
-					for z in range(5):
-						ui._pill(Rect2(mid - 62 + z * 30, y, 26, 11), GOLD if z < main.upgrade_level(id + axes()[q].id) else Color(0.09, 0.05, 0.19))
+			item = id if main.mode == "armory" else item
+			for q in range(3):                   # the three upgrades at a glance
+				var y := r.position.y + 178 + q * 21
+				ui._icon(axes()[q].icon, Vector2(mid - 82, y + 6), 10)
+				for z in range(5):
+					ui._pill(Rect2(mid - 62 + z * 30, y, 26, 11), GOLD if z < main.upgrade_level(id + axes()[q].id) else Color(0.09, 0.05, 0.19))
 		ui._pop()
 
 
@@ -980,7 +975,7 @@ func _d_weapon() -> void:
 	_title("БРОНЯ" if item == "armor" else String(main.ITEM_NAMES[item]).to_upper())
 	ui._frame("panel", Rect2(34, 100, 470, 440))
 	ui.Living.spot(ui, Vector2(269, 260), 150, Color(0.2, 0.7, 0.75, 0.16))
-	ui._pic(item, Vector2(269, 250), Vector2(390, 210))
+	ui._pic(main.skin.get(item, item), Vector2(269, 250), Vector2(390, 210))
 	var line := {"armor": "Держит удар"}.get(item, ui.ITEM_SUB.get(item, "")) as String
 	ui._text(line, Vector2(269, 420), 23, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	if item != "armor" and main.is_owned(item):
@@ -988,6 +983,9 @@ func _d_weapon() -> void:
 		if item in main.GUNS:
 			t += "  ·  Магазин %d  ·  %.1f в сек" % [main.gun_mag(item), 1.0 / main.gun_rate(item)]
 		ui._text(t, Vector2(269, 462), 21, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	if skins_open:
+		_d_weapon_skins()
+		return
 	if not main.is_owned(item):
 		ui._text("Закрыто", Vector2(900, 320), 40, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 		return
@@ -1001,6 +999,37 @@ func _d_weapon() -> void:
 		ui._text(String(a.text) % int(lv * float(a.step)), r.position + Vector2(456, 82), 23, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 		for z in range(5):
 			ui._pill(Rect2(r.position.x + 104 + z * 48, r.position.y + 64, 42, 16), GOLD if z < lv else Color(0.09, 0.05, 0.19))
+
+
+## The ordinary look and every skin of the weapon: worn, bought, or closed with its price.
+func _d_weapon_skins() -> void:
+	var L := layout()
+	var k := 0
+	for n in L:
+		if not L[n].has("wskin"):
+			continue
+		var id: String = L[n].wskin
+		var r: Rect2 = L[n].rect
+		var mid := r.get_center().x
+		var have: bool = id == "" or main.is_owned(id)
+		var on: bool = main.skin.get(item, "") == id
+		ui._push(r.get_center(), maxf(0.01, ui._enter(0.03 * k)) * ui._btn_scale(n))
+		k += 1
+		ui._frame("slot_on" if on else "slot", r)
+		var win := Rect2(r.position + Vector2(13, 13), Vector2(r.size.x - 26, 122))
+		var g: Color = show.glow_of(id)
+		ui._pill(win, g.darkened(0.62), 22.0)
+		ui.draw_texture_rect(ui.Living.soft_dot(), win, false, Color(g, 0.7))
+		show._weapon(item if id == "" else id, win.get_center(), Vector2(win.size.x - 40, 100), 0.0, -0.1 + 0.03 * sin(ui._t * 1.5 + k))
+		ui._push(r.get_center(), ui._btn_scale(n))
+		if not have:
+			ui._lock(r.position + Vector2(r.size.x - 38, 40), 15)
+		ui._fit("Обычный" if id == "" else "«%s»" % main.tuning.skins[id].name, Vector2(mid, r.position.y + 164), 25, r.size.x - 40, Color.WHITE)
+		if on:
+			ui._text("НАДЕТО", Vector2(mid, r.position.y + 194), 21, Color(0.5, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			ui._text("НАДЕТЬ" if have else _skin_state(id)[0], Vector2(mid, r.position.y + 194), 22, GOLD if have or _skin_state(id)[2] else DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._pop()
 
 
 # ---------------------------------------------------------------- heroes
@@ -1059,9 +1088,9 @@ func _d_heroes() -> void:
 		var st := _skin_state(id)
 		ui._push(r.get_center(), ui._btn_scale(n))
 		ui._frame("slot_on" if main.skin.get("hero", "") == id else "slot", r)
-		ui._dye_face(id, r.position + Vector2(50, 62), 32)
-		ui._fit(sd.name, Vector2(r.position.x + 134, r.position.y + 54), 20, 98, Color.WHITE)
-		_price(st[0], st[1], Vector2(r.position.x + 132, r.position.y + 88), 21 if st[0].begins_with("$") else 16, GOLD if st[2] else Color(1, 1, 1, 0.55))
+		ui._dye_face(id, Vector2(r.get_center().x, r.position.y + 46), 30)
+		ui._fit(sd.name, Vector2(r.get_center().x, r.position.y + 96), 19, 124, Color.WHITE)
+		_price(st[0], "", Vector2(r.get_center().x, r.position.y + 119), 19 if st[0].begins_with("$") else 14, GOLD if st[2] else Color(1, 1, 1, 0.55))
 		ui._pop()
 
 
@@ -1281,6 +1310,8 @@ func _d_shop() -> void:
 		var r: Rect2 = L[n].rect
 		var mid := r.get_center().x
 		var y := r.position.y
+		var low := r.end.y - 234.0              # the words stand at the foot of the card
+		var win := Rect2(r.position + Vector2(13, 13), Vector2(r.size.x - 26, r.size.y - 118))
 		var gone: bool = main.is_owned(g.skin) if g.has("skin") else sold(g)
 		ui._push(r.get_center(), maxf(0.01, ui._enter(0.02 * k)) * ui._btn_scale(n))
 		k += 1
@@ -1302,7 +1333,7 @@ func _d_shop() -> void:
 		elif g.has("cost"):
 			price = [str(int(g.cost.get("gems", 0))), "gem", true]
 		if pic != "":
-			_skin_card(pic, Rect2(r.position + Vector2(13, 13), Vector2(r.size.x - 26, 116)), k)
+			_skin_card(pic, win, k)
 			ui._push(r.get_center(), ui._btn_scale(n))
 		elif g.has("art") and show.art(g.art) != null:
 			var t: Texture2D = show.art(g.art)
@@ -1318,16 +1349,18 @@ func _d_shop() -> void:
 			ui._text(g.tag, Vector2(mid, y + 14), 17, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		if g.id == "sale" and pic == "":
 			about = "по выходным и праздникам"
-		ui._fit(nm, Vector2(mid, y + 154), 23, r.size.x - 34, Color.WHITE)
-		ui._fit(about, Vector2(mid, y + 178), 17, r.size.x - 34, DIM)
+		ui._fit(nm, Vector2(mid, low + 154), 23, r.size.x - 34, Color.WHITE)
+		ui._fit(about, Vector2(mid, low + 178), 17, r.size.x - 34, DIM)
 		if gone:
 			var word: String = {"chest": "ЗАВТРА", "sale": "СКОРО"}.get(g.id, "ЕСТЬ")
-			ui._text(word, Vector2(mid, y + 215), 23, Color(0.5, 1.0, 0.6) if word != "СКОРО" else DIM, HORIZONTAL_ALIGNMENT_CENTER)
+			ui._text(word, Vector2(mid, low + 215), 23, Color(0.5, 1.0, 0.6) if word != "СКОРО" else DIM, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
-			_price(price[0], price[1], Vector2(mid, y + 215), 27, GOLD)
+			_price(price[0], price[1], Vector2(mid, low + 215), 27, GOLD)
 		ui._pop()
 	if shop_tab == 1:
-		ui._text("%d / %d" % [shop_page + 1, _skin_pages()], Vector2(640, 690), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		var left: int = main.meta.to_reset() / 60
+		ui._icon("hourglass", Vector2(470, 676), 20)
+		ui._text("Новые скины через %d ч %02d мин" % [left / 60, left % 60], Vector2(500, 685), 24, Color.WHITE)
 
 
 ## A skin in a frame: the splash art of a costume, or the weapon in its own light.
@@ -1338,11 +1371,7 @@ func _skin_card(id: String, r: Rect2, k: int) -> void:
 		var g: Color = show.glow_of(id)
 		ui._pill(r, g.darkened(0.62), 20.0)
 		ui.draw_texture_rect(ui.Living.soft_dot(), r, false, Color(g, 0.75))
-		show._weapon(id, r.get_center(), Vector2(r.size.x - 20, 86), 0.0, -0.14 + 0.03 * sin(ui._t * 1.5 + k))
-
-
-func _skin_pages() -> int:
-	return (main.tuning.skins.size() + 9) / 10
+		show._weapon(id, r.get_center(), Vector2(r.size.x - 20, minf(150.0, r.size.y - 30)) * (1.0 if r.size.y < 200.0 else 1.12), 0.0, (-0.14 if r.size.y < 200.0 else -0.62) + 0.03 * sin(ui._t * 1.5 + k))
 
 
 # ---------------------------------------------------------------- settings

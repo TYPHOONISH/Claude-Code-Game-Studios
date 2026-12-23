@@ -814,45 +814,13 @@
    },
    "perk": "+30% здоровья, +25% ближнего урона, идёт не спеша",
    "tall": 1.0
-  },
-  {
-   "id": "grom",
-   "name": "Гром",
-   "look": "grom",
-   "face": "grom",
-   "coins": 3000,
-   "role": "Сержант с блокпоста",
-   "about": "Последний, кто не ушёл с поста. Патроны считает ящиками.",
-   "mul": {
-    "ammo": 1.4,
-    "gun": 1.1,
-    "dash": 1.25
-   },
-   "perk": "+40% патронов, +10% урона пушек",
-   "tall": 1.07
-  },
-  {
-   "id": "yuki",
-   "name": "Юки",
-   "look": "yuki",
-   "face": "yuki",
-   "gems": 300,
-   "role": "Мечница в маске лисы",
-   "about": "Не разговаривает. За неё говорит катана.",
-   "mul": {
-    "katana": 1.45,
-    "speed": 1.06,
-    "hp": 0.8
-   },
-   "perk": "+45% урона катаны, быстрая, но хрупкая",
-   "tall": 0.93
   }
  ],
  "pass": {
   "name": "Багровая зима",
   "usd": 4.99,
   "tier_xp": 1300,
-  "main": "yuki",
+  "main": "hero_yuki",
   "start": 20808,
   "days": 35,
   "tiers": [
@@ -885,7 +853,7 @@
      "plans": 1
     },
     "gold": {
-     "coins": 380
+     "skin": "shotgun_moss"
     }
    },
    {
@@ -917,7 +885,7 @@
      "boost": 2
     },
     "gold": {
-     "coins": 460
+     "skin": "pistol_ice"
     }
    },
    {
@@ -949,7 +917,7 @@
      "coins": 220
     },
     "gold": {
-     "hero": "grom"
+     "skin": "hero_grom"
     }
    },
    {
@@ -989,7 +957,7 @@
      "coins": 260
     },
     "gold": {
-     "coins": 640
+     "skin": "hero_frost"
     }
    },
    {
@@ -1029,7 +997,7 @@
      "coins": 320
     },
     "gold": {
-     "coins": 740
+     "skin": "minigun_shark"
     }
    },
    {
@@ -1045,7 +1013,7 @@
      "plans": 1
     },
     "gold": {
-     "coins": 780
+     "skin": "katana_blood"
     }
    },
    {
@@ -1093,7 +1061,7 @@
      "gems": 25
     },
     "gold": {
-     "hero": "yuki"
+     "skin": "hero_yuki"
     }
    }
   ]
@@ -1148,8 +1116,8 @@
     "name": "Золотой пропуск",
     "icon": "badge",
     "usd": 4.99,
-    "about": "герои, чертежи, 270 кр.",
-    "art": "yuki"
+    "about": "7 скинов, чертежи, 270 кр.",
+    "art": "hero_yuki"
    },
    {
     "id": "starter",
@@ -1276,7 +1244,12 @@
     },
     "about": "x2 монет и XP на 3 боя"
    }
-  ]
+  ],
+  "show": {
+   "hero": 2,
+   "weapon": 3
+  },
+  "again_per_usd": 40
  },
  "vip": {
   "mult": 1.5,
@@ -1416,5 +1389,6 @@
  },
  "boost": {
   "mult": 2.0
- }
+ },
+ "reset_hour": 2
 }

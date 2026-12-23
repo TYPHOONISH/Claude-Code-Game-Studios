@@ -542,7 +542,8 @@
    "name": "Лёд",
    "glow": "#4ac8ff",
    "about": "Вырезан из вечного льда. В руке не тает, а вот враги трескаются.",
-   "usd": 0.99
+   "usd": 0.99,
+   "pass": true
   },
   "rifle_gold": {
    "item": "rifle",
@@ -556,7 +557,8 @@
    "name": "Аметист",
    "glow": "#b04bff",
    "about": "Клинок из цельного кристалла. Поёт на каждом взмахе.",
-   "usd": 1.99
+   "usd": 1.99,
+   "pass": true
   },
   "hero_frost": {
    "item": "hero",
@@ -576,7 +578,8 @@
      "#ffffff"
     ]
    },
-   "usd": 2.99
+   "usd": 2.99,
+   "pass": true
   },
   "hero_blood": {
    "item": "hero",
@@ -730,14 +733,60 @@
    "name": "Леший",
    "glow": "#7ad03a",
    "about": "Вырос в старом лесу. Не любит, когда шумят.",
-   "usd": 1.99
+   "usd": 1.99,
+   "pass": true
   },
   "minigun_shark": {
    "item": "minigun",
    "name": "Акула",
    "glow": "#4aa0ff",
    "about": "Плавник, зубы и очень плохой характер.",
-   "usd": 2.99
+   "usd": 2.99,
+   "pass": true
+  },
+  "hero_grom": {
+   "item": "hero",
+   "name": "Гром",
+   "look": "grom",
+   "tall": 1.07,
+   "glow": "#ff8a3a",
+   "about": "Каска с фонарём и ленты патронов крест-накрест. Сержант с блокпоста одобряет.",
+   "aura": {
+    "rate": 8,
+    "up": 1.2,
+    "g": -0.4,
+    "size": 0.7,
+    "shape": "spark",
+    "colors": [
+     "#ffd24a",
+     "#ff8a3a",
+     "#fff0b0"
+    ]
+   },
+   "usd": 4.99,
+   "pass": true
+  },
+  "hero_yuki": {
+   "item": "hero",
+   "name": "Юки",
+   "look": "yuki",
+   "tall": 0.93,
+   "glow": "#ff3a5a",
+   "about": "Маска лисы, алая лента и шаг, которого не слышно.",
+   "aura": {
+    "rate": 8,
+    "up": 0.2,
+    "g": 0.7,
+    "size": 0.8,
+    "shape": "leaf",
+    "colors": [
+     "#ff5a7a",
+     "#ffb0c0",
+     "#d01838"
+    ]
+   },
+   "usd": 4.99,
+   "pass": true
   }
  },
  "runner": {

@@ -1,9 +1,9 @@
 ## Photographs every screen and every location of the real game, at 1280x720 or a wide phone size:
 ## xvfb-run godot --path . --resolution 1560x720 -s tools/shoot_screens.gd -- <output folder> [screen ...]
 extends SceneTree
-const SCREENS := ["title", "map", "place0", "place2", "place4", "armory0", "armory1", "weapon", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop0", "shop1", "shop2", "settings", "ask",
+const SCREENS := ["title", "map", "place0", "place2", "place4", "armory", "weapon", "wskins", "wskins_locked", "hero_pass", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop0", "shop1", "shop2", "settings", "ask",
 	"scene_intro", "scene_metro_platform", "scene_lab_heart", "loadout", "howto", "perk", "win", "over", "win_mode", "pause", "radio", "bg0", "bg1", "bg4", "bg6", "bg8", "bg10", "bg0r", "bg4r", "bg10r",
-	"pass_end", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "duo_lisa", "duo_mefody", "duo_grom", "duo_yuki"]
+	"pass_end", "pass_mid", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "duo_lisa", "duo_mefody"]
 var g: Node3D
 var i := -1
 var t := 9.0
@@ -58,6 +58,10 @@ func _show(s: String) -> void:
 	g.radio_t = 0.0
 	g.result = {"win": s.begins_with("win"), "stars": 2, "gain": 84, "gems": 2, "xp": 120, "level_up": 1, "hp_ok": true, "combo_ok": false}
 	var num := int(s.right(1)) if s.right(1).is_valid_int() else 0
+	if s == "pass_mid":
+		g.mode = "pass"
+		g.ui.screens.show.scroll = 330.0
+		return
 	if s == "pass_end":
 		g.mode = "pass"
 		g.ui.screens.show.scroll = g.ui.screens.show.reach()
@@ -146,7 +150,6 @@ func _show(s: String) -> void:
 		g.card_sel = 1
 		g.mode = "missions"
 	elif s.begins_with("armory"):
-		g.armory_tab = num
 		g.mode = "armory"
 	elif s.begins_with("goals"):
 		g.ui.screens.goal_tab = num
@@ -155,6 +158,13 @@ func _show(s: String) -> void:
 		g.play_scene(s.substr(6), func() -> void: g.mode = "map")
 		g.scene_i = 1 if s != "scene_intro" else 0
 		g.scene_t = 9.0
+	elif s.begins_with("wskins"):
+		g.mode = "weapon"
+		g.ui.screens.item = "plasma" if s.ends_with("locked") else "rifle"
+		g.skin = {"rifle": "rifle_gold"}
+		g.ui.screens.skins_open = true
+	elif s == "hero_pass":
+		g.ui.screens.show.look("hero_grom", "pass", g.ui.screens.show.prizes())
 	elif s.begins_with("shop"):
 		g.mode = "shop"
 		g.ui.screens.shop_tab = num

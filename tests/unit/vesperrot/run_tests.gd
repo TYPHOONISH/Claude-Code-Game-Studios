@@ -486,8 +486,8 @@ func _test_meta(g: Node3D) -> void:
 	check(m.take_pass().size() == 2, "the golden track opens what is behind")
 	for t in m.d["pass"].tiers:
 		for way in ["free", "gold"]:
-			check(not t[way].has("skin"), "skins are sold in the shop, not given by the pass")
-			check(not t[way].has("hero") or m.hero(t[way].hero).id == t[way].hero, "the pass gives a real reward")
+			check(not t[way].has("hero"), "heroes come with the story, not with the pass")
+			check(not t[way].has("skin") or way == "gold" and g.tuning.skins[t[way].skin].has("pass"), "the pass gives skins of its own on the golden road")
 	var copy: RefCounted = g.Meta.new()
 	copy.restore(m.s)
 	check(copy.s.pass_xp == m.s.pass_xp and copy.rank("hp") == 1, "the state survives a save")
@@ -502,7 +502,7 @@ func _test_economy(g: Node3D) -> void:
 	g.wipe()
 	for id in g.tuning.skins:
 		var sd: Dictionary = g.tuning.skins[id]
-		check(float(sd.usd) > 0.0 and not sd.has("cost") and not sd.has("gems") and not sd.has("pass"), id + " is sold for dollars only")
+		check(float(sd.usd) > 0.0 and not sd.has("cost") and not sd.has("gems"), id + " is sold for dollars only")
 	g.total_coins = 99999
 	g.total_gems = 99999
 	check(not g.armory_act("rifle_gold") and g.total_coins == 99999, "coins do not buy a skin")
@@ -556,13 +556,39 @@ func _test_economy(g: Node3D) -> void:
 	g._finish(true)
 	check(m.s.boost == 0 and twice == 2 * int(g.result.gain), "a booster doubles the pay of one run")
 	check(m.first_win("escape", 50) and not m.first_win("escape", 50) and m.first_win("escape", 51), "crystals of a mode once a day")
-	# a hero who is already there pays his price
-	m.s.heroes.erase("yuki")
+	# a skin won again pays crystals
+	g.owned.erase("hero_yuki")
 	g.total_gems = 0
-	g.grant({"hero": "yuki"})
-	check(m.s.heroes.yuki and g.total_gems == 0, "the pass brings a hero")
-	g.grant({"hero": "yuki"})
-	check(g.total_gems == int(m.hero("yuki").gems), "a second time the crystals")
+	g.grant({"skin": "hero_yuki"})
+	check(g.is_owned("hero_yuki") and g.total_gems == 0, "the pass brings a costume")
+	g.grant({"skin": "hero_yuki"})
+	check(g.total_gems == ceili(float(g.tuning.skins.hero_yuki.usd) * float(m.d.shop.again_per_usd)), "a second time crystals")
+	# heroes come with the story only
+	for h in m.d.heroes:
+		check(h.id == "vesper" or h.has("after"), h.id + " joins in the story")
+	# the shop changes every night
+	g.owned.clear()
+	var seen := {}
+	for i in range(40):
+		g.day = friday + i
+		var now: Array = scr.showcase()
+		g.day += 1
+		for sid in scr.showcase():
+			check(not now.has(sid), "tomorrow other skins are sold")
+		for sid in now:
+			seen[sid] = true
+			check(not g.tuning.skins[sid].has("pass"), "skins of the pass are not in the shop")
+	for sid in g.tuning.skins:
+		check(seen.has(sid) or g.tuning.skins[sid].has("pass"), sid + " can be got")
+	check(scr._skin_state("hero_yuki")[2] == false, "a costume of the pass has no price")
+	check(m.to_reset() > 0 and m.to_reset() <= 86400, "the clock of the shop runs")
+	# a weapon shows its skins
+	scr.item = "pistol"
+	scr.skins_open = true
+	g.mode = "weapon"
+	var row: Dictionary = g.ui._layout()
+	check(row.wskin0.wskin == "" and row.wskin1.wskin == "pistol_ice", "a weapon shows its skins, closed ones too")
+	scr.skins_open = false
 	# seasons
 	var p: Dictionary = m.d["pass"]
 	var first := int(p.start)

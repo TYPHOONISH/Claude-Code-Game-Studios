@@ -11,7 +11,7 @@ from make_enemies import cut, figures
 ART = os.path.join(ROOT, "assets/ui/art/")
 STAGE = os.path.join(ROOT, "assets/sprites/stage/")
 # where the face is on a splash art: x, y, half width, parts of the picture's width
-FACES = {"hero_blood": (.66, .24, .23), "hero_frost": (.57, .20, .22), "hero_night": (.55, .23, .25), "hero_toxic": (.51, .27, .22), "hero_gold": (.50, .22, .20), "hero_neon": (.52, .22, .22)}
+FACES = {"hero_blood": (.66, .24, .23), "hero_frost": (.57, .20, .22), "hero_night": (.55, .23, .25), "hero_toxic": (.51, .27, .22), "hero_gold": (.50, .22, .20), "hero_neon": (.52, .22, .22), "hero_grom": (.40, .29, .22), "hero_yuki": (.65, .47, .22)}
 
 
 def trim(a):
@@ -31,8 +31,6 @@ if __name__ == "__main__":
         n = os.path.basename(p)[7:-5]
         im = Image.open(p).convert("RGB")
         im.resize((600, round(600 * im.height / im.width)), Image.LANCZOS).save(ART + n + ".webp", quality=88)
-        if n not in FACES:                        # the portraits of the other heroes come from make_hero.py
-            continue
         x, y, r = (v * im.width for v in FACES[n])
         im.crop((round(x - r), round(y * 1.0 - r * .75), round(x + r), round(y + r * 1.25))).resize((192, 192), Image.LANCZOS).save(os.path.join(ROOT, "assets/ui/avatars/%s.png" % n))
     for n, f in zip(("post", "arrow", "flare"), figures(cut(SRC + "signs.webp"), 3, 1)):

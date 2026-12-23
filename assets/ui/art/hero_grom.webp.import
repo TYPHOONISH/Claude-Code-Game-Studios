@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bkjhpw4qrsigg"
-path="res://.godot/imported/yuki.webp-b68993922bec99144a5a0b69dc0174e8.ctex"
+uid="uid://c2mlgfvvvkcxa"
+path="res://.godot/imported/hero_grom.webp-2e511063d2151785d26206e2bc85eb04.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/art/yuki.webp"
-dest_files=["res://.godot/imported/yuki.webp-b68993922bec99144a5a0b69dc0174e8.ctex"]
+source_file="res://assets/ui/art/hero_grom.webp"
+dest_files=["res://.godot/imported/hero_grom.webp-2e511063d2151785d26206e2bc85eb04.ctex"]
 
 [params]
 

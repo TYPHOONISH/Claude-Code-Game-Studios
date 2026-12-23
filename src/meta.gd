@@ -36,10 +36,19 @@ func restore(saved: Dictionary) -> void:
 				s[k] = saved[k]
 
 
-## Days since 1970 by the player's own calendar.
-static func today() -> int:
-	var now := Time.get_date_dict_from_system()
-	return int(Time.get_unix_time_from_datetime_dict({"year": now.year, "month": now.month, "day": now.day, "hour": 0, "minute": 0, "second": 0}) / 86400)
+## Seconds since 1970 by the player's own clock, moved so that a day of the game begins at the hour named in the data.
+func _clock() -> int:
+	return int(Time.get_unix_time_from_datetime_dict(Time.get_datetime_dict_from_system())) - int(d.reset_hour) * 3600
+
+
+## The day of the game: days since 1970.
+func today() -> int:
+	return _clock() / 86400
+
+
+## Seconds until the next day begins: new skins, tasks and the chest.
+func to_reset() -> int:
+	return 86400 - _clock() % 86400
 
 
 # ---------------------------------------------------------------- counting
@@ -235,12 +244,6 @@ func first_win(what: String, day: int) -> bool:
 		return false
 	s.won_day[what] = day
 	return true
-
-
-## What a thing gives when it is already there: the hero's price back.
-func instead(id: String) -> Dictionary:
-	var h := hero(id)
-	return {"coins": int(h.coins)} if h.has("coins") else {"gems": int(h.get("gems", 0))}
 
 
 # ---------------------------------------------------------------- season pass

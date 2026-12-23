@@ -74,12 +74,7 @@ var total_coins := 0        # saved wallet
 var stars_best := {}        # mission id -> best star count (saved)
 var upgrades := {}          # item id or "armor" -> level (saved)
 const MENU_PIC := Vector2(1560, 720)          # size of the pictures of the title and the map
-const ARMORY_TABS := [
-	["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor"],
-	["rifle_kraken", "rifle_kitty", "shotgun_bolt", "plasma_abyss", "katana_wave", "katana_abyss", "minigun_octo", "pistol_ice", "rifle_gold", "katana_blood", "shotgun_moss", "minigun_shark"],
-]
-const ARMORY_IDS := ["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor", "katana_wave", "minigun_octo", "hero_neon", "hero_toxic", "hero_gold"]
-var armory_tab := 0
+const ARMORY := ["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor"]
 var chapter_sel := 0       # location chosen on the world map
 var card_sel := 0          # card chosen inside the location
 var game_mode := "campaign" # campaign | rogue | bosses | timed | daily
@@ -165,7 +160,7 @@ var sfx: Node
 func _ready() -> void:
 	tuning = _load_tuning()
 	meta = Meta.new()
-	day = Meta.today()
+	day = meta.today()
 	coop = Coop.new()
 	coop.main = self
 	add_child(coop)
@@ -221,6 +216,12 @@ func _load_save() -> void:
 	tutorial_done = cf.get_value("settings", "tutorial_done", false)
 	music_on = cf.get_value("settings", "music", true)
 	meta.restore(cf.get_value("meta", "state", {}))
+	for id in ["grom", "yuki"]:                  # they were heroes once and are costumes now
+		if meta.s.heroes.erase(id):
+			owned["hero_" + id] = true
+			if meta.s.hero == id:
+				meta.s.hero = "vesper"
+				skin.hero = "hero_" + id
 	if muted or not music_on:                    # the old sound button became two volumes
 		meta.s.set.music = 0.0
 		meta.s.set.sound = 0.0 if muted else meta.s.set.sound
@@ -290,6 +291,8 @@ func grant(what: Dictionary) -> String:
 		total_gems += int(what.gems)
 		said.append(gems_text(int(what.gems)))
 	if what.has("skin"):
+		if owned.get(what.skin, false):              # a skin won again pays crystals
+			return grant({"gems": int(ceil(float(tuning.skins[what.skin].usd) * float(meta.d.shop.again_per_usd)))})
 		owned[what.skin] = true
 		said.append("Скин «%s»" % tuning.skins[what.skin].name)
 	if what.has("plans"):
@@ -299,8 +302,6 @@ func grant(what: Dictionary) -> String:
 		meta.s.boost += int(what.boost)
 		said.append("Ускоритель на %d боя" % int(what.boost))
 	if what.has("hero"):
-		if meta.s.heroes.get(what.hero, false):
-			return grant(meta.instead(what.hero))
 		meta.s.heroes[what.hero] = true
 		said.append(String(meta.hero(what.hero).name) + " в отряде!")
 	_write_save()
@@ -887,7 +888,7 @@ func _make_hero() -> Node3D:
 	var sd: Dictionary = tuning.skins.get(sk, {})
 	var root := Node3D.new()
 	gun = HeroCast.new()
-	gun.setup(sd.look if FileAccess.file_exists("res://assets/data/cast_%s.json" % sd.get("look", "-")) else who.look, float(tuning.hero.height) * float(who.tall), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
+	gun.setup(sd.look if FileAccess.file_exists("res://assets/data/cast_%s.json" % sd.get("look", "-")) else who.look, float(tuning.hero.height) * float(sd.get("tall", who.tall)), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
 	root.add_child(gun)
 	_add_shadow(root, float(tuning.hero.height) * 0.5)
 	return root
@@ -1146,6 +1147,9 @@ func _physics_process(dt: float) -> void:
 		if mode != "play":
 			sfx.play("click")
 	_sound_scene()
+	if mode in MENUS and Engine.get_physics_frames() % 60 == 0 and meta.today() > day:
+		day = meta.today()                        # the night came while a menu was open
+		_new_day()
 	if Engine.get_physics_frames() % 10 == 0:       # little by little, so no wave starts with a hitch
 		EnemyCast.warm()
 	if mode == "pause":

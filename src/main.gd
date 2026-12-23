@@ -10,7 +10,7 @@ const CAM_SIZE := 7.2                 # visible height in world units (hero ~1/3
 const CAM_Y := 2.3
 const CAM_OVER := 2.8                 # the camera looks past both ends so the hero never stands under the buttons
 const HIT_Y := 1.6                    # rounds sink from the muzzle to the chest of the zombies
-const SoftRig := preload("res://src/soft_rig.gd")
+const EnemyCast := preload("res://src/enemy_cast.gd")
 const HeroCast := preload("res://src/hero_cast.gd")
 const FxLayer := preload("res://src/fx_layer.gd")
 const LivingPicture := preload("res://src/living_picture.gd")
@@ -461,6 +461,18 @@ func _place_pictures() -> void:
 	fxl.visible = key == ""
 
 
+## The enemies that the coming run can send.
+func _run_kinds() -> Array:
+	var kinds := {}
+	if rogue or cur_waves.is_empty():             # endless waves are made up as they come
+		for k in ["walker", "sieve", "runner", "spitter", "krasnukh", "hooded", "boss"] + tuning.rogue.locals.get(bg, []):
+			kinds[k] = true
+	else:
+		for w in cur_waves:
+			kinds.merge(w)
+	return kinds.keys()
+
+
 ## Swaps the hero for the equipped colour skin (or the default look).
 func _apply_hero_skin() -> void:
 	var old := hero
@@ -483,6 +495,7 @@ func _make_hero() -> Node3D:
 
 # ---------------------------------------------------------------- run control
 func _start_run() -> void:
+	EnemyCast.expect(_run_kinds())
 	for e in enemies:
 		e.node.queue_free()
 	for f in fx:
@@ -619,7 +632,7 @@ func _spawn(kind: String) -> void:
 	elif kind == "walker":                       # no two of the crowd look quite the same
 		h *= rng.randf_range(0.93, 1.07)
 		tone = Color.from_hsv(rng.randf_range(0.0, 1.0), rng.randf_range(0.0, 0.14), rng.randf_range(0.88, 1.0))
-	var rig := SoftRig.new()
+	var rig := EnemyCast.new()
 	rig.setup(kind, h)
 	rig.set_tint(tone)
 	rig.phase = rng.randf()
@@ -660,6 +673,8 @@ func _physics_process(dt: float) -> void:
 		if mode != "play":
 			sfx.play("click")
 	_sound_scene()
+	if Engine.get_physics_frames() % 10 == 0:       # little by little, so no wave starts with a hitch
+		EnemyCast.warm()
 	if mode == "pause":
 		_pause_update()
 		return
@@ -1248,9 +1263,9 @@ func _bullets_update(dt: float) -> void:
 
 ## `how` is what hit: bullet, shotgun, katana or grenade (tuning.gore decides what comes off).
 func _damage(e: Dictionary, d: float, how := "bullet") -> void:
-	var was: float = e.hp / e.hpmax
 	e.hp -= d
-	_dismember(e, was, how)
+	if e.hp <= 0.0:
+		_dismember(e, how)
 	e.flash = 0.08
 	var push := 0.04 if e.kind in ["boss", "krasnukh"] else 0.15      # the giants hardly budge
 	e.x = clampf(e.x + float(sign(e.x - hero_x)) * push, minf(e.x, -1.5), maxf(e.x, WORLD_W + 1.5))
@@ -1300,50 +1315,33 @@ func _damage(e: Dictionary, d: float, how := "bullet") -> void:
 		fxl.reward("coin", e.x, clampi(pay / 2, 1, 8))
 
 
-## Limbs come off as the hits add up; the last blow takes several at once.
-func _dismember(e: Dictionary, was: float, how: String) -> void:
+## The last blow: a blade takes the head, a blast leaves only pieces, a bullet does one or the other or just fells it.
+func _dismember(e: Dictionary, how: String) -> void:
 	var gr: Dictionary = tuning.gore
-	var rig: SoftRig = e.node
+	var rig: EnemyCast = e.node
 	var dir := signf(e.x - hero_x) if e.x != hero_x else 1.0
-	if e.hp <= 0.0:
-		var parts := ["head", "arm_f", "arm_b", "leg_f", "leg_b"].filter(rig.has_limb)
-		var n: int = int(gr.death_parts.get(how, 2))
-		if how == "katana" and rig.has_limb("head"):      # a clean cut
-			_tear(e, "head", dir, 1.0)
-			parts.erase("head")
-			n -= 1
-		while n > 0 and not parts.is_empty():
-			var part: String = parts[rng.randi() % parts.size()]
-			parts.erase(part)
-			_tear(e, part, dir, 1.35 if how in ["grenade", "shotgun"] else 1.0)
-			n -= 1
-		return
-	var now: float = e.hp / e.hpmax
-	for at in gr.limb_at:
-		if was > float(at) and now <= float(at):
-			var free := ["arm_b", "arm_f"].filter(rig.has_limb)
-			if not gr.keep_legs.has(e.kind) and rig.lame == 0.0 and rng.randf() < float(gr.leg_chance):
-				free = ["leg_f", "leg_b"]
-			if not free.is_empty():
-				_tear(e, free[rng.randi() % free.size()], dir, 0.8)
+	if gr.burst.has(how):
+		rig.burst = true
+		for part in EnemyCast.PARTS:
+			_tear(e, part, dir, 1.35)
+	elif how == "katana" or rng.randf() < float(gr.headshot):
+		rig.headless = true
+		_tear(e, "head", dir, 1.0)
 
 
 func _tear(e: Dictionary, part: String, dir: float, force: float) -> void:
-	var rig: SoftRig = e.node
-	var limb := rig.tear(part)
-	if limb == null:
-		return
-	if limbs.size() >= 22:
+	var rig: EnemyCast = e.node
+	var limb := rig.piece(part)
+	if limbs.size() >= 24:
 		limbs.pop_front().node.queue_free()
 	var at: Vector3 = limb.get_meta("at")
 	var pos := Vector3(e.x + at.x * rig.scale.x, at.y, float(e.z) + 0.1)
 	var big: float = 1.25 if e.kind == "boss" or e.kind == "krasnukh" else 1.0
-	for c in limb.get_children():
-		c.scale.x *= rig.scale.x
 	limb.position = pos
+	limb.scale.x = rig.scale.x
 	add_child(limb)
 	limbs.append({"node": limb, "v": Vector2(dir * rng.randf_range(1.6, 5.2) * force, rng.randf_range(3.6, 6.8) * force / sqrt(big)), "spin": -dir * rng.randf_range(5.0, 13.0) / big,
-		"t": 0.0, "life": float(tuning.gore.limb_life), "drip": 0.0, "low": float(limb.get_meta("size")), "head": part == "head"})
+		"t": 0.0, "life": float(tuning.gore.limb_life), "drip": 0.0, "low": float(limb.get_meta("size")), "head": part == "head", "up": limb.get_meta("upright")})
 	fxl.blood(pos.x, pos.y, 7, dir)
 	sfx.play("gore", 1.15)
 
@@ -1361,10 +1359,10 @@ func _limbs_update(dt: float) -> void:
 		var left: float = l.life - l.t
 		if left < 0.5:
 			(n.get_meta("mat") as ShaderMaterial).set_shader_parameter("gone", 1.0 - left * 2.0)
-			n.get_child(1).modulate.a = left * 2.0
 		if l.v == Vector2.ZERO:
 			if not l.head:                               # arms and legs come to rest lying down
-				n.rotation.z = lerp_angle(n.rotation.z, roundf((n.rotation.z - PI / 2) / PI) * PI + PI / 2, minf(1.0, dt * 12.0))
+				var flat := PI / 2 if l.up else 0.0
+				n.rotation.z = lerp_angle(n.rotation.z, roundf((n.rotation.z - flat) / PI) * PI + flat, minf(1.0, dt * 12.0))
 			continue
 		l.v.y -= 15.0 * dt
 		n.position += Vector3(l.v.x, l.v.y, 0.0) * dt
@@ -1443,9 +1441,7 @@ func _spits_update(dt: float) -> void:
 func _enemies_update(dt: float) -> void:
 	for e in enemies:
 		var d: Dictionary = tuning[e.kind]
-		var rig: SoftRig = e.node
-		var pace: float = float(d.speed) * (float(tuning.gore.lame_speed) if rig.lame > 0.0 else 1.0)
-		var arms := 1.0 - float(tuning.gore.arm_loss) * (int(rig.lost.has("arm_f")) + int(rig.lost.has("arm_b")))
+		var pace := float(d.speed)
 		e.flash = maxf(0.0, e.flash - dt)
 		e.cd = maxf(0.0, e.cd - dt)
 		var dx: float = hero_x - e.x
@@ -1485,7 +1481,7 @@ func _enemies_update(dt: float) -> void:
 		if absf(dx) < d.reach and e.cd <= 0.0:
 			e.cd = d.attack_cd
 			e.atk = 0.4
-			_hurt(float(d.dmg) * arms)
+			_hurt(float(d.dmg))
 	for i in range(enemies.size()):
 		for j in range(i + 1, enemies.size()):
 			var gap: float = enemies[j].x - enemies[i].x
@@ -1507,8 +1503,8 @@ func _enemies_update(dt: float) -> void:
 ## Feeds the game state of one enemy to its skeleton: gait by real distance, wind-up, blow, flinch.
 func _animate_enemy(e: Dictionary, dt: float) -> void:
 	var d: Dictionary = tuning[e.kind]
-	var rig: SoftRig = e.node
-	rig.scale.x = -float(e.face)
+	var rig: EnemyCast = e.node
+	rig.scale.x = float(e.face)
 	if e.atk > 0.0:                              # set to 0.4 at the moment of the blow
 		if e.atk == 0.4:
 			rig.strike = 0.0
@@ -1522,6 +1518,7 @@ func _animate_enemy(e: Dictionary, dt: float) -> void:
 	if e.flash > e.lit:
 		rig.hurt = 1.0
 	e.lit = e.flash
+	rig.set_wounds(clampf(1.0 - e.hp / e.hpmax, 0.0, 1.0))
 	rig.set_flash(clampf(e.flash / 0.08, 0.0, 1.0) * 0.42)
 	var fwd: float = (e.x - e.px) * float(e.face) if e.moving else 0.0
 	e.px = e.x

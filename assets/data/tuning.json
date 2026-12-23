@@ -58,12 +58,8 @@
   "behind": 1.0
  },
  "gore": {
-  "limb_at": [0.66, 0.36],
-  "leg_chance": 0.35,
-  "keep_legs": ["boss", "krasnukh", "coffin", "bride", "granny"],
-  "lame_speed": 0.55,
-  "arm_loss": 0.2,
-  "death_parts": {"bullet": 2, "shotgun": 4, "katana": 3, "grenade": 5},
+  "headshot": 0.35,
+  "burst": ["shotgun", "grenade"],
   "limb_life": 4.0
  },
  "grenade": {

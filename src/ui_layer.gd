@@ -47,7 +47,7 @@ func _layout() -> Dictionary:
 		L["play"] = {"rect": Rect2(467, 329, 421, 107), "label": "", "col": Color.WHITE, "hidden": true}
 		L["armory"] = {"rect": Rect2(478, 452, 406, 88), "label": "", "col": Color.WHITE, "hidden": true}
 		L["mute"] = {"rect": Rect2(478, 559, 406, 92), "label": "", "col": Color.WHITE, "hidden": true}
-		L["rogue"] = {"rect": Rect2(1010, 20, 250, 60), "label": "РОГАЛИК", "col": Color(0.7, 0.3, 1.0)}
+		L["rogue"] = {"rect": Rect2(1010, 20, 250, 60), "label": "РОГАЛИК", "col": Color(0.1, 0.62, 0.62)}
 		return L
 	if main.mode == "armory":
 		L["tab0"] = {"rect": Rect2(310, 112, 320, 60), "label": "ОРУЖИЕ", "col": Color(1.0, 0.82, 0.23), "tab": 0}
@@ -70,7 +70,7 @@ func _layout() -> Dictionary:
 		return L
 	if main.mode == "perk":
 		for i in range(main.perk_choices.size()):
-			L["perk_%d" % i] = {"rect": Rect2(110 + i * 370, 230, 340, 260), "label": "", "col": Color(0.7, 0.3, 1.0)}
+			L["perk_%d" % i] = {"rect": Rect2(110 + i * 370, 230, 340, 260), "label": "", "col": Color(0.1, 0.62, 0.62)}
 		return L
 	if main.mode == "over" or main.mode == "win":
 		L["retry"] = {"rect": Rect2(300, 594, 320, 92), "label": "ЕЩЁ РАЗ", "col": Color(0.88, 0.14, 0.18)}
@@ -253,7 +253,7 @@ func _frame(kind: String, rc: Rect2, tint := Color.WHITE) -> void:
 
 ## Darkens the whole screen behind a window.
 func _veil(a: float) -> void:
-	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.03, 0.0, 0.05, a))
+	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.0, 0.025, 0.035, a))
 
 
 ## A bar inside a metal frame; `lag` is the pale part that follows behind.
@@ -368,7 +368,7 @@ func _draw() -> void:
 	_draw_screen()
 	_pop()
 	if _scr_t < 0.22 and main.mode != "pause" and main.mode != "perk":
-		draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.03, 0.0, 0.05, 1.0 - _scr_t / 0.22))
+		draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.0, 0.025, 0.035, 1.0 - _scr_t / 0.22))
 
 
 func _draw_screen() -> void:
@@ -537,7 +537,7 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 	var mid := r.get_center().x
 	if item != "" and main.mode == "loadout":
 		var open: bool = main.is_owned(item)
-		_pic(item, r.position + Vector2(r.size.x * 0.5, 40), Vector2(150, 56), Color.WHITE if open else Color(0.5, 0.44, 0.58), r.position.x)
+		_pic(item, r.position + Vector2(r.size.x * 0.5, 40), Vector2(150, 56), Color.WHITE if open else Color(0.44, 0.54, 0.56), r.position.x)
 		_push(r.get_center(), zoom)
 		_text(b.label, Vector2(mid, r.position.y + 92), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("ВЗЯТО" if chosen else sub, Vector2(mid, r.position.y + 124), 20 if chosen else 16, Color(1.0, 0.82, 0.23) if chosen else Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
@@ -594,7 +594,7 @@ func _draw_danger(frac: float) -> void:
 
 ## A star, dark until it is earned.
 func _star(c: Vector2, r: float, on: bool) -> void:
-	_icon("star", c, r * 1.15, Color.WHITE if on else Color(0.16, 0.13, 0.2, 0.9))
+	_icon("star", c, r * 1.15, Color.WHITE if on else Color(0.1, 0.16, 0.18, 0.9))
 
 
 func _draw_title() -> void:
@@ -614,11 +614,11 @@ func _draw_title() -> void:
 				draw_rect(r.grow(2.0 + i * 5.0), Color(1.0, 0.75, 0.25, (0.5 - i * 0.15) * g), false, 5.0)
 		_glint(r.grow(-8.0), {"play": 0.0, "armory": 2.4, "mute": 1.8}[n], 3.6)
 		if push > 0.0:
-			draw_rect(r.grow(-6.0), Color(0.05, 0.0, 0.08, 0.4 * push))
+			draw_rect(r.grow(-6.0), Color(0.0, 0.05, 0.06, 0.4 * push))
 
 
 func _draw_missions() -> void:
-	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.06, 0.0, 0.1, 0.45))
+	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.0, 0.04, 0.06, 0.45))
 	_frame("panel", Rect2(330, 38, 620, 124))
 	_text("ВЫБОР МИССИИ", Vector2(640, 118), 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_top_bar(14.0)
@@ -652,7 +652,7 @@ func _draw_missions() -> void:
 		var sw: float = sh * th.size.x / th.size.y
 		draw_texture_rect_region(tex, th, Rect2((tex.get_width() - sw) * (0.32 + 0.3 * sin(_t * 0.16 + i * 1.3)), tex.get_height() * 0.04, sw, sh))
 		if not open:
-			draw_rect(th, Color(0.02, 0.0, 0.06, 0.55))
+			draw_rect(th, Color(0.0, 0.03, 0.04, 0.55))
 			_lock(th.get_center(), 34)
 		else:
 			var got: int = int(main.stars_best.get(m.id, 0))
@@ -686,7 +686,7 @@ func _draw_results() -> void:
 		_frame("panel", Rect2(230, 50, 820, 526))
 		_text("ТЫ ПАЛ", Vector2(640, 150), 76, Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("Дошёл до волны %d" % main.result.wave, Vector2(640, 250), 48, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text("Рекорд: волна %d" % main.rogue_best, Vector2(640, 310), 32, Color(0.8, 0.5, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text("Рекорд: волна %d" % main.rogue_best, Vector2(640, 310), 32, Color(0.5, 0.9, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("Убито %d · лучшее комбо x%d" % [main.kills, main.best_combo], Vector2(640, 380), 28, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("+%d монет" % int(float(main.result.gain) * clampf((_scr_t - 0.5) / 0.9, 0.0, 1.0)), Vector2(640, 440), 34, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if int(main.result.get("gems", 0)) > 0:
@@ -729,7 +729,7 @@ func _confetti() -> void:
 
 
 func _draw_armory() -> void:
-	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.06, 0.0, 0.05, 0.88))
+	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.0, 0.04, 0.05, 0.88))
 	_text("ОРУЖЕЙНАЯ", Vector2(640, 90), 56, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("Монеты: %d" % main.total_coins, Vector2(1250, 60), 28, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
 	_gem(Vector2(1004, 50), 13)
@@ -793,7 +793,7 @@ func _draw_armory() -> void:
 		_frame("slot_on" if can else "slot", r)
 		if can:
 			_glint(r.grow(-15.0), card * 0.35, 4.0)
-		_pic(id, r.position + Vector2(r.size.x * 0.5, 50), Vector2(184, 62), Color.WHITE if have else Color(0.62, 0.55, 0.7), card * 1.3)
+		_pic(id, r.position + Vector2(r.size.x * 0.5, 50), Vector2(184, 62), Color.WHITE if have else Color(0.55, 0.64, 0.66), card * 1.3)
 		_push(r.get_center(), zoom)
 		if not have:
 			_lock(r.position + Vector2(r.size.x - 34, 34), 13)
@@ -808,7 +808,7 @@ func _draw_armory() -> void:
 
 func _draw_perks() -> void:
 	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.05, 0.0, 0.08, 0.8))
-	_text("ВОЛНА %d ПРОЙДЕНА" % main.wave, Vector2(640, 110), 56, Color(0.8, 0.5, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("ВОЛНА %d ПРОЙДЕНА" % main.wave, Vector2(640, 110), 56, Color(0.5, 0.9, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("Выбери улучшение", Vector2(640, 170), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var L := _layout()
 	for n in L:

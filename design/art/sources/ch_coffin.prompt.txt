@@ -1,7 +1,0 @@
-Attached image 1 is the hero of the game, the master of the style. Attached image 2 is the approved design of a monster. Draw EXACTLY the monster of image 2: same shapes, same colours, same details, in the clean chibi drawing style of image 1 (thick smooth black outline, large flat colour areas, one sharp-edged shadow tone, very few details). Cartoon spooky, no gore.
-TASK: a cut-out animation sheet of this one monster, seen from the same angle, facing LEFT. A wide picture with a perfectly flat solid #00FF00 green background, no shadows, no text, no lines, no labels, and no green inside the items. Separate items in one row, very WIDE green gaps between them, nothing touches, overlaps or is cut by the edge. Every item has its own complete closed black outline, also where it was hidden behind another part. All parts at the SAME SCALE. Items from left to right, exactly these and no others:
-1. The COMPLETE monster: upright coffin with the face in the hole of the lid and two bandaged arms, no motion lines.
-2. COFFIN alone without arms, standing upright, sleepy white eyes in the dark hole, violet bow and bat sign.
-3. The SAME COFFIN alone again, same size, same angle, but angry: the hole is a bit bigger, eyes wide open with small dark-red pupils, under them a wicked wide white grin with two fangs in the dark.
-4. ONE ARM alone, hanging straight down, vertical: rounded shoulder on top, whole arm wrapped in off-white bandages, big simple hand at the bottom, thick fingers slightly curled.
-FOUR items in total.

@@ -113,5 +113,5 @@ Built in Godot 4.7.2 and published as a web artifact for phone play:
 - Missions: Platform (waves + boss), Train car (waves + boss), Siege (survive 75 s), Purge (kill 40).
 - Enemies: Walker (tinted hero puppet), Runner (fast), Sieve (puppet), Nitevod M-07 (ranged, 4 damage states), Krasnukh M-04 (slow brute, ground slam), Progenitor (boss = big red Sieve).
 - Weapons: pistol, rifle, shotgun, katana, grenade, minigun*, plasma rifle* (* bought in the Armory); skins: katana "Waves", minigun "Octopus". Real art from the user's Drive concept folders.
-- All tuning lives in `assets/data/tuning.json`. Art tools: `tools/make_sprites.py`, `import_art.py` (generated sheets in `design/art/sources/`), `make_rigs.py`, `make_weapon_art.py`.
+- All tuning lives in `assets/data/tuning.json`. Art tools: `tools/make_sprites.py`, `import_art.py` (generated sheets in `design/art/sources/`), `make_hero.py`, `make_enemies.py` (whole drawn poses), `make_weapon_art.py`.
 - Open: balance by player feedback, real art for the Runner and Progenitor, more backgrounds, hero skins, tests (`/test-setup`), PROCEED/PIVOT/KILL verdict.

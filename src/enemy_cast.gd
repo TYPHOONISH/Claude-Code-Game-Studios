@@ -1,0 +1,233 @@
+## An enemy as whole drawn poses (tools/make_enemies.py): eight pictures of the gait, eight of the fight and the fall,
+## and four loose parts for the way it comes to pieces. The game feeds it with distance walked, wind-up, blow and flinch.
+extends Node3D
+
+const HeroCast := preload("res://src/hero_cast.gd")
+const DIR := "res://assets/sprites/cast/enemies/"
+# pictures of the "act" sheet
+enum {IDLE, WIND, HIT, HURT, THROWN, DEAD, HEADLESS, HEADLESS_DEAD}
+# pictures of the "parts" sheet
+const PARTS := {"head": 0, "arm_f": 1, "arm_b": 1, "leg_f": 2, "leg_b": 2, "torso": 3}
+const LAND := 0.34                 # share of the dying time spent in the air
+const SHADER_CODE := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+uniform sampler2D sheet : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec4 part;                  // uv rect of this pose
+uniform vec2 span = vec2(1.0);      // its size, world units
+uniform float sway = 0.0;           // the top trails behind the feet, world units
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float flash = 0.0;
+uniform float wounds = 0.0;         // 0..1: blood soaks through as the hits add up
+uniform float gone = 0.0;           // 0..1: crumbles away
+uniform float grain = 0.0;
+varying vec2 at;
+float rnd(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(rnd(i), rnd(i + vec2(1.0, 0.0)), f.x), mix(rnd(i + vec2(0.0, 1.0)), rnd(i + vec2(1.0)), f.x), f.y);
+}
+void vertex() {
+	at = VERTEX.xy * span + vec2(grain);
+	VERTEX.x += sway * (1.0 + VERTEX.y) / span.x;
+	UV = part.xy + UV * part.zw;
+}
+void fragment() {
+	vec4 c = texture(sheet, UV);
+	float lum = max(c.r, max(c.g, c.b));
+	float spot = step(1.0 - wounds * 0.42, noise(at * 4.5)) * smoothstep(0.12, 0.2, lum);
+	vec3 col = mix(c.rgb * tint.rgb, vec3(0.5, 0.02, 0.07) * (0.45 + lum * 0.7), spot * 0.85);
+	ALBEDO = mix(col, vec3(1.0, 0.92, 0.88), flash);
+	ALPHA = c.a * tint.a * step(gone, noise(at * 14.0) * 0.98 + 0.015);
+}
+"""
+
+static var _data := {}
+static var _shader: Shader
+static var _cold: Array = []
+
+var kind := ""
+var cfg := {}                 # its line of assets/data/cast_enemies.json
+var ps := 0.01                # world units per picture px
+var phase := 0.0              # 0..1 through the gait
+var clock := 0.0
+var walk_w := 0.0
+var strike := 1.0             # 0 at the moment of the blow .. 1 done
+var hurt := 0.0
+var shown := ""               # sheet and picture shown now, for tests
+var headless := false
+var burst := false            # nothing left but the pieces
+var _mi: MeshInstance3D
+var _mat: ShaderMaterial
+var _snap := 0.0
+var _flinch := 0.0            # rest before the next flinch may show
+var _drag := 0.0
+
+
+static func data() -> Dictionary:
+	if _data.is_empty():
+		_data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/cast_enemies.json"))
+	return _data
+
+
+## Names the enemies of the coming run: their pictures get loaded bit by bit, those of the others are let go.
+static func expect(kinds: Array) -> void:
+	_cold.clear()
+	for k in data():
+		for s in ["parts", "act", "walk"]:
+			var path: String = DIR + k + "_" + s + ".png"
+			if k in kinds:
+				_cold.append(path)
+			else:
+				HeroCast._tex.erase(path)
+
+
+## Loads the next expected picture, so no wave starts with a hitch; false when all are there.
+static func warm() -> bool:
+	if _cold.is_empty():
+		return false
+	HeroCast.picture(_cold.pop_back())
+	return true
+
+
+func setup(what: String, height: float) -> void:
+	kind = what
+	cfg = data()[what]
+	ps = height / float(cfg.tall)
+	_mi = _layer()
+	_mat = _mi.material_override
+	add_child(_mi)
+	_mat.set_shader_parameter("grain", randf() * 50.0)
+	_show(_mi, "act", IDLE, Vector2.ZERO)
+
+
+static func _layer() -> MeshInstance3D:
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = SHADER_CODE
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	q.center_offset = Vector3(0.5, -0.5, 0.0)
+	q.subdivide_depth = 6
+	q.custom_aabb = AABB(Vector3(-6, -6, -1), Vector3(12, 12, 2))
+	mi.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = _shader
+	mi.material_override = m
+	return mi
+
+
+func set_tint(c: Color) -> void:
+	_mat.set_shader_parameter("tint", c)
+
+
+func set_flash(w: float) -> void:
+	_mat.set_shader_parameter("flash", w)
+
+
+## How battered it looks, 0 whole .. 1 nearly dead.
+func set_wounds(w: float) -> void:
+	_mat.set_shader_parameter("wounds", w)
+
+
+## Puts one picture with its foot point at `at` (world units), turned and stretched around it.
+func _show(mi: MeshInstance3D, sheet: String, i: int, at: Vector2, turn := 0.0, tall := 1.0, sway := 0.0) -> void:
+	var f: Dictionary = cfg[sheet][i]
+	var t := HeroCast.picture(DIR + kind + "_" + sheet + ".png")
+	var r: Array = f.rect
+	var m: ShaderMaterial = mi.material_override
+	var size := Vector2(r[2] / sqrt(tall), r[3] * tall) * ps
+	m.set_shader_parameter("sheet", t)
+	m.set_shader_parameter("part", Vector4(r[0] / t.get_width(), r[1] / t.get_height(), r[2] / t.get_width(), r[3] / t.get_height()))
+	m.set_shader_parameter("span", size)
+	m.set_shader_parameter("sway", sway)
+	var corner := Vector2(-f.at[0] / sqrt(tall), f.at[1] * tall) * ps
+	mi.transform = Transform3D(Basis(Vector3.BACK, turn), Vector3(at.x, at.y, 0.0)) * Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), Vector3(corner.x, corner.y, 0.0))
+	if mi == _mi:
+		var now := sheet + str(i)
+		if now != shown and not (sheet == "walk" and shown.begins_with("walk")):
+			_snap = 1.0
+		shown = now
+
+
+## One frame of a living enemy. fwd: distance walked forward (world units); wind: 0..1 readiness of the next blow.
+func animate(dt: float, moving: bool, fwd: float, wind: float) -> void:
+	clock += dt
+	strike = minf(1.0, strike + dt / float(cfg.strike_time))
+	if hurt >= 1.0 and _flinch <= 0.0:
+		_flinch = 0.55
+	hurt = maxf(0.0, hurt - dt * 5.0)
+	_flinch = maxf(0.0, _flinch - dt)
+	_snap = maxf(0.0, _snap - dt * 7.0)
+	walk_w = move_toward(walk_w, 1.0 if moving else 0.0, dt * 7.0)
+	phase = fposmod(phase + fwd / float(cfg.stride), 1.0)
+	_drag = lerpf(_drag, clampf(fwd / maxf(dt, 0.001) * 0.06, -0.2, 0.2), minf(1.0, dt * 6.0))
+	var breath := sin(clock * float(cfg.breath))
+	var at := Vector2(0.0, float(cfg.get("float", 0.0)) * (1.0 + 0.45 * breath))
+	var turn := 0.0
+	var tall := 1.0 + breath * 0.012 * (1.0 - walk_w)
+	var sheet := "act"
+	var i := IDLE
+	if strike < 0.6:
+		i = HIT
+		at.x += sin(minf(strike / 0.2, 1.0) * PI * 0.5) * 0.22
+		turn = -0.05 * _snap
+	elif wind > 0.2:
+		i = WIND
+		at.x -= wind * 0.12
+		turn = 0.06 * wind + sin(clock * 46.0) * 0.012 * wind      # it shakes before the blow
+		tall += 0.05 * wind
+	elif _flinch > 0.38:
+		i = HURT
+	elif walk_w > 0.3:
+		sheet = "walk"
+		var n: int = cfg.walk.size()
+		i = int((phase if not cfg.has("float") else fposmod(clock * 0.9, 1.0)) * n) % n
+		at.y += absf(sin(phase * TAU)) * float(cfg.bob)
+		turn = sin(phase * TAU) * float(cfg.rock)
+		tall += sin(phase * 2.0 * TAU) * 0.012
+	at.x -= hurt * 0.08
+	turn += hurt * 0.09
+	tall *= 1.0 - 0.07 * _snap * _snap
+	_show(_mi, sheet, i, at, turn, tall, -_drag * walk_w + 0.02 * breath)
+
+
+## One frame of dying, k = 0..1: thrown on its back (or staggering without a head), a bounce, then it crumbles.
+func animate_death(dt: float, k: float) -> void:
+	clock += dt
+	set_flash(maxf(0.0, 0.8 - k * 14.0))
+	_mi.visible = not burst
+	if burst:
+		return
+	_snap = maxf(0.0, _snap - dt * 7.0)
+	var lands := 0.5 if headless else LAND
+	if k < lands:
+		var u := k / lands
+		if headless:                               # two more steps, then it folds
+			_show(_mi, "act", HEADLESS, Vector2(sin(u * 9.0) * 0.08, 0.0), sin(u * 11.0) * 0.07 + u * u * 0.5, 1.0 - 0.06 * u)
+		else:
+			_show(_mi, "act", THROWN, Vector2(-0.35 * u, sin(u * PI) * 0.55 + (1.0 - u) * 0.35), lerpf(-0.3, 0.12, u))
+	else:
+		var b := clampf((k - lands) / 0.14, 0.0, 1.0)
+		_show(_mi, "act", HEADLESS_DEAD if headless else DEAD, Vector2(-0.35, sin(b * PI) * 0.12), 0.0, 1.0 - 0.2 * sin(b * PI))
+	_mat.set_shader_parameter("gone", clampf((k - 0.78) / 0.22, 0.0, 1.0))
+
+
+## A loose part of this body, ready to fly: metas "mat", "at" (where it came from) and "size" (how high it lies).
+func piece(part: String) -> Node3D:
+	var i: int = PARTS[part]
+	var f: Dictionary = cfg.parts[i]
+	var limb := Node3D.new()
+	var mi := _layer()
+	limb.add_child(mi)
+	_show(mi, "parts", i, Vector2.ZERO)
+	var h: float = float(cfg.tall) * ps
+	var where: Vector2 = {"head": Vector2(0.1, 0.85), "torso": Vector2(0.0, 0.55), "arm_f": Vector2(0.2, 0.6), "arm_b": Vector2(-0.15, 0.6)}.get(part, Vector2(0.1 if part == "leg_f" else -0.1, 0.25))
+	limb.set_meta("mat", mi.material_override)
+	limb.set_meta("at", Vector3(where.x * h * 0.5, where.y * h, 0.0))
+	limb.set_meta("size", minf(f.rect[2], f.rect[3]) * ps * 0.42)
+	limb.set_meta("upright", f.rect[3] > f.rect[2])
+	return limb

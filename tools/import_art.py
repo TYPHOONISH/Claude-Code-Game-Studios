@@ -1,6 +1,6 @@
 """Cuts the generated art sheets (design/art/sources/*.webp, prompts beside them) into game pictures.
 
-Zombies are built by tools/make_rigs.py. Guns in moving parts -> assets/sprites/guns/,
+Zombies are built by tools/make_enemies.py. Guns in moving parts -> assets/sprites/guns/,
 rounds and pickups -> assets/sprites/props/, icons -> assets/sprites/icons/, portraits -> assets/ui/avatars/, title screen -> assets/ui/title.jpg.
 Run after tools/make_props.py:  python3 tools/import_art.py
 """
@@ -188,16 +188,6 @@ def frames():
         print(n, im.size)
 
 
-def avatars():
-    im = Image.open(SRC + "avatars.webp").convert("RGB")
-    s = im.width / 4
-    for i, n in enumerate((None, None, None, None, "builder", "digger", "spitter", "boss")):      # the hero: tools/make_hero.py
-        if n is None:
-            continue
-        x, y = i % 4 * s, i // 4 * s
-        save(im.crop((round(x + 10), round(y + 10), round(x + s - 10), round(y + s - 10))).resize((192, 192), Image.LANCZOS), "assets/ui/avatars/%s.png" % n)
-
-
 def title():
     a = np.asarray(Image.open(SRC + "title.webp").convert("RGB").resize((1280, 720), Image.LANCZOS)).copy()
     # the version is drawn by the game: painted, it showed up mirrored on wide phones
@@ -212,5 +202,4 @@ if __name__ == "__main__":
     icons()
     blades()
     frames()
-    avatars()
     title()

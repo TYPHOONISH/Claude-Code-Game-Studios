@@ -198,48 +198,43 @@ func _test_monsters(g: Node3D) -> void:
 		check(g.tuning.rogue.locals.has(m.place), m.place + " has monsters of its own")
 
 
-## Every enemy kind has a sound skeleton: valid weights, feet that stay planted, a pose that recovers.
+const KINDS := ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "suitcase", "coffin", "bride", "granny"]
+
+
+## Every enemy kind has all its poses; walking turns through the gait, a blow shows wind-up and hit, then rest.
 func _test_rigs(g: Node3D) -> void:
-	var rig_script: GDScript = load("res://src/soft_rig.gd")
-	for kind in ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "suitcase", "coffin", "bride", "granny"]:
-		var r: Node3D = rig_script.new()
+	var script: GDScript = load("res://src/enemy_cast.gd")
+	for kind in KINDS:
+		var r: Node3D = script.new()
 		r.setup(kind, float(g.tuning[kind].height))
-		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/rigs/" + r.cfg.rig + ".json"))
-		var ok: bool = raw.bones.size() <= r.MAX_BONES and raw.verts.size() == raw.weights.size()
-		for w in raw.weights:
-			ok = ok and w[0] < raw.bones.size() and w[1] < raw.bones.size() and w[2] >= 0.0 and w[2] <= 1.0
-		for i in range(raw.bones.size()):
-			ok = ok and int(raw.bones[i].parent) < i
-		check(ok, kind + ": bones and weights are valid")
-		for pose in ["idle", "walk", "wind", "hit"]:
-			for b in r.cfg[pose]:
-				ok = ok and (b in ["x", "y", "jaw"] or r.has_bone(b))
-		check(ok, kind + ": every bone named in anim.json exists")
-		if r.data.legs.is_empty():               # hops or floats: nothing to plant
-			_check_legless(r, kind)
-			r.free()
-			continue
-		# walk: while the foot is down it must move back exactly as fast as the body moves forward
-		var dist := 0.004
-		for f in range(120):
-			r.animate(1.0 / 60.0, true, dist, 0.0)
-		var worst := 0.0
-		var ankle: Vector2 = r.rest("leg_f3")
-		for f in range(200):
-			var p0: float = r.phase
-			var a: Vector3 = r.point("leg_f3", ankle)
-			r.animate(1.0 / 60.0, true, dist, 0.0)
-			if p0 > 0.12 and r.phase < float(r.cfg.duty) - 0.12 and r.phase > p0:
-				var b2: Vector3 = r.point("leg_f3", ankle)
-				worst = maxf(worst, absf((b2.x - a.x) * float(r.cfg.face) + dist))
-		check(worst < dist * 0.5, "%s: planted foot does not skate (%.4f)" % [kind, worst])
+		check(r.cfg.walk.size() == 8 and r.cfg.act.size() == 8 and r.cfg.parts.size() == 4, kind + ": eight steps, eight poses, four parts")
+		var inside := true
+		for sheet in ["walk", "act", "parts"]:
+			var t: Texture2D = load("res://assets/sprites/cast/enemies/%s_%s.png" % [kind, sheet])
+			for f in r.cfg[sheet]:
+				inside = inside and f.rect[0] + f.rect[2] <= t.get_width() and f.rect[1] + f.rect[3] <= t.get_height()
+		check(inside, kind + ": every pose lies on its sheet")
+		var seen := {}
+		for f in range(240):
+			r.animate(1.0 / 60.0, true, float(r.cfg.stride) / 60.0, 0.0)
+			seen[r.shown] = true
+		check(seen.size() == 8 + int(seen.has("act0")), kind + ": the gait uses all its pictures")
+		r.animate(1.0 / 60.0, false, 0.0, 0.8)
+		check(r.shown == "act1", kind + ": winds up before a blow")
 		r.strike = 0.0
-		for f in range(120):
+		r.animate(1.0 / 60.0, false, 0.0, 0.0)
+		check(r.shown == "act2", kind + ": strikes")
+		for f in range(90):
 			r.animate(1.0 / 60.0, false, 0.0, 0.0)
-		check(r.strike == 1.0 and absf(r.ang[0] - float(r.cfg.idle.get("root", 0.0))) < 0.05, kind + ": returns to rest after a blow")
+		check(r.shown == "act0", kind + ": returns to rest after a blow")
+		r.hurt = 1.0
+		r.animate(1.0 / 60.0, false, 0.0, 0.0)
+		check(r.shown == "act3", kind + ": flinches")
+		r.animate_death(0.016, 0.1)
+		check(r.shown == "act4", kind + ": is thrown off its feet")
+		r.animate_death(0.016, 0.7)
+		check(r.shown == "act5", kind + ": lies dead")
 		r.free()
-	var script: GDScript = rig_script
-	check(script.hit_curve(0.0) == 0.0 and script.hit_curve(0.25) == 1.0 and script.hit_curve(1.0) == 0.0, "blow curve: out and back")
 
 
 func _arm(g: Node3D, gun: String) -> void:
@@ -325,20 +320,21 @@ func _test_hands(g: Node3D) -> void:
 	check(c.lower.begins_with("legs"), "he runs on his legs")
 
 
-## Limbs come off with the damage, the body goes on, and the pieces are cleaned up.
+## A blast leaves only pieces, a blade takes the head, and the pieces are cleaned up.
 func _test_dismember(g: Node3D) -> void:
 	g._start_run()
 	g._spawn("walker")
 	var e: Dictionary = g.enemies.back()
-	var rig: Node3D = e.node
-	var full: int = rig.body.mesh.get_faces().size()
 	g._damage(e, e.hpmax * 0.4)
-	check(rig.lost.size() == 1 and g.limbs.size() == 1, "one limb is lost at 60% health")
-	check(rig.body.mesh.get_faces().size() < full, "the lost limb is gone from the body")
-	check(not rig.lost.has("head"), "the head stays on while alive")
-	check(rig.tear(rig.lost.keys()[0]) == null, "a limb comes off once")
+	check(g.limbs.is_empty() and not e.node.headless, "a wounded enemy is still whole")
 	g._damage(e, e.hpmax, "grenade")
-	check(rig.lost.size() >= 5, "a grenade takes a body apart")
+	check(e.node.burst and g.limbs.size() == 6, "a grenade takes a body apart")
+	g._spawn("walker")
+	var k: Dictionary = g.enemies.back()
+	g._damage(k, k.hpmax, "katana")
+	check(k.node.headless and g.limbs.size() == 7, "the katana takes the head")
+	k.node.animate_death(0.016, 0.8)
+	check(k.node.shown == "act7", "the headless body lies down")
 	for i in range(200):
 		g._limbs_update(0.03)
 	check(g.limbs.is_empty(), "torn limbs disappear")
@@ -346,9 +342,6 @@ func _test_dismember(g: Node3D) -> void:
 	g._spawn("boss")
 	var b: Dictionary = g.enemies.back()
 	b.x = g.WORLD_W - 0.5
-	for i in range(9):
-		g._damage(b, b.hpmax * 0.1)
-	check(b.node.lame == 0.0, "the boss never loses a leg")
 	b.hp = 1000.0
 	for i in range(900):
 		g._damage(b, 1.0)

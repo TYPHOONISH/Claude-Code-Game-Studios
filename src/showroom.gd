@@ -154,6 +154,8 @@ func _hero(look: String, weapon: String, foot: Vector2, h: float, what: String, 
 	var s: float = h / float(main.tuning.hero.height)
 	ui.draw_texture_rect(ui.Living.puff(), Rect2(foot + Vector2(-h * 0.34, -h * 0.05), Vector2(h * 0.68, h * 0.1)), false, Color(0, 0, 0, 0.7))
 	for p in _cast.pictures():
+		if p == null:
+			continue
 		var m: Transform3D = p[2]
 		ui.draw_set_transform_matrix(ui._base() * Transform2D(Vector2(m.basis.x.x, -m.basis.x.y) * s, Vector2(-m.basis.y.x, m.basis.y.y) * s, foot + Vector2(m.origin.x, -m.origin.y) * s))
 		ui.draw_texture_rect_region(p[0], Rect2(0, 0, 1, 1), p[1])

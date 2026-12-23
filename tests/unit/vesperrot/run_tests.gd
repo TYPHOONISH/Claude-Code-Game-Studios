@@ -543,7 +543,12 @@ func _test_modes(g: Node3D) -> void:
 	g.hp = 0.0
 	g._physics_process(1.0 / 60.0)
 	check(g.mode == "play" and g.fall_t > 0.0, "the hero falls before the results")
-	for i in range(120):
+	g._spawn("walker")
+	g.enemies.back().x = g.hero_x + 3.0
+	for i in range(int(float(g.tuning.swarm.time) * 60.0) - 20):
+		g._physics_process(1.0 / 60.0)
+	check(g.gun.lower == "down%d" % g.gun.LYING and g.enemies.back().node.shown.begins_with("feed"), "he lies and what is near feeds")
+	for i in range(40):
 		g._physics_process(1.0 / 60.0)
 	check(g.mode == "over", "then the run is over")
 
@@ -618,12 +623,37 @@ func _test_coop(g: Node3D) -> void:
 	g.hp = 0.0
 	g._physics_process(0.016)
 	check(c.down and g.mode == "play", "a fallen hero waits for help")
+	g._put_enemy("walker", g.hero_x + 0.8, 2.4, Color.WHITE, 50.0).feed = true
 	for i in range(200):
 		c.down_update(0.016)
-	check(not c.down and g.hp > 0.0, "the mate helps him up")
+	check(c.down and c.help == 0.0, "nobody is helped up while something gnaws at him")
+	g.gun.fallen = 1.0
+	g.fire_cd = 0.0
+	var arms := [g.clip.duplicate(), g.ammo.duplicate()]
+	g.ui._down["fire"] = true
+	c.down_update(0.016)
+	g.ui._down["fire"] = false
+	check(not g.bullets.is_empty() and arms == [g.clip, g.ammo], "a seated hero shoots, and no round of the loadout is spent")
+	g.bullets.clear()
+	g.enemies.back().node.queue_free()
+	g.enemies.pop_back()
+	for i in range(200):
+		c.down_update(0.016)
+	check(not c.down and g.hp > 0.0 and g.gun.fallen < 0.0, "the mate helps him up")
 	for bad in [{}, {"e": 5}, {"e": [[], 3, ["go"], ["hit", 1], ["spawn", 2, "none", 1, 1, "x", 1], ["shot", "bomb"], ["hurt"]]}, {"s": [1, 2]}, {"s": "x"}, {"w": [1, 2, 3, 4, 5, 6]}, {"w": [1, 9, 0, -5, 0, [[1], 7, ["x", 1, 1, 1, 1, 1, 1, 1]]]}, {"sys": 4}]:
 		c._got(bad)
 	check(g.mode == "play" and g.enemies.size() <= 1, "nonsense from the line changes nothing")
+	c.host = true
+	c.mate.down = true
+	for i in range(3):
+		g._put_enemy("walker", c.mate.x + 2.0 + i, 2.4, Color.WHITE, 50.0)
+	for i in range(200):
+		c.lure(0.016)
+	check(g.enemies.filter(func(e: Dictionary) -> bool: return e.feed).size() == g.meta.d.coop.gnaw.size() and g.gnawed(c.mate.x), "two of the crowd fall upon the mate, the rest fight on")
+	c.mate.down = false
+	c.lure(0.016)
+	check(not g.gnawed(c.mate.x), "and let go when he stands")
+	c.host = false
 	c._got({"sys": "gone"})
 	check(not c.active() and g.mode == "play" and c.host, "a mate who left leaves the fight running")
 	c.leave()

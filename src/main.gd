@@ -930,7 +930,9 @@ func _start_run() -> void:
 	risen = false
 	fall_t = 0.0
 	radio_t = 0.0
-	gun.rotation.z = 0.0
+	gun.stand_up(true)
+	gun.helping = false
+	gun.bitten = false
 	hero_x = 5.0
 	hero_face = 1
 	coop.begin()
@@ -1090,7 +1092,7 @@ func _put_enemy(kind: String, x: float, h: float, tone: Color, life: float) -> D
 	_add_shadow(rig, float(tuning[kind].get("height", 2.4)) * 0.55)
 	add_child(rig)
 	enemies.append({"node": rig, "px": x, "z": -0.05 - rng.randf() * 0.3, "atk": 0.0, "moving": false, "x": x, "hp": life, "hpmax": life, "cd": 1.0 + rng.randf(),
-		"face": 1, "flash": 0.0, "tone": tone, "lit": 0.0, "slam": 0.0, "tele": null, "phase2": false, "kind": kind, "seed": rng.randf() * 10.0})
+		"face": 1, "flash": 0.0, "tone": tone, "lit": 0.0, "slam": 0.0, "tele": null, "phase2": false, "spot": 0.0, "feed": false, "kind": kind, "seed": rng.randf() * 10.0})
 	return enemies.back()
 
 
@@ -1191,7 +1193,7 @@ func _physics_process(dt: float) -> void:
 	_spits_update(dt)
 	_loot_update(dt)
 	bark_t = maxf(0.0, bark_t - dt)
-	if not low_hp_said and hp < hp_max * float(tuning.barks.low_hp_frac):
+	if not low_hp_said and hp > 0.0 and hp < hp_max * float(tuning.barks.low_hp_frac):
 		low_hp_said = true
 		_bark("low_hp", true)
 	if combo > 0:
@@ -1216,27 +1218,85 @@ func _physics_process(dt: float) -> void:
 		elif coop.active():
 			coop.fall()
 		else:
-			fall_t = float(tuning.hero.get("fall", 1.3))
-			inv = 0.0
-			shake = 1.0
-			buzz(200)
+			go_down()
 	_sync_nodes(dt)
 
 
-## The hero falls on his back while the dead go on; then the run is over.
+## The hero is beaten: he drops, and what is near falls upon him.
+func go_down() -> void:
+	fall_t = float(tuning.swarm.time)
+	inv = 0.0
+	shake = 1.0
+	buzz(200)
+	gun.fall(true)
+	sfx.play("hurt", 0.8)
+	sfx.later(0.45, "fall", 0.9)
+
+
+## The last seconds of a lost run: the nearest ones feed, the others gather around.
 func _fall_update(dt: float) -> void:
 	fall_t -= dt
-	var k := clampf(1.0 - fall_t / float(tuning.hero.get("fall", 1.3)), 0.0, 1.0)
-	gun.rotation.z = lerpf(0.0, PI * 0.47, 1.0 - pow(1.0 - minf(1.0, k * 2.2), 2.0))
 	moving = false
+	idle_t = 9.0
 	reload_t = 0.0
 	inv = 0.0
 	_fx_update(dt)
-	for e in enemies:
-		e.moving = false
+	swarm(hero_x, tuning.swarm.spots, dt)
+	for i in range(enemies.size()):
+		var e: Dictionary = enemies[i]
+		e.flash = maxf(0.0, e.flash - dt)
+		e.slam = 0.0
+		if e.spot == 0.0:
+			var side := 1.0 if e.x >= hero_x else -1.0
+			_walk_to(e, hero_x + side * (2.4 + 0.45 * (i % 6)), float(tuning[e.kind].speed), dt)
+			e.face = -int(side)
 	_sync_nodes(dt)
 	if fall_t <= 0.0:
 		_finish(false)
+
+
+## One step towards x; false when it stands there.
+func _walk_to(e: Dictionary, x: float, pace: float, dt: float) -> bool:
+	e.moving = absf(x - e.x) > 0.06
+	if e.moving:
+		e.face = 1 if x > e.x else -1
+		e.x = move_toward(e.x, x, pace * dt)
+	return e.moving
+
+
+## Enemies take the places around somebody who lies at x and gnaw at him. `spots`: how far off, left and right.
+func swarm(x: float, spots: Array, dt: float) -> void:
+	var free := spots.duplicate()
+	for e in enemies:
+		if e.spot != 0.0 and e.hp > 0.0:
+			free.erase(e.spot)
+	for spot in free:
+		var best := {}
+		for e in enemies:
+			if e.spot == 0.0 and e.hp > 0.0 and e.slam <= 0.0 and EnemyCast.data()[e.kind].has("feed") and absf(e.x - x) < float(tuning.swarm.smell) \
+					and (best.is_empty() or absf(e.x - x - spot) < absf(best.x - x - spot)):
+				best = e
+		if not best.is_empty():
+			best.spot = float(spot)
+	for e in enemies:
+		if e.spot == 0.0:
+			continue
+		e.feed = not _walk_to(e, x + e.spot, float(tuning[e.kind].speed) * float(tuning.swarm.hurry), dt)
+		if e.feed:
+			e.face = -1 if e.spot > 0.0 else 1
+		e.cd = maxf(e.cd, 0.6)
+
+
+## Nobody lies there any more: back to the fight.
+func disperse() -> void:
+	for e in enemies:
+		e.spot = 0.0
+		e.feed = false
+
+
+## Is somebody at x being gnawed at?
+func gnawed(x: float) -> bool:
+	return enemies.any(func(e: Dictionary) -> bool: return e.feed and e.hp > 0.0 and absf(e.x - x) < 2.0)
 
 
 ## A short shake of the phone, when the settings allow it.
@@ -2032,12 +2092,15 @@ func _enemies_update(dt: float) -> void:
 		coop.follow(dt)
 		_bury()
 		return
+	coop.lure(dt)
 	for e in enemies:
 		var d: Dictionary = tuning[e.kind]
 		e.rush = maxf(0.0, float(e.get("rush", 0.0)) - dt)
 		var pace := float(d.speed) * mod_v("speed", 1.0) * (float(tuning.screamer.hurry) if e.rush > 0.0 else 1.0) * (float(tuning.gore.crawl) if e.get("crawl", false) else 1.0)
 		e.flash = maxf(0.0, e.flash - dt)
 		e.cd = maxf(0.0, e.cd - dt)
+		if e.spot != 0.0:                        # it is busy with the one who lies
+			continue
 		var prey := prey_of(e)
 		var dx: float = prey[0] - e.x
 		e.face = 1 if dx >= 0.0 else -1
@@ -2090,7 +2153,7 @@ func _enemies_update(dt: float) -> void:
 	for i in range(enemies.size()):
 		for j in range(i + 1, enemies.size()):
 			var gap: float = enemies[j].x - enemies[i].x
-			if absf(gap) < 0.5:
+			if absf(gap) < 0.5 and enemies[i].spot == 0.0 and enemies[j].spot == 0.0:
 				var push := (0.5 - absf(gap)) * 0.5 * (1.0 if gap >= 0.0 else -1.0)
 				enemies[i].x -= push
 				enemies[j].x += push
@@ -2132,7 +2195,12 @@ func _animate_enemy(e: Dictionary, dt: float) -> void:
 	rig.set_flash(clampf(e.flash / 0.08, 0.0, 1.0) * 0.42)
 	var fwd: float = (e.x - e.px) * float(e.face) if e.moving else 0.0
 	e.px = e.x
+	rig.feed = e.feed
+	var tugs: int = rig.tugs
 	rig.animate(dt, e.moving, fwd, wind)
+	if rig.tugs != tugs:
+		_blood(e.x + e.face * 0.75, 0.45, 5)
+		sfx.play("gore", rng_fx.randf_range(1.15, 1.35), -9.0)
 
 
 func _animate_hero(dt: float) -> void:
@@ -2147,7 +2215,8 @@ func _animate_hero(dt: float) -> void:
 	var armed := gun.id != ""
 	slash_fx = maxf(0.0, slash_fx - dt)
 	gun.cut = 1.0 - slash_fx / SLASH_TIME
-	gun.aim = move_toward(gun.aim, 1.0 if mode == "play" and armed and (fire_held() or idle_t < 0.35) else 0.0, dt * 8.0)
+	gun.bitten = gun.fallen >= 0.0 and gnawed(hero_x)
+	gun.aim = move_toward(gun.aim, 1.0 if mode == "play" and (armed or coop.down) and (fire_held() or idle_t < 0.35) else 0.0, dt * 8.0)
 	gun.dash = move_toward(gun.dash, 1.0 if dash_t > 0.0 else 0.0, dt * 9.0)
 	if inv > hero_inv:
 		gun.hurt = 1.0

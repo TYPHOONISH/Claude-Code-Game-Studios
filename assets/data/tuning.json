@@ -1,5 +1,6 @@
 {
  "_note": "Every gameplay number lives here. Values were carried over from the browser prototype (prototypes/vesperrot/config.js); units: px/s there, world units here (1 unit = 80 px).",
+ "swarm": {"time": 2.9, "spots": [0.85, -0.85, 1.6, -1.6], "smell": 7.0, "hurry": 2.4},
  "hero": {
   "hp_max": 100,
   "speed": 3.75,

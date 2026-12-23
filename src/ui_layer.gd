@@ -93,7 +93,7 @@ func _layout() -> Dictionary:
 		L["settings"] = {"rect": Rect2(440, 360, 400, 80), "label": "НАСТРОЙКИ", "ic": "gear", "col": Color.WHITE}
 		L["quit"] = {"rect": Rect2(440, 460, 400, 80), "label": "УЙТИ БЕЗ НАГРАДЫ", "col": Color(0.55, 0.55, 0.65)}
 		return L
-	if main.mode != "play":
+	if main.mode != "play" or main.fall_t > 0.0:      # the last seconds of a lost run are watched, not played
 		return L
 	var side := _ox * 0.85
 	var big := 1.18 if main.meta.s.set.big else 1.0
@@ -106,8 +106,12 @@ func _layout() -> Dictionary:
 	for it in main.loadout:
 		if it in main.HELD:
 			has_gun = true
-	if has_gun:
+	if has_gun or main.coop.down:
 		L["fire"] = {"c": Vector2(1150 + side, 570), "r": 90 * big, "label": "ОГОНЬ", "icon": "rate", "col": Color(0.88, 0.14, 0.18), "hold": true}
+	if main.coop.down:                                # seated: only the pistol is left
+		for k in ["left", "right", "dash", "rage"]:
+			L.erase(k)
+		return L
 	var n: int = main.loadout.size()
 	var total := n * SLOT_W + (n - 1) * 10.0
 	for i in range(n):
@@ -894,7 +898,7 @@ func _draw_mate() -> void:
 	_text("НЕТ СВЯЗИ" if main.coop.silence > 1.5 else main.coop.mate_name().to_upper() if not m.down else "УПАЛ", Vector2(180, 107), 18, Color.WHITE)
 	_sx = 0.0
 	_pop()
-	var at: Vector2 = (main.cam.unproject_position(Vector3(m.x, 1.9 if m.down else 3.1, 0.0)) - _at) / _k
+	var at: Vector2 = (main.cam.unproject_position(Vector3(m.x, 2.5 if m.down else 3.1, 0.0)) - _at) / _k
 	var lo := -_ox + 60.0
 	var hi := 1280.0 + _ox - 60.0
 	if at.x < lo or at.x > hi:                        # out of the picture: his face at the edge
@@ -903,10 +907,10 @@ func _draw_mate() -> void:
 		_face(main.coop.mate_face(), c, 34.0, Color(1.0, 0.5, 0.5) if m.down else Color.WHITE)
 		_arrow(c + Vector2(way * 50.0, 0), 15.0, way)
 	elif m.down:
-		_ring_call(at, m.help, "ПОДНИМИ!")
+		_ring_call(at, m.help, "ОТБЕЙ ОТ ЗОМБИ!" if main.gnawed(m.x) else "ПОДНИМИ!")
 	if main.coop.down:
-		var me: Vector2 = (main.cam.unproject_position(Vector3(main.hero_x, 1.9, 0.0)) - _at) / _k
-		_ring_call(me, main.coop.help, "ЖДИ НАПАРНИКА")
+		var me: Vector2 = (main.cam.unproject_position(Vector3(main.hero_x, 2.5, 0.0)) - _at) / _k
+		_ring_call(me, main.coop.help, "ОТСТРЕЛИВАЙСЯ!" if main.gnawed(main.hero_x) else "ЖДИ НАПАРНИКА")
 
 
 func _ring_call(c: Vector2, part: float, s: String) -> void:

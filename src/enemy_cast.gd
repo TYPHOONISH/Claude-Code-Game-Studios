@@ -10,6 +10,8 @@ enum {IDLE, WIND, HIT, HURT, THROWN, DEAD, HEADLESS, HEADLESS_DEAD}
 const PARTS := {"head": 0, "arm_f": 1, "arm_b": 1, "leg_f": 2, "leg_b": 2, "torso": 3}
 # pictures of the "torn" sheet (18+): four steps without the near arm, two of crawling, a bite, the body on the ground
 enum {T_WALK, T_CRAWL = 4, T_CRAWL2, T_BITE, T_DEAD}
+# pictures of the "feed" sheet: it drops upon the fallen, bends low over him, tugs
+enum {F_DROP, F_LOW, F_TUG}
 # pictures of the "bits" sheet (18+): ragged pieces with bones
 const BITS := {"head": 0, "arm_f": 1, "arm_b": 1, "leg_f": 2, "leg_b": 3, "torso": 4}
 const LAND := 0.34                 # share of the dying time spent in the air
@@ -64,12 +66,15 @@ var hurt := 0.0
 var shown := ""               # sheet and picture shown now, for tests
 var headless := false
 var torn := ""                # what it has lost and lives on without: "arm" or "legs"
+var feed := false             # on its knees over the fallen
+var tugs := 0                 # how often it has torn at him
 var burst := false            # nothing left but the pieces
 var _mi: MeshInstance3D
 var _mat: ShaderMaterial
 var _snap := 0.0
 var _flinch := 0.0            # rest before the next flinch may show
 var _drag := 0.0
+var _fed := 0.0
 
 
 static func data() -> Dictionary:
@@ -82,8 +87,10 @@ static func data() -> Dictionary:
 static func expect(kinds: Array) -> void:
 	_cold.clear()
 	for k in data():
-		for s in ["bits", "torn", "parts", "act", "walk"]:
-			if s in ["bits", "torn"] and (not adult or not data()[k].has(s)):
+		for s in ["bits", "torn", "parts", "feed", "act", "walk"]:
+			if not data()[k].has(s):
+				continue
+			if s in ["bits", "torn"] and not adult:
 				continue
 			var path: String = DIR + k + "_" + s + ".png"
 			if k in kinds:
@@ -197,9 +204,30 @@ func animate(dt: float, moving: bool, fwd: float, wind: float) -> void:
 		at.y += absf(sin(phase * TAU)) * float(cfg.bob)
 		turn = sin(phase * TAU) * float(cfg.rock)
 		tall += sin(phase * 2.0 * TAU) * 0.012
+	_fed = _fed + dt if feed else 0.0
+	if feed and torn == "" and cfg.has("feed"):
+		sheet = "feed"
+		at = Vector2.ZERO
+		turn = 0.0
+		var p := fposmod(_fed * 1.25 + 0.55, 1.0)
+		if _fed < 0.2:
+			i = F_DROP
+			tall = 1.0
+		elif p < 0.64:                             # head down, busy
+			i = F_LOW
+			at.x = sin(clock * 24.0) * 0.018
+			tall = 1.0 + 0.035 * sin(clock * 12.0)
+		else:
+			if shown != "feed%d" % F_TUG:
+				tugs += 1
+			i = F_TUG
+			turn = 0.07 * sin((p - 0.64) / 0.36 * PI)
+			tall = 1.0
+	elif feed and torn == "arm":
+		strike = 0.0 if fposmod(_fed, 0.9) < 0.5 else 1.0
 	if torn == "legs":                             # drags itself on its hands
 		sheet = "torn"
-		i = T_CRAWL2 if strike < 0.6 or fposmod(phase * 2.0, 1.0) > 0.5 else T_CRAWL
+		i = T_CRAWL2 if strike < 0.6 or feed and fposmod(_fed, 0.7) < 0.4 or fposmod(phase * 2.0, 1.0) > 0.5 else T_CRAWL
 		at = Vector2(sin(phase * 2.0 * TAU) * 0.06, 0.0)
 		turn = 0.0
 		tall = 1.0 + 0.03 * sin(phase * 2.0 * TAU)

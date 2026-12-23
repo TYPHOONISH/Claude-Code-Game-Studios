@@ -12,6 +12,9 @@ const Z_UP := 12.0
 enum {CARRY, AIM, GRIP, FRESH, PUSH, RACK}
 # lower pictures of the "stand" sheet
 enum {STAND, BRACED, LUNGE, DASH, CROUCH, STAGGER}
+# pictures of the "down" sheet: the whole hero, knocked off his feet and back again
+enum {GIVE, KNEES, SEATED, WEARY, LYING, RISING, HELPING}
+const FELL := 0.46                # s from the blow to the ground
 const STRIDE := 2.7                # world units one full running cycle covers
 const SHADER_CODE := """
 shader_type spatial;
@@ -51,6 +54,11 @@ var blade_up := false         # this cut goes from below
 var cut := 1.0                # 0..1 through the cut
 var dash := 0.0               # 0..1
 var hurt := 0.0               # 1 at a blow, fades by itself
+var fallen := -1.0            # s since he was knocked down; below 0 he stands
+var slain := false            # he will not sit up again
+var raised := 0.0             # 0..1: how far a friend has got him up
+var helping := false          # he kneels at a fallen friend
+var bitten := false           # something gnaws at him
 # outputs, world units from the hero's feet, facing right
 var muzzle := Vector2.ZERO
 var eject := Vector2.ZERO
@@ -75,6 +83,7 @@ var _pump := 1.0
 var _snap := 0.0              # a new pose arrives with a little swing
 var _was := -1.0
 var _drag := 0.0
+var _rise := 0.0              # s left of getting to his feet
 var _seen := [null, null]
 
 
@@ -96,7 +105,9 @@ func setup(look: String, height: float, dye := Color(0, 0, 0, 0)) -> void:
 	_dir = DIR + look + "/"
 	if not _data.has(look):
 		_data[look] = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/cast_%s.json" % look))
-	sheets = _data[look].sheets
+	sheets = _data[look].sheets.duplicate()
+	if _data[look].has("down"):
+		sheets["down"] = _data[look].down
 	ps = height / float(_data[look].tall)
 	if _shader == null:
 		_shader = Shader.new()
@@ -241,10 +252,78 @@ func _blade_pose() -> int:
 	return 5 if blade_up else 3
 
 
+## Knocked off his feet; `dead`: for good.
+func fall(dead := false) -> void:
+	if fallen < 0.0:
+		fallen = 0.0
+		_snap = 1.0
+	slain = dead
+
+
+## On his feet again: over one knee, or at once.
+func stand_up(at_once := false) -> void:
+	_rise = 0.0 if at_once or fallen < 0.0 else 0.4
+	fallen = -1.0
+	slain = false
+	raised = 0.0
+
+
+## The picture of the "down" sheet that fits now, -1 when he is on his feet.
+func _down_pose() -> int:
+	if not sheets.has("down"):
+		return -1
+	if fallen < 0.0:
+		return RISING if _rise > 0.0 else HELPING if helping else -1
+	if fallen < 0.15:
+		return GIVE
+	if fallen < FELL:
+		return KNEES
+	if slain:
+		return LYING
+	return RISING if raised > 0.72 else SEATED if aim > 0.4 else WEARY
+
+
+## The whole hero in one picture, on the ground.
+func _solve_down(pose: int) -> void:
+	if pose != upper - 100:
+		_snap = 1.0
+		upper = pose + 100                         # apart from the numbers of the standing poses
+	lower = "down" + str(pose)
+	var breath := sin(clock * 3.2)
+	var at := Vector2(-_kick * 0.05, 0.0)
+	var turn := _kick * 0.03
+	var tall := 1.0 - 0.1 * _snap * _snap
+	match pose:
+		GIVE:
+			turn = -0.35 * fallen
+		KNEES:
+			turn = -0.05 * sin(minf(1.0, (fallen - 0.15) / 0.3) * PI)
+		LYING:                                       # he lands and bounces a little
+			var u := clampf((fallen - FELL) / 0.26, 0.0, 1.0)
+			at.y = sin(u * PI) * 0.1
+			tall = 1.0 - 0.16 * sin(u * PI)
+			at.x += sin(clock * 19.0) * 0.025 if bitten else 0.0
+		HELPING:
+			tall += 0.02 * sin(clock * 9.0)
+			at.x += 0.03 * sin(clock * 9.0)
+		_:
+			tall += 0.014 * breath
+			at.x += sin(clock * 23.0) * 0.02 if bitten else 0.0
+	_show(_low, "down", pose, at, turn, tall)
+	_seen[1] = null
+	var tip: Array = sheets.down[pose].tip
+	muzzle = at + Vector2(tip[0], -tip[1]) * ps
+	eject = muzzle * Vector2(0.7, 1.0)
+	well = muzzle * 0.5
+
+
 ## One frame. fwd: distance run forward this frame, world units (below 0 backwards).
 func tick(dt: float, moving: bool, fwd: float) -> void:
 	clock += dt
 	hurt = maxf(0.0, hurt - dt * 4.0)
+	_rise = maxf(0.0, _rise - dt)
+	if fallen >= 0.0:
+		fallen += dt
 	_kick = maxf(0.0, _kick - dt * 9.0)
 	_pump = minf(1.0, _pump + dt / 0.42)
 	_snap = maxf(0.0, _snap - dt * 9.0)
@@ -256,6 +335,11 @@ func tick(dt: float, moving: bool, fwd: float) -> void:
 
 ## Places both pictures for the present state.
 func solve() -> void:
+	var lies := _down_pose()
+	_up.visible = lies < 0
+	if lies >= 0:
+		_solve_down(lies)
+		return
 	var sheet := _sheet_of(blade if blade != "" else id if id != "" else "rifle")
 	var pose := _blade_pose() if blade != "" else _gun_pose() if id != "" else CARRY
 	if pose != upper:

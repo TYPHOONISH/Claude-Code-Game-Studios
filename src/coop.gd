@@ -29,7 +29,7 @@ var _ids := 0
 var _quiet := 0.0               # s since the last message went out
 var silence := 0.0              # s of a running fight without a word from the mate
 var _paused := false
-var _fell := 0.0
+var _lost := 0.0              # s since both lie
 var _tries := 0
 var _make := false
 
@@ -268,6 +268,7 @@ func waves() -> Array:
 func begin() -> void:
 	down = false
 	help = 0.0
+	_lost = 0.0
 	if mate.has("node"):
 		mate.node.queue_free()
 		mate.erase("node")
@@ -285,7 +286,7 @@ func begin() -> void:
 	main.add_child(root)
 	var x := 13.0 if host else 10.8
 	mate.merge({"node": root, "x": x, "tx": x, "px": x, "face": 1, "moving": false, "aim": false, "art": "pistol", "accent": "", "reload": -1.0, "dash": false,
-		"hp": 100.0, "hpmax": 100.0, "down": false, "help": 0.0, "fell": 0.0, "inv": false, "slash": 0.0, "v": 0.0}, true)
+		"hp": 100.0, "hpmax": 100.0, "down": false, "help": 0.0, "inv": false, "slash": 0.0, "v": 0.0}, true)
 
 
 ## The fight is over or the mate is gone.
@@ -312,7 +313,8 @@ func _alone() -> void:
 	host = true
 	if down:
 		down = false
-		main._finish(false)
+		main.go_down()
+	main.disperse()
 
 
 func _hero(id: String) -> Dictionary:
@@ -344,7 +346,7 @@ func _my_state() -> Array:
 func _crowd() -> Array:
 	var list: Array = []
 	for e in main.enemies:
-		list.append([e.id, snappedf(e.x, 0.01), snappedf(e.hp / e.hpmax, 0.001), e.face, int(e.moving), snappedf(e.cd, 0.05), ["", "arm", "legs"].find(e.node.torn), int(e.phase2)])
+		list.append([e.id, snappedf(e.x, 0.01), snappedf(e.hp / e.hpmax, 0.001), e.face, int(e.moving), snappedf(e.cd, 0.05), ["", "arm", "legs"].find(e.node.torn), int(e.phase2), int(e.feed)])
 	return [main.wave, main.STEP_NAMES.find(main.phase), snappedf(main.phase_t, 0.05), main.queue.size(), snappedf(main.play_time, 0.1), list]
 
 
@@ -489,6 +491,7 @@ func _follow_crowd(w: Array) -> void:
 		e.hp = maxf(0.5, float(r[2]) * e.hpmax)
 		e.face = 1 if int(r[3]) >= 0 else -1
 		e.moving = bool(int(r[4]))
+		e.feed = r.size() > 8 and bool(int(r[8]))
 		e.cd = float(r[5])
 		var torn: String = ["", "arm", "legs"][clampi(int(r[6]), 0, 2)]
 		if torn != "" and e.node.torn != torn and main.adult():
@@ -525,12 +528,14 @@ func fall() -> void:
 		return
 	down = true
 	help = 0.0
-	_fell = 0.0
 	main.hp = 0.0
+	main.idle_t = 9.0
+	main.gun.fall()
 	main.reload_t = 0.0
 	main.shake = 1.0
 	main.buzz(200)
 	main.sfx.play("hurt", 0.8)
+	main.sfx.later(0.45, "fall", 0.9)
 
 
 ## Instead of main._hero_update while my hero lies.
@@ -538,18 +543,19 @@ func down_update(dt: float) -> void:
 	main.moving = false
 	main.inv = 0.0
 	main.dash_t = 0.0
-	_fell = minf(1.0, _fell + dt * 2.2)
-	main.gun.rotation.z = _lie(_fell)
-	if mate.get("down", false):
-		if host:
+	if mate.get("down", false):                             # nobody is left to help
+		main.gun.slain = true
+		_lost += dt
+		if host and _lost > float(_d().lost_time):
 			main._finish(false)
 		return
-	var near: bool = absf(float(mate.x) - main.hero_x) < float(_d().help_reach)
-	help = clampf(help + (dt / float(_d().help_time) if near else -dt * 0.4), 0.0, 1.0)
+	_shoot_seated(dt)
+	help = clampf(help + (dt / float(_d().help_time) if reached(mate.x, main.hero_x) else -dt * 0.4), 0.0, 1.0)
+	main.gun.raised = help
 	if help >= 1.0:
 		down = false
 		help = 0.0
-		main.gun.rotation.z = 0.0
+		main.gun.stand_up()
 		main.hp = main.hp_max * float(_d().help_hp)
 		main.inv = 2.0
 		main.fxl.sparkle(main.hero_x, 1.2, Color(0.5, 1.0, 0.6))
@@ -558,8 +564,43 @@ func down_update(dt: float) -> void:
 		tell(["up"])
 
 
-func _lie(k: float) -> float:
-	return PI * 0.47 * (1.0 - pow(1.0 - k, 2.0))
+## Can the one at `from` help the one who lies at `x`? Not while something gnaws at him.
+func reached(from: float, x: float) -> bool:
+	return absf(from - x) < float(_d().help_reach) and not main.gnawed(x)
+
+
+## Whoever lies can still use the pistol, slower than standing.
+func _shoot_seated(dt: float) -> void:
+	main.fire_cd = maxf(0.0, main.fire_cd - dt)
+	main.idle_t += dt
+	var target: Dictionary = main._nearest_enemy()
+	if not main.fire_held() or target.is_empty() or main.fire_cd > 0.0 or main.gun.fallen < 0.6:
+		return
+	main.hero_face = 1 if target.x >= main.hero_x else -1
+	var had := [main.clip.get("pistol"), main.ammo.get("pistol")]
+	main.clip.pistol = 1
+	main.ammo.pistol = -1
+	main._shoot("pistol")
+	main.fire_cd *= float(_d().seated_slow)
+	for i in range(2):                                      # the seated shot takes nothing from the loadout
+		var d: Dictionary = [main.clip, main.ammo][i]
+		if had[i] == null:
+			d.erase("pistol")
+		else:
+			d.pistol = had[i]
+
+
+## Host: some of the crowd go for whoever lies.
+func lure(dt: float) -> void:
+	if not active():
+		return
+	var him := bool(mate.get("down", false))
+	if not down and not him:
+		main.disperse()
+		return
+	if down and him:
+		return
+	main.swarm(main.hero_x if down else float(mate.x), _d().gnaw, dt)
 
 
 ## Enemies on the phone that only follows: they glide to where the host has them.
@@ -584,7 +625,7 @@ func sync(dt: float) -> void:
 	mate.tx += mate.v * dt if mate.moving or mate.dash else 0.0
 	mate.v *= exp(-dt * 4.0)
 	mate.x = lerpf(mate.x, mate.tx, 1.0 - exp(-dt * 14.0))
-	g.position = Vector3(mate.x, 0.4 * float(mate.fell), -0.03)
+	g.position = Vector3(mate.x, 0.0, -0.03)
 	g.scale.x = float(mate.face)
 	g.set_accent(Color.from_string(mate.accent, Color(0, 0, 0, 0)))
 	var blade: bool = String(mate.art).begins_with("katana")
@@ -592,19 +633,29 @@ func sync(dt: float) -> void:
 	g.hold_blade(mate.art if blade else "")
 	mate.slash = maxf(0.0, mate.slash - dt)
 	g.cut = 1.0 - mate.slash / main.SLASH_TIME
-	g.aim = move_toward(g.aim, 1.0 if mate.aim and not blade else 0.0, dt * 8.0)
+	g.aim = move_toward(g.aim, 1.0 if mate.aim and (not blade or mate.down) else 0.0, dt * 8.0)
 	g.dash = move_toward(g.dash, 1.0 if mate.dash else 0.0, dt * 9.0)
 	g.reload = mate.reload if not blade else -1.0
+	if mate.down:
+		g.fall(down)
+		g.raised = mate.help
+	elif g.fallen >= 0.0:
+		g.stand_up()
+	g.bitten = mate.down and main.gnawed(mate.x)
+	g.helping = down and not mate.down and not mate.moving and not mate.aim and reached(mate.x, main.hero_x)
+	if g.helping:
+		g.scale.x = 1.0 if main.hero_x >= mate.x else -1.0
+	main.gun.helping = mate.down and not down and not main.moving and main.dash_t <= 0.0 and main.gun.aim < 0.3 and reached(main.hero_x, mate.x)
+	if main.gun.helping:
+		main.hero_face = 1 if mate.x >= main.hero_x else -1
 	g.tick(dt, mate.moving and not mate.down, (mate.x - mate.px) * mate.face)
 	g.events.clear()
 	mate.px = mate.x
-	mate.fell = move_toward(mate.fell, 1.0 if mate.down else 0.0, dt * 2.2)
-	g.rotation.z = _lie(mate.fell) * mate.face
 	g.visible = not (mate.inv and int(main.play_time * 18.0) % 2 == 0)
 
 
 func _mate_shot(id: String) -> void:
-	if not mate.has("node") or not id in main.GUNS or String(mate.art).begins_with("katana"):
+	if not mate.has("node") or not id in main.GUNS or String(mate.art).begins_with("katana") and not mate.down:
 		return
 	var g: Node3D = mate.node
 	var p: Dictionary = main.tuning[id]

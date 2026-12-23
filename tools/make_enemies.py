@@ -191,6 +191,12 @@ def build(name):
         cells = [small(f[0], k * sizes.get("bits", 1.0) / sizes.get("bits%d" % i, sizes.get("bits", 1.0))) for i, f in enumerate(figs)]
         out["bits"] = [{"at": [im.width / 2, im.height / 2], "rect": [x, y, im.width, im.height]}
                        for im, (x, y) in zip(cells, pack(cells, OUT + kind + "_bits.png", 512))]
+    if os.path.exists(SRC + "e_%s_feed.webp" % name):        # on its knees over the fallen; the first figure only gives the scale
+        figs = figures(cut(SRC + "e_%s_feed.webp" % name), 4, 1)
+        k = px / figs[0][0].shape[0] / sizes.get("act0", 1.0) * fix.get("feed_scale", 1.0)
+        cells = [small(f[0], k) for f in figs[1:]]
+        out["feed"] = [{"at": [round(middle(f[0], 0.8, 1.0) * k, 1), im.height], "rect": [x, y, im.width, im.height]}
+                       for f, im, (x, y) in zip(figs[1:], cells, pack(cells, OUT + kind + "_feed.png"))]
     group = next((g for g in PARTS if name in g), None)
     if group is None:                                        # a survivor never comes to pieces
         return kind, out

@@ -148,10 +148,43 @@ def longer(p, q, blade, long, wide):
     return out[y0:ys.max() + 1, x0:xs.max() + 1], (q[0] + pad - x0, q[1] + pad - y0)
 
 
+def down(look, fixes):
+    """The whole hero knocked down: knees give way, on the knees, seated with a pistol, seated and tired, lying still,
+    getting up, helping a friend. The first figure of the sheet only gives the scale. at = the middle of the seat on the floor."""
+    figs = figures(key(SRC + look + "_down.webp", look in ("kraken", "volt")), 8)
+    k = (UP + LOW) / figs[0].shape[0] * fixes.get("down", {}).get("scale", 1.0)
+    cells = []
+    for i, f in enumerate(figs[1:]):
+        im = Image.fromarray(f)
+        cells.append((im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS), i))
+    x = y = row = 0
+    at = []
+    for im, _ in cells:
+        if x + im.width + 2 > 1024:
+            x, y, row = 0, y + row + 2, 0
+        at.append((x, y))
+        x, row = x + im.width + 2, max(row, im.height)
+    sheet = Image.new("RGBA", (1024, y + row))
+    out = []
+    for (im, i), (rx, ry) in zip(cells, at):
+        sheet.paste(im, (rx, ry))
+        a = np.asarray(im)[..., 3] > 120
+        foot = (0.5, 0.52, 0.34, 0.36, 0.42, 0.5, 0.42)[i]          # share of the width where the hero's place on the lane is
+        tip = int(np.nonzero(a[:im.height // 2].any(0))[0].max())    # the muzzle, for the seated shot
+        ys = np.nonzero(a[:im.height // 2, tip - 6:tip + 1].any(1))[0]
+        out.append({"rect": [rx, ry, im.width, im.height], "at": [round(im.width * foot, 1), im.height], "tip": [round(tip - im.width * foot, 1), round(float(ys.mean()) - im.height, 1)]})
+    sheet.save(OUT + look + "/down.png")
+    print("%-8s down scale %.2f sheet %dx%d" % (look, k, *sheet.size))
+    return out
+
+
 def build(look, fixes):
     os.makedirs(OUT + look, exist_ok=True)
     out = {"_note": "written by tools/make_hero.py; px of the pictures; at = the belt buckle inside the cell; tall = head to sole", "tall": UP + LOW, "sheets": {}}
     names = sorted(f[len(look) + 1:-5] for f in os.listdir(SRC) if f.startswith(look + "_") and f.endswith(".webp"))
+    if "down" in names:
+        names.remove("down")
+        out["down"] = down(look, fixes)
     for n in names:
         lower = n in LOWER
         fix = (fixes["hunter"] if look == "hunter" else fixes).get(n, {})

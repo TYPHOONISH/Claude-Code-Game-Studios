@@ -19,6 +19,7 @@ const Place3D := preload("res://src/world_3d.gd")
 const STEP_NAMES := ["banner", "fight", "gap"]
 const Meta := preload("res://src/meta.gd")
 const Coop := preload("res://src/coop.gd")
+const Account := preload("res://src/account.gd")
 const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "preview", "shop", "settings", "scene", "coop"]
 
 var tuning: Dictionary = {}
@@ -31,6 +32,7 @@ var ui: Control
 var lane := WORLD_W              # length of this run's lane; the journeys are longer
 var left_edge := -CAM_OVER      # the picture's left end; on a journey it follows and nobody walks back
 var coop: Node                  # the second player (src/coop.gd)
+var account: Node            # who plays, and the progress on the server
 var friend := {}                # the survivor walking with the hero {node, x, hp, hpmax, face, px, flash, cry}
 var camp := {}                  # what is defended {x (its right side), hp, hpmax, flash}
 var lift_t := -1.0              # s since everybody boarded the plane
@@ -161,6 +163,9 @@ func _ready() -> void:
 	tuning = _load_tuning()
 	meta = Meta.new()
 	day = meta.today()
+	account = Account.new()
+	account.main = self
+	add_child(account)
 	coop = Coop.new()
 	coop.main = self
 	add_child(coop)
@@ -202,8 +207,24 @@ func _ready() -> void:
 ## Wallet and best stars survive restarts (user:// is browser storage on the web build).
 func _load_save() -> void:
 	var cf := ConfigFile.new()
-	if cf.load(SAVE_PATH) != OK:
-		return
+	if cf.load(SAVE_PATH) == OK:
+		_read(cf)
+
+
+## Goes on with the progress written in `text`, as save_text() makes it. False when it cannot be read.
+func load_text(text: String) -> bool:
+	var cf := ConfigFile.new()
+	if not Account.safe(text) or cf.parse(text) != OK:
+		return false
+	_read(cf)
+	_new_day()
+	apply_settings()
+	_apply_hero_skin()
+	_keep(cf_of())
+	return true
+
+
+func _read(cf: ConfigFile) -> void:
 	total_coins = int(cf.get_value("wallet", "coins", 0))
 	total_gems = int(cf.get_value("wallet", "gems", 0))
 	total_xp = int(cf.get_value("wallet", "xp", 0))
@@ -266,6 +287,22 @@ func apply_settings() -> void:
 
 
 func _write_save() -> void:
+	var cf := cf_of()
+	_keep(cf)
+	account.changed(cf.encode_to_text())
+
+
+func _keep(cf: ConfigFile) -> void:
+	cf.save(SAVE_PATH)
+
+
+## The whole progress as text.
+func save_text() -> String:
+	return cf_of().encode_to_text()
+
+
+## The whole progress as a file of settings.
+func cf_of() -> ConfigFile:
 	var cf := ConfigFile.new()
 	cf.set_value("wallet", "coins", total_coins)
 	cf.set_value("wallet", "gems", total_gems)
@@ -279,7 +316,7 @@ func _write_save() -> void:
 	cf.set_value("settings", "music", music_on)
 	cf.set_value("settings", "tutorial_done", tutorial_done)
 	cf.set_value("meta", "state", meta.s)
-	cf.save(SAVE_PATH)
+	return cf
 
 
 ## Pays out a reward {coins, gems, plans, boost, skin, hero}; returns it in words. A hero who is already there pays his price.

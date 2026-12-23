@@ -1,0 +1,60 @@
+@font-face{font-family:Vesper;src:url(%FONT%)}
+#gate{position:fixed;left:0;top:0;width:100%;height:100%;z-index:50;display:none;overflow:hidden auto;touch-action:pan-y;font:17px/1.25 Vesper,system-ui,sans-serif;color:#f6eefb;
+ box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:#0d0618 url(%TITLE%) center/cover no-repeat}
+#gate.on{display:block}
+#gate *{box-sizing:border-box}
+#gate .hall{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 10px 10px}
+#gate .card{width:min(470px,100%);border:solid transparent;border-width:34px 38px;border-image:url(%PANEL%) 112 128 fill/34px 38px;margin:0;animation:gate-in .45s cubic-bezier(.2,1.4,.4,1)}
+#gate .in{margin:-16px -18px}
+#gate .tabs{display:flex;gap:8px;margin-bottom:9px}
+#gate .tabs button{flex:1;padding:8px 0 7px;border-radius:12px;border:2px solid #4a2f86;background:#1a0f38;color:#b9a6dd;font:inherit;font-size:15px}
+#gate .tabs .now{background:linear-gradient(#ffc53d,#f08a12);border-color:#2a1206;color:#fff;text-shadow:0 2px 0 #7a3a00}
+#gate form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+#gate label{position:relative;display:block;min-width:0}
+#gate label.wide,#gate .go,#gate .say,#gate .note{grid-column:1/-1}
+#gate input{width:100%;height:44px;padding:2px 12px 0;border-radius:12px;border:2px solid #5b3aa6;background:#0d0720;color:#fff;font:17px Vesper,system-ui,sans-serif;outline:0;-webkit-appearance:none;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+#gate input::placeholder{color:#8877b0}
+#gate input:focus{border-color:#ffc53d;box-shadow:0 0 0 3px #ffc53d44}
+#gate input.bad{border-color:#ff4a5e}
+#gate .eye{position:absolute;right:4px;top:4px;height:36px;padding:0 9px;border:0;border-radius:9px;background:#2a1a55;color:#cbb8f0;font:13px Vesper,system-ui}
+#gate .withe input{padding-right:92px}
+#gate button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#gate button:active{transform:scale(.96)}
+#gate .go,#gate .alt{height:56px;border:solid transparent;border-width:20px 24px;border-image:url(%GOLD%) 94 104 fill/28px 31px;background:none;color:#fff;font:21px/14px Vesper,system-ui;text-shadow:0 2px 0 #7a3a00,0 0 4px #7a3a00;padding:0;white-space:nowrap}
+#gate .alt{border-image-source:url(%GREY%);font-size:16px;text-shadow:0 2px 0 #1c1030;width:100%}
+#gate .go[disabled]{filter:grayscale(.7) brightness(.8)}
+#gate .say{min-height:0;text-align:center;font-size:15px;color:#ff8a94}
+#gate .say.good{color:#7dffa0}
+#gate .say:empty{display:none}
+#gate .note{text-align:center;font:12px/1.35 system-ui,sans-serif;color:#b6a7d6}
+#gate .back{grid-column:1/-1}
+#gate .row{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+#gate .who{text-align:center;margin-bottom:8px;overflow-wrap:anywhere}
+#gate .who b{display:block;font-size:25px;font-weight:400;color:#ffc53d}
+#gate .who small{font:14px system-ui,sans-serif;color:#cdbfe8}
+#gate.over{background:#0d0618d0}
+#gate.over .hall{justify-content:center}
+#gate.low{background-image:none}
+#gate.low .hall{justify-content:flex-start;padding-top:4px}
+#gate.low .note,#gate.low .tabs{display:none}
+@media (orientation:landscape) and (max-height:480px){
+ #gate:not(.over):not(.low){background-size:max(100vw,216.7vh) auto;background-position:center -5vh;background-color:#0b0a18}
+ #gate:not(.low) .hall{padding-bottom:4px}
+ #gate .tabs{margin-bottom:7px}
+ #gate .tabs button{padding:5px 0 4px}
+ #gate form{gap:6px}
+ #gate input{height:40px}
+ #gate .eye{height:32px}
+ #gate .go{height:50px}
+ #gate .note{margin-top:-3px}
+}
+@media (orientation:portrait){
+ #gate{background:linear-gradient(#0d061800,#0d061800 55vw,#0d0618 88vw),#0d0618 url(%TITLE%) 56% calc(env(safe-area-inset-top) + 10px)/198vw auto no-repeat}
+ #gate.over,#gate.low{background:#0d0618}
+ #gate form{grid-template-columns:1fr}
+ #gate .hall{justify-content:center;padding-top:56vw}
+ #gate.over .hall,#gate.low .hall{padding-top:8px}
+ #gate input{height:48px}
+}
+@keyframes gate-in{from{transform:translateY(30px) scale(.94);opacity:0}}
+@media (prefers-reduced-motion:reduce){#gate .card{animation:none}}

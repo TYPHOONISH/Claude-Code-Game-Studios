@@ -299,7 +299,10 @@ func _l_settings(L: Dictionary) -> void:
 			var on: bool = main.meta.s.set.get(ROWS[i][0], false)
 			L["set_" + ROWS[i][0]] = _b(x + 360, y, 194, 74, "ВКЛ" if on else "ВЫКЛ", "gold" if on else "grey", {"size": 26})
 	L["full"] = _b(660, 398, 554, 74, "ВО ВЕСЬ ЭКРАН", "violet", {"ic": "aim", "size": 26})
-	L["how"] = _b(76, 508, 530, 74, "КАК ИГРАТЬ", "grey", {"ic": "book", "size": 24})
+	var known: bool = back_to != "pause" and main.account.here()
+	L["how"] = _b(76, 508, 258 if known else 530, 74, "КАК ИГРАТЬ", "grey", {"ic": "book", "size": 20 if known else 24})
+	if known:
+		L["account"] = _b(348, 508, 258, 74, "АККАУНТ", "violet", {"ic": "skins", "size": 22})
 	if back_to == "pause":
 		L["to_pause"] = _b(660, 508, 554, 74, "НАЗАД", "red", {"ic": "back", "size": 26})
 	else:
@@ -712,6 +715,8 @@ func _a_settings() -> void:
 				main.buzz(80)
 	if ui.consume("full"):
 		ui.go_full()
+	if ui.consume("account"):
+		main.account.open()
 	if ui.consume("how"):
 		how_back = true
 		main.mode = "howto"
@@ -814,6 +819,8 @@ func _title(s: String) -> void:
 
 func _d_title() -> void:
 	ui._text("v1.2", Vector2(1262, 704), 18, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_RIGHT)
+	if main.account.nick != "":
+		ui._text(main.account.nick, Vector2(18, 704), 22, GOLD)
 	var beat := 0.5 + 0.5 * sin(ui._t * 3.0)
 	ui._pill(Rect2(430, 566, 420, 122), Color(0, 0, 0, 0), 44.0, 0.0, Color(1.0, 0.75, 0.2, 0.5 + 0.5 * beat), 26.0)
 

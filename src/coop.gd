@@ -180,7 +180,7 @@ func _got(m: Dictionary) -> void:
 				state = READY
 				mate = {}
 				var h: Dictionary = main.meta.hero()
-				tell(["me", h.id, _my_look(), main.level()])
+				tell(["me", h.id, _my_look(), main.level(), main.account.nick])
 			"gone":
 				if active():
 					main._floater(main.hero_x, 3.8, "НАПАРНИК УШЁЛ", Color(1.0, 0.7, 0.4))
@@ -333,7 +333,8 @@ func mate_face() -> String:
 
 
 func mate_name() -> String:
-	return _hero(mate.get("hero", "vesper")).name
+	var own := String(mate.get("nick", ""))
+	return own if own != "" else String(_hero(mate.get("hero", "vesper")).name)
 
 
 # ---------------------------------------------------------------- what is sent
@@ -373,6 +374,7 @@ func _event(ev: Array) -> void:
 			mate.hero = str(ev[1])
 			mate.skin = str(ev[2]) if main.tuning.skins.has(str(ev[2])) else ""
 			mate.level = int(ev[3])
+			mate.nick = str(ev[4]).left(16) if n >= 5 else ""
 			return
 		"ready" when n >= 2:
 			ready_mate = true

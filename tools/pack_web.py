@@ -73,9 +73,10 @@ body.turned #canvas{transform-origin:0 0;transform:translateX(100vw) rotate(90de
     return go();
   };
   let asked = false;                                  // the first touch on a phone asks by itself, once
-  addEventListener('touchend', () => { if (!asked && phone) { asked = true; if (!on()) go(); } }, true);
+  addEventListener('touchend', (e) => { if (!asked && phone && !(e.target.closest && e.target.closest('#gate'))) { asked = true; if (!on()) go(); } }, true);
 })();
 </script>
+<script src="gate.js"></script>
 <script src="data_wasm.js"></script>
 <script src="data_pck.js"></script>
 <script src="data_pck2.js"></script>
@@ -110,8 +111,21 @@ page = page.replace("<title>", """<meta name="mobile-web-app-capable" content="y
 		<link rel="manifest" href="app.webmanifest">
 		<title>""", 1)
 open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(page)
-# the picture on the phone's home screen, drawn for it (design/art/sources/app_icon.webp)
+# the door with the nick and the password (src/web), one file with its pictures inside: it is up before the game is loaded
 from PIL import Image
+import io
+def web(path, **how):
+    b = io.BytesIO()
+    Image.open(os.path.join(root, "assets", "ui", path)).save(b, "WEBP", **how)
+    return "data:image/webp;base64," + b64(b.getvalue())
+css = open(os.path.join(root, "src", "web", "gate.css"), encoding="utf-8").read()
+for name, data in (("TITLE", web("title.jpg", quality=80)), ("PANEL", web("frames_art/panel.png", quality=88)),
+                   ("GOLD", web("frames_art/gold.png", quality=88)), ("GREY", web("frames_art/grey.png", quality=88)),
+                   ("FONT", "data:font/ttf;base64," + b64(open(os.path.join(root, "assets", "fonts", "RussoOne-Regular.ttf"), "rb").read()))):
+    css = css.replace("%" + name + "%", data)
+gate = "(function(){var s=document.createElement('style');s.textContent=%s;document.head.appendChild(s)})();\n" % json.dumps(css, ensure_ascii=False)
+open(os.path.join(out, "gate.js"), "w", encoding="utf-8").write(gate + open(os.path.join(root, "src", "web", "gate.js"), encoding="utf-8").read())
+# the picture on the phone's home screen, drawn for it (design/art/sources/app_icon.webp)
 face = Image.open(os.path.join(root, "design", "art", "sources", "app_icon.webp")).convert("RGB")
 for name, px in (("index.apple-touch-icon.png", 180), ("index.icon.png", 192), ("app_512.png", 512)):
     face.resize((px, px), Image.LANCZOS).quantize(255, dither=Image.Dither.NONE).save(os.path.join(out, name), optimize=True)

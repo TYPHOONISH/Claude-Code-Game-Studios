@@ -31,6 +31,7 @@ func _initialize() -> void:
 	_test_edges(game)
 	_test_meta(game)
 	_test_economy(game)
+	_test_account(game)
 	_test_story(game)
 	_test_modes(game)
 	_test_journeys(game)
@@ -856,3 +857,36 @@ func _test_menus(g: Node3D) -> void:
 	check(g.meta.vip(g.day) and g.meta.s.gold and g.total_gems > 1000, "the test purchases are handed out")
 	g.wipe()
 	check(g.total_gems == 0 and not g.meta.s.vip and g.mode == "title", "a wiped game is new")
+
+
+func _test_account(g: Node3D) -> void:
+	var a: Node = g.account
+	for c in [["nobody", false, false, false, 500, -1, "local", "a new account takes the progress of the phone"],
+			["nobody", false, false, true, 0, 300, "server", "an empty phone gets the progress of the account"],
+			["nobody", false, false, true, 900, 300, "local", "a phone that went further keeps its own"],
+			["other", true, false, true, 900, 300, "server", "a stranger's progress is not mixed in"],
+			["other", true, false, false, 900, -1, "fresh", "and a new account does not inherit it"],
+			["mine", false, false, true, 100, 300, "server", "what another phone has saved comes here"],
+			["mine", true, true, true, 100, 300, "local", "played without a connection, nobody else saved"],
+			["mine", true, false, true, 100, 300, "server", "both saved: the further one stays"],
+			["mine", true, false, true, 400, 300, "local", "both saved, this phone is further"]]:
+		check(a.pick(c[0], c[1], c[2], c[3], c[4], c[5]) == c[6], c[7])
+	g.wipe()
+	g.total_coins = 777
+	g.total_xp = 1234
+	g.owned["hero_frost"] = true
+	g.stars_best["metro_platform"] = 2
+	g.meta.s.gold = true
+	var text: String = g.save_text()
+	check(a.xp_of(text) == 1234 and text.length() < 20000, "a save is a short text")
+	check(a.xp_of("") == -1 and a.xp_of("rubbish [") == -1 and a.xp_of('[wallet]\nxp=Object(Node,"a":1)') == -1, "what is not a save is not taken")
+	g.wipe()
+	check(g.total_coins == 0 and not g.is_owned("hero_frost"), "wiped")
+	a.settle({"id": "x", "nick": "Рома", "owner": "nobody", "dirty": false, "same": false, "save": text})
+	check(g.total_coins == 777 and g.total_xp == 1234 and g.is_owned("hero_frost") and g.meta.s.gold and int(g.stars_best.metro_platform) == 2, "the progress comes back from the server")
+	check(a.nick == "Рома", "the nick is known")
+	a.settle({"id": "y", "nick": "Аня", "owner": "other", "dirty": false, "same": false, "save": ""})
+	check(g.total_coins == 0 and not g.meta.s.gold, "another player begins from the first day")
+	check(not g.load_text('[wallet]\ncoins=Object(Node,"x":1)'), "a save with an object in it is refused")
+	a.nick = ""
+	g.wipe()

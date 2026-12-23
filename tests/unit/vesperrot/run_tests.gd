@@ -294,11 +294,12 @@ func _test_hands(g: Node3D) -> void:
 		g.gun.solve()
 		var rig: Node3D = g.hero_rig
 		rig.solve(0.0)
-		var cuff: Vector2 = rig.glob[rig.data.ids.arm_b2] * g.gun.near_wrist
-		var hand: Node3D = g.gun._hand.trigger
-		check(hand.visible and g.gun.near_at.distance_to(g.gun.at(Vector2(gd.grip[0], gd.grip[1]))) < 2.0, id + ": the near hand holds the grip")
-		check(cuff.distance_to(g.gun.near_at) < 48.0, "%s: the near hand is on its arm (%d px)" % [id, cuff.distance_to(g.gun.near_at)])
-		check(g.gun._hand.support.visible == long, id + ": the far hand carries long guns only")
+		var arm := "arm_b" if long else "arm_f"          # the hand on the trigger: near for long guns, far for the pistol
+		var at: Vector2 = g.gun.near_at if long else g.gun.far_at
+		var cuff: Vector2 = rig.glob[rig.data.ids[arm + "2"]] * (g.gun.near_wrist if long else g.gun.far_wrist)
+		check(g.gun._hand["trigger" if long else "trigger_far"].visible and at.distance_to(g.gun.at(Vector2(gd.grip[0], gd.grip[1]))) < 2.0, id + ": a finger on the trigger")
+		check(cuff.distance_to(at) < 42.0, "%s: that hand is on its arm (%d px)" % [id, cuff.distance_to(at)])
+		check(g.gun._hand.support.visible == long, id + ": the other hand carries long guns only")
 		if long:
 			var cuff2: Vector2 = rig.glob[rig.data.ids.arm_f2] * g.gun.far_wrist
 			check(cuff2.distance_to(g.gun.at(Vector2(gd.fore[0], gd.fore[1]))) < 48.0, "%s: the far hand is on its arm (%d px)" % [id, cuff2.distance_to(g.gun.far_at)])

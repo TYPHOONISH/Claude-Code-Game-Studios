@@ -58,6 +58,7 @@ var _tex: Array = []
 var _state := -1
 var lost := {}                 # limbs torn off -> the red cut that is left
 var hem := Vector2.ZERO        # how far the legs push the skirt out, front and rear
+var stance := 0.0             # px each foot stands further out
 var lame := 0.0                # 1 with a leg missing: the body hops
 
 
@@ -494,6 +495,7 @@ func _legs(face: float, w: float, step: float, duty: float) -> void:
 		var f := foot(phase + float(beat.get(l, 0.0 if l == "leg_f" else 0.5)), duty)
 		var gather: float = float(cfg.gather) * w
 		var home := lerpf(a.x, mid, gather) + float(cfg.get("feet_x", 0.0)) * w
+		home += signf(a.x - mid) * stance * (1.0 - w)
 		var t := Vector2(home + face * f.x * step * w, a.y - f.y * float(cfg.lift) * w)
 		# heel first on landing, toes last on leaving
 		var p := face * (f.y * float(cfg.toe) - maxf(0.0, f.x - 0.7) * 0.5 * (1.0 if f.y > 0.0 else 0.4)) * w

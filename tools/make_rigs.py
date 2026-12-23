@@ -232,7 +232,7 @@ def weights(v, part, soft, ids, tail=None):
 
 # The hero: drawn at his final size, so guns.json and gun_rig.gd can use the same pixels. Near hand = arm_b, far = arm_f.
 # item of the sheet, factor on the sheet's scale
-HERO = {"head": (1, 0.69), "torso": (2, 0.61), "arm_b": (3, 0.47), "arm_f": (4, 0.45), "leg_f": (5, 0.43), "leg_b": (6, 0.43)}
+HERO = {"head": (1, 0.605), "torso": (2, 0.63), "arm_b": (3, 0.5), "arm_f": (4, 0.5), "leg_f": (5, 0.47), "leg_b": (6, 0.47)}
 HERO_SOLE, HERO_MID = 440, 205
 HERO_SKINS = {"": 0, "neon": 175, "toxic": 110, "gold": 48}    # the red of the clothes turned by so many degrees
 HERO_HEM = 0.795                                               # the jacket ends here, the trousers below lie under the legs
@@ -291,28 +291,29 @@ def hero():
     lab[:, round(0.5 * hood.shape[1]):] = 0
     grey = lab == np.argmax(np.bincount(lab.ravel())[1:]) + 1
     hood[..., 3] = np.where(ndimage.binary_dilation(ndimage.binary_fill_holes(grey), iterations=5), hood[..., 3], 0)
-    im["hood"] = Image.fromarray(hood)
+    hood = Image.fromarray(hood)
+    im["hood"] = size(hood, hood.width * 1.16, hood.height * 1.16)   # wide, as on the character picture
     leg = lambda n: [(n + "1", 0.52, 0.16), (n + "2", 0.5, 0.44), (n + "3", 0.4, 0.72)]
     arm = lambda n: [(n + "1", 0.5, 0.14), (n + "2", 0.48, 0.46)]
     hips = (0.5, 0.78)
     chest = [("root", 0.5, 0.82), ("chest", 0.5, 0.6)]
-    put("hips", part_of(im["torso"], 0.74, 1.0), hips, (206, 328), [], (0.5, 1.0), "root")
-    put("leg_b", im["leg_b"], (0.52, 0.16), (238, 316), leg("leg_b"), (0.9, 0.95), "root", 0.88)
-    put("leg_f", im["leg_f"], (0.52, 0.16), (176, 316), leg("leg_f"), (0.9, 0.95), "root")
-    put("torso", part_of(im["torso"], 0.0, HERO_HEM), hips, (206, 328), chest, (0.5, 0.1), "")
+    put("hips", part_of(im["torso"], 0.74, 1.0), hips, (206, 311), [], (0.5, 1.0), "root")
+    put("leg_b", im["leg_b"], (0.52, 0.16), (248, 301), leg("leg_b"), (0.9, 0.95), "root", 0.88)
+    put("leg_f", im["leg_f"], (0.52, 0.16), (166, 301), leg("leg_f"), (0.9, 0.95), "root")
+    put("torso", part_of(im["torso"], 0.0, HERO_HEM), hips, (206, 311), chest, (0.5, 0.1), "")
     # the fists are parts of their own: a hand that holds something is another picture (assets/sprites/hands)
-    put("hand_f", part_of(im["arm_f"], 0.6, 1.0), (0.5, 0.14), (264, 258), [], (0.5, 1.0), "arm_f2")
-    put("arm_f", part_of(im["arm_f"], 0.0, 0.685), (0.5, 0.14), (264, 258), arm("arm_f"), (0.48, 0.82), "chest")
-    put("hand_b", part_of(im["arm_b"], 0.6, 1.0), (0.5, 0.14), (146, 258), [], (0.5, 1.0), "arm_b2")
-    put("arm_b", part_of(im["arm_b"], 0.0, 0.685), (0.5, 0.14), (146, 258), arm("arm_b"), (0.48, 0.82), "chest")
-    put("hood", im["hood"], hips, (200, 336), [], (0.5, 0.1), "chest")
-    put("head", im["head"], (0.55, 0.9), (212, 202), [("head", 0.55, 0.92)], (0.5, 0.2), "chest")
+    put("hand_f", part_of(im["arm_f"], 0.6, 1.0), (0.5, 0.14), (260, 232), [], (0.5, 1.0), "arm_f2")
+    put("arm_f", part_of(im["arm_f"], 0.0, 0.685), (0.5, 0.14), (260, 232), arm("arm_f"), (0.48, 0.82), "chest")
+    put("hand_b", part_of(im["arm_b"], 0.6, 1.0), (0.5, 0.14), (150, 240), [], (0.5, 1.0), "arm_b2")
+    put("arm_b", part_of(im["arm_b"], 0.0, 0.685), (0.5, 0.14), (150, 240), arm("arm_b"), (0.48, 0.82), "chest")
+    put("hood", im["hood"], (0.3, 0.28), (165, 206), [], (0.5, 0.1), "chest")
+    put("head", im["head"], (0.55, 0.9), (214, 184), [("head", 0.55, 0.92)], (0.5, 0.2), "chest")
     names = [q[0] for q in parts]                            # the hood is also drawn over the gun: never over the face
     face = ndimage.binary_erosion(np.asarray(layers[names.index("head")])[..., 3] > 60, iterations=3)
     h = np.asarray(layers[names.index("hood")]).copy()
     h[face, 3] = 0
     layers[names.index("hood")] = Image.fromarray(h)
-    at, (hx, hy) = places["head"], (212, 206)
+    at, (hx, hy) = places["head"], (214, 188)
     soft = []
     for i, (fx, fy, r) in enumerate([(0.12, 0.4, 62), (0.12, 0.72, 55), (0.68, 0.06, 52), (0.95, 0.36, 55), (0.3, 0.1, 50)]):
         cx, cy = at(fx, fy)

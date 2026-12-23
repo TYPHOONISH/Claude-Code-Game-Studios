@@ -9,7 +9,7 @@ const WORLD_W := 24.0                 # world units; one unit is 80 px of the br
 const CAM_SIZE := 7.2                 # visible height in world units (hero ~1/3 of the screen)
 const CAM_Y := 2.3
 const CAM_OVER := 2.8                 # the camera looks past both ends so the hero never stands under the buttons
-const MUZZLE_Y := 1.32
+const MUZZLE_Y := 1.42
 const SoftRig := preload("res://src/soft_rig.gd")
 const GunRig := preload("res://src/gun_rig.gd")
 const FxLayer := preload("res://src/fx_layer.gd")
@@ -1568,6 +1568,7 @@ func _animate_hero(dt: float) -> void:
 	hero_inv = inv
 	rig.extra = [[cfg.dash, dash_w], [cfg.aim, aim_w], [cfg.slash_wind, swing_in], [cfg.slash_hit, swing_out],
 		[{"x": -5.0, "chest": -0.05, "head": -0.03}, kick]]
+	rig.stance = maxf(aim_w * 10.0, maxf(swing_in * 12.0, swing_out * 30.0))
 	gun.aim = aim_w
 	gun.swing = swing_s
 	gun.reload = 1.0 - reload_t / reload_d if reload_t > 0.0 and armed else -1.0

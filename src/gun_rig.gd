@@ -38,11 +38,12 @@ var id := ""
 var g := {}
 var rig: Node3D
 var pump_t := 1.0
-var _worn: Array[MeshInstance3D] = []   # near sleeve, hood, far sleeve, far fist: the parts drawn apart from the body
+var _worn: Array[MeshInstance3D] = []   # near sleeve, hood, far sleeve, far fist, near fist, far sleeve again before the gun
 var _hand := {}               # gripping hands, by name (assets/data/hands.json)
 var near_wrist := Vector2.ZERO  # the ends of the sleeves in the rest pose, rig px
 var far_wrist := Vector2.ZERO
-var far_palm := Vector2.ZERO  # the loose far fist in the rest pose
+var far_palm := Vector2.ZERO  # the loose fists in the rest pose
+var near_palm := Vector2.ZERO
 var near_at := Vector2.ZERO   # where the hands hold now, rig px
 var far_at := Vector2.ZERO
 static var _joints := {}
@@ -78,19 +79,20 @@ var _steel: Node3D
 func setup(hero_rig: Node3D) -> void:
 	rig = hero_rig
 	rig.body.sorting_offset = Z_BODY
-	for w in [["arm_b", Z_NEAR], ["hood", Z_NEAR + 0.4], ["arm_f", Z_SLEEVE], ["hand_f", Z_SLEEVE - 0.2]]:
+	for w in [["arm_b", Z_NEAR], ["hood", Z_NEAR + 0.4], ["arm_f", Z_SLEEVE], ["hand_f", Z_FAR], ["hand_b", Z_NEAR - 0.2], ["arm_f", Z_FAR + 0.2]]:
 		_worn.append(rig.overlay(w[0], w[1]))
 	near_wrist = _along("arm_b", 0.68)
 	far_wrist = _along("arm_f", 0.68)
+	near_palm = _along("arm_b", 0.82)
 	far_palm = _along("arm_f", 0.82)
 	if _joints.is_empty():
 		_joints = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/hands.json"))
-	for n in ["trigger", "support", "sword"]:
+	for n in ["trigger", "trigger_far", "support", "fingers", "sword"]:   # a drawing order never changes: the engine keeps the old one
 		var pin := Node3D.new()
-		var sp := _flat(picture(HANDS + n + ".png"), float(_joints.scale) * rig.ps)
-		var gp: Array = _joints[n].grip
+		var sp := _flat(picture(HANDS + n.trim_suffix("_far") + ".png"), float(_joints.scale) * rig.ps)
+		var gp: Array = _joints[n.trim_suffix("_far")].grip
 		sp.position = Vector3(-gp[0] * sp.pixel_size, (gp[1] - sp.texture.get_height()) * sp.pixel_size, 0.0)
-		sp.sorting_offset = Z_NEAR - 0.5 if n in ["trigger", "sword"] else Z_FAR
+		sp.sorting_offset = {"support": Z_SLEEVE - 0.2, "fingers": Z_FAR, "trigger_far": Z_FAR}.get(n, Z_NEAR - 0.5)
 		pin.add_child(sp)
 		pin.visible = false
 		rig.add_child(pin)
@@ -122,7 +124,7 @@ func _grip(n: String, arm: String, at: Vector2, turn: float, w := 1.0, side := 1
 		var par: Transform2D = rig.glob[rig.data.ids.chest]
 		var dir: float = (at - par * (rig.rest(arm + "1") as Vector2)).angle()
 		turn = dir - clampf(wrapf(dir - turn, -PI * 0.5, PI * 0.5), -0.5, 0.5)
-	var j: Dictionary = _joints[n]
+	var j: Dictionary = _joints[n.trim_suffix("_far")]
 	var arm_v := Vector2(float(j.wrist[0]) - float(j.grip[0]), (float(j.wrist[1]) - float(j.grip[1])) * side) * float(_joints.scale)
 	rig.reach(arm, near_wrist if arm == "arm_b" else far_wrist, at + arm_v.rotated(turn), w)
 	pin.visible = w > 0.5
@@ -208,11 +210,11 @@ func hold_blade(art: String) -> void:
 func _solve_blade() -> void:
 	var chest: Transform2D = rig.glob[rig.data.ids.chest]
 	var rest_a := -0.95 + swing * 0.06
-	var rest_p := Vector2(240, 302)
+	var rest_p := Vector2(238, 306)
 	var from_a := 0.85 if blade_up else -2.45
-	var to_a := -2.3 if blade_up else 0.62
-	var from_p := Vector2(240, 318) if blade_up else Vector2(228, 230)
-	var to_p := Vector2(248, 234) if blade_up else Vector2(262, 304)
+	var to_a := -2.3 if blade_up else 0.42
+	var from_p := Vector2(240, 318) if blade_up else Vector2(222, 226)
+	var to_p := Vector2(250, 226) if blade_up else Vector2(262, 280)
 	var p := cut
 	var draw := _ramp(p, 0.0, 0.16)
 	var hit := _ramp(p, 0.16, 0.42)
@@ -222,20 +224,21 @@ func _solve_blade() -> void:
 	angle += _raise * 0.8
 	_steel.scale.y = -1.0 if blade_up and p > 0.08 and p < 0.7 else 1.0
 	var ahead := Vector2.from_angle(angle)
-	near_at = _pos + ahead * 20.0
-	far_at = _pos - ahead * 16.0
+	near_at = _pos - ahead * 14.0                # both arms reach out, the far hand is the one at the guard
+	far_at = _pos + ahead * 20.0
 	_grip("sword", "arm_b", near_at, angle)
 	rig.reach("arm_f", far_palm, far_at, 1.0)
-	_far_free(true, true)
+	_loose(true, true)
+	_worn[4].visible = false
 	position = Vector3((_pos.x - rig.data.feet) * rig.ps, (rig.data.h - _pos.y) * rig.ps, 0.0)
 	rotation.z = -angle
 
 
-## The far hand: `free` is the loose fist; `front` brings the sleeve before the gun.
-func _far_free(free: bool, front: bool) -> void:
+## The far arm: `free` shows its loose fist; `front` draws the sleeve before the gun.
+func _loose(free: bool, front: bool) -> void:
 	_worn[3].visible = free
-	_worn[2].sorting_offset = Z_FAR + 0.2 if front else Z_SLEEVE
-	_worn[3].sorting_offset = _worn[2].sorting_offset - 0.1
+	_worn[2].visible = not front
+	_worn[5].visible = front
 
 
 func _flat(t: Texture2D, px: float) -> Sprite3D:
@@ -322,10 +325,11 @@ func solve() -> void:
 	var two: bool = int(g.hands) == 2
 	var chest: Transform2D = rig.glob[rig.data.ids.chest]
 	var rise: float = (float(g.muzzle[1]) - float(g.grip[1])) * float(g.scale)
-	var level := Vector2(198 if two else 246, line_y - rise + float(g.get("low", 0.0)))
-	var low := Vector2(192, 308) if two else Vector2(188, 348)
 	var p := reload
 	var busy := _ramp(p, 0.0, 0.12) * (1.0 - _ramp(p, 0.88, 1.0)) if p >= 0.0 else 0.0
+	# long guns: butt under the hood, both hands ahead of the chest; the pistol: far arm stretched out, drawn in to reload
+	var level := Vector2(float(g.get("x", 240)) if two else lerpf(350.0, 262.0, busy), line_y - rise + float(g.get("low", 0.0)) + (0.0 if two else busy * 22.0))
+	var low := Vector2(float(g.get("x", 240)) - 18.0, 304) if two else Vector2(290, 316)
 	var up := maxf(aim, busy)
 	_pos = chest * low.lerp(level, up)
 	_pos.y = lerpf(_pos.y, level.y, aim * 0.8)
@@ -402,20 +406,27 @@ func solve() -> void:
 	if _held.visible:
 		var q: Vector2 = (hand - _pos).rotated(-angle)
 		_held.position = Vector3(q.x * rig.ps, -q.y * rig.ps, 0.0)
-	near_at = _pos
-	far_at = hand
-	_grip("trigger", "arm_b", _pos, angle)
-	var loads := p > 0.05 and p < 0.92           # the hand works at the gun: it is drawn before it
-	var brings: bool = g.reload == "mag" and p >= 0.44 and p < 0.68
-	var cups: bool = (two and not loads) or brings
-	_hand.support.visible = false
-	if brings:                                   # takes the magazine from above, fingers across it
-		_grip("support", "arm_f", hand + Vector2(-4, -14).rotated(angle), 0.35, holds, -1.0)
-	elif cups:
-		_grip("support", "arm_f", hand, angle, holds)
+	for n in _hand:
+		_hand[n].visible = false
+	var loads := p > 0.05 and p < 0.92           # the free hand works at the gun: it is drawn before it
+	if two:
+		near_at = _pos
+		far_at = hand
+		_grip("trigger", "arm_b", _pos, angle)
+		if loads:
+			rig.reach("arm_f", far_palm, hand, 1.0)
+		else:
+			_grip("fingers", "arm_f", hand, angle)
+			_grip("support", "arm_f", hand, angle)
+		_loose(loads, loads)
+		_worn[4].visible = false
 	else:
-		rig.reach("arm_f", far_palm, hand, holds)
-	_far_free(not cups, loads)
+		near_at = hand
+		far_at = _pos
+		_grip("trigger_far", "arm_f", _pos, angle)
+		rig.reach("arm_b", near_palm, hand, holds)
+		_loose(false, true)
+		_worn[4].visible = true
 	position = Vector3((_pos.x - rig.data.feet) * rig.ps, (rig.data.h - _pos.y) * rig.ps, 0.0)
 	rotation.z = -angle
 	muzzle = _units(at(Vector2(g.muzzle[0], g.muzzle[1])))

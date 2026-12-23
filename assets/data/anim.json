@@ -55,7 +55,7 @@
   "walk": {"y": -6, "head": -0.04},
   "wind": {"x": 16, "y": -34, "root": 0.12, "head": 0.18},
   "hit": {"x": -30, "y": 16, "root": -0.12, "head": -0.2}},
- "hero": {"rig": "hero", "face": 1, "step": 34, "duty": 0.46, "lift": 26, "gather": 0.75, "toe": 0.9, "bob": 6, "sway": 0.03, "nod": 0.035, "arm_swing": 0.55, "breath": 2.4, "breath_y": 2.2, "jaw": 0, "strike_time": 0.42,
+ "hero": {"rig": "hero", "face": 1, "step": 42, "duty": 0.46, "lift": 26, "gather": 0.75, "toe": 0.9, "bob": 6, "sway": 0.03, "nod": 0.035, "arm_swing": 0.55, "breath": 2.4, "breath_y": 2.2, "jaw": 0, "strike_time": 0.42,
   "idle": {},
   "walk": {"y": 5, "root": 0.05, "chest": 0.05, "head": -0.06, "arm_b2": -0.5},
   "wind": {},
@@ -63,5 +63,5 @@
   "dash": {"y": 16, "root": 0.3, "chest": 0.2, "head": -0.2, "arm_b1": 0.9, "arm_b2": 0.4},
   "aim": {"y": 3, "chest": -0.03, "head": 0.02},
   "slash_wind": {"y": 4, "root": -0.05, "chest": -0.16, "head": 0.08, "arm_b1": -0.4},
-  "slash_hit": {"x": 14, "y": 9, "root": 0.12, "chest": 0.22, "head": -0.1, "arm_b1": 0.7}}
+  "slash_hit": {"x": 14, "y": 16, "root": 0.12, "chest": 0.22, "head": -0.1, "arm_b1": 0.7}}
 }

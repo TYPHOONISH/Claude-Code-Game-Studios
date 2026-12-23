@@ -200,11 +200,11 @@ def hands():
     box = {"trigger": (0, 198, 434, 516), "sword": (886, 211, 1320, 517)}
     out = {n: (cut(*b), b[:2]) for n, b in box.items()}
     tips, palm = cut(540, 190, 850, 317).transpose(Image.FLIP_TOP_BOTTOM), cut(428, 358, 845, 582)
-    c = Image.new("RGBA", (417, 300))                       # the fingers come up around the barrel, out of the palm
-    c.alpha_composite(tips, (100, 0))
-    c.alpha_composite(palm, (0, 76))
-    out["support"] = (c, (428, 282))
-    joints = {"trigger": ((256, 390), (66, 396)), "sword": ((1208, 335), (970, 412)), "support": ((690, 376), (532, 515))}
+    for n, im, at in (("support", palm, (0, 76)), ("fingers", tips, (100, 0))):   # the palm goes under the barrel, the fingers over it
+        c = Image.new("RGBA", (417, 300))
+        c.alpha_composite(im, at)
+        out[n] = (c, (428, 282))
+    joints = {"trigger": ((256, 390), (66, 396)), "sword": ((1208, 335), (970, 412)), "support": ((690, 376), (525, 520)), "fingers": ((690, 376), (525, 520))}
     k, spec = 0.4, {"_note": "written by tools/import_art.py: grip and wrist in picture pixels; scale: hero pixels per picture pixel", "scale": 0.4}
     for n, (im, o) in out.items():
         save(size(im, im.width * k, im.height * k), "assets/sprites/hands/%s.png" % n)

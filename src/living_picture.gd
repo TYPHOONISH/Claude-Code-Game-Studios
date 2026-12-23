@@ -37,6 +37,14 @@ static func spec() -> Dictionary:
 	return _spec
 
 
+## The light over the whole picture.
+func light(tone: Color) -> void:
+	_mat.set_shader_parameter("tint", Vector3(tone.r, tone.g, tone.b))
+	for g in [_glow, _glow2]:
+		if g != null:
+			g.modulate = tone
+
+
 ## A white dot that fades to nothing; shared by every soft effect in the game.
 static func soft_dot() -> GradientTexture2D:
 	if _dot == null:

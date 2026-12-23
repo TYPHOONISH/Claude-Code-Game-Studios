@@ -45,6 +45,7 @@ func _initialize() -> void:
 	_test_arena(game)
 	_test_quality(game)
 	_test_loading(game)
+	_test_nightmare(game)
 	_test_reload(game)
 	_test_hands(game)
 	_test_dismember(game)
@@ -839,6 +840,17 @@ func _test_cards(g: Node3D) -> void:
 	check(int(s.spot().act) == 2 and g.ui._layout().has("place_%d" % g.chapter_sel), "the second act has its own map")
 	s._turn_act(1)
 	check(int(s.spot().act) == 1, "and the way back")
+	g.stars_best = {}
+	g._front = -1
+	s._turn_act(3)
+	check(int(s.spot().act) == 1, "an act that is not open yet stays shut")
+	for x in g.tuning.missions:
+		g.stars_best[x.id] = 1
+	g._front = -1
+	for n in range(1, g.meta.d.acts.size() + 1):
+		s._turn_act(n)
+		check(s.act_now() == n and g.ui._layout().has("act") == (n < 4) and g.ui._layout().has("act_back") == (n > 1), "act %d has its map" % n)
+		check(g.meta.d.chapters.filter(func(c: Dictionary) -> bool: return int(c.act) == n).size() == 6, "and six locations")
 	s.open_place(true)
 	check(s.cards(s.chapter()).size() == 9, "nine modes")
 	for k in s.cards(s.chapter()):
@@ -854,7 +866,7 @@ func _test_cards(g: Node3D) -> void:
 
 ## Every stage of the campaign can be played: a task in words, an icon, its strength never falls within an act.
 func _test_stage(g: Node3D) -> void:
-	check(g.tuning.missions.size() == 240, "240 stages")
+	check(g.tuning.missions.size() == 480, "480 stages")
 	var was := 0.0
 	for m in g.tuning.missions:
 		check(g.Stage.task(m) != "" and g.Stage.icon(m) != "", m.id + " says what to do")
@@ -927,6 +939,13 @@ func _test_quality(g: Node3D) -> void:
 	check(q.level == 0, "sixty frames a second keep the best picture")
 	run.call(func(l: int) -> float: return [0.045, 0.030, 0.0166, 0.0166][l], 25.0)
 	check(q.level == 2, "a slow phone gets a simpler picture until it runs smoothly, level %d" % q.level)
+	run.call(func(l: int) -> float: return [0.045, 0.030, 0.0166, 0.0166][l], 120.0)
+	check(q.level == 2, "and it stays there")
+	run.call(func(_l: int) -> float: return 1.0 / 60.0, 5.0)
+	g.meta.s.set.gfx_auto = 2
+	q.apply()
+	run.call(func(_l: int) -> float: return 1.0 / 60.0, 120.0)
+	check(q.level == 0, "a strong phone that stumbled once gets the best picture back, level %d" % q.level)
 	g.meta.s.set.gfx = 1
 	q.apply()
 	run.call(func(_l: int) -> float: return 0.05, 10.0)
@@ -936,6 +955,38 @@ func _test_quality(g: Node3D) -> void:
 	g.meta.s.set.gfx = 0
 	g.meta.s.set.gfx_auto = 0
 	q.apply()
+
+
+## A finished location opens as a nightmare: stronger, with stars of its own, and the story's progress stays as it was.
+func _test_nightmare(g: Node3D) -> void:
+	var was: Dictionary = g.stars_best.duplicate()
+	var c: Dictionary = g.meta.d.chapters[0]
+	g.stars_best = {c.missions[0]: 3}
+	g._front = -1
+	check(not g.dark_open(c), "an unfinished location has no nightmare")
+	for id in c.missions:
+		g.stars_best[id] = 2
+	g._front = -1
+	check(g.dark_open(c), "a finished one has")
+	g.dark = true
+	var first: int = g.mission_index(c.missions[0])
+	check(g.can_play(first) and not g.can_play(first + 1), "it begins with the first mission")
+	check(not g.can_play(g.mission_index(g.meta.d.chapters[1].missions[0])), "the next location is not there yet")
+	g._set_mission(first)
+	var m: Dictionary = g.tuning.missions[first]
+	check(g.stage.hp(1) > float(m.hp) * 1.5 and g.stage.dmg() > float(m.dmg) and float(g.stage.m.elite) > 0.1, "the enemies are stronger")
+	g._start_run()
+	g._finish(true)
+	check(int(g.stars_best.get(c.missions[0] + "!", 0)) >= 1 and int(g.stars_best[c.missions[0]]) == 2, "its stars are kept apart")
+	check(g.can_play(first + 1) and g.mission_unlocked(first + 1), "the next one opens")
+	g.leave_results(true)
+	check(g.cur_mission == first + 1 and g.dark, "and follows")
+	g.ui.screens.open_place(false)
+	check(not g.dark, "the map leads to the ordinary missions")
+	g.stars_best = was
+	g._front = -1
+	g._set_mission(0)
+	g.mode = "title"
 
 
 ## Behind the curtain nothing of the fight moves, and it lifts by itself.
@@ -1058,8 +1109,11 @@ func _test_words(g: Node3D) -> void:
 	var lit := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"|#.*")
 	var slot := RegEx.create_from_string("%[0-9.]*[ds%]|%\\.[0-9]f")
 	var said := {}
-	for f in ["coop", "fx_layer", "main", "screens", "showroom", "ui_layer"]:
-		for line in FileAccess.get_file_as_string("res://src/%s.gd" % f).split("\n"):
+	for file in DirAccess.get_files_at("res://src"):
+		if not file.ends_with(".gd"):
+			continue
+		var f := file.get_basename()
+		for line in FileAccess.get_file_as_string("res://src/" + file).split("\n"):
 			for m in lit.search_all(line):
 				if m.get_string().begins_with("#"):
 					break
@@ -1067,7 +1121,7 @@ func _test_words(g: Node3D) -> void:
 					said[m.get_string(1).c_unescape()] = f
 	for own in ["РУССКИЙ", "Язык: русский"]:              # said in the language they name
 		said.erase(own)
-	for f in ["meta", "story", "tuning"]:
+	for f in ["meta", "story", "tuning", "campaign", "arena"]:
 		_phrases(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/%s.json" % f)), f, ru, said)
 	check(said.size() > 700, "the phrases are found: %d" % said.size())
 	for p in said:

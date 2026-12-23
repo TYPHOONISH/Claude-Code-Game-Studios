@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the campaign of Vesperrot from the hand-written texts.
 
-design/narrative/campaign.txt          240 stages: kind, name, brief, both languages
+design/narrative/campaign.txt          480 stages: kind, name, brief, both languages
 design/narrative/campaign_scenes.txt   the scenes between them
 tools/campaign_keys.json               the 18 stages whose waves were made by hand
 
@@ -31,12 +31,16 @@ ROSTER = {
     "base": (["soldier", "walker", "hound"], ["guard", "gasman", "runner", "screamer", "bride", "krasnukh"]),
 }
 AIR = {"metro2": ["snow"], "cemetery2": ["blizzard", "snow"], "drain2": ["snow"], "city2": ["snow", "blizzard"],
-       "base2": ["snow", "blizzard"], "lab2": ["", "snow"]}
+       "base2": ["snow", "blizzard"], "lab2": ["", "snow"],
+       "metro3": ["", "", "fog"], "cemetery3": ["rain", "fog", ""], "drain3": ["spores", ""], "city3": ["", "fog", "rain"],
+       "base3": ["rain", "", "fog"], "lab3": ["", "spores"], "metro4": ["ash", "", "dust"], "cemetery4": ["embers", "dust", "ash"],
+       "drain4": ["dust", ""], "base4": ["ash", "embers", "dust"], "city4": ["embers", "dust"], "lab4": ["dust", "", "dust"]}
 RAIN = {"city": ["", "", "rain"], "base": ["", "rain", ""], "cemetery": ["", "", "", "rain"]}
 STAGES = 20
+HALF = 239         # by this stage fights are as long as they get
 
 
-WORDS = {"Двадцать пять": 25, "семьдесят": 70, "Восемьдесят": 80, "Девяносто": 90, "Сотня": 100, "Сто фамилий": 100, "Сто десять": 110}
+WORDS = {"Сто двадцать": 120, "Двадцать пять": 25, "семьдесят": 70, "Восемьдесят": 80, "Девяносто": 90, "Сотня": 100, "Сто фамилий": 100, "Сто десять": 110}
 
 
 def said(brief, among):
@@ -46,14 +50,15 @@ def said(brief, among):
 
 def curve(i, n):
     """Strength of stage i of n: health and damage of everybody."""
-    u = i / (n - 1)
-    return round(1.0 + 6.0 * u ** 1.05, 3), round(1.0 + 3.2 * u ** 1.05, 3)
+    u = min(1.0, i / HALF)
+    more = max(0, i - HALF) / HALF              # after two acts the hero is nearly full-grown: a gentler slope
+    return round(1.0 + 6.0 * u ** 1.05 + 4.0 * more, 3), round(1.0 + 2.5 * u ** 1.05 + 1.1 * more, 3)
 
 
 def crowd(rng, chapter, pos, budget):
     """One wave: two or three of the usual ones and a few of those who have already joined."""
-    usual, later = ROSTER[chapter.rstrip("2")]
-    open_ = later if chapter.endswith("2") else later[: 1 + round(pos / (STAGES - 1) * (len(later) - 1))]
+    usual, later = ROSTER[chapter.rstrip("234")]
+    open_ = later if chapter[-1] in "234" else later[: 1 + round(pos / (STAGES - 1) * (len(later) - 1))]
     wave = {}
     left = budget
     picks = rng.sample(usual, min(len(usual), rng.choice([2, 3]))) + rng.sample(open_, min(len(open_), rng.choice([1, 2, 2, 3])))
@@ -107,11 +112,11 @@ def build(chapters, keys):
                 s.pop("sub", None)
                 s.update(hp=hp, dmg=dmg)
                 if s.get("goal") in ("survive", "kills"):
-                    s["waves"] = [crowd(rng, c["id"], pos, 9 + 7 * i / n + w) for w in range(6)]
+                    s["waves"] = [crowd(rng, c["id"], pos, 9 + 7 * min(1.0, i / HALF) + w) for w in range(6)]
                 row["id"] = s["id"]
                 out.append(s)
                 continue
-            u = i / (n - 1)
+            u = min(1.0, i / HALF)
             kind = row["kind"]
             s = dict(id="%s_%02d" % (c["id"], pos + 1), name=row["name"], brief=row["brief"], hp=hp, dmg=dmg)
             row["id"] = s["id"]
@@ -126,30 +131,30 @@ def build(chapters, keys):
             budget = 14.0 + 16.0 * u
             waves = lambda many, b: [crowd(rng, c["id"], pos, b * (0.8 + 0.4 * w / max(1, many - 1))) for w in range(many)]
             if kind == "w":
-                s["waves"] = waves(6 + (i > 4) + (u > 0.1) + (u > 0.35) + (u > 0.7), budget)
+                s["waves"] = waves(6 + (i > 4) + round(5 * u ** 0.8), budget)
             elif kind == "s":
                 time = said(row["brief"], {"полторы минуты": 90, "вух минут": 120, "ве минуты": 120, "Дай ему две": 120})
-                s.update(goal="survive", target=time or int(round((110 + 100 * u) / 5) * 5), waves=waves(6, budget * 0.9))
+                s.update(goal="survive", target=time or int(round((140 + 130 * u) / 5) * 5), waves=waves(6, budget * 0.9))
             elif kind == "k":
-                s.update(goal="kills", target=said(row["brief"], WORDS) or int(round((75 + 120 * u ** 0.8) / 5) * 5), waves=waves(6, budget))
+                s.update(goal="kills", target=said(row["brief"], WORDS) or int(round((90 + 190 * u ** 0.8) / 5) * 5), waves=waves(6, budget))
             elif kind == "r":
                 limit = said(row["brief"], {"полторы минуты": 90, "девяносто секунд": 90, "Девяносто секунд": 90, "минут": 60, "Минут": 60}) or 90
                 s.update(goal="kills", target=int(limit / 2.4), limit=limit, pace=0.55, waves=waves(5, budget * 0.8))
             elif kind == "c":
-                s.update(goal="collect", target=int(round(16 + 10 * u)), waves=waves(6, budget * 0.9))
+                s.update(goal="collect", target=int(round(18 + 22 * u)), waves=waves(6, budget * 0.9))
             elif kind == "d":
                 level["defend"] += 1
-                s.update(rule="defend", level=level["defend"], waves=waves(6 + (u > 0.2) + (u > 0.6), budget))
+                s.update(rule="defend", level=level["defend"], waves=waves(6 + round(4 * u), budget))
             elif kind in "ea":
                 rule = "escape" if kind == "e" else "escort"
                 level[rule] += 1
-                s.update(rule=rule, goal="reach", level=level[rule], target=(100 if kind == "e" else 80) + 12 * (level[rule] - 1))
+                s.update(rule=rule, goal="reach", level=level[rule], target=(100 if kind == "e" else 80) + min(96, 12 * (level[rule] - 1)))
             elif kind == "m":
-                s.update(foe=row["foe"], boss_name=row["boss"], waves=waves(5 + (u > 0.15) + (u > 0.6), budget))
+                s.update(foe=row["foe"], boss_name=row["boss"], waves=waves(5 + round(4 * u ** 0.8), budget))
                 last = crowd(rng, c["id"], pos, budget * 0.7)
                 s["waves"].append(dict(foe=1, **last))
             elif kind == "b":
-                s.update(boss_name=row["boss"], boss_hp=round(1.2 + 0.5 * u, 2), waves=waves(5 + (u > 0.15) + (u > 0.6), budget))
+                s.update(boss_name=row["boss"], boss_hp=round(1.2 + 0.5 * u, 2), waves=waves(5 + round(4 * u ** 0.8), budget))
                 last = crowd(rng, c["id"], pos, budget * 0.6)
                 s["waves"].append(dict(boss=1, **last))
             else:
@@ -210,11 +215,12 @@ def main():
         f.write(",\n".join("  " + json.dumps(s, ensure_ascii=False) for s in stages))
         f.write("\n ]\n}\n")
     meta = load("meta.json")
-    at = {c["id"].rstrip("2"): c["at"] for c in meta["chapters"]}
-    meta["chapters"] = [dict(id=c["id"], act=c["act"], name=c["name"], icon=c["icon"], at=at[c["id"].rstrip("2")], color=c["color"], missions=[r["id"] for r in c["rows"]]) for c in chapters]
+    at = {c["id"]: c["at"] for c in meta["chapters"] if c["act"] == 1}
+    where = lambda c: [1280 - at[c["id"].rstrip("234")][0], at[c["id"].rstrip("234")][1]] if c["act"] == 3 else at[c["id"].rstrip("234")]      # the twin city is a mirror
+    meta["chapters"] = [dict(id=c["id"], act=c["act"], name=c["name"], icon=c["icon"], at=where(c), color=c["color"], missions=[r["id"] for r in c["rows"]]) for c in chapters]
     save("meta.json", meta)
     story = load("story.json")
-    old = {k: v for k, v in story["scenes"].items() if not re.match(r"(after_)?(metro|cemetery|city|lab|drain|base)2?_\d\d$", k)}
+    old = {k: v for k, v in story["scenes"].items() if not re.match(r"(after_)?(metro|cemetery|city|lab|drain|base)[234]?_\d\d$", k)}
     more, after, en2 = scenes(chapters)
     story["after"] = {k: v for k, v in story["after"].items() if v in old}
     story["after"].update(after)

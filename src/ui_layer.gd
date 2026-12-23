@@ -806,8 +806,8 @@ func _draw_danger(frac: float) -> void:
 		return
 	if _edge == null:                             # one soft oval frame: clear in the middle, full in the corners
 		var g := Gradient.new()
-		g.offsets = PackedFloat32Array([0.0, 0.5, 0.72, 1.0])
-		g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 0.42), Color.WHITE])
+		g.offsets = PackedFloat32Array([0.0, 0.6, 0.8, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 0.34), Color.WHITE])
 		_edge = GradientTexture2D.new()
 		_edge.gradient = g
 		_edge.fill = GradientTexture2D.FILL_RADIAL

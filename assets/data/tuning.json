@@ -129,7 +129,7 @@
  },
  "death_coin_frac": 0.25,
  "armory": {
-  "max_level": 10,
+  "max_level": 15,
   "dmg_per_level": 0.2,
   "hp_per_level": 15,
   "costs": [
@@ -142,7 +142,7 @@
    5200,
    7000,
    9000,
-   11500
+   11500, 14000, 17000, 20000, 23500, 27000
   ],
   "plan_from": 2
  },
@@ -783,7 +783,8 @@
   "radius": 2.7,
   "dmg": 110
  },
- "champions": {
+ "nightmare": {"_note": "A location played again (src/stage.gd, darker): hp and dmg multiply the stage, hp_add is added, elite is the extra share of champions, crowd more enemies at once, coins the pay.", "hp": 1.55, "hp_add": 1.6, "dmg": 1.35, "elite": 0.14, "crowd": 2, "pace": 0.85, "coins": 1.5},
+  "champions": {
   "_note": "Champions of the stages (src/stage.gd): hp and coins are multipliers; the marked enemy of a hunt has a health of his own.",
   "hp": 3.0,
   "height": 1.16,

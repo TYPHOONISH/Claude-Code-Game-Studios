@@ -1,6 +1,7 @@
 shader_type canvas_item;
 // A painted picture that moves: wind, slime, clouds, smoke, lamps, breathing figures.
 // Maps come from tools/make_living.py, numbers from src/living_picture.gd. All lengths are picture pixels.
+uniform vec3 tint = vec3(1.0);          // light of the whole picture (the acts of the map)
 uniform sampler2D map_a : filter_linear, repeat_disable;   // R sway, G slime, B light
 uniform sampler2D map_b : filter_linear, repeat_disable;   // RG flow, B lamp number
 uniform vec2 size = vec2(1280.0, 720.0);
@@ -81,4 +82,5 @@ void fragment() {
 		}
 	}
 	COLOR = vec4(col * dim, 1.0);
+	COLOR.rgb *= tint;
 }

@@ -709,6 +709,24 @@
    "text": "Закончить «Багровую зиму»",
    "icon": "scroll",
    "gems": 60
+  },
+  {
+   "id": "voice",
+   "what": "story4",
+   "n": 1,
+   "name": "Своё имя",
+   "text": "Закончить «За рекой»",
+   "icon": "scroll",
+   "gems": 80
+  },
+  {
+   "id": "sunrise",
+   "what": "story5",
+   "n": 1,
+   "name": "Доброе утро",
+   "text": "Закончить «Красный рассвет»",
+   "icon": "scroll",
+   "gems": 120
   }
  ],
  "study": {
@@ -1140,6 +1158,402 @@
     "lab2_18",
     "lab2_19",
     "lab2_20"
+   ]
+  },
+  {
+   "id": "metro3",
+   "act": 3,
+   "name": "МЕТРО: ЗАРЕЧЬЕ",
+   "icon": "lantern",
+   "at": [
+    640,
+    652
+   ],
+   "color": "#8fe3b0",
+   "missions": [
+    "metro3_01",
+    "metro3_02",
+    "metro3_03",
+    "metro3_04",
+    "metro3_05",
+    "metro3_06",
+    "metro3_07",
+    "metro3_08",
+    "metro3_09",
+    "metro3_10",
+    "metro3_11",
+    "metro3_12",
+    "metro3_13",
+    "metro3_14",
+    "metro3_15",
+    "metro3_16",
+    "metro3_17",
+    "metro3_18",
+    "metro3_19",
+    "metro3_20"
+   ]
+  },
+  {
+   "id": "cemetery3",
+   "act": 3,
+   "name": "КЛАДБИЩЕ: БЕЗ ИМЁН",
+   "icon": "skull",
+   "at": [
+    240,
+    496
+   ],
+   "color": "#b8c98f",
+   "missions": [
+    "cemetery3_01",
+    "cemetery3_02",
+    "cemetery3_03",
+    "cemetery3_04",
+    "cemetery3_05",
+    "cemetery3_06",
+    "cemetery3_07",
+    "cemetery3_08",
+    "cemetery3_09",
+    "cemetery3_10",
+    "cemetery3_11",
+    "cemetery3_12",
+    "cemetery3_13",
+    "cemetery3_14",
+    "cemetery3_15",
+    "cemetery3_16",
+    "cemetery3_17",
+    "cemetery3_18",
+    "cemetery3_19",
+    "cemetery3_20"
+   ]
+  },
+  {
+   "id": "drain3",
+   "act": 3,
+   "name": "СТОКИ: КОРНИ",
+   "icon": "endless",
+   "at": [
+    1068,
+    470
+   ],
+   "color": "#59d98a",
+   "missions": [
+    "drain3_01",
+    "drain3_02",
+    "drain3_03",
+    "drain3_04",
+    "drain3_05",
+    "drain3_06",
+    "drain3_07",
+    "drain3_08",
+    "drain3_09",
+    "drain3_10",
+    "drain3_11",
+    "drain3_12",
+    "drain3_13",
+    "drain3_14",
+    "drain3_15",
+    "drain3_16",
+    "drain3_17",
+    "drain3_18",
+    "drain3_19",
+    "drain3_20"
+   ]
+  },
+  {
+   "id": "city3",
+   "act": 3,
+   "name": "ГОРОД: ЛУНАТИКИ",
+   "icon": "flame",
+   "at": [
+    648,
+    412
+   ],
+   "color": "#ffb3a0",
+   "missions": [
+    "city3_01",
+    "city3_02",
+    "city3_03",
+    "city3_04",
+    "city3_05",
+    "city3_06",
+    "city3_07",
+    "city3_08",
+    "city3_09",
+    "city3_10",
+    "city3_11",
+    "city3_12",
+    "city3_13",
+    "city3_14",
+    "city3_15",
+    "city3_16",
+    "city3_17",
+    "city3_18",
+    "city3_19",
+    "city3_20"
+   ]
+  },
+  {
+   "id": "base3",
+   "act": 3,
+   "name": "БАЗА: ТИШИНА",
+   "icon": "king",
+   "at": [
+    940,
+    246
+   ],
+   "color": "#d6c27a",
+   "missions": [
+    "base3_01",
+    "base3_02",
+    "base3_03",
+    "base3_04",
+    "base3_05",
+    "base3_06",
+    "base3_07",
+    "base3_08",
+    "base3_09",
+    "base3_10",
+    "base3_11",
+    "base3_12",
+    "base3_13",
+    "base3_14",
+    "base3_15",
+    "base3_16",
+    "base3_17",
+    "base3_18",
+    "base3_19",
+    "base3_20"
+   ]
+  },
+  {
+   "id": "lab3",
+   "act": 3,
+   "name": "БАШНЯ: ЭФИР",
+   "icon": "hard",
+   "at": [
+    308,
+    256
+   ],
+   "color": "#ff8fb8",
+   "missions": [
+    "lab3_01",
+    "lab3_02",
+    "lab3_03",
+    "lab3_04",
+    "lab3_05",
+    "lab3_06",
+    "lab3_07",
+    "lab3_08",
+    "lab3_09",
+    "lab3_10",
+    "lab3_11",
+    "lab3_12",
+    "lab3_13",
+    "lab3_14",
+    "lab3_15",
+    "lab3_16",
+    "lab3_17",
+    "lab3_18",
+    "lab3_19",
+    "lab3_20"
+   ]
+  },
+  {
+   "id": "metro4",
+   "act": 4,
+   "name": "МЕТРО: ПОСЛЕДНИЙ РЕЙС",
+   "icon": "lantern",
+   "at": [
+    640,
+    652
+   ],
+   "color": "#ff8a5c",
+   "missions": [
+    "metro4_01",
+    "metro4_02",
+    "metro4_03",
+    "metro4_04",
+    "metro4_05",
+    "metro4_06",
+    "metro4_07",
+    "metro4_08",
+    "metro4_09",
+    "metro4_10",
+    "metro4_11",
+    "metro4_12",
+    "metro4_13",
+    "metro4_14",
+    "metro4_15",
+    "metro4_16",
+    "metro4_17",
+    "metro4_18",
+    "metro4_19",
+    "metro4_20"
+   ]
+  },
+  {
+   "id": "cemetery4",
+   "act": 4,
+   "name": "КЛАДБИЩЕ: ВСЕ СВОИ",
+   "icon": "skull",
+   "at": [
+    1040,
+    496
+   ],
+   "color": "#ff6f6f",
+   "missions": [
+    "cemetery4_01",
+    "cemetery4_02",
+    "cemetery4_03",
+    "cemetery4_04",
+    "cemetery4_05",
+    "cemetery4_06",
+    "cemetery4_07",
+    "cemetery4_08",
+    "cemetery4_09",
+    "cemetery4_10",
+    "cemetery4_11",
+    "cemetery4_12",
+    "cemetery4_13",
+    "cemetery4_14",
+    "cemetery4_15",
+    "cemetery4_16",
+    "cemetery4_17",
+    "cemetery4_18",
+    "cemetery4_19",
+    "cemetery4_20"
+   ]
+  },
+  {
+   "id": "drain4",
+   "act": 4,
+   "name": "СТОКИ: ПРИЛИВ",
+   "icon": "endless",
+   "at": [
+    212,
+    470
+   ],
+   "color": "#ff9f7a",
+   "missions": [
+    "drain4_01",
+    "drain4_02",
+    "drain4_03",
+    "drain4_04",
+    "drain4_05",
+    "drain4_06",
+    "drain4_07",
+    "drain4_08",
+    "drain4_09",
+    "drain4_10",
+    "drain4_11",
+    "drain4_12",
+    "drain4_13",
+    "drain4_14",
+    "drain4_15",
+    "drain4_16",
+    "drain4_17",
+    "drain4_18",
+    "drain4_19",
+    "drain4_20"
+   ]
+  },
+  {
+   "id": "base4",
+   "act": 4,
+   "name": "БАЗА: ВСЕ, КТО ЕСТЬ",
+   "icon": "king",
+   "at": [
+    340,
+    246
+   ],
+   "color": "#ffb85c",
+   "missions": [
+    "base4_01",
+    "base4_02",
+    "base4_03",
+    "base4_04",
+    "base4_05",
+    "base4_06",
+    "base4_07",
+    "base4_08",
+    "base4_09",
+    "base4_10",
+    "base4_11",
+    "base4_12",
+    "base4_13",
+    "base4_14",
+    "base4_15",
+    "base4_16",
+    "base4_17",
+    "base4_18",
+    "base4_19",
+    "base4_20"
+   ]
+  },
+  {
+   "id": "city4",
+   "act": 4,
+   "name": "ГОРОД: КРАСНЫЙ РАССВЕТ",
+   "icon": "flame",
+   "at": [
+    632,
+    412
+   ],
+   "color": "#ff5b4a",
+   "missions": [
+    "city4_01",
+    "city4_02",
+    "city4_03",
+    "city4_04",
+    "city4_05",
+    "city4_06",
+    "city4_07",
+    "city4_08",
+    "city4_09",
+    "city4_10",
+    "city4_11",
+    "city4_12",
+    "city4_13",
+    "city4_14",
+    "city4_15",
+    "city4_16",
+    "city4_17",
+    "city4_18",
+    "city4_19",
+    "city4_20"
+   ]
+  },
+  {
+   "id": "lab4",
+   "act": 4,
+   "name": "ЛУНА: ГОЛОД",
+   "icon": "hard",
+   "at": [
+    972,
+    256
+   ],
+   "color": "#ffd0f0",
+   "missions": [
+    "lab4_01",
+    "lab4_02",
+    "lab4_03",
+    "lab4_04",
+    "lab4_05",
+    "lab4_06",
+    "lab4_07",
+    "lab4_08",
+    "lab4_09",
+    "lab4_10",
+    "lab4_11",
+    "lab4_12",
+    "lab4_13",
+    "lab4_14",
+    "lab4_15",
+    "lab4_16",
+    "lab4_17",
+    "lab4_18",
+    "lab4_19",
+    "lab4_20"
    ]
   }
  ],
@@ -1888,5 +2302,31 @@
    "escort",
    "defend"
   ]
- }
+ },
+ "acts": [
+  {
+   "n": 1,
+   "name": "АКТ I: ОСЕНЬ",
+   "tint": "#ffffff"
+  },
+  {
+   "n": 2,
+   "name": "АКТ II: ЗИМА",
+   "tint": "#d4e2ff",
+   "bits": "#ffffff"
+  },
+  {
+   "n": 3,
+   "name": "АКТ III: ЗА РЕКОЙ",
+   "tint": "#c2f0d2",
+   "flip": true,
+   "bits": "#b4ff9a"
+  },
+  {
+   "n": 4,
+   "name": "АКТ IV: РАССВЕТ",
+   "tint": "#ff9a88",
+   "bits": "#ff9a6a"
+  }
+ ]
 }

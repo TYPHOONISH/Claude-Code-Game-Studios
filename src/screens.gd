@@ -79,10 +79,10 @@ func chapter_open(c: Dictionary) -> bool:
 	return main.won(c.get("after", ""))
 
 
-func chapter_stars(c: Dictionary) -> Array:
+func chapter_stars(c: Dictionary, night := false) -> Array:
 	var got := 0
 	for id in c.get("missions", []):
-		got += int(main.stars_best.get(id, 0))
+		got += int(main.stars_best.get(main.star_key(id, night), 0))
 	return [got, c.get("missions", []).size() * 3]
 
 
@@ -92,8 +92,8 @@ func cards(c: Dictionary) -> Array:
 	for id in c.get("missions", []):
 		var i: int = main.mission_index(id)
 		var m: Dictionary = main.tuning.missions[i]
-		out.append({"mission": i, "name": "%d. %s" % [out.size() + 1, m.name], "sub": main.Stage.task(m), "icon": main.Stage.icon(m), "place": m.place, "about": m.brief, "open": main.mission_unlocked(i),
-			"stars": int(main.stars_best.get(id, 0)), "air": String(m.get("air", "")), "boss": m.has("boss_name")})
+		out.append({"mission": i, "name": "%d. %s" % [out.size() + 1, m.name], "sub": main.Stage.task(m), "icon": main.Stage.icon(m), "place": m.place, "about": m.brief, "open": main.can_play(i),
+			"stars": int(main.stars_best.get(main.star_key(id), 0)), "air": String(m.get("air", "")), "boss": m.has("boss_name")})
 	for id in c.get("modes", []):
 		out.append(_mode_card(id))
 	return out
@@ -123,6 +123,11 @@ func _mode_card(id: String) -> Dictionary:
 	return out
 
 
+## The act the map shows.
+func act_now() -> int:
+	return int(spot().act)
+
+
 ## The location chosen on the map, and what the cards show now: that location or the arena with the modes.
 func spot() -> Dictionary:
 	return main.meta.d.chapters[main.chapter_sel]
@@ -132,7 +137,7 @@ func chapter() -> Dictionary:
 	return main.meta.d.arena if main.arena_on else spot()
 
 
-## Is the second act within reach?
+## Is this act within reach?
 func act_open(n: int) -> bool:
 	for c in main.meta.d.chapters:
 		if int(c.act) == n:
@@ -143,7 +148,7 @@ func act_open(n: int) -> bool:
 ## Shows the other act on the map, at its furthest open location.
 func _turn_act(n: int) -> void:
 	if not act_open(n):
-		say(Words.t("Акт II откроется после победы на военной базе"), false)
+		say(Words.t("Этот акт откроется, когда закончится предыдущий"), false)
 		return
 	for i in range(main.meta.d.chapters.size()):
 		var c: Dictionary = main.meta.d.chapters[i]
@@ -152,6 +157,7 @@ func _turn_act(n: int) -> void:
 
 
 func open_place(modes: bool) -> void:
+	main.dark = false
 	main.arena_on = modes
 	main.card_sel = _first_card()
 	main.mode = "missions"
@@ -205,13 +211,16 @@ func _l_map(L: Dictionary) -> void:
 		if int(list[i].act) != int(spot().act):
 			continue
 		var at: Vector2 = ui.pic_point(Vector2(list[i].at[0], list[i].at[1]))
-		var w: float = 250.0 if list[i].id in ["cemetery", "city", "lab", "base"] else 190.0 if int(list[i].act) == 1 else clampf(ui.font.get_string_size(list[i].name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 80.0, 230.0, 380.0)
+		var w: float = 250.0 if list[i].id in ["cemetery", "city", "lab", "base"] and act_now() == 1 else 190.0 if act_now() == 1 else clampf(ui.font.get_string_size(list[i].name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 80.0, 230.0, 380.0)
 		L["place_%d" % i] = {"rect": Rect2(at.x - w * 0.5, at.y - 32, w, 64), "label": "", "col": Color.WHITE, "chapter": i}
 	for i in range(MENUS.size()):
 		var x: float = 1158.0 + ui._ox * 0.72 if i >= 4 else 14.0 - ui._ox * 0.72
 		L["go_" + MENUS[i][0]] = {"rect": Rect2(x, 100 + (i % 4) * 128, 108, 122), "label": "", "col": Color.WHITE, "menu": MENUS[i]}
-	var act := int(spot().act)
-	L["act"] = _b(846, 14, 262, 62, Words.t("АКТ II: ЗИМА") if act == 1 else Words.t("АКТ I: ОСЕНЬ"), "violet" if act_open(3 - act) else "grey", {"ic": "map" if act_open(3 - act) else "lock", "size": 22})
+	var act := act_now()
+	if act < main.meta.d.acts.size():
+		L["act"] = _b(1100, 12, 54, 58, "", "violet" if act_open(act + 1) else "grey", {"arrow": 1.0} if act_open(act + 1) else {"ic": "lock", "size": 22})
+	if act > 1:
+		L["act_back"] = _b(874, 12, 54, 58, "", "violet", {"arrow": -1.0})
 	L["modes"] = _b(150 - ui._ox * 0.72, 542, 236, 78, Words.t("РЕЖИМЫ"), "violet", {"ic": "cup", "size": 27, "dot": "modes"})
 	L["duo"] = _b(150 - ui._ox * 0.72, 628, 236, 78, Words.t("ВДВОЁМ"), "red", {"ic": "skins", "size": 28})
 	L["go_title"] = {"rect": Rect2(26 - ui._ox * 0.72, 624, 84, 84), "label": "", "col": Color.WHITE, "round": "home"}
@@ -222,6 +231,8 @@ func _l_map(L: Dictionary) -> void:
 const CARD_STEP := 302.0       # the cards keep their size; a finger moves the row
 
 func _l_place(L: Dictionary) -> void:
+	if main.dark_open(chapter()):
+		L["dark"] = _b(40, 548, 280, 84, Words.t("ОБЫЧНЫЙ") if main.dark else Words.t("КОШМАР"), "grey" if main.dark else "red", {"ic": "hard"})
 	var list := cards(chapter())
 	var x: float = show.cards_from(list.size())
 	for i in range(list.size()):
@@ -262,6 +273,11 @@ func _l_weapon(L: Dictionary) -> void:
 		var full: bool = main.upgrade_level(id) >= int(main.tuning.armory.max_level)
 		var plan: bool = main.by_plan(id)
 		L["axis%d" % n] = _b(1010, 156 + n * 122, 218, 78, Words.t("МАКС") if full else (Words.t("ЧЕРТЁЖ") if plan else str(main.upgrade_cost(id))), "gold", {"off": full or not plan and main.total_coins < main.upgrade_cost(id), "ic": "" if full else ("wrench" if plan else "coin"), "size": 24 if plan else 28})
+
+
+## Colour of the little bar `z` (0..4) at level `lv`: gold for the first five levels, then blue, then crimson over it.
+static func _pip(z: int, lv: int) -> Color:
+	return [Color(0.09, 0.05, 0.19), GOLD, Color(0.35, 0.85, 1.0), Color(1.0, 0.35, 0.5)][clampi((lv - z + 4) / 5, 0, 3)]
 
 
 func axes() -> Array:
@@ -485,7 +501,10 @@ func _a_map() -> void:
 				open_place(false)
 			return
 	if ui.consume("act"):
-		_turn_act(3 - int(spot().act))
+		_turn_act(act_now() + 1)
+		return
+	if ui.consume("act_back"):
+		_turn_act(act_now() - 1)
 		return
 	if ui.consume("modes"):
 		open_place(true)
@@ -507,6 +526,12 @@ func _first_card() -> int:
 
 
 func _a_place() -> void:
+	if ui.consume("dark"):
+		main.dark = not main.dark
+		main.card_sel = _first_card()
+		show.centre_card(main.card_sel, cards(chapter()).size())
+		main.sfx.play("roar" if main.dark else "void")
+		return
 	var list := cards(chapter())
 	for i in range(list.size()):
 		if ui.consume("card_%d" % i):
@@ -962,9 +987,12 @@ func _d_title() -> void:
 func _d_map() -> void:
 	var list: Array = main.meta.d.chapters
 	var L := layout()
-	if int(spot().act) == 2:                         # the second act: the same map under the snow
-		ui.draw_rect(ui.whole(), Color(0.55, 0.7, 1.0, 0.16))
-		_snow()
+	var now: Dictionary = main.meta.d.acts[act_now() - 1]
+	if now.has("bits"):                              # snow of the second act, spores of the third, embers of the fourth
+		_snow(Color(String(now.bits)), act_now() > 2)
+	var sign_box := Rect2(932, 12, 164, 58)
+	ui._pill(sign_box, Color(0.05, 0.02, 0.12, 0.8), 14.0)
+	ui._fit(Words.t(now.name), Vector2(sign_box.get_center().x, 48), 20, 152, Color.WHITE)
 	for i in range(list.size()):
 		var c: Dictionary = list[i]
 		if int(c.act) != int(spot().act):
@@ -1007,8 +1035,8 @@ func _d_map() -> void:
 		ui._star(Vector2(890, 678), 13, true)
 
 
-## Snow over the map of the second act.
-func _snow() -> void:
+## Snow over the map; `up`: motes that rise instead.
+func _snow(tone: Color, up := false) -> void:
 	var full: Rect2 = ui.whole()
 	for i in range(int(70 * float(main.quality.now().air))):
 		var a := fposmod(sin(i * 12.99) * 43758.5, 1.0)
@@ -1016,11 +1044,13 @@ func _snow() -> void:
 		var size := 2.0 + 4.0 * b
 		var y := fposmod(a * full.size.y + ui._t * (30.0 + 50.0 * b), full.size.y)
 		var x := fposmod(b * 7.0 * full.size.x + ui._t * 22.0 + 26.0 * sin(ui._t * 0.8 + a * 9.0), full.size.x)
-		ui.Living.spot(ui, full.position + Vector2(x, y), size, Color(1, 1, 1, 0.35 + 0.4 * a))
+		ui.Living.spot(ui, full.position + Vector2(x, full.size.y - y if up else y), size, Color(tone, 0.35 + 0.4 * a))
 
 
 func _d_place() -> void:
 	var c := chapter()
+	if main.dark:                                    # the room turns red and breathes
+		ui._pill(ui.whole(), Color(0.55, 0.0, 0.05, 0.3 + 0.06 * sin(ui._t * 1.7)), 0.0)
 	_title(c.name)
 	var L := layout()
 	var list := cards(c)
@@ -1068,7 +1098,9 @@ func _d_place() -> void:
 	if main.card_sel < list.size():
 		var k: Dictionary = list[main.card_sel]
 		ui._para(k.about if k.open else Words.t("Сначала пройди предыдущую миссию."), Rect2(180, 488, 920, 60), 23, Color.WHITE, true)
-	var got := chapter_stars(c)
+	var got := chapter_stars(c, main.dark)
+	if main.dark:
+		ui._fit(Words.t("Враги злее, чемпионов больше, монет в полтора раза больше"), Vector2(640, 646), 21, 620, Color(1.0, 0.55, 0.5))
 	if got[1] > 0:
 		ui._star(Vector2(585, 594), 18, true)
 		ui._text("%d / %d" % got, Vector2(612, 603), 28, GOLD)
@@ -1126,7 +1158,7 @@ func _d_armory() -> void:
 				var y := r.position.y + 178 + q * 21
 				ui._icon(axes()[q].icon, Vector2(mid - 70, y + 6), 9)
 				for z in range(5):
-					ui._pill(Rect2(mid - 54 + z * 27, y, 23, 11), GOLD if z < main.upgrade_level(id + axes()[q].id) else Color(0.09, 0.05, 0.19))
+					ui._pill(Rect2(mid - 54 + z * 27, y, 23, 11), _pip(z, main.upgrade_level(id + axes()[q].id)))
 		ui._pop()
 
 
@@ -1157,7 +1189,7 @@ func _d_weapon() -> void:
 		ui._text(a.name, r.position + Vector2(104, 44), 25, Color.WHITE)
 		ui._text(String(a.text) % int(lv * float(a.step)), r.position + Vector2(456, 82), 23, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 		for z in range(5):
-			ui._pill(Rect2(r.position.x + 104 + z * 48, r.position.y + 64, 42, 16), GOLD if z < lv else Color(0.09, 0.05, 0.19))
+			ui._pill(Rect2(r.position.x + 104 + z * 48, r.position.y + 64, 42, 16), _pip(z, lv))
 
 
 ## The ordinary look and every skin of the weapon: worn, bought, or closed with its price.

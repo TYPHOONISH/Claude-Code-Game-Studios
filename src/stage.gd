@@ -44,6 +44,18 @@ func dmg() -> float:
 	return float(m.get("dmg", 1.0))
 
 
+## The same stage in the nightmare: `n` is tuning.json, nightmare.
+static func darker(s: Dictionary, n: Dictionary) -> Dictionary:
+	var out := s.duplicate()
+	out.hp = float(s.get("hp", 1.0)) * float(n.hp) + float(n.hp_add)
+	out.dmg = float(s.get("dmg", 1.0)) * float(n.dmg)
+	out.elite = float(s.get("elite", 0.0)) + float(n.elite)
+	out.pace = float(s.get("pace", 1.0)) * float(n.pace)
+	if s.has("crowd"):
+		out.crowd = int(s.crowd) + int(n.crowd)
+	return out
+
+
 ## Seconds left on the clock, -1 without one.
 func clock() -> float:
 	return maxf(0.0, float(m.limit) - main.play_time) if m.has("limit") else -1.0

@@ -5,5 +5,7 @@
  "fog": {"n": 18, "size": 3.0, "fall": -8, "wind": 16, "sway": 20, "alpha": 0.35, "color": "#c6d4e6", "tint": "#aebccc", "fog": 0.3},
  "rain": {"n": 90, "size": 1.4, "fall": 900, "wind": -130, "sway": 0, "alpha": 0.4, "color": "#a9c8ee", "line": 26, "tint": "#a9b7d4"},
  "ash": {"n": 70, "size": 3.2, "fall": 42, "wind": 26, "sway": 22, "alpha": 0.6, "color": "#b9b2ae", "tint": "#c2b2a8", "fog": 0.08},
- "embers": {"n": 60, "size": 3.0, "fall": -80, "wind": 40, "sway": 26, "alpha": 0.95, "color": "#ff9a3c", "tint": "#ffc09a", "fog": 0.05}
+ "embers": {"n": 60, "size": 3.0, "fall": -80, "wind": 40, "sway": 26, "alpha": 0.95, "color": "#ff9a3c", "tint": "#ffc09a", "fog": 0.05},
+ "spores": {"n": 60, "size": 3.4, "fall": -22, "wind": 14, "sway": 26, "alpha": 0.85, "color": "#b4ff9a", "tint": "#b2dcb8", "fog": 0.1},
+ "dust": {"n": 75, "size": 3.0, "fall": -46, "wind": -18, "sway": 24, "alpha": 0.9, "color": "#ff8f7a", "tint": "#ff9c8e", "fog": 0.12, "crowd": "#ffc4b4"}
 }

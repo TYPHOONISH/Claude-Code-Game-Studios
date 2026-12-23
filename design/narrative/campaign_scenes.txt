@@ -291,3 +291,434 @@ yuki: Я. | I did.
 mefody: Ну вот. Все дома. | There. Everyone is home.
 lisa: Подождите. Рация. Слышите? Это не из нашего города. Кто-то просит помощи. Далеко, за рекой, с самой верхушки башни. | Wait. The radio. Do you hear? It's not from our city. Someone is asking for help. Far off, across the river, from the very top of the tower.
 hero: Моргни им фонариком. Скажи, что мы идём. | Flash a light at them. Tell them we're coming.
+
+# ---------------------------------------------------------------- act III
+## metro3_01 | За рекой | Across the River
+-: Дождь смыл снег за три дня. Все говорили о ремонте, о картошке и ни слова о рации. А рация звала каждую ночь. | The rain washed the snow away in three days. Everyone talked about repairs and potatoes, and not a word about the radio. And the radio called every night.
+lisa: Одно и то же, в полночь. Женский голос читает погоду. А потом имена. Сотни имён. | Always the same, at midnight. A woman's voice reads the weather. Then names. Hundreds of names.
+hero: Зачем? | What for?
+lisa: Не знаю. Но вчера она сделала паузу и сказала: «Веспер, если ты слышишь, не приходи». | I don't know. But yesterday she paused and said: “Vesper, if you can hear me, don't come.”
+mefody: Ну всё. Теперь точно придётся идти. | That settles it. Now we have to go.
+
+## metro3_03 | Наоборот | The Wrong Way Round
+lisa: Это наша станция. Те же колонны, та же трещина. Только всё слева, что у нас справа. | This is our station. Same pillars, same crack. Only what's on our right is on their left.
+grom: Два города строили по одному чертежу. Я служил в штабе, видел. | Two cities were built from one blueprint. I served at headquarters, I saw it.
+hero: Зачем два? | Why two?
+grom: Один чтобы жить. Второй чтобы сравнивать. | One to live in. One to compare it with.
+
+## metro3_09 | Чисто | Spotless
+-: На станции пахло хлоркой. Полы блестели. На лавках в ряд сидели люди с закрытыми глазами и ровно дышали. | The station smelled of bleach. The floors shone. People sat on the benches in a row, eyes closed, breathing evenly.
+lisa: Они живые. Веспер, они все живые! Они просто спят! | They're alive. Vesper, they're all alive! They're just asleep!
+third: Нет. Это не сон. Так спала я в пробирке. | No. This isn't sleep. This is how I slept in the tube.
+
+## metro3_10 | Листок | The Leaflet
+-: «Пропал мальчик. Семь лет. Белая прядь у виска. Любит мандарины. Если вы его видели, постучите в любую дверь». | “Missing: a boy. Seven years old. A white lock at the temple. Loves tangerines. If you have seen him, knock on any door.”
+lisa: …Белая прядь. | …A white lock.
+hero: Мало ли у кого. | Plenty of people have one.
+mefody: Ни у кого, сынок. Я за семьдесят лет одну такую видел. | Nobody has, son. In seventy years I've seen just the one.
+
+## metro3_13 | Полночь | Midnight
+-: «Добрый вечер, Заречье. Завтра без осадков. Спите спокойно. Андреев Пётр. Андреева Нина. Белов Саша, четыре года…» | “Good evening, city. No rain tomorrow. Sleep well. Pyotr Andreyev. Nina Andreyeva. Sasha Belov, four years old…”
+yuki: … | …
+lisa: Юки, что с тобой? Ты вся дрожишь. | Yuki, what's wrong? You're shaking all over.
+-: Юки сняла со стены динамик и разрубила его пополам. Аккуратно, как умеет только она. | Yuki took the loudspeaker off the wall and cut it in two. Neatly, the way only she can.
+
+## metro3_17 | Плёнка номер один | Tape Number One
+-: На плёнке женщина смеялась и просила кого-то спеть. Детский голос спел про ёлочку, сбился и сказал: «Мам, я забыл». | On the tape a woman laughed and asked somebody to sing. A child's voice sang about a fir tree, stumbled and said: “Mum, I forgot.”
+hero: Я знаю, что там дальше. | I know what comes next.
+lisa: Откуда? | How?
+hero: Не знаю. Но знаю. | I don't know. But I do.
+
+## +metro3_20 | Выход в город | Up to the City
+-: Над городом стояла башня. Такая высокая, что красная лампа на верхушке казалась планетой. | A tower stood over the city. So tall that the red lamp at its top looked like a planet.
+third: Под ней растёт корень. Я его слышу. Он сыт. | A root grows beneath it. I can hear it. It is well fed.
+hero: Чем? | On what?
+third: Снами. | On dreams.
+
+## cemetery3_01 | Гладкие камни | Smooth Stones
+mefody: Имя у человека последним отбирают. А тут первым. Кто ж так делает? | A person's name is the last thing you take. Here they took it first. Who does that?
+hero: Кому нужны имена? | Who needs names?
+mefody: Тому, у кого своего нет. | Someone who has none.
+
+## cemetery3_06 | Пары | In Pairs
+grom: Слева дата, справа дата. Слева человек, справа прочерк. | A date on the left, a date on the right. A person on the left, a blank on the right.
+third: Слева те, кто умер у вас. Справа их двойники, которые ещё спят. Доктор ждал, разбудит ли их горе. | On the left, those who died in your city. On the right, their twins who are still asleep. The doctor waited to see if grief would wake them.
+lisa: Меня сейчас стошнит. | I'm going to be sick.
+
+## cemetery3_10 | Корки | Peel
+-: На холмике лежали мандариновые корки. Свежие. Кто-то приходил сюда каждую ночь и чистил мандарин на двоих. | Tangerine peel lay on the little mound. Fresh. Somebody came here every night and peeled a tangerine for two.
+hero: Здесь пусто. Его раскопали изнутри. | It is empty. It was dug up from inside.
+mefody: Не изнутри, сынок. Снаружи. Маленькими руками так не копают. Это доктор забирал. | Not from inside, son. From outside. Small hands don't dig like that. It was the doctor, taking.
+
+## cemetery3_13 | Пальцами | By Touch
+mefody: И… Л… дальше сбито. И ещё «ноября». Мороз, руки не слушаются. | I… L… the rest is chipped off. And “November”. It's cold, my hands won't obey.
+hero: Читайте дальше. | Keep reading.
+mefody: «Спи, мой ве…» Веселый? Веснушчатый? | “Sleep, my ve…” Veritable? Venturesome?
+-: Дальше на камне было выбито «вечерний». По-латыни это «веспер». | The rest of the word on the stone was “vespertine”. In Latin the evening star is “Vesper”.
+
+## cemetery3_18 | Чья кошка | Whose Cat
+lisa: Капитан, кошку оставь! Беги к плоту! | Captain, leave the cat! Run to the raft!
+-: Алиса подняла кошку, отдала честь и побежала в другую сторону. К сточной решётке. На зов, которого никто больше не слышал. | Alice picked up the cat, saluted and ran the other way. Towards the sewer grate. Towards a call no one else could hear.
+
+## +cemetery3_20 | Нечем платить | Nothing to Pay With
+-: Безымянный наклонился к нему и ждал. А потом тихо, почти вежливо спросил сотней голосов: «Как тебя зовут?» | The Nameless One bent down to him and waited. Then, quietly, almost politely, it asked with a hundred voices: “What is your name?”
+hero: Веспер. | Vesper.
+-: «Это не имя. Это номер, который назвали красиво». И рассыпался буквами. | “That is not a name. That is a number that was given a pretty word.” And it fell apart into letters.
+lisa: Не слушай его. Веспер, слышишь? Для меня это имя. | Don't listen to it. Vesper, do you hear? To me it is a name.
+
+## drain3_01 | Капитан пропал | The Captain Is Gone
+lisa: Я отпустила её на минуту. На одну минуту! | I let her out of my sight for a minute. One minute!
+hero: Найдём. | We'll find her.
+third: Корень позвал самую храбрую. Он всегда начинает с храбрых. Их сны вкуснее. | The root called the bravest one. It always starts with the brave. Their dreams taste better.
+
+## drain3_04 | Пауза | A Pause
+third: Слышишь? Тук, тук, тук. И тишина. | Can you hear it? Knock, knock, knock. Then silence.
+hero: Три коротких. Это Первый так делал. | Three short ones. First used to do that.
+third: Нет. Первый этому где-то научился. | No. First learned it from somewhere.
+
+## drain3_09 | Плот | The Raft
+-: На плоту «Кошка» сидели одиннадцать человек, не моргая. Штурвал был привязан бантом. | Eleven people sat on the raft “Cat” without blinking. The wheel was tied with a hair ribbon.
+grom: Привязала, чтобы курс не потерять. Бантом. Вот это офицер. | Tied it so as not to lose the course. With a ribbon. Now that's an officer.
+
+## drain3_15 | Последняя кровать | The Last Bed
+-: Алиса лежала, подложив ладонь под щёку. Корень держал её за палец, как держат младенцы. | Alice lay with a palm under her cheek. The root held her by the finger, the way babies do.
+hero: Капитан. Подъём. | Captain. Rise and shine.
+-: «Ещё пять минут, — сказала Алиса, не открывая глаз. — Мне снится, что все живы». | “Five more minutes,” said Alice without opening her eyes. “I'm dreaming that everyone is alive.”
+lisa: Маленькая, не надо спать. Мы тебе утром всё расскажем. Утром. | Don't sleep, little one. We'll tell you everything in the morning. In the morning.
+
+## drain3_18 | Одно зерно | One Seed
+third: Дай мне одно. | Give me one.
+hero: Зачем? | Why?
+third: Если его никто не будет бояться, вдруг из него вырастет что-нибудь другое. | If nobody is afraid of it, maybe something else will grow.
+-: Он подумал и отдал. Она спрятала семечко в кулак, как прячут светлячка. | He thought about it and gave her one. She hid the seed in her fist, the way you hide a firefly.
+
+## +drain3_20 | Проснулась | Awake
+-: Алиса открыла глаза, увидела кошку и только тогда заплакала. | Alice opened her eyes, saw the cat, and only then began to cry.
+lisa: Веспер, она говорит, что во сне с ней разговаривала тётя. Добрая. Просила передать тебе… | Vesper, she says a lady talked to her in the dream. A kind one. She asked to tell you…
+hero: Что? | What?
+lisa: «Надень шапку». | “Put your hat on.”
+
+## city3_01 | Рабочий день | A Working Day
+-: В два часа ночи город вышел на работу. Дворники мели, автобусы ждали, продавщицы раскладывали воздух по полкам. | At two in the morning the city went to work. Sweepers swept, buses waited, shop girls arranged empty air on the shelves.
+grom: Ни одного мёртвого. Стрелять не по кому. | Not one of them dead. Nobody to shoot at.
+third: Подожди. Они тебя ещё не заметили. | Wait. They haven't noticed you yet.
+
+## city3_03 | Письмо | A Letter
+-: В конверте лежала фотография: ёлка, женщина и мальчик с белой прядью. На обороте: «Илюша, 7 лет. Дай бог не последняя». | In the envelope was a photograph: a tree, a woman and a boy with a white lock. On the back: “Ilyusha, aged 7. God grant it's not the last one.”
+hero: У неё мои глаза. | She has my eyes.
+lisa: У тебя её глаза, милый. Это в другую сторону работает. | You have hers, dear. It works the other way round.
+
+## city3_08 | Не сплю | Wide Awake
+-: Дверь открыл старик в наушниках. Он год не снимал их и год слушал один и тот же марш, чтобы не слышать Голоса. | An old man in headphones opened the door. He hadn't taken them off for a year, playing the same march over and over so as not to hear the Voice.
+mefody: Коллега. | A colleague.
+-: Они проговорили до утра. Про жён, про чай и про то, что марш, вообще-то, неплохой. | They talked till morning. About wives, about tea, and about the march, which isn't half bad, really.
+
+## city3_12 | Перекличка | Roll Call
+-: «Илья опять опоздал, — сказала учительница, не открывая глаз. — Мать вызову». | “Ilya is late again,” said the teacher without opening her eyes. “I'll have to call his mother.”
+hero: Вызовите. Пожалуйста. | Please do.
+
+## city3_18 | Зарубки | The Notches
+-: Кухня. Клеёнка в клетку. На косяке карандашом: «Илюша, 5 лет», «6 лет», «7 лет». Выше ничего. | A kitchen. A checked oilcloth. On the door frame in pencil: “Ilyusha, 5”, “6”, “7”. Nothing above.
+-: Веспер встал к косяку. Не хватило сорока сантиметров. | Vesper stood against the door frame. It was forty centimetres short.
+yuki: … | …
+-: Юки взяла карандаш и провела над его головой черту. | Yuki took the pencil and drew a line above his head.
+
+## city3_19 | Лиса в эфире | Fox on the Air
+lisa: Раз, раз. Заречье, это Лиса. Я диспетчер метро. Я не умею читать погоду, но у вас в окнах свет, и это красиво. | One, two. Hello, city, this is Fox. I'm a metro dispatcher. I can't do weather, but there's light in your windows and it's beautiful.
+lisa: Просыпайтесь, а? Там ваши дети чистят зубы во сне. Они уже полгода чистят одни и те же зубы. | Wake up, will you? Your children are brushing their teeth in their sleep. The same teeth, for half a year.
+-: В доме напротив женщина выронила чашку. Впервые за год звук был настоящим. | In the house opposite a woman dropped a cup. For the first time in a year the sound was real.
+
+## +city3_20 | Три окна | Three Windows
+-: Проснулись трое. Старик в марше, женщина с чашкой и мальчик, который сразу попросил есть. | Three woke up. The old man with the march, the woman with the cup and a boy who asked for food at once.
+lisa: Трое из ста тысяч. Мне нужен передатчик побольше. | Three out of a hundred thousand. I need a bigger transmitter.
+yuki: … | …
+-: Юки показала рукой на казармы. И отвела глаза. | Yuki pointed towards the barracks. And looked away.
+
+## base3_03 | Знает дорогу | Knows the Way
+grom: Налево склад, направо столовая, люк под ковром. Юки, ты тут жила, что ли? | Storage on the left, canteen on the right, a hatch under the rug. Yuki, did you live here or something?
+yuki: … | …
+grom: Ладно. Захочешь, скажешь. Не захочешь, тоже скажешь, только позже. | All right. If you want to, you'll tell. If you don't, you'll tell too, only later.
+
+## base3_07 | Фотография | The Photograph
+-: На снимке стояли двое: женщина в белом халате и девочка в маске лисы. Подпись: «Голос башни и её ученица». | The picture showed two people: a woman in a white coat and a girl in a fox mask. The caption: “The Voice of the Tower and her pupil.”
+lisa: Юки… ты поэтому молчишь? | Yuki… is that why you don't speak?
+-: Она кивнула. Сто тысяч человек уснули под её колыбельную. С тех пор она боялась открыть рот. | She nodded. A hundred thousand people had fallen asleep to her lullaby. Ever since, she had been afraid to open her mouth.
+
+## base3_10 | Кассеты | The Cassettes
+-: «Юки, солнышко, ещё раз с начала. Они так устали бояться. Споём им, чтобы не было страшно?» | “Yuki, sunshine, once more from the top. They're so tired of being afraid. Shall we sing so that they won't be?”
+hero: Она не злая. | She isn't evil.
+mefody: А кто тебе сказал, сынок, что беду делают злые? Беду делают уставшие. | And who told you, son, that it's the evil who cause disasters? It's the tired ones.
+
+## base3_13 | Дождь | Rain
+grom: Я тут проснулся бы и спросил: кто победил? | If I woke up here I'd ask: who won?
+hero: А что бы ты ответил? | And what would you answer?
+grom: Сказал бы, что обед. Хороший ответ. Всегда правда. | I'd say it's lunchtime. A good answer. Always true.
+
+## base3_18 | Микрофон | The Microphone
+-: Юки сняла маску. Впервые при всех. Поднесла микрофон к губам и долго дышала в него. | Yuki took off her mask. For the first time in front of everyone. She raised the microphone to her lips and breathed into it for a long time.
+yuki: Простите меня. | Forgive me.
+yuki: Я спела вам, чтобы не было страшно. А надо было, чтобы было кому держать за руку. Вставайте. Страшно, но вместе. | I sang so that you wouldn't be afraid. I should have made sure you had a hand to hold. Get up. It's scary, but we're together.
+
+## +base3_20 | Тысяча окон | A Thousand Windows
+-: Окна загорались по одному, потом улицами. Город кашлял, ругался, искал тапочки. Это был самый лучший шум на свете. | Windows lit up one by one, then street by street. The city coughed, swore and looked for its slippers. It was the best noise in the world.
+lisa: Половина! Половина проснулась! А вторая… вторая идёт к башне. Она их зовёт. | Half of them! Half woke up! And the other half… is walking to the Tower. She's calling them.
+yuki: Не она. Она спит уже год. Говорит кто-то другой. | Not her. She has been asleep for a year. Somebody else is talking.
+
+## lab3_01 | Первый этаж | Ground Floor
+-: На двери висела табличка: «Радиостанция. Доктор В. Рот». | A plate hung on the door: “Radio station. Dr V. Rot.”
+hero: Рот. Как тот, кто меня сделал. | Rot. Like the one who made me.
+mefody: Жена, стало быть. Или вдова. Тут уж как посмотреть. | His wife, then. Or his widow. Depends how you look at it.
+
+## lab3_04 | Хлор | Chlorine
+-: Шестой этаж пах хлором. Он знал этот коридор. Знал, что третья плитка от двери шатается. Она шаталась. | The sixth floor smelled of chlorine. He knew this corridor. He knew that the third tile from the door was loose. It was.
+hero: Меня здесь лечили. От чего? | They treated me here. For what?
+third: От того, от чего умирают дети в семь лет. Не вылечили. Тогда он предложил ей другой способ. | For the thing children die of at seven. It didn't work. Then he offered her another way.
+
+## lab3_07 | Вся жизнь | A Whole Life
+-: «Запись четырнадцать. Илюша не просыпается третьи сутки. Олег говорит, порошок с луны держит клетки. Олег говорит, это будет он, только сильнее». | “Recording fourteen. Ilyusha hasn't woken for three days. Oleg says the powder from the Moon holds the cells together. Oleg says it will still be him, only stronger.”
+-: «Запись пятнадцать. Я подписала». | “Recording fifteen. I signed.”
+hero: … | …
+lisa: Иди сюда. Просто постой рядом. Ничего не говори. | Come here. Just stand by me. Don't say anything.
+
+## lab3_09 | Дневник | The Diary
+-: «Олег сказал, что ты умер на столе. Он солгал. Я нашла номер два в отчётах через четыре года, а потом началось всё это». | “Oleg said you had died on the table. He lied. Four years later I found number two in the reports, and then all this began.”
+-: «Я не смогла тебя спасти. Я решила спасти хотя бы их сны. И каждую ночь читаю имена. Вдруг ты услышишь своё». | “I couldn't save you. I decided to save at least their dreams. And every night I read the names. In case you hear yours.”
+
+## lab3_11 | Сорок рубильников | Forty Switches
+lisa: Сорок рубильников и ни одной подписи. Как в первую ночь! | Forty switches and not one label. Just like the first night!
+hero: Нажимай по одному. | Try them one by one.
+lisa: …Ты запомнил. | …You remembered.
+
+## lab3_16 | Ящик | The Crate
+grom: Мандарины. Два ящика. Откуда в мёртвом городе мандарины? | Tangerines. Two crates. Where would a dead city get tangerines?
+mefody: Мать достанет. | A mother will find some.
+
+## lab3_19 | Кресло | The Chair
+-: Она спала в кресле, маленькая, седая, в огромных наушниках. На коленях лежала детская шапка. | She slept in the chair, small, grey-haired, in enormous headphones. A child's hat lay in her lap.
+hero: Мам. | Mum.
+-: Она не проснулась. А динамики на башне повернулись к нему. Все сразу. | She didn't wake. But the loudspeakers on the Tower turned to him. All at once.
+-: «Она устала, Второй. Теперь говорю я. Я выучил все имена. Хочешь, назову твоё?» | “She is tired, Second. I do the talking now. I have learned all the names. Shall I say yours?”
+
+## +lab3_20 | Имя | The Name
+-: Башня замолчала. Веспер снял с неё наушники и три раза постучал по подлокотнику. | The Tower fell silent. Vesper took off her headphones and knocked three times on the armrest.
+-: Она открыла глаза и долго смотрела на белую прядь. «Илюша, — сказала она. — Ты вырос. Я не успела сделать зарубку». | She opened her eyes and looked at the white lock for a long time. “Ilyusha,” she said. “You've grown. I missed the notch.”
+hero: Юки сделала. | Yuki did it.
+lisa: Извините… я плачу, но у меня плохие новости. Луна. Она была на месте, пока башня пела. А теперь растёт. | Sorry… I'm crying, but I have bad news. The Moon. It stayed put while the Tower sang. And now it's growing.
+third: Колыбельная была не для людей. Она была для неё. И мы её выключили. | The lullaby wasn't for people. It was for her. And we've switched it off.
+
+# ---------------------------------------------------------------- act IV
+## metro4_01 | Полдень | Noon
+-: Солнце не взошло. В полдень небо было цвета ржавчины, и луна занимала его половину. | The sun did not rise. At noon the sky was the colour of rust, and the Moon filled half of it.
+lisa: Она будет здесь через шесть дней. Мне это мама Веспера посчитала. На салфетке. | It will be here in six days. Vesper's mum worked it out. On a napkin.
+grom: Что делают, когда на тебя падает луна? | What do you do when the Moon falls on you?
+mefody: Детей вниз. Чайник на огонь. Дальше разберёмся. | Children downstairs. Kettle on the fire. We'll work out the rest.
+
+## metro4_03 | Два города | Two Cities
+-: На платформе стояли люди с двух берегов и смотрели друг на друга, как в зеркало. | People from both banks stood on the platform, staring at each other as if into a mirror.
+-: Женщина с чашкой узнала себя в женщине с ребёнком. Обе сказали «ой». И обе засмеялись. | The woman with the cup recognised herself in a woman with a child. Both said “oh”. And both laughed.
+lisa: Надо будет вдвое больше имён на дверях. | We'll need twice as many names on the doors.
+
+## metro4_07 | Стук | The Knocking
+hero: Там мёртвые. | It's the dead in there.
+third: Да. Но они стучат. Голодные не стучат. | Yes. But they're knocking. The hungry don't knock.
+-: Веспер постучал в ответ. За дверью кто-то вздохнул с облегчением и поправил фуражку. | Vesper knocked back. Behind the door someone sighed with relief and straightened a uniform cap.
+
+## metro4_11 | Контролёр | The Inspector
+-: Контролёр стоял перед ним серый, с дыркой в груди, которую Веспер сам ему и сделал. Протянул руку. Ладонью вверх. | The Inspector stood before him, grey, with a hole in his chest that Vesper himself had made. He held out his hand. Palm up.
+hero: У меня нет билета. | I have no ticket.
+-: Контролёр подумал. Оторвал корешок от своего и отдал ему. | The Inspector thought it over. He tore the stub off his own and gave it to him.
+lisa: Он… запомнил, кто он. Башня разбудила и их! | He… remembers who he is. The Tower woke them too!
+
+## metro4_13 | Не все | Not All of Them
+mefody: Как отличить-то? Который свой, который нет? | How do we tell? Which one's ours and which isn't?
+third: Луна отдаёт им голод. Проснувшийся может сказать ей «нет». | The Moon hands them its hunger. The awakened can tell it “no”.
+grom: Так это и с живыми так же. | Same as with the living, then.
+
+## metro4_17 | С чего началось | Where It Began
+lisa: Помнишь? Ты стоял тут, мокрый и злой, и не знал, как тебя зовут. | Remember? You stood right here, wet and angry, not knowing your own name.
+hero: Теперь знаю. | Now I do.
+lisa: И как тебя звать? Илья? | So what shall I call you? Ilya?
+hero: Как звала. | What you always have.
+
+## +metro4_20 | Свет на линии | Light on the Line
+-: Лиса подняла все рубильники сразу. Сорок километров тоннелей загорелись от реки до реки. | Fox threw all the switches at once. Forty kilometres of tunnels lit up from river to river.
+lisa: Внимание, говорит диспетчер. Поезд дальше не идёт. Все дома. | Attention, this is the dispatcher. This train terminates here. Everyone is home.
+mefody: Все, да не все. Мои на кладбище остались. Пойду гляну. | Everyone but not everyone. Mine are still at the cemetery. I'll go and check.
+
+## cemetery4_03 | Долг | A Debt
+mefody: Я их тридцать лет закапывал. По имени помню каждого. Она у них голод разбудила, а я имя напомню. Поглядим, что крепче. | For thirty years I buried them. I remember each by name. She woke their hunger, I'll remind them of their names. We'll see which is stronger.
+hero: Их тысячи. | There are thousands.
+mefody: А я не спешу. | I'm in no hurry.
+
+## cemetery4_06 | Наши слева | Ours on the Left
+-: Старый Прохор встал слева. Белая дама встала слева. Участковый пришёл через весь город и встал слева. | Old Prokhor stood on the left. The White Lady stood on the left. The Constable walked across the whole city and stood on the left.
+grom: Отродясь не командовал такой ротой. Равняйсь! | Never in my life commanded a company like this. Dress ranks!
+-: Кто-то уронил челюсть, поднял и выровнялся. | Somebody dropped his jaw, picked it up and lined up.
+
+## cemetery4_11 | Один | Alone
+lisa: Веспер, Мефодий выключил рацию. Он никогда не выключает! Он ею орехи колет, но не выключает! | Vesper, Mefody has switched off his radio. He never does! He cracks nuts with it, but he never switches it off!
+hero: Куда он пошёл? | Where did he go?
+lisa: К Анне. | To Anna.
+
+## cemetery4_13 | Устал | Tired
+mefody: Чего смотришь? Присел человек. Имеет право. | What are you staring at? A man sat down. He's entitled.
+hero: Покажите бок. | Show me your side.
+mefody: …Ну, задело. Ты только девочкам не говори. | …Well, it caught me. Just don't tell the girls.
+
+## cemetery4_16 | Вальс | The Waltz
+-: Анна пришла по снегу, которого не было. Села рядом. Старик попробовал встать, как положено, и не смог. | Anna came across snow that wasn't there. She sat down beside him. The old man tried to get up, as is proper, and could not.
+mefody: Ты за мной? | Have you come for me?
+-: Она поправила ему воротник. И покачала головой: «Рано, Мефодий. Чай ещё не допит». | She straightened his collar. And shook her head: “Too early, Mefody. The tea isn't finished.”
+mefody: Тридцать лет спорю с женщиной. Ни разу не выиграл. | Thirty years I've argued with this woman. Never won once.
+
+## +cemetery4_20 | Остывший чай | Cold Tea
+-: К утру, которого не было, рана затянулась белым шрамом в форме ладони. Врач долго чесал затылок. | By the morning that never came the wound had closed into a white scar in the shape of a hand. The doctor scratched his head for a long time.
+mefody: Чего вы все на меня уставились? Лопату дайте. | What are you all gaping at? Give me my spade.
+yuki: Дедушка. | Grandpa.
+mefody: …Ну всё, теперь точно помирать нельзя. | …That does it. Now I really can't die.
+
+## drain4_01 | Вверх | Upwards
+-: Вода текла вверх. По стенам, по лестницам, по капле, потом рекой. Луна тянула к себе всё, что могла поднять. | The water flowed upwards. Along the walls, up the stairs, drop by drop, then in a river. The Moon was pulling at everything it could lift.
+third: И меня. Я стала лёгкая. Держите меня, пожалуйста, за руку. | And me. I have become light. Please hold my hand.
+
+## drain4_06 | Проснулись дети | The Children Woke Up
+-: Коконы открылись сами. Из них вышли маленькие, лохматые, растерянные. Один чихнул. | The cocoons opened by themselves. Out came little ones, shaggy and confused. One of them sneezed.
+third: Они не хотят есть. Они хотят знать, почему темно. | They aren't hungry. They want to know why it is dark.
+lisa: А мы как раз собирались это исправить. Кто умеет носить мешки? | We were just about to fix that. Who can carry sandbags?
+
+## drain4_09 | Капитан | The Captain
+-: Алиса стояла на плоту в Громовой каске, которая доходила ей до носа. «Женщины, дети, мертвецы! Без паники! По одному!» | Alice stood on the raft in Grom's helmet, which came down to her nose. “Women, children, dead people! No panic! One at a time!”
+grom: Моя школа. | I taught her that.
+
+## drain4_13 | По имени | By Name
+third: Она зовёт меня. Говорит, что я её пальчик, который потерялся. | She is calling me. She says I am her little finger that got lost.
+hero: А ты кто? | And who are you?
+third: Я не знаю. У меня нет имени. Только номер. | I don't know. I have no name. Only a number.
+lisa: Хочешь, дадим? Настоящее. Подумай, какое. Не спеши. | Would you like one? A real one. Think which. No hurry.
+
+## drain4_18 | Мешки | Sandbags
+-: Живые передавали мёртвым, мёртвые передавали детям из коконов, дети сидели сверху и командовали. | The living passed them to the dead, the dead passed them to the children from the cocoons, and the children sat on top giving orders.
+grom: Самая кривая плотина в моей жизни. И самая крепкая. | The crookedest dam of my life. And the strongest.
+
+## +drain4_20 | Имя для Третьей | A Name for Third
+third: Я придумала. Можно… Заря? Это когда уже почти светло. | I've thought of one. Could it be… Zarya? It means the time when it is almost light.
+-: Из кулака, который она не разжимала с самого Заречья, показался зелёный росток. Обычный. Не фиолетовый. | From the fist she had not opened since the twin city a green shoot peeped out. An ordinary one. Not violet.
+hero: Здравствуй, Заря. | Hello, Zarya.
+mefody: Росток это хорошо. Росток это к весне. | A shoot is good. A shoot means spring.
+
+## base4_01 | Добровольцы | Volunteers
+grom: Живых двести. Проснувшихся четыреста. Детей из коконов шестьдесят, их не берём. Они уже в строю? Берём. | Two hundred living. Four hundred awakened. Sixty children from the cocoons, we don't take those. They're already in line? We take them.
+lisa: А кошка? | And the cat?
+grom: Кошка в разведке. | The cat is in reconnaissance.
+
+## base4_04 | План на салфетке | A Plan on a Napkin
+-: Мама Веспера разложила на столе салфетку. На ней была луна, башня и стрелка. «Она пустая внутри. Она просто хочет есть. Нельзя убить голод. Но можно войти и выключить». | Vesper's mum spread out a napkin. On it were the Moon, the Tower and an arrow. “It is hollow inside. It is only hungry. You can't kill hunger. But you can go in and switch it off.”
+hero: Кто пойдёт? | Who will go?
+-: Все посмотрели на него. Потом все встали. | Everyone looked at him. Then everyone stood up.
+
+## base4_07 | Пост | The Post
+grom: Вот здесь я стоял. Одиннадцать дней. Разговаривал с огнетушителем. | This is where I stood. Eleven days. I talked to a fire extinguisher.
+hero: И что он? | And what did it say?
+grom: Слушал. Редкое качество. У тебя такое же. | It listened. A rare quality. You have it too.
+
+## base4_10 | Одиннадцать | Eleven
+lisa: Одиннадцать ракет, и одна должна пробить дыру размером с дверь. Я в тире ни разу не попала! | Eleven rockets, and one must punch a hole the size of a door. I've never hit anything at a fair!
+yuki: Я наведу. | I'll aim.
+lisa: Ты умеешь? | Can you?
+yuki: Нет. Но теперь могу позвать на помощь, если промахнусь. | No. But now I can call for help if I miss.
+
+## base4_18 | Смех | Laughter
+-: Гром рассказал анекдот про прапорщика и луну. Очень старый и очень плохой. | Grom told a joke about a sergeant and the Moon. Very old and very bad.
+-: Юки засмеялась. Громко, хрипло, на всю крышу. Мертвецы внизу подняли головы и тоже попробовали. | Yuki laughed. Loudly, hoarsely, across the whole roof. The dead below raised their heads and tried it too.
+
+## base4_19 | Смена | Relief
+-: Капитан Рощин стоял перед ним в снегу и пепле. Поднёс руку к виску. | Captain Roshchin stood before him in snow and ash. He raised a hand to his temple.
+grom: Товарищ капитан… Разрешите сдать пост. | Captain, sir… Permission to hand over my post.
+-: «Пост принял», — сказал мёртвый капитан. И Гром заплакал, как ребёнок, которого наконец забрали из школы. | “Post accepted,” said the dead captain. And Grom wept like a child who has finally been picked up from school.
+
+## +base4_20 | Дыра в луне | A Hole in the Moon
+lisa: Десять мимо! Десять! Юки, милая, одна осталась. Дыши. | Ten misses! Ten! Yuki, sweetie, one left. Breathe.
+yuki: Веспер. Стукни мне по плечу. Три раза. | Vesper. Knock on my shoulder. Three times.
+-: Одиннадцатая ушла в красное небо. Стало тихо. А потом в луне загорелось крошечное чёрное окошко. | The eleventh went up into the red sky. It grew quiet. Then a tiny black window opened in the Moon.
+grom: Попала! ПОПАЛА! | She hit it! SHE HIT IT!
+
+## city4_02 | Соседи | Neighbours
+hero: Этого я уже укладывал. | I've laid this one to rest before.
+lisa: Дважды. Он, по-моему, на тебя обиделся. | Twice. I think he's taken offence.
+
+## city4_08 | Дверь | The Door
+-: Мама Веспера не взяла ни шубу, ни документы. Она взяла отвёртку и сняла с петель косяк с зарубками. | Vesper's mum took neither her fur coat nor her papers. She took a screwdriver and unscrewed the door frame with the notches.
+hero: Мам, он тяжёлый. | Mum, it's heavy.
+-: «Ты тоже был тяжёлый, — сказала она. — Четыре двести». | “So were you,” she said. “Four kilos two hundred.”
+
+## city4_10 | Весна | Spring
+mefody: Тут тыквы, тут горох, а это Анины астры. Мешочек маленький, а целый огород. | Pumpkins here, peas here, and these are Anna's asters. A small bag, but a whole garden.
+hero: Вы правда верите, что будет весна? | Do you really believe there will be a spring?
+mefody: Я, сынок, не верю. Я сажаю. | I don't believe, son. I plant.
+
+## city4_12 | Линия | The Line
+lisa: Заречье, слышите нас? Приём. | Twin city, do you read us? Over.
+-: «Слышим, — ответили хором тысяча голосов. — Мы тут поспорили. У нас или у вас вкуснее пироги?» | “We read you,” a thousand voices answered together. “We've been arguing. Whose pies are better, ours or yours?”
+lisa: Вот ради этого всё и надо спасать. | And that is exactly why all this must be saved.
+
+## city4_17 | Список живых | The List of the Living
+-: «Андреев Пётр. Жив. Андреева Нина. Жива. Белов Саша, пять лет. Жив и просит не говорить, что он боится». | “Pyotr Andreyev. Alive. Nina Andreyeva. Alive. Sasha Belov, five years old. Alive, and asks not to mention that he's scared.”
+-: Она читала до утра. Голос сел. Никто не уснул. | She read until morning. Her voice went hoarse. Nobody fell asleep.
+
+## +city4_20 | Кто пойдёт | Who Goes
+-: Чёрное окошко в луне стояло прямо над башней. До него оставалось сорок ступенек лифта и один шаг. | The black window in the Moon hung right above the Tower. It was one lift ride and one step away.
+hero: Я пойду один. | I'll go alone.
+lisa: Конечно, милый. Мы как раз тоже все идём одни. Вместе. | Of course, dear. We're all going alone too. Together.
+yuki: Шапку. | Hat.
+-: Он надел шапку. Она была мала. Он не стал снимать. | He put the hat on. It was too small. He kept it on.
+
+## lab4_01 | Один шаг | One Step
+-: Внутри луны не было ни камней, ни огня. Был коридор. Белый, чистый, пахнущий хлором. | Inside the Moon there was neither stone nor fire. There was a corridor. White, clean, smelling of chlorine.
+hero: Это мой коридор. | This is my corridor.
+third: Она не умеет придумывать. Она показывает то, что съела. | It can't invent. It shows what it has eaten.
+
+## lab4_06 | Тысячи | Thousands
+lisa: Это же… это всё ты. | But they're… they're all you.
+hero: Она пробовала меня повторить. Ей нужен был кто-то, кто вернётся. | It tried to copy me. It wanted someone who would come back.
+lisa: И почему не вышло? | Why didn't it work?
+hero: Их никто не ждал. | Nobody was waiting for them.
+
+## lab4_09 | Огоньки | Little Lights
+-: Огоньки кружили у рук. В каждом кто-то шептал: улицу, имя собаки, рецепт пирога. | The lights circled round their hands. In each somebody whispered: a street, a dog's name, a recipe for pie.
+mefody: Запоминай, девочка. Все запоминай. Это и есть люди. | Remember them, girl. Remember them all. This is what people are.
+third: Я запомню. Я Заря. Я для этого. | I will. I am Zarya. That is what I am for.
+
+## lab4_12 | Ёлка | The Tree
+-: Комната. Ёлка. Мандарины в вазе. За столом сидел мальчик с белой прядью и смотрел на дверь. | A room. A tree. Tangerines in a bowl. At the table sat a boy with a white lock, watching the door.
+-: «Ты за мной? — спросил он. — Я тут давно. Она не злая. Она просто не знает, что можно попросить». | “Have you come for me?” he asked. “I've been here a long time. She isn't bad. She just doesn't know you can ask.”
+hero: Пойдём домой. | Let's go home.
+-: Мальчик взял мандарин на дорогу. И стал тёплым местом в груди, которого раньше не было. | The boy took a tangerine for the road. And turned into a warm place in the chest that hadn't been there before.
+
+## lab4_15 | За тебя | On Your Side
+-: Они выходили из стен. Контролёр. Прохор. Машинист. Комбат. Все, кого он уложил. Встали рядом и повернулись лицом туда же, куда он. | They stepped out of the walls. The Inspector. Prokhor. The Driver. The Commander. Everyone he had laid to rest. They stood beside him and faced the same way.
+grom: Рота в сборе. Самая большая рота на свете. | The company is assembled. The biggest company in the world.
+
+## lab4_18 | Брат | Brother
+boss: Второй. Стучи громче. Я плохо слышу. | Second. Knock louder. I can hardly hear.
+hero: Я здесь, брат. | I'm here, brother.
+boss: Она надела моё лицо, чтобы ты не смог. А я прошу: смоги. | It has put on my face so that you can't. And I am asking you: do.
+
+## lab4_19 | Припев | The Chorus
+yuki: Это та же колыбельная. Только я поменяла слова. Теперь она про то, что пора вставать. | It's the same lullaby. I only changed the words. Now it's about it being time to get up.
+-: Запела Юки. За ней башня. За башней два города. Фальшиво, вразнобой, во весь голос. | Yuki sang first. Then the Tower. Then the two cities. Off key, out of time, at the top of their voices.
+third: Она слушает. Ей никогда не пели. | It's listening. No one has ever sung to it.
+
+## lab4_20 | Голод | Hunger
+-: В самой середине луны сидело что-то огромное и очень одинокое. Оно не знало слов. Оно знало только «ещё». | In the very middle of the Moon sat something enormous and very lonely. It knew no words. It only knew “more”.
+hero: Никто не постучал. Поэтому ты ела. | Nobody ever knocked. So you ate.
+-: Веспер поднял руку и постучал. Три раза. И приготовился ко всему. | Vesper raised his hand and knocked. Three times. And got ready for anything.
+
+## +lab4_20 | Рассвет | Sunrise
+-: Луна вздохнула. И, как человек, который наконец наелся, отодвинулась. На своё место. Стала маленькой и белой. | The Moon sighed. And, like someone who has finally had enough, it moved away. Back to its place. It became small and white.
+-: А потом взошло солнце. Обычное. На него никто не мог смотреть, и все смотрели. | And then the sun rose. An ordinary one. Nobody could look at it, and everybody did.
+lisa: Диспетчерская всем станциям. Доброе утро. Повторяю. Доброе утро! | Control room to all stations. Good morning. I repeat. Good morning!
+mefody: Горох взошёл. Я же говорил. | The peas have come up. I told you so.
+grom: Обед! | Lunchtime!
+-: На косяке, прибитом к стене новой кухни, появились шесть новых зарубок. Одна ниже всех: «Заря». Ещё ниже: «кошка». | On the door frame, nailed to the wall of a new kitchen, six new notches appeared. The lowest said “Zarya”. Lower still: “the cat”.
+yuki: Башня просит смену. Не все ещё проснулись. Кто пойдёт сегодня? | The Tower asks for a watch. Not everyone is awake yet. Who goes tonight?
+hero: Я. Только мандарин доем. | I will. Just let me finish my tangerine.

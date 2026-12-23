@@ -54,8 +54,8 @@ EDITS = {
     ('	L["duo"] = _b(150 - ui._ox * 0.72, 628, 236, 78, Words.t("ВДВОЁМ"), "red", {"ic": "skins", "size": 28})\n', ''),
     # not for 12 years; the site has its own full-screen button
     ('["adult", "Режим 18+", "blood"], ', ''),
-    ('	L["full"] = _b(660, 398, 554 if back_to == "pause" else 336, 74, Words.t("ВО ВЕСЬ ЭКРАН"), "violet", {"ic": "aim", "size": 24})\n', ''),
-    ('		L["lang"] = _b(1010, 398, 204, 74,', '		L["lang"] = _b(660, 398, 554, 74,'),
+    ('	L["full"] = _b(660, 370, 554 if back_to == "pause" else 336, 74, Words.t("ВО ВЕСЬ ЭКРАН"), "violet", {"ic": "aim", "size": 24})\n', ''),
+    ('		L["lang"] = _b(1010, 370, 204, 74,', '		L["lang"] = _b(660, 370, 554, 74,'),
     # no real money here: every price is in crystals
     ('	return "$%.2f" % n\n', '	return Words.t("%d кр.") % gems_for(n)\n\n\nstatic func gems_for(n: float) -> int:\n	return int(ceil(n * 9.0)) * 10\n'),
     ('''	ask = {"text": Words.t("«%s»  %s\\nЭто тестовая версия: деньги не списываются.\\nНастоящая оплата появится вместе с выходом в магазине приложений.") % [g.name, usd(g.usd)], "ok": Words.t("ПОЛУЧИТЬ"),

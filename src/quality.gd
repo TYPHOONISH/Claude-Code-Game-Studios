@@ -15,6 +15,8 @@ var _n := 0
 var _rest := 2.5
 var _from := -1                  # the level at which it became slow, and how long a frame took there
 var _was := 0.0
+var _good := 0                   # smooth stretches in a row
+var _best := 0                   # a better level than this has already proved too slow today
 
 
 static func data() -> Dictionary:
@@ -38,6 +40,8 @@ func apply() -> void:
 	var want := int(main.meta.s.set.get("gfx", 0))
 	level = clampi(want - 1 if want > 0 else int(main.meta.s.set.get("gfx_auto", 0)), 0, data().levels.size() - 1)
 	_from = -1
+	_good = 0
+	_best = 0
 	given_up = false
 	_calm()
 	push()
@@ -88,7 +92,14 @@ func tick(dt: float) -> void:
 		if int(main.meta.s.set.gfx_auto) != level:
 			main.meta.s.set.gfx_auto = level
 			main._write_save()
+		_good += 1
+		if _good >= int(a.climb) and level > _best:      # a hiccup at the start must not spoil the picture for good
+			_good = 0
+			level -= 1
+			push()
 		return
+	_good = 0
+	_best = maxi(_best, mini(level + 1, last))
 	if _from < 0:
 		_from = level
 		_was = frame

@@ -43,7 +43,7 @@ func power(i: int) -> void:
 	g.meta.s.skills.clear()
 	g.owned.minigun = i > 45
 	g.owned.plasma = i > 30
-	var lv := float(i) / 239.0 * float(g.tuning.armory.max_level)
+	var lv := minf(1.0, float(i) / 479.0 * 1.3) * float(g.tuning.armory.max_level)
 	g.loadout = ["rifle" if i <= 30 else "plasma", "shotgun" if i <= 45 else "minigun", "katana"]
 	for id in g.loadout + ["armor"]:
 		g.upgrades[id] = int(lv)

@@ -82,7 +82,8 @@ var play_time := 0.0
 var mode := "title"         # title | missions | armory | loadout | play | over | win
 const SAVE_PATH := "user://vesperrot.cfg"
 var total_coins := 0        # saved wallet
-var stars_best := {}        # mission id -> best star count (saved)
+var stars_best := {}        # mission id -> best star count (saved); of the nightmare under id + "!"
+var dark := false           # the location is being played as a nightmare
 var upgrades := {}          # item id or "armor" -> level (saved)
 const MENU_PIC := Vector2(1560, 720)          # size of the pictures of the title and the map
 const ARMORY := ["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "flamer", "tesla", "cryo", "armor"]
@@ -567,10 +568,31 @@ func mission_unlocked(i: int) -> bool:
 	return i <= _front
 
 
+## The name under which the stars of a mission are kept.
+func star_key(id: String, night: bool = dark) -> String:
+	return id + "!" if night else id
+
+
+## A location can be played as a nightmare once every mission of it is won.
+func dark_open(c: Dictionary) -> bool:
+	return c.has("missions") and c.missions.all(func(id: String) -> bool: return won(id))
+
+
+## Can mission `i` be started now, in the nightmare too? There it wants the one before it in the same location.
+func can_play(i: int) -> bool:
+	if not dark:
+		return mission_unlocked(i)
+	for c in meta.d.chapters:
+		var k: int = c.get("missions", []).find(tuning.missions[i].id)
+		if k >= 0:
+			return dark_open(c) and (k == 0 or won(star_key(c.missions[k - 1])))
+	return false
+
+
 func _set_mission(i: int) -> void:
 	cur_mission = i
 	game_mode = "campaign"
-	_set_stage(tuning.missions[i])
+	_set_stage(Stage.darker(tuning.missions[i], tuning.nightmare) if dark else tuning.missions[i])
 
 
 ## Prepares the fight a stage describes: of the campaign, of the Tower or of the event.
@@ -704,8 +726,9 @@ func scene_next(skip := false) -> void:
 			meta.best("story", 1)
 		if scene_id == "dawn":
 			meta.best("story2", 1)
-		if scene_id == "after_lab2_20":
-			meta.best("story3", 1)
+		var ends: int = ["after_lab2_20", "after_lab3_20", "after_lab4_20"].find(scene_id)
+		if ends >= 0:
+			meta.best("story%d" % (ends + 3), 1)
 		for h in meta.d.heroes:                      # whoever joins the hero is met in a scene
 			if scene_id == "meet_" + h.id:
 				meta.s.heroes[h.id] = true
@@ -735,7 +758,7 @@ func leave_results(next: bool) -> void:
 		mode = "map"
 		return
 	var then := func() -> void:
-		if game_mode == "campaign" and next and cur_mission + 1 < tuning.missions.size() and mission_unlocked(cur_mission + 1):
+		if game_mode == "campaign" and next and cur_mission + 1 < tuning.missions.size() and can_play(cur_mission + 1):
 			_set_mission(cur_mission + 1)
 			mod = ""
 			mode = "loadout"
@@ -881,11 +904,12 @@ func _finish(win: bool) -> void:
 	var combo_ok := win and best_combo >= int(st.combo)
 	var n := (1 if win else 0) + (1 if hp_ok else 0) + (1 if combo_ok else 0)
 	var gain := coins if win else int(coins * float(tuning.death_coin_frac))
-	gain = int(gain * _bonus())
+	gain = int(gain * _bonus() * (float(tuning.nightmare.coins) if dark else 1.0))
 	total_coins += gain
 	var xw := (int(tuning.xp.win_bonus) + n * int(tuning.xp.per_star)) if win else 0
 	var xr := _grant_xp(int((kills * int(tuning.xp.per_kill) + xw) * _bonus()))
 	var id: String = tuning.missions[cur_mission].id
+	id = star_key(id)
 	gems += maxi(0, n - int(stars_best.get(id, 0))) * int(st.gems)      # every new star brings crystals
 	total_gems += gems
 	stars_best[id] = maxi(n, int(stars_best.get(id, 0)))
@@ -1029,6 +1053,12 @@ func _place_pictures() -> void:
 			continue
 		pic.scale = Vector2.ONE * maxf(vs.x / pic.size.x, vs.y / pic.size.y)      # the whole phone, edge to edge
 		pic.position = (vs - pic.size * pic.scale) * 0.5
+		if n == "map":                               # every act sees the map in its own light, the twin city in a mirror
+			var act: Dictionary = meta.d.acts[int(ui.screens.spot().act) - 1]
+			pic.light(Color(String(act.tint)))
+			if act.get("flip", false):
+				pic.position.x += pic.size.x * pic.scale.x
+				pic.scale.x = -pic.scale.x
 	bg_pic.visible = key == ""
 	for a in air:
 		a.visible = key == "" and not a.spec.is_empty()

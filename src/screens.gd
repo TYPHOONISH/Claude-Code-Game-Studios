@@ -243,7 +243,7 @@ func _l_pass(L: Dictionary) -> void:
 		L["take_pass"] = _b(490, 566, 300, 76, "ЗАБРАТЬ ВСЁ", "gold", {"size": 28})
 	if not main.meta.s.gold:
 		L["gold_gems"] = _b(830, 566, 210, 76, str(int(main.meta.d["pass"].gems)), "violet", {"ic": "gem", "size": 28, "off": main.total_gems < int(main.meta.d["pass"].gems)})
-		L["gold_rub"] = _b(1050, 566, 190, 76, "399 ₽", "gold", {"size": 26})
+		L["gold_rub"] = _b(1050, 566, 190, 76, "399 руб.", "gold", {"size": 26})
 
 
 func _l_shop(L: Dictionary) -> void:
@@ -1229,7 +1229,7 @@ func _d_shop() -> void:
 		ui._push(r.get_center(), maxf(0.01, ui._enter(0.02 * int(n.substr(4)))) * ui._btn_scale(n))
 		ui._frame("slot_on" if g.id in ["chest", "vip", "pass"] and not gone else "slot", r, Color(0.6, 0.65, 0.7) if gone else Color.WHITE)
 		var nm: String = g.name
-		var price := [str(int(g.get("rub", 0))) + " ₽", "", true]
+		var price := [str(int(g.get("rub", 0))) + " руб.", "", true]
 		if g.id == "chest":
 			price = ["ОТКРЫТЬ", "", true]
 		elif g.id == "offer" and offer() != "":

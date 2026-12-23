@@ -19,7 +19,7 @@ if r.returncode != 0 or not os.path.exists(os.path.join(out, "index.wasm")):
 b64 = lambda b: base64.b64encode(b).decode()
 wasm = open(os.path.join(out, "index.wasm"), "rb").read()
 pck = open(os.path.join(out, "index.pck"), "rb").read()
-open(os.path.join(out, "data_wasm.js"), "w").write('window.__GD_WASM_GZ="%s";' % b64(gzip.compress(wasm, 9)))
+open(os.path.join(out, "data_wasm.js"), "w").write('window.__GD_WASM_GZ="%s";' % b64(gzip.compress(wasm, 9, mtime=0)))
 whole = b64(pck)
 PARTS = 4                                              # Cloudflare takes no file above 25 MiB
 part = len(whole) // (PARTS * 4) * 4 + 4               # a cut at 4 characters keeps every part valid base64

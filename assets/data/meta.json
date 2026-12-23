@@ -609,7 +609,8 @@
   "vibro": true,
   "shake": true,
   "numbers": true,
-  "blood": true,
+  "adult": false,
+  "art": true,
   "big": false
  },
  "chapters": [
@@ -618,8 +619,8 @@
    "name": "МЕТРО",
    "icon": "lantern",
    "at": [
-    738,
-    556
+    640,
+    652
    ],
    "color": "#35d0c8",
    "missions": [
@@ -634,8 +635,8 @@
    "name": "КЛАДБИЩЕ",
    "icon": "skull",
    "at": [
-    421,
-    556
+    1040,
+    496
    ],
    "color": "#ffc21e",
    "missions": [
@@ -648,8 +649,8 @@
    "name": "ГОРОД",
    "icon": "flame",
    "at": [
-    721,
-    393
+    632,
+    412
    ],
    "color": "#ff3b6a",
    "missions": [
@@ -664,8 +665,8 @@
    "name": "ЛАБОРАТОРИЯ",
    "icon": "hard",
    "at": [
-    243,
-    276
+    972,
+    256
    ],
    "color": "#c44bff",
    "missions": [
@@ -678,12 +679,14 @@
    "name": "ВОЕННАЯ БАЗА",
    "icon": "king",
    "at": [
-    841,
-    175
+    340,
+    246
    ],
    "color": "#ffc21e",
    "after": "metro_platform",
    "modes": [
+    "escape",
+    "defend",
     "bosses",
     "timed"
    ]
@@ -693,12 +696,13 @@
    "name": "СТОКИ",
    "icon": "endless",
    "at": [
-    1000,
-    478
+    212,
+    470
    ],
    "color": "#3dff6a",
    "after": "metro_platform",
    "modes": [
+    "escort",
     "rogue"
    ]
   }
@@ -732,6 +736,30 @@
    "icon": "calendar",
    "place": "platform",
    "about": ""
+  },
+  "escape": {
+   "name": "Побег",
+   "sub": "Дойди до самолёта",
+   "icon": "dash",
+   "place": "street",
+   "after": "metro_platform",
+   "about": "Иди только вправо, назад дороги нет. В конце пути ждёт самолёт. Каждый уровень длиннее."
+  },
+  "escort": {
+   "name": "Спасти выжившую",
+   "sub": "Доведи Алису до самолёта",
+   "icon": "medkit",
+   "place": "cemetery",
+   "after": "metro_platform",
+   "about": "Алиса идёт за тобой, у неё своё здоровье. Доведите друг друга до самолёта живыми."
+  },
+  "defend": {
+   "name": "Оборона лагеря",
+   "sub": "Не пусти их к людям",
+   "icon": "armor",
+   "place": "street",
+   "after": "metro_platform",
+   "about": "За спиной баррикада и люди. Толпа идёт только справа. Отбей все волны."
   }
  },
  "heroes": [
@@ -841,7 +869,7 @@
      "coins": 120
     },
     "gold": {
-     "coins": 300
+     "skin": "shotgun_moss"
     }
    },
    {
@@ -905,7 +933,7 @@
      "gems": 3
     },
     "gold": {
-     "gems": 10
+     "skin": "minigun_shark"
     }
    },
    {
@@ -932,7 +960,8 @@
      "skin": "hero_night"
     }
    }
-  ]
+  ],
+  "main": "hero_night"
  },
  "shop": {
   "chest": [
@@ -1035,5 +1064,111 @@
  },
  "vip": {
   "mult": 1.5
+ },
+ "escape": {
+  "length": 100,
+  "step": 15,
+  "ambush": 16,
+  "every": [
+   2.2,
+   1.15
+  ],
+  "behind": 0.25,
+  "coins": 80,
+  "gems": 2,
+  "places": [
+   "street",
+   "cemetery",
+   "pumpkins"
+  ],
+  "crowd": [
+   [
+    "walker",
+    "runner",
+    "suitcase"
+   ],
+   [
+    "walker",
+    "runner",
+    "sieve",
+    "suitcase"
+   ],
+   [
+    "runner",
+    "sieve",
+    "spitter",
+    "hooded",
+    "guard"
+   ],
+   [
+    "runner",
+    "hooded",
+    "screamer",
+    "gasman",
+    "guard",
+    "bride"
+   ]
+  ]
+ },
+ "escort": {
+  "length": 80,
+  "step": 10,
+  "ambush": 18,
+  "every": [
+   2.8,
+   1.6
+  ],
+  "behind": 0.3,
+  "coins": 110,
+  "gems": 3,
+  "hp": 100,
+  "soft": 0.7,
+  "regen": 4,
+  "speed": 3.6,
+  "height": 2.6,
+  "places": [
+   "cemetery",
+   "street",
+   "pumpkins"
+  ],
+  "crowd": [
+   [
+    "walker",
+    "runner",
+    "suitcase"
+   ],
+   [
+    "walker",
+    "runner",
+    "sieve",
+    "suitcase"
+   ],
+   [
+    "runner",
+    "sieve",
+    "spitter",
+    "hooded",
+    "guard"
+   ],
+   [
+    "runner",
+    "hooded",
+    "screamer",
+    "gasman",
+    "guard",
+    "bride"
+   ]
+  ]
+ },
+ "defend": {
+  "waves": 4,
+  "hp": 300,
+  "coins": 100,
+  "gems": 2,
+  "places": [
+   "street",
+   "pumpkins",
+   "cemetery"
+  ]
  }
 }

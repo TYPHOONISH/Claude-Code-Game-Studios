@@ -75,6 +75,7 @@ var _pump := 1.0
 var _snap := 0.0              # a new pose arrives with a little swing
 var _was := -1.0
 var _drag := 0.0
+var _seen := [null, null]
 
 
 static func picture(path: String) -> Texture2D:
@@ -142,6 +143,12 @@ func _show(mi: MeshInstance3D, sheet: String, i: int, at: Vector2, turn: float, 
 	var size := Vector2(r[2], r[3] * tall) * ps
 	var corner := Vector2(-f.at[0], f.at[1] * tall) * ps
 	mi.transform = Transform3D(Basis(Vector3.BACK, turn), Vector3(at.x, at.y, 0.0)) * Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), Vector3(corner.x, corner.y, 0.0))
+	_seen[1 if mi == _up else 0] = [t, Rect2(r[0], r[1], r[2], r[3]), mi.transform]
+
+
+## What is shown now, back to front: [picture, its used part, the transform of the unit square that carries it].
+func pictures() -> Array:
+	return _seen
 
 
 ## Takes gun `art` (a key of guns.json) into the hands; "" puts it away.

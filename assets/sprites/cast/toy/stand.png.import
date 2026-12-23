@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/stand.png-44cd4b3099c9105f9e11f411fc3edeff.ct
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

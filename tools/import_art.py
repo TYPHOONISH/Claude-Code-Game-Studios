@@ -226,7 +226,7 @@ def heads():
         top = int(im.height * {"suitcase": 0.62, "coffin": 0.7, "granny": 0.62}.get(k, 0.42))
         xs = np.nonzero(al[:top].any(0))[0]
         x = (xs.min() + xs.max()) // 2
-        if k in ("walker", "runner", "sieve", "spitter", "hooded", "krasnukh", "boss", "bride", "granny"):       # the head, not the shoulders
+        if k in ("walker", "runner", "sieve", "spitter", "hooded", "krasnukh", "boss", "bride", "granny", "guard", "screamer", "gasman"):       # the head, not the shoulders
             xs = np.nonzero(al[:max(8, top // 2)].any(0))[0]
             x = int(xs.mean())
         box = Image.new("RGBA", (top, top))

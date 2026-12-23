@@ -84,7 +84,7 @@ static func _radial(at: Array, alpha: Array) -> GradientTexture2D:
 func setup(key: String, side := 0.0) -> void:
 	cfg = spec()[key]
 	var tex: Texture2D = load(cfg.file)
-	size = tex.get_size()
+	size = tex.get_size() if not cfg.has("size") else Vector2(cfg.size[0], cfg.size[1])   # sharper files keep the old coordinates
 	wide = size.x
 	view = Rect2(Vector2.ZERO, size)
 	_rng.seed = hash(key)
@@ -127,7 +127,8 @@ func setup(key: String, side := 0.0) -> void:
 ## Widens the picture by `side` mirrored, darkened px on both edges (very wide phones).
 func set_side(side: float) -> void:
 	_pic.polygon = PackedVector2Array([Vector2(-side, 0), Vector2(size.x + side, 0), Vector2(size.x + side, size.y), Vector2(-side, size.y)])
-	_pic.uv = _pic.polygon
+	var fine := _pic.texture.get_size() / size
+	_pic.uv = _pic.polygon * Transform2D(0.0, fine, 0.0, Vector2.ZERO)
 	_mat.set_shader_parameter("sides", 1.0 if side > 0.0 else 0.0)
 
 

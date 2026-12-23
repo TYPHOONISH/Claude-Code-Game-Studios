@@ -17,5 +17,9 @@
  "plasma": {"src": "sprites/weapons/plasma", "art": true, "hands": 2, "scale": 1.08, "grip": [88,98], "fore": [202,82], "muzzle": [318,56], "eject": [136,42], "reload": "mag", "round": "cell", "case": "",
   "mag": [[152,108],[190,108],[190,150],[152,150]]},
  "plasma_abyss": {"src": "sprites/weapons/plasma_abyss", "hands": 2, "scale": 1.08, "grip": [87,111], "fore": [186,84], "muzzle": [316,50], "eject": [146,61], "reload": "mag", "round": "cell", "case": "",
-  "mag": [[129,96],[171,86],[189,129],[142,145]]}
+  "mag": [[129,96],[171,86],[189,129],[142,145]]},
+ "pistol_ice": {"src": "sprites/props/pistol", "art": true, "hands": 1, "scale": 0.68, "bolt": [14, 8], "grip": [27, 60], "fore": [50, 48], "muzzle": [159, 24], "eject": [82, 14], "reload": "mag", "round": "round_small", "case": "case_small", "mag": [[14, 86], [34, 86]]},
+ "rifle_gold": {"src": "sprites/hero/w_rifle", "art": true, "hands": 2, "scale": 1.08, "grip": [95, 84], "fore": [198, 60], "muzzle": [319, 42], "eject": [159, 39], "reload": "mag", "round": "round_rifle", "case": "case_rifle", "mag": [[152, 82], [186, 82], [190, 126], [156, 130]]},
+ "shotgun_moss": {"src": "sprites/hero/w_shotgun", "hands": 2, "scale": 1.12, "grip": [87, 103], "fore": [192, 85], "muzzle": [298, 38], "eject": [141, 51], "reload": "shells", "port": [135, 78], "round": "shell", "case": "shell_case", "pump": [[174, 60], [242, 46], [247, 84], [178, 92]]},
+ "minigun_shark": {"src": "sprites/weapons/minigun", "art": true, "hands": 2, "scale": 0.92, "x": 214, "low": 20, "grip": [22, 72], "fore": [178, 86], "muzzle": [345, 58], "eject": [112, 60], "reload": "mag", "round": "round_rifle", "case": "case_rifle", "mag": [[92, 96], [164, 96], [164, 164], [92, 164]]}
 }

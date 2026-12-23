@@ -20,10 +20,11 @@ b64 = lambda b: base64.b64encode(b).decode()
 wasm = open(os.path.join(out, "index.wasm"), "rb").read()
 pck = open(os.path.join(out, "index.pck"), "rb").read()
 open(os.path.join(out, "data_wasm.js"), "w").write('window.__GD_WASM_GZ="%s";' % b64(gzip.compress(wasm, 9)))
-whole = b64(pck)                                       # in two files, each under the cap
-half = len(whole) // 8 * 4                             # a cut at 4 characters keeps both halves valid base64
-open(os.path.join(out, "data_pck.js"), "w").write('window.__GD_PCK=["%s"];' % whole[:half])
-open(os.path.join(out, "data_pck2.js"), "w").write('window.__GD_PCK.push("%s");' % whole[half:])
+whole = b64(pck)                                       # in three files, each under the cap
+third = len(whole) // 12 * 4 + 4                       # a cut at 4 characters keeps every part valid base64
+open(os.path.join(out, "data_pck.js"), "w").write('window.__GD_PCK=["%s"];' % whole[:third])
+open(os.path.join(out, "data_pck2.js"), "w").write('window.__GD_PCK.push("%s");' % whole[third:2 * third])
+open(os.path.join(out, "data_pck3.js"), "w").write('window.__GD_PCK.push("%s");' % whole[2 * third:])
 os.remove(os.path.join(out, "index.wasm")); os.remove(os.path.join(out, "index.pck"))
 page = open(os.path.join(out, "index.html"), encoding="utf-8").read()
 patch = '''<meta name="claude:search" content="Vesperrot is a side-view run-and-gun zombie shooter built with Godot. Move left and right along one lane, auto-aim and shoot waves of mutants, keep a combo going. Playable on a phone with touch buttons or with a keyboard. Cartoon characters with thick black outlines, a world map with story missions, cutscenes, a bestiary, heroes, skills and a shop.">
@@ -74,6 +75,7 @@ body.turned #canvas{transform-origin:0 0;transform:translateX(100vw) rotate(90de
 <script src="data_wasm.js"></script>
 <script src="data_pck.js"></script>
 <script src="data_pck2.js"></script>
+<script src="data_pck3.js"></script>
 <script>
 (function () {
   const realFetch = window.fetch.bind(window);

@@ -41,7 +41,7 @@ def key(path, pink=False):
     return np.dstack([a, al * 255]).clip(0, 255).astype(np.uint8)
 
 
-def figures(a, count):
+def figures(a, count, corners=False):
     """The figures of a sheet in reading order."""
     lab, n = ndimage.label(ndimage.binary_dilation(a[..., 3] > 40, iterations=3))
     size = ndimage.sum(a[..., 3] > 40, lab, range(1, n + 1))
@@ -55,7 +55,27 @@ def figures(a, count):
         out.append((p, s[1].start, s[0].start, s[0].stop))
     assert len(out) == count, "%d figures" % len(out)
     mid = (min(f[2] for f in out) + max(f[3] for f in out)) / 2
-    return [f[0] for f in sorted(out, key=lambda f: ((f[2] + f[3]) / 2 > mid, f[1]))]
+    out.sort(key=lambda f: ((f[2] + f[3]) / 2 > mid, f[1]))
+    return [(f[1], f[2]) for f in out] if corners else [f[0] for f in out]
+
+
+def carry(sheet, name, blades):
+    """A costume is painted over the hunter's sheet, so its blades lie where the hunter's do: their places on the hunter's
+    sheet, moved into the cut-outs of this one, with the tip pulled to where the steel really ends."""
+    old = figures(key(SRC + "hunter_%s.webp" % name), UPPER, True)
+    new = figures(sheet, UPPER, True)
+    figs = figures(sheet, UPPER)
+    out = []
+    for (ox, oy), (nx, ny), f, (bx, by, tx, ty) in zip(old, new, figs, blades):
+        bx, tx, by, ty = bx + ox - nx, tx + ox - nx, by + oy - ny, ty + oy - ny
+        n = np.hypot(tx - bx, ty - by)
+        ys, xs = np.nonzero(f[..., 3] > 120)
+        t = ((xs - bx) * (tx - bx) + (ys - by) * (ty - by)) / n
+        d = np.abs((xs - bx) * (ty - by) - (ys - by) * (tx - bx)) / n
+        ok = (d < 22) & (t > n * 0.7) & (t < n + 40)
+        i = np.argmax(np.where(ok, t, -1))
+        out.append([int(bx), int(by), int(xs[i]), int(ys[i])] if ok.any() else [int(bx), int(by), int(tx), int(ty)])
+    return out
 
 
 def buckle(p, low):
@@ -134,14 +154,22 @@ def build(look, fixes):
     names = sorted(f[len(look) + 1:-5] for f in os.listdir(SRC) if f.startswith(look + "_") and f.endswith(".webp"))
     for n in names:
         lower = n in LOWER
-        fix = fixes.get(n, {})
-        figs = figures(key(SRC + "%s_%s.webp" % (look, n), fix.get("pink", False)), LOWER.get(n, UPPER))
+        fix = (fixes["hunter"] if look == "hunter" else fixes).get(n, {})
+        sheet = key(SRC + "%s_%s.webp" % (look, n), fix.get("pink", look in ("kraken", "volt")))
+        figs = figures(sheet, LOWER.get(n, UPPER))
         pts = [fix.get("at", {}).get(str(i)) or buckle(f, not lower) for i, f in enumerate(figs)]
+        if look != "hunter" and not all(pts):                 # the buckle is covered: it is where the hunter's is
+            base = key(SRC + "hunter_%s.webp" % n)
+            old, mine = figures(base, LOWER.get(n, UPPER), True), figures(sheet, LOWER.get(n, UPPER), True)
+            was = [fixes["hunter"].get(n, {}).get("at", {}).get(str(i)) or buckle(f, not lower) for i, f in enumerate(figures(base, LOWER.get(n, UPPER)))]
+            pts = [q or (w[0] + o[0] - m[0], w[1] + o[1] - m[1]) for q, w, o, m in zip(pts, was, old, mine)]
         tall = [f.shape[0] - q[1] if lower else q[1] for f, q in zip(figs, pts) if q]
         k = (LOW / max(tall) if lower else UP / np.median(tall)) * fix.get("scale", 1.0)
         assert all(pts), "%s: no buckle in %s" % (n, [i for i, q in enumerate(pts) if not q])
+        if look != "hunter" and "blade" in fixes["hunter"].get(n, {}):
+            fix["blade"] = carry(sheet, n, fixes["hunter"][n]["blade"])
         if "blade" in fix:
-            figs, pts = zip(*[longer(f, q, b, fixes["blade_long"], fixes["blade_wide"]) for f, q, b in zip(figs, pts, fix["blade"])])
+            figs, pts = zip(*[longer(f, q, b, fixes["hunter"]["blade_long"], fixes["hunter"]["blade_wide"]) for f, q, b in zip(figs, pts, fix["blade"])])
         cells = []
         for f, q in zip(figs, pts):
             im = Image.fromarray(f)
@@ -171,29 +199,19 @@ def build(look, fixes):
 
 
 def faces():
-    """The round portraits of the hero and his coat colours, cut from the first rifle pose."""
-    skins = json.load(open(os.path.join(ROOT, "assets/data/tuning.json")))["skins"]
+    """The round portrait of the hero, cut from the first rifle pose (costumes: tools/import_show.py)."""
     f = figures(key(SRC + "hunter_rifle.webp"), UPPER)[0]
     im = Image.fromarray(f).crop((-8, -14, 232, 226)).resize((192, 192), Image.LANCZOS)
     a = np.asarray(im).astype(float) / 255
     yy, xx = np.mgrid[:192, :192]
     glow = np.clip(1 - np.hypot(xx - 96, yy - 90) / 130, 0, 1)[..., None]
-    for name, back in (("hero", "#8c2338"), ("hero_neon", "#5a2ad0"), ("hero_toxic", "#3f8a1c"), ("hero_gold", "#b07a18"),
-                       ("hero_frost", "#1f5f9e"), ("hero_blood", "#3a1016"), ("hero_night", "#1c1f52")):
-        c = a[..., :3].copy()
-        if name in skins:                                    # the same dye as in src/hero_cast.gd
-            step = lambda lo, hi, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - lo) / (hi - lo), 0, 1))
-            top = c.max(2)
-            teal = step(0.012, 0.05, np.minimum(c[..., 1], c[..., 2]) - c[..., 0]) * (1 - step(0.3, 0.5, top))
-            dye = np.array([int(skins[name]["dye"][i:i + 2], 16) / 255 for i in (1, 3, 5)])
-            c += teal[..., None] * (dye * top[..., None] * 1.7 - c)
-        b = np.array([int(back[i:i + 2], 16) / 255 for i in (1, 3, 5)]) * (0.35 + 0.85 * glow)
-        out = b * (1 - a[..., 3:]) + c * a[..., 3:]
-        Image.fromarray((out.clip(0, 1) * 255).astype(np.uint8)).save(os.path.join(ROOT, "assets/ui/avatars/%s.png" % name))
+    b = np.array([0x8c, 0x23, 0x38]) / 255 * (0.35 + 0.85 * glow)
+    out = b * (1 - a[..., 3:]) + a[..., :3] * a[..., 3:]
+    Image.fromarray((out.clip(0, 1) * 255).astype(np.uint8)).save(os.path.join(ROOT, "assets/ui/avatars/hero.png"))
 
 
 if __name__ == "__main__":
     fx = json.load(open(SRC + "hero_fixes.json")) if os.path.exists(SRC + "hero_fixes.json") else {}
     for l in sys.argv[1:] or ["hunter"]:
-        build(l, fx.get(l, {}))
+        build(l, {**fx.get(l, {}), "hunter": fx["hunter"]})
     faces()

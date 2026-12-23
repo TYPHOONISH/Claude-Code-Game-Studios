@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/pumpkins.jpg-a26bcc25c34a88a0145aa8fb07e1a64e
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

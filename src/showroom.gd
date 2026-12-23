@@ -1,0 +1,481 @@
+## The season pass as a ribbon of big cards that follows the finger, and the showroom: any skin, weapon or hero in
+## full size. A weapon turns under the finger; the hero runs, shoots and cuts in what is looked at.
+## screens.gd asks it for buttons (layout_*), pictures (draw_*) and reactions (act_*).
+extends RefCounted
+
+const HeroCast := preload("res://src/hero_cast.gd")
+const Solid := preload("res://src/solid.gd")
+const ART := "res://assets/ui/art/"
+const GOLD := Color(1.0, 0.82, 0.23)
+const DIM := Color(1, 1, 1, 0.72)
+const CARD := Vector2(236, 204)
+const STEP := 250.0
+const FROM_X := 330.0           # the ribbon starts here; the main prize stands on the left
+const ROW_Y := [96.0, 372.0]
+## What the hero shows in the showroom.
+const ACTS := [["idle", "СТОИТ"], ["run", "БЕЖИТ"], ["fire", "СТРЕЛЯЕТ"], ["blade", "РУБИТ"]]
+
+var ui: Control
+var main: Node3D
+var screens: RefCounted
+# the ribbon
+var scroll := 0.0
+var speed := 0.0
+var held := false
+# the showroom
+var id := ""                    # a key of tuning.skins, a weapon or a hero of meta.json
+var back := "pass"
+var list: Array = []            # what the arrows leaf through
+var on_hero := false
+var doing := "idle"
+var yaw := 0.0
+var yaw_v := 0.0
+var tilt := 0.0
+var idle_t := 9.0               # s since the finger last turned it
+var _cast: Node3D
+var _cast_key := ""
+var _shot := 0.0
+var _solid: SubViewport         # the stand on which weapons turn
+
+
+# ---------------------------------------------------------------- the finger
+## What a finger put down at p drags: "scroll", "spin" or nothing.
+func grabs(p: Vector2) -> String:
+	if main.mode == "pass" and p.x > FROM_X - 10.0 and p.y > 84.0 and p.y < 632.0:
+		return "scroll"
+	if main.mode == "preview" and p.y > 90.0 and p.y < 560.0 and p.x < 900.0:
+		return "spin"
+	return ""
+
+
+func drag(what: String, by: Vector2, dt: float) -> void:
+	if what == "scroll":
+		scroll -= by.x
+		speed = lerpf(speed, -by.x / maxf(dt, 0.004), 0.4)
+		held = true
+	else:
+		yaw += by.x * 0.011
+		yaw_v = lerpf(yaw_v, by.x * 0.011 / maxf(dt, 0.004), 0.4)
+		tilt = clampf(tilt + by.y * 0.006, -0.9, 0.9)
+		idle_t = 0.0
+		held = true
+
+
+func let_go() -> void:
+	held = false
+
+
+## How far the ribbon can go.
+func reach() -> float:
+	return maxf(0.0, main.meta.d["pass"].tiers.size() * STEP + 30.0 - (1280.0 + ui._ox - FROM_X))
+
+
+## Opens the ribbon at the level the player has now.
+func open_pass() -> void:
+	speed = 0.0
+	scroll = clampf((main.meta.tier() - 1) * STEP, 0.0, reach())
+
+
+func tick(dt: float) -> void:
+	if not held:
+		scroll += speed * dt
+		speed *= exp(-dt * 3.6)
+		var end := clampf(scroll, 0.0, reach())
+		if end != scroll:
+			scroll = lerpf(scroll, end, minf(1.0, dt * 12.0))
+			speed *= exp(-dt * 14.0)
+		yaw += yaw_v * dt
+		yaw_v *= exp(-dt * 2.2)
+		idle_t += dt
+		if idle_t > 2.5:                          # nobody turns it: it comes back and sways by itself
+			var home: float = roundf(yaw / TAU) * TAU + 0.45 * sin(ui._t * 0.9)
+			yaw = lerpf(yaw, home, minf(1.0, dt * 2.0))
+			tilt = lerpf(tilt, 0.06 * sin(ui._t * 0.7), minf(1.0, dt * 2.0))
+	else:
+		scroll = clampf(scroll, -90.0, reach() + 90.0)
+
+
+# ---------------------------------------------------------------- pictures
+## The big picture of a skin or weapon; null when there is none.
+func art(what: String) -> Texture2D:
+	return ui._maybe(ART + what + ".webp")
+
+
+## A weapon seen from the side with a real thickness: turn 0 = its face, PI = its back.
+func _weapon(what: String, c: Vector2, box: Vector2, turn: float, lean: float, tint := Color.WHITE) -> void:
+	var t := art(what)
+	if t == null:
+		ui._pic(what, c, box * 0.8, tint)
+		return
+	var k := minf(box.x / t.get_width(), box.y / t.get_height())
+	var sx := cos(turn)
+	var thick := 0.075 * box.x * sin(turn)
+	var n := 1 if absf(sin(turn)) < 0.03 else 19
+	for i in range(n):
+		var z := 1.0 if n == 1 else lerpf(-1.0, 1.0, i / 18.0) * (1.0 if sx >= 0.0 else -1.0)
+		var face := i == n - 1
+		var col := tint if face else Color(tint.r * 0.5, tint.g * 0.44, tint.b * 0.58, tint.a)
+		ui.draw_set_transform_matrix(ui._base() * Transform2D(0.0, c + Vector2(z * thick * 0.5 if n > 1 else 0.0, 0.0)) * Transform2D(lean, Vector2.ONE, 0.0, Vector2.ZERO) * Transform2D(0.0, Vector2(k * (sx if absf(sx) > 0.05 else 0.05), k), 0.0, Vector2.ZERO))
+		ui.draw_texture(t, -t.get_size() * 0.5, col)
+	ui._pop()
+
+
+## The hero with this look, weapon and skin, drawn into the menu, feet at `foot`, h px tall.
+func _hero(look: String, weapon: String, foot: Vector2, h: float, what: String, dt: float) -> void:
+	var key := look + "/" + weapon
+	if _cast_key != key:
+		if _cast != null:
+			_cast.free()
+		_cast = HeroCast.new()
+		_cast.setup(look, float(main.tuning.hero.height))
+		_cast_key = key
+	if what == "blade" or weapon.begins_with("katana"):
+		_cast.hold("")
+		_cast.hold_blade(weapon if weapon.begins_with("katana") else "katana")
+	else:
+		_cast.hold_blade("")
+		_cast.hold(weapon)
+	_shot += dt
+	_cast.aim = 1.0 if what == "fire" else 0.0
+	var shine := 0.0
+	if what in ["fire", "blade"] and weapon.begins_with("katana") or what == "blade":
+		var u := fmod(_shot, 0.95) / 0.42
+		_cast.blade_up = fmod(_shot, 1.9) > 0.95
+		_cast.cut = clampf(u, 0.0, 1.0)
+	elif what == "fire":
+		var every: float = {"shotgun": 0.85, "pistol": 0.4, "minigun": 0.09, "plasma": 0.5}.get(weapon.get_slice("_", 0), 0.13)
+		if _shot > every:
+			_shot = 0.0
+			_cast.fired()
+		shine = maxf(0.0, 1.0 - _shot / 0.07)
+	else:
+		_cast.cut = 1.0
+	_cast.tick(dt, what == "run", 3.75 * dt if what == "run" else 0.0)
+	var s: float = h / float(main.tuning.hero.height)
+	ui.draw_texture_rect(ui.Living.puff(), Rect2(foot + Vector2(-h * 0.34, -h * 0.05), Vector2(h * 0.68, h * 0.1)), false, Color(0, 0, 0, 0.7))
+	for p in _cast.pictures():
+		var m: Transform3D = p[2]
+		ui.draw_set_transform_matrix(ui._base() * Transform2D(Vector2(m.basis.x.x, -m.basis.x.y) * s, Vector2(-m.basis.y.x, m.basis.y.y) * s, foot + Vector2(m.origin.x, -m.origin.y) * s))
+		ui.draw_texture_rect_region(p[0], Rect2(0, 0, 1, 1), p[1])
+	ui._pop()
+	if shine > 0.0:
+		var at: Vector2 = foot + Vector2(_cast.muzzle.x, -_cast.muzzle.y) * s
+		var c := Color(0.95, 0.35, 1.0) if weapon.begins_with("plasma") else Color(1.0, 0.72, 0.25)
+		ui.draw_texture_rect(ui.Living.soft_dot(), Rect2(at - Vector2(70, 46), Vector2(180, 92)), false, Color(c, shine))
+		ui.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -9), at + Vector2(96, 0), at + Vector2(0, 9)]), Color(1.0, 0.95, 0.75, shine))
+
+
+## A soft stage light in the colour of the thing shown.
+func _stage(c: Vector2, r: float, col: Color) -> void:
+	for i in range(9):
+		var a: float = ui._t * 0.12 + i * TAU / 9.0
+		var v := Vector2.from_angle(a)
+		var w := v.orthogonal() * r * 0.16
+		ui.draw_polygon(PackedVector2Array([c, c + v * r * 1.5 + w, c + v * r * 1.5 - w]), PackedColorArray([Color(col, 0.26), Color(col, 0.0), Color(col, 0.0)]))
+	ui.draw_texture_rect(ui.Living.soft_dot(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col, 0.42))
+
+
+func glow_of(what: String) -> Color:
+	return Color(String(main.tuning.skins.get(what, {}).get("glow", "#7a5cff")))
+
+
+# ---------------------------------------------------------------- the pass
+func _tier_of(what: String) -> int:
+	var tiers: Array = main.meta.d["pass"].tiers
+	for i in range(tiers.size()):
+		if tiers[i].free.get("skin", "") == what or tiers[i].gold.get("skin", "") == what:
+			return i + 1
+	return 0
+
+
+## Every skin and hero of the season, in the order of the levels.
+func prizes() -> Array:
+	var out: Array = []
+	for t in main.meta.d["pass"].tiers:
+		for r in [t.free, t.gold]:
+			if r.has("skin"):
+				out.append(r.skin)
+			elif r.has("hero"):
+				out.append(r.hero)
+	return out
+
+
+func layout_pass(L: Dictionary) -> void:
+	var p: Dictionary = main.meta.d["pass"]
+	L["main_prize"] = screens._b(20 - ui._ox * 0.5, 556, 270, 66, "СМОТРЕТЬ", "violet", {"ic": "aim", "size": 24})
+	if main.meta.pass_waiting():
+		L["take_pass"] = screens._b(330, 640, 290, 74, "ЗАБРАТЬ ВСЁ", "gold", {"size": 26})
+	if not main.meta.s.gold:
+		L["gold_gems"] = screens._b(760, 640, 240, 74, str(int(p.gems)), "violet", {"ic": "gem", "size": 28, "off": main.total_gems < int(p.gems)})
+		L["gold_rub"] = screens._b(1010, 640, 240, 74, "399 руб.", "gold", {"size": 26})
+	for i in range(p.tiers.size()):
+		var x := FROM_X + 10.0 + i * STEP - scroll
+		if x < FROM_X - CARD.x or x > 1290.0 + ui._ox:
+			continue
+		for row in range(2):
+			L["tier_%d_%d" % [i, row]] = {"rect": Rect2(Vector2(x, ROW_Y[row]), CARD), "label": "", "col": Color.WHITE, "tier": [i, row]}
+
+
+func act_pass() -> void:
+	if ui.consume("main_prize"):
+		look(String(main.meta.d["pass"].main), "pass", prizes())
+		return
+	for i in range(main.meta.d["pass"].tiers.size()):
+		for row in range(2):
+			if ui.consume("tier_%d_%d" % [i, row]):
+				var t: Dictionary = main.meta.d["pass"].tiers[i]
+				var r: Dictionary = t.gold if row == 1 else t.free
+				if r.has("skin") or r.has("hero"):
+					look(r.get("skin", r.get("hero", "")), "pass", prizes())
+				elif row == 1 and not main.meta.s.gold:
+					screens.say("Нужен золотой пропуск", false)
+				elif i >= main.meta.tier():
+					screens.say("Откроется на уровне %d" % (i + 1), false)
+				elif main.meta.pass_waiting():
+					screens.take_pass()
+				return
+
+
+func draw_pass() -> void:
+	var p: Dictionary = main.meta.d["pass"]
+	var s: Dictionary = main.meta.s
+	var tier: int = main.meta.tier()
+	var need := int(p.tier_xp)
+	ui._veil(0.62)
+	var y0 := 336.0                                  # the road between the two rows
+	var n: int = p.tiers.size()
+	var xa := FROM_X + 10.0 + CARD.x * 0.5 - scroll
+	ui._pill(Rect2(xa, y0 - 7, STEP * (n - 1), 14), Color(0.08, 0.05, 0.17))
+	var done := clampf(tier - 1 + float(int(s.pass_xp) % need) / need, 0.0, n - 1.0) if tier > 0 else 0.0
+	ui._pill(Rect2(xa, y0 - 5, maxf(10.0, STEP * done), 10), Color(0.35, 0.6, 1.0))
+	var L: Dictionary = screens.layout()
+	for k in L:
+		if L[k].has("tier"):
+			_card(k, L[k], tier)
+	for i in range(n):
+		var c := Vector2(xa + i * STEP, y0)
+		if c.x < FROM_X - 40.0 or c.x > 1330.0 + ui._ox:
+			continue
+		ui._disc("disc_gold" if i < tier else "ring", c, 25.0)
+		ui._text(str(i + 1), c + Vector2(0, 8), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	# the main prize covers the left end of the ribbon
+	var left: float = -ui._ox - 80.0
+	ui.draw_rect(Rect2(left, -200, FROM_X - 20.0 - left, 1200), Color(0.05, 0.025, 0.11))
+	var big: Texture2D = art(p.main)
+	if big != null:
+		ui._crop(big, Rect2(left, 84, FROM_X - 20.0 - left, 546), 0.5, 1.0, 0.05)
+	var dark := Color(0.05, 0.025, 0.11)
+	ui.draw_polygon(PackedVector2Array([Vector2(left, 400), Vector2(FROM_X - 20, 400), Vector2(FROM_X - 20, 632), Vector2(left, 632)]), PackedColorArray([Color(dark, 0), Color(dark, 0), dark, dark]))
+	for i in range(5):
+		ui.draw_rect(Rect2(FROM_X - 20 + i * 5, -200, 5, 1200), Color(dark, 0.75 - i * 0.16))
+	var mid: float = 155.0 - ui._ox * 0.5
+	ui._text("ГЛАВНЫЙ ПРИЗ", Vector2(mid, 500), 19, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	ui._fit("«%s»" % String(main.tuning.skins[p.main].name), Vector2(mid, 540), 36, 270, Color.WHITE)
+	ui._frame("violet", Rect2(346, 10, 240, 64))
+	ui._fit("ПРОПУСК", Vector2(466, 52), 32, 172, Color.WHITE)
+	ui._gauge(Rect2(20 - ui._ox * 0.5, 14, 310, 50), 1.0 if tier >= n else float(int(s.pass_xp) % need) / need, Color(0.35, 0.6, 1.0))
+	ui._text("Уровень %d  ·  %s" % [tier, "МАКС" if tier >= n else "%d/%d" % [int(s.pass_xp) % need, need]], Vector2(175 - ui._ox * 0.5, 47), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	if s.gold:
+		ui._text("Золотой пропуск открыт", Vector2(1240, 686), 24, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _card(k: String, b: Dictionary, tier: int) -> void:
+	var r: Rect2 = b.rect
+	var i: int = b.tier[0]
+	var gold: bool = b.tier[1] == 1
+	var s: Dictionary = main.meta.s
+	var t: Dictionary = main.meta.d["pass"].tiers[i]
+	var rw: Dictionary = t.gold if gold else t.free
+	var got: bool = (s.pass_gold if gold else s.pass_free).get(i, false)
+	var locked: bool = gold and not s.gold
+	var ready: bool = i < tier and not got and not locked
+	ui._push(r.get_center(), ui._btn_scale(k) * (1.0 + (0.012 * sin(ui._t * 5.0) if ready else 0.0)))
+	var what: String = rw.get("skin", rw.get("hero", ""))
+	var inner := r.grow(-13.0)
+	if ready:
+		ui._pill(r.grow(-6.0), Color(0, 0, 0, 0.01), 30.0, 0.0, GOLD, 22.0)
+	ui._frame("slot_on" if ready else "slot", r, Color(1.0, 0.9, 0.55) if gold and not ready else Color.WHITE)
+	var c := Vector2(r.get_center().x, r.position.y + 88)
+	if what != "":
+		var big := art(what)
+		var worn: bool = main.tuning.skins.get(what, {}).get("item", "hero") == "hero"
+		if big != null and worn:
+			ui._crop(big, inner, 0.5, 24.0, 0.12)
+		else:
+			var g := glow_of(what)
+			ui._pill(inner, g.darkened(0.62), 24.0)
+			ui.draw_texture_rect(ui.Living.soft_dot(), Rect2(c - Vector2(105, 82), Vector2(210, 164)), false, Color(g, 0.75))
+			_weapon(what, c, Vector2(204, 110), 0.0, -0.16 + 0.03 * sin(ui._t * 1.5 + i))
+			ui._push(r.get_center(), ui._btn_scale(k))
+		ui._pill(Rect2(inner.position.x, r.end.y - 58, inner.size.x, 45), Color(0.05, 0.02, 0.12, 0.8), 20.0)
+		ui._fit(_name(what), Vector2(c.x, r.end.y - 28), 23, inner.size.x - 24, Color.WHITE)
+		if not got:
+			ui._icon("aim", r.position + Vector2(36, 36), 15)
+	else:
+		var gems: bool = rw.has("gems")
+		var col := Color(0.2, 0.45, 1.0) if gems else Color(1.0, 0.62, 0.12)
+		ui._pill(inner, col.darkened(0.72), 24.0)
+		ui.draw_texture_rect(ui.Living.soft_dot(), Rect2(c - Vector2(100, 82), Vector2(200, 164)), false, Color(col, 0.6))
+		var pic := art("gems" if gems else "coins")
+		if pic != null:
+			var q := minf(170.0 / pic.get_width(), 124.0 / pic.get_height())
+			ui.draw_texture_rect(pic, Rect2(c - pic.get_size() * q * 0.5, pic.get_size() * q), false)
+		else:
+			ui._icon("gem" if gems else "coins", c, 46)
+		ui._text(str(int(rw.gems if gems else rw.coins)), Vector2(c.x, r.end.y - 26), 32, Color(0.6, 0.86, 1.0) if gems else GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	if got:
+		ui._pill(inner, Color(0.04, 0.02, 0.1, 0.62), 24.0)
+		ui._icon("done", c, 34)
+	elif locked:
+		ui._lock(r.position + Vector2(r.size.x - 38, 38), 15)
+	elif i >= tier:
+		ui._pill(inner, Color(0.04, 0.02, 0.1, 0.28), 24.0)
+	ui._pop()
+
+
+func _name(what: String) -> String:
+	if main.tuning.skins.has(what):
+		return main.tuning.skins[what].name
+	for h in main.meta.d.heroes:
+		if h.id == what:
+			return h.name
+	return main.ITEM_NAMES.get(what, what)
+
+
+# ---------------------------------------------------------------- the showroom
+## Shows one thing in full size; `among` = what the arrows leaf through.
+func look(what: String, from: String, among: Array = []) -> void:
+	id = what
+	back = from
+	list = among if among.has(what) else [what]
+	on_hero = false
+	doing = "idle"
+	yaw = -0.9
+	yaw_v = 0.0
+	tilt = 0.0
+	idle_t = 9.0
+	main.mode = "preview"
+
+
+## What is looked at: "hero" for a costume or a hero, otherwise the weapon it belongs to.
+func item() -> String:
+	if main.tuning.skins.has(id):
+		return main.tuning.skins[id].item
+	return id if main.ITEM_NAMES.has(id) else "hero"
+
+
+func layout_show(L: Dictionary) -> void:
+	var worn := item() == "hero"
+	L["show_a"] = screens._b(330, 640, 230, 74, "АРТ" if worn else "ОРУЖИЕ", "gold" if not on_hero else "grey", {"size": 25})
+	L["show_b"] = screens._b(570, 640, 250, 74, "В ИГРЕ" if worn else "НА ГЕРОЕ", "gold" if on_hero else "grey", {"size": 25})
+	if list.size() > 1:
+		L["show_prev"] = screens._b(34 - ui._ox * 0.6, 290, 84, 84, "", "grey", {"arrow": -1.0})
+		L["show_next"] = screens._b(800, 290, 84, 84, "", "grey", {"arrow": 1.0})
+	if on_hero:
+		for i in range(ACTS.size()):
+			if ACTS[i][0] == "blade" and not worn:
+				continue
+			L["do_" + ACTS[i][0]] = screens._b(940, 250 + i * 74, 280, 66, ACTS[i][1], "violet" if doing == ACTS[i][0] else "grey", {"size": 23})
+	var st := _state()
+	if st[0] != "":
+		L["wear"] = screens._b(930, 634, 310, 80, st[0], "gold" if st[2] else "grey", {"ic": st[1], "size": 26, "off": not st[2]})
+
+
+## [label, icon, can be pressed] of the main button.
+func _state() -> Array:
+	if main.tuning.skins.has(id):
+		var st: Array = screens._skin_state(id)
+		if st[0] == "В ПРОПУСКЕ":
+			return ["УРОВЕНЬ %d" % _tier_of(id), "badge", false]
+		return st
+	return ["", "", false]
+
+
+func act_show() -> void:
+	if ui.consume("show_a"):
+		on_hero = false
+	if ui.consume("show_b"):
+		on_hero = true
+		doing = "run" if item() == "hero" else "fire"
+	for a in ACTS:
+		if ui.consume("do_" + a[0]):
+			doing = a[0]
+			_shot = 0.0
+	for d in [["show_prev", -1], ["show_next", 1]]:
+		if ui.consume(d[0]):
+			id = list[(list.find(id) + d[1] + list.size()) % list.size()]
+			yaw = -0.9 * d[1]
+			idle_t = 9.0
+	if ui.consume("wear"):
+		if not main.tuning.skins.has(id):
+			return
+		var had: bool = main.is_owned(id)
+		if main.armory_act(id):
+			screens.say("Куплено и надето!" if not had else ("Надето" if main.skin.get(item(), "") == id else "Снято"))
+		else:
+			screens.say("Награда сезонного пропуска" if main.tuning.skins[id].has("pass") else ("Не хватает кристаллов" if main.tuning.skins[id].has("gems") else "Не хватает монет"), false)
+
+
+func draw_show() -> void:
+	var dt: float = ui.get_process_delta_time()
+	var worn := item() == "hero"
+	var g := glow_of(id)
+	ui._veil(0.8)
+	var mid := Vector2(459, 330)
+	_stage(mid, 330.0, g)
+	if not on_hero:
+		var come := clampf(ui._enter(0.0, 0.4), 0.0, 1.1)
+		if worn:
+			var big := art(id)
+			var h := 540.0 * come
+			if big != null:
+				var w := minf(560.0, h * big.get_width() / big.get_height())
+				var shift := sin(yaw) * 14.0
+				ui._crop(big, Rect2(mid.x - w * 0.5 + shift, 356 - h * 0.5, w * lerpf(1.0, absf(cos(yaw)), 0.15), h), 0.5, 34.0)
+				ui._pill(Rect2(mid.x - w * 0.5 + shift, 356 - h * 0.5, w * lerpf(1.0, absf(cos(yaw)), 0.15), h), Color(0, 0, 0, 0), 34.0, 5.0, g.lightened(0.3), 18.0)
+			else:
+				screens._portrait(_face(), Rect2(mid.x - 230, 110, 460, 460))
+		else:
+			var at := mid + Vector2(0, 8.0 * sin(ui._t * 1.6))
+			if art(id) != null and Solid.has(id):
+				if _solid == null:
+					_solid = Solid.new()
+					main.add_child(_solid)
+				_solid.pose(id, art(id), yaw, tilt)
+				var box := Vector2(1120, 640) * 0.72 * come
+				ui.draw_texture_rect(_solid.get_texture(), Rect2(at - box * 0.5, box), false)
+			else:
+				_weapon(id, at, Vector2(700, 400) * come, yaw, -0.1 + tilt)
+			ui._text("Поверни пальцем", Vector2(mid.x, 606), 19, Color(1, 1, 1, clampf(sin(ui._t * 2.0) * 0.3 + 0.5, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		ui._oval(Vector2(mid.x, 580), Vector2(230, 34), Color(g, 0.8))
+		var weapon := "rifle"
+		if not worn:
+			weapon = screens.held_art(id)
+		_hero(_look(), weapon, Vector2(mid.x, 582), 410.0, doing, dt)
+	# what it is
+	ui._frame("panel", Rect2(912, 92, 348, 140 if on_hero else 380))
+	ui._fit("«%s»" % _name(id) if main.tuning.skins.has(id) else _name(id), Vector2(1086, 150), 36, 300, Color.WHITE)
+	ui._fit("Наряд героя" if worn else "Скин: " + String(main.ITEM_NAMES[item()]) if main.tuning.skins.has(id) else "", Vector2(1086, 184), 21, 300, g.lightened(0.45))
+	if not on_hero:
+		var about: String = main.tuning.skins.get(id, {}).get("about", "")
+		ui._para(about, Rect2(942, 206, 288, 150), 21, Color.WHITE, true)
+		var lv := _tier_of(id)
+		if lv > 0:
+			ui._para("Награда сезона, уровень %d" % lv, Rect2(942, 372, 288, 60), 20, GOLD, true)
+
+
+func _face() -> String:
+	for h in main.meta.d.heroes:
+		if h.id == id:
+			return h.face
+	return "vesper"
+
+
+## The set of poses the showroom puts on.
+func _look() -> String:
+	var want: String = main.tuning.skins.get(id, {}).get("look", "")
+	for h in main.meta.d.heroes:
+		if h.id == id:
+			want = h.look
+	return want if want != "" and ResourceLoader.exists("res://assets/data/cast_%s.json" % want) or FileAccess.file_exists("res://assets/data/cast_%s.json" % want) else "hunter"

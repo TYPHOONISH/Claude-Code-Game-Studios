@@ -24,12 +24,24 @@ var diary_page := 0
 var ask := {}                   # an open question {text, yes, ok}
 var note := ""                  # a line about the last action
 var note_t := 0.0
+var show: RefCounted            # the season pass and the showroom (src/showroom.gd)
 var how_back := false           # the how-to was opened from the settings
 var _dots := {}
 var _dots_at := -1.0
 
 
 # ---------------------------------------------------------------- helpers
+func _init() -> void:
+	show = load("res://src/showroom.gd").new()
+	show.screens = self
+
+
+## The key of the hand picture for a weapon skin: some skins only recolour the ordinary weapon.
+func held_art(id: String) -> String:
+	var sd: Dictionary = main.tuning.skins.get(id, {})
+	return id if sd.is_empty() or not sd.has("accent") else String(sd.item)
+
+
 func say(s: String, ok := true) -> void:
 	note = s
 	note_t = 2.6
@@ -108,7 +120,8 @@ func layout() -> Dictionary:
 		"goals": _l_goals(L)
 		"bestiary": _l_bestiary(L)
 		"diary": _l_diary(L)
-		"pass": _l_pass(L)
+		"pass": show.layout_pass(L)
+		"preview": show.layout_show(L)
 		"shop": _l_shop(L)
 		"settings": _l_settings(L)
 	if m == "map":
@@ -150,11 +163,15 @@ func _l_armory(L: Dictionary) -> void:
 	L["arm0"] = _b(330, 92, 300, 56, "ОРУЖИЕ", "gold" if main.armory_tab == 0 else "grey", {"ic": "arms", "size": 25})
 	L["arm1"] = _b(650, 92, 300, 56, "СКИНЫ", "gold" if main.armory_tab == 1 else "grey", {"ic": "skins", "size": 25})
 	var ids: Array = main.ARMORY_TABS[main.armory_tab]
+	var row: int = 5 if ids.size() <= 10 else 6
+	var w: float = 1212.0 / row
 	for k in range(ids.size()):
-		L["up_" + ids[k]] = {"rect": Rect2(34 + (k % 5) * 244, 156 + (k / 5) * 246, 236, 238), "label": "", "col": Color.WHITE}
+		L["up_" + ids[k]] = {"rect": Rect2(34 + (k % row) * w, 156 + (k / row) * 246, w - 8, 238), "label": "", "col": Color.WHITE}
 
 
 func _l_weapon(L: Dictionary) -> void:
+	if ResourceLoader.exists("res://assets/ui/art/%s.webp" % item):
+		L["look3d"] = _b(330, 640, 300, 74, "ПОСМОТРЕТЬ", "violet", {"ic": "aim", "size": 25})
 	if not main.is_owned(item):
 		L["buy"] = _b(700, 380, 400, 90, "КУПИТЬ: %d" % int(main.tuning[item].cost), "gold", {"ic": "coin", "off": main.total_coins < int(main.tuning[item].cost)})
 		return
@@ -222,7 +239,7 @@ func _l_goals(L: Dictionary) -> void:
 
 func _l_bestiary(L: Dictionary) -> void:
 	for i in range(main.meta.story.beasts.size()):
-		L["beast%d" % i] = {"rect": Rect2(30 + (i % 4) * 132, 96 + (i / 4) * 184, 126, 176), "label": "", "col": Color.WHITE, "beast": i}
+		L["beast%d" % i] = {"rect": Rect2(22 + (i % 5) * 108, 96 + (i / 5) * 184, 104, 176), "label": "", "col": Color.WHITE, "beast": i}
 
 
 func _l_diary(L: Dictionary) -> void:
@@ -235,21 +252,13 @@ func _l_diary(L: Dictionary) -> void:
 	L["dnext"] = _b(700, 578, 80, 62, "", "grey", {"arrow": 1.0})
 
 
-func _l_pass(L: Dictionary) -> void:
-	if main.meta.pass_waiting():
-		L["take_pass"] = _b(490, 566, 300, 76, "ЗАБРАТЬ ВСЁ", "gold", {"size": 28})
-	if not main.meta.s.gold:
-		L["gold_gems"] = _b(830, 566, 210, 76, str(int(main.meta.d["pass"].gems)), "violet", {"ic": "gem", "size": 28, "off": main.total_gems < int(main.meta.d["pass"].gems)})
-		L["gold_rub"] = _b(1050, 566, 190, 76, "399 руб.", "gold", {"size": 26})
-
-
 func _l_shop(L: Dictionary) -> void:
 	var list: Array = main.meta.d.shop.items
 	for i in range(list.size()):
 		L["shop%d" % i] = {"rect": Rect2(34 + (i % 5) * 244, 92 + (i / 5) * 276, 236, 268), "label": "", "col": Color.WHITE, "good": list[i]}
 
 
-const ROWS := [["music", "Музыка", "music"], ["sound", "Звуки", "sound"], ["vibro", "Вибрация", "vibro"], ["shake", "Тряска экрана", "hard"], ["numbers", "Цифры урона", "crit"], ["blood", "Кровь", "blood"], ["big", "Крупные кнопки", "hand"]]
+const ROWS := [["music", "Музыка", "music"], ["sound", "Звуки", "sound"], ["vibro", "Вибрация", "vibro"], ["shake", "Тряска экрана", "hard"], ["numbers", "Цифры урона", "crit"], ["adult", "Режим 18+", "blood"], ["big", "Крупные кнопки", "hand"]]
 
 func _l_settings(L: Dictionary) -> void:
 	for i in range(ROWS.size()):
@@ -259,9 +268,10 @@ func _l_settings(L: Dictionary) -> void:
 			L["vol-" + ROWS[i][0]] = _b(x + 270, y, 74, 74, "", "grey", {"arrow": -1.0})
 			L["vol+" + ROWS[i][0]] = _b(x + 480, y, 74, 74, "", "grey", {"arrow": 1.0})
 		else:
-			var on: bool = main.meta.s.set[ROWS[i][0]]
+			var on: bool = main.meta.s.set.get(ROWS[i][0], false)
 			L["set_" + ROWS[i][0]] = _b(x + 360, y, 194, 74, "ВКЛ" if on else "ВЫКЛ", "gold" if on else "grey", {"size": 26})
 	L["full"] = _b(660, 398, 554, 74, "ВО ВЕСЬ ЭКРАН", "violet", {"ic": "aim", "size": 26})
+	L["set_art"] = _b(756, 508, 458, 74, "РАМКИ: " + ("РИСОВАННЫЕ" if main.meta.s.set.get("art", true) else "ГЛАДКИЕ"), "grey", {"ic": "skins", "size": 24})
 	L["how"] = _b(76, 508, 280, 74, "КАК ИГРАТЬ", "grey", {"ic": "book", "size": 24})
 	if back_to == "pause":
 		L["to_pause"] = _b(924, 508, 280, 74, "НАЗАД", "red", {"ic": "back", "size": 26})
@@ -275,6 +285,8 @@ func _go(to: String) -> void:
 		back_to = main.mode
 	main.mode = to
 	note_t = 0.0
+	if to == "pass":
+		show.open_pass()
 
 
 func act() -> void:
@@ -294,7 +306,7 @@ func act() -> void:
 		main.mode = "title"
 		return
 	if ui.consume("back"):
-		main.mode = "armory" if main.mode == "weapon" else ("map" if main.mode == "missions" or back_to != "title" else "title")
+		main.mode = show.back if main.mode == "preview" else "armory" if main.mode == "weapon" else ("map" if main.mode == "missions" or back_to != "title" else "title")
 		note_t = 0.0
 		return
 	if ui.consume("gear") or ui.consume("go_settings"):
@@ -317,6 +329,7 @@ func act() -> void:
 		"bestiary": _a_bestiary()
 		"diary": _a_diary()
 		"pass": _a_pass()
+		"preview": show.act_show()
 		"shop": _a_shop()
 		"settings": _a_settings()
 		"scene":
@@ -379,16 +392,16 @@ func _a_armory() -> void:
 	for id in main.ARMORY_TABS[main.armory_tab]:
 		if ui.consume("up_" + id):
 			if main.tuning.skins.has(id):
-				if main.armory_act(id):
-					main.sfx.play("buy")
-				else:
-					say("Награда пропуска" if main.tuning.skins[id].has("pass") else "Не хватает монет", false)
+				show.look(id, "armory", main.ARMORY_TABS[1])
 			else:
 				item = id
 				main.mode = "weapon"
 
 
 func _a_weapon() -> void:
+	if ui.consume("look3d"):
+		show.look(item, "weapon", main.ARMORY_TABS[0].filter(func(k: String) -> bool: return not k in ["grenade", "armor"]))
+		return
 	if ui.consume("buy"):
 		if main.armory_act(item):
 			say("Куплено!")
@@ -423,10 +436,7 @@ func _a_heroes() -> void:
 			say(h.name + " в отряде!")
 	for id in main.tuning.skins:
 		if main.tuning.skins[id].item == "hero" and ui.consume("dress_" + id):
-			if main.armory_act(id):
-				main.sfx.play("buy")
-			else:
-				say("Награда пропуска" if main.tuning.skins[id].has("pass") else "Не хватает кристаллов", false)
+			show.look(id, "heroes", main.tuning.skins.keys().filter(func(k: String) -> bool: return main.tuning.skins[k].item == "hero"))
 
 
 func _a_skills() -> void:
@@ -500,14 +510,20 @@ func _a_diary() -> void:
 			return
 
 
+## Everything earned in the pass goes to the player.
+func take_pass() -> void:
+	var n := 0
+	for r in main.meta.take_pass():
+		main.grant(r)
+		n += 1
+	if n > 0:
+		say("Наград получено: %d" % n)
+
+
 func _a_pass() -> void:
+	show.act_pass()
 	if ui.consume("take_pass"):
-		var n := 0
-		for r in main.meta.take_pass():
-			main.grant(r)
-			n += 1
-		if n > 0:
-			say("Наград получено: %d" % n)
+		take_pass()
 	if ui.consume("gold_gems"):
 		var c := int(main.meta.d["pass"].gems)
 		if main.total_gems >= c:
@@ -606,10 +622,19 @@ func _a_settings() -> void:
 				main._write_save()
 				main.sfx.play("click")
 		if ui.consume("set_" + r[0]):
-			st[r[0]] = not st[r[0]]
+			if r[0] == "adult" and not st.get("adult", false):
+				ask = {"text": "Режим 18+ показывает кровь, раны и оторванные части тела. Он только для взрослых.\n\nТебе уже исполнилось 18 лет?", "ok": "МНЕ ЕСТЬ 18", "yes": func() -> void:
+					main.meta.s.set.adult = true
+					main._write_save()
+					say("Режим 18+ включён")}
+				continue
+			st[r[0]] = not st.get(r[0], false)
 			main._write_save()
 			if r[0] == "vibro":
 				main.buzz(80)
+	if ui.consume("set_art"):
+		st.art = not st.get("art", true)
+		main._write_save()
 	if ui.consume("full"):
 		ui.go_full()
 	if ui.consume("how"):
@@ -637,7 +662,8 @@ func draw() -> void:
 		"goals": _d_goals()
 		"bestiary": _d_bestiary()
 		"diary": _d_diary()
-		"pass": _d_pass()
+		"pass": show.draw_pass()
+		"preview": show.draw_show()
 		"shop": _d_shop()
 		"settings": _d_settings()
 	if m != "scene":
@@ -676,8 +702,8 @@ func _dot(c: Vector2) -> void:
 ## The wallet, the ordinary buttons and the menus of the map.
 func _chrome() -> void:
 	var m: String = main.mode
-	if m != "settings" or back_to != "pause":
-		ui._top_bar(14.0, 610.0)
+	if m != "title" and (m != "settings" or back_to != "pause"):
+		ui._top_bar(14.0, 610.0, m != "pass")
 	if ask.is_empty():
 		_buttons()
 	if m != "map":
@@ -707,7 +733,7 @@ func _chrome() -> void:
 func _title(s: String) -> void:
 	ui._veil(0.55)
 	ui._frame("violet", Rect2(346, 10, 240, 64))
-	ui._fit(s, Vector2(466, 52), 32, 204, Color.WHITE)
+	ui._fit(s, Vector2(466, 52), 32, 172, Color.WHITE)
 
 
 func _d_title() -> void:
@@ -1099,10 +1125,10 @@ func _d_bestiary() -> void:
 		ui._push(r.get_center(), maxf(0.01, ui._enter(0.02 * i)) * ui._btn_scale(n))
 		ui._frame("slot_on" if beast == i else "slot", r)
 		var head: Texture2D = ui._bg_tex(HEADS + id + ".png")
-		ui.draw_texture_rect(head, Rect2(r.position + Vector2(17, 20), Vector2(92, 92)), false, Color.WHITE if rank > 0 else Color(0.05, 0.03, 0.11))
-		ui._fit(list[i].name if rank > 0 else "?", Vector2(r.get_center().x, r.position.y + 132), 18, 104, Color.WHITE)
+		ui.draw_texture_rect(head, Rect2(r.position + Vector2(8, 20), Vector2(88, 88)), false, Color.WHITE if rank > 0 else Color(0.05, 0.03, 0.11))
+		ui._fit(list[i].name if rank > 0 else "?", Vector2(r.get_center().x, r.position.y + 132), 17, 86, Color.WHITE)
 		for q in range(3):
-			ui._star(r.position + Vector2(41 + q * 22, 150), 8, q < rank)
+			ui._star(r.position + Vector2(30 + q * 22, 150), 8, q < rank)
 		ui._pop()
 		if rank - 1 > int(meta.s.study.get(id, 0)):
 			_dot(r.position + Vector2(r.size.x - 14, 14))
@@ -1170,48 +1196,6 @@ func _d_diary() -> void:
 	ui._text("%d / %d" % [diary_page + 1, (main.meta.story.order.size() + 7) / 8], Vector2(640, 618), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-# ---------------------------------------------------------------- season pass
-func _d_pass() -> void:
-	_title("ПРОПУСК")
-	var p: Dictionary = main.meta.d["pass"]
-	var s: Dictionary = main.meta.s
-	var tier: int = main.meta.tier()
-	var need := int(p.tier_xp)
-	ui._text(p.name, Vector2(40, 124), 27, Color(0.6, 0.9, 1.0))
-	ui._text("Уровень %d" % tier, Vector2(780, 124), 24, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	ui._gauge(Rect2(800, 92, 440, 46), 1.0 if tier >= p.tiers.size() else float(int(s.pass_xp) % need) / need, Color(0.35, 0.6, 1.0))
-	ui._text("МАКС" if tier >= p.tiers.size() else "%d / %d" % [int(s.pass_xp) % need, need], Vector2(1020, 122), 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	for i in range(p.tiers.size()):
-		var x := 34.0 + i * 81.0
-		var on := i < tier
-		for row in range(2):
-			var r := Rect2(x, 156 + row * 214, 79, 170)
-			var gold := row == 1
-			var got: bool = (s.pass_gold if gold else s.pass_free).get(i, false)
-			var locked: bool = gold and not s.gold
-			ui._frame("slot_on" if on and not got and not locked else "slot", r, Color(1.0, 0.88, 0.5) if gold else Color.WHITE)
-			var rw: Dictionary = p.tiers[i].gold if gold else p.tiers[i].free
-			var c := r.position + Vector2(39.5, 74)
-			if rw.has("skin"):
-				_skin_pic(rw.skin, c, 23.0)
-				ui._fit(main.tuning.skins[rw.skin].name, r.position + Vector2(39.5, 130), 15, 66, Color.WHITE)
-			else:
-				var g: bool = rw.has("gems")
-				ui._icon("gem" if g else "coins", c - Vector2(0, 8), 22)
-				ui._text(str(int(rw.gems if g else rw.coins)), r.position + Vector2(39.5, 130), 20, Color(0.45, 0.8, 1.0) if g else GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-			if got:
-				ui._pill(r.grow(-8), Color(0.04, 0.02, 0.1, 0.6), 20.0)
-				ui._icon("done", c, 22)
-			elif locked:
-				ui._lock(r.position + Vector2(62, 22), 10)
-		ui.Living.spot(ui, Vector2(x + 39.5, 348), 19, GOLD if on else Color(0.09, 0.05, 0.19))
-		ui._text(str(i + 1), Vector2(x + 39.5, 355), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	ui._text("Верхний ряд бесплатный, нижний золотой.", Vector2(40, 596), 19, DIM)
-	ui._text("Очки дают бои и задания.", Vector2(40, 622), 19, DIM)
-	if s.gold:
-		ui._text("Золотой пропуск открыт", Vector2(1240, 612), 24, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-
-
 # ---------------------------------------------------------------- shop
 func _d_shop() -> void:
 	_title("МАГАЗИН")
@@ -1257,7 +1241,7 @@ func _d_shop() -> void:
 func _d_settings() -> void:
 	ui._veil(0.7)
 	ui._frame("violet", Rect2(346 if back_to != "pause" else 510, 10, 260 if back_to == "pause" else 240, 64))
-	ui._fit("НАСТРОЙКИ", Vector2(466 if back_to != "pause" else 640, 52), 32, 204, Color.WHITE)
+	ui._fit("НАСТРОЙКИ", Vector2(466 if back_to != "pause" else 640, 52), 32, 172, Color.WHITE)
 	ui._frame("panel", Rect2(24, 94, 1232, 546))
 	for i in range(ROWS.size()):
 		var x := 60.0 + (i % 2) * 600.0

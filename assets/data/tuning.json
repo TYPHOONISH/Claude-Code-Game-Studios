@@ -60,8 +60,21 @@
  },
  "gore": {
   "headshot": 0.35,
-  "burst": ["shotgun", "grenade"],
-  "limb_life": 4.0
+  "burst": [
+   "shotgun",
+   "grenade"
+  ],
+  "limb_life": 4.0,
+  "arm_at": 0.62,
+  "arm": 0.5,
+  "legs_at": 0.45,
+  "legs": 0.6,
+  "legs_by": [
+   "shotgun",
+   "grenade",
+   "katana"
+  ],
+  "crawl": 0.5
  },
  "grenade": {
   "dmg": 75,
@@ -148,7 +161,8 @@
      "walker": 3,
      "sieve": 2,
      "runner": 3,
-     "suitcase": 3
+     "suitcase": 3,
+     "gasman": 1
     },
     {
      "walker": 4,
@@ -157,7 +171,9 @@
      "krasnukh": 1,
      "runner": 3,
      "suitcase": 3,
-     "granny": 1
+     "granny": 1,
+     "gasman": 1,
+     "screamer": 1
     },
     {
      "walker": 4,
@@ -166,7 +182,8 @@
      "spitter": 2,
      "krasnukh": 1,
      "hooded": 2,
-     "suitcase": 2
+     "suitcase": 2,
+     "gasman": 1
     }
    ],
    "brief": "Заражённый состав. Билеты проверять нечем, стреляй.",
@@ -216,7 +233,8 @@
      "hooded": 2,
      "spitter": 2,
      "coffin": 2,
-     "bride": 2
+     "bride": 2,
+     "screamer": 1
     },
     {
      "walker": 5,
@@ -248,13 +266,15 @@
     {
      "walker": 5,
      "runner": 3,
-     "suitcase": 2
+     "suitcase": 2,
+     "guard": 1
     },
     {
      "walker": 5,
      "sieve": 2,
      "runner": 3,
-     "bride": 2
+     "bride": 2,
+     "guard": 2
     },
     {
      "walker": 4,
@@ -262,14 +282,17 @@
      "spitter": 2,
      "runner": 3,
      "suitcase": 2,
-     "bride": 2
+     "bride": 2,
+     "gasman": 2,
+     "screamer": 1
     },
     {
      "walker": 5,
      "krasnukh": 2,
      "hooded": 1,
      "boss": 1,
-     "granny": 1
+     "granny": 1,
+     "guard": 2
     }
    ],
    "brief": "Прорвись через заслон. Шлагбаум закрыт навсегда.",
@@ -303,7 +326,8 @@
      "sieve": 2,
      "runner": 3,
      "granny": 1,
-     "coffin": 1
+     "coffin": 1,
+     "screamer": 1
     },
     {
      "walker": 5,
@@ -311,7 +335,8 @@
      "spitter": 3,
      "runner": 3,
      "bride": 2,
-     "granny": 2
+     "granny": 2,
+     "gasman": 2
     },
     {
      "walker": 6,
@@ -319,7 +344,8 @@
      "hooded": 2,
      "spitter": 2,
      "boss": 1,
-     "coffin": 2
+     "coffin": 2,
+     "screamer": 1
     }
    ],
    "brief": "Ночь тыкв. Конфеты отдай, иначе зубы.",
@@ -344,28 +370,33 @@
     {
      "walker": 6,
      "spitter": 3,
-     "sieve": 2
+     "sieve": 2,
+     "guard": 2
     },
     {
      "runner": 8,
      "suitcase": 3,
-     "bride": 2
+     "bride": 2,
+     "gasman": 2
     },
     {
      "sieve": 4,
      "hooded": 3,
      "spitter": 3,
-     "granny": 1
+     "granny": 1,
+     "screamer": 1
     },
     {
      "krasnukh": 3,
      "runner": 5,
-     "coffin": 2
+     "coffin": 2,
+     "guard": 3
     },
     {
      "boss": 1,
      "krasnukh": 1,
-     "walker": 6
+     "walker": 6,
+     "gasman": 1
     }
    ],
    "brief": "Дверь открылась сама. Плохая примета.",
@@ -382,23 +413,27 @@
     {
      "runner": 6,
      "spitter": 3,
-     "coffin": 2
+     "coffin": 2,
+     "guard": 2
     },
     {
      "krasnukh": 2,
      "bride": 3,
-     "hooded": 2
+     "hooded": 2,
+     "gasman": 3
     },
     {
      "granny": 2,
      "sieve": 4,
      "runner": 6,
-     "krasnukh": 1
+     "krasnukh": 1,
+     "screamer": 2
     },
     {
      "boss": 1,
      "walker": 6,
-     "spitter": 2
+     "spitter": 2,
+     "guard": 2
     }
    ],
    "brief": "Последняя дверь. За ней тот, с кого всё началось.",
@@ -425,12 +460,40 @@
   "hooded_from": 3,
   "locals_from": 2,
   "locals": {
-   "platform": ["suitcase", "granny"],
-   "train": ["suitcase"],
-   "lab": ["spitter", "granny", "coffin"],
-   "cemetery": ["coffin", "bride"],
-   "street": ["suitcase", "bride"],
-   "pumpkins": ["coffin", "granny", "bride"]
+   "platform": [
+    "suitcase",
+    "granny",
+    "gasman"
+   ],
+   "train": [
+    "suitcase",
+    "screamer",
+    "gasman"
+   ],
+   "lab": [
+    "spitter",
+    "granny",
+    "coffin",
+    "guard",
+    "gasman"
+   ],
+   "cemetery": [
+    "coffin",
+    "bride",
+    "screamer"
+   ],
+   "street": [
+    "suitcase",
+    "bride",
+    "guard",
+    "screamer"
+   ],
+   "pumpkins": [
+    "coffin",
+    "granny",
+    "bride",
+    "screamer"
+   ]
   }
  },
  "minigun": {
@@ -455,64 +518,207 @@
   "pierce": 3
  },
  "skins": {
-  "pistol_ice": {"item": "pistol", "name": "Лёд", "accent": "#38c6ff", "pass": true},
-  "rifle_gold": {"item": "rifle", "name": "Золото", "accent": "#ffbe28", "pass": true},
-  "katana_blood": {"item": "katana", "name": "Аметист", "accent": "#b04bff", "pass": true},
-  "hero_frost": {"item": "hero", "name": "Иней", "dye": "#58b8ff", "pass": true},
-  "hero_blood": {"item": "hero", "name": "Багровый", "dye": "#c8203a", "pass": true},
-  "hero_night": {"item": "hero", "name": "Полночь", "dye": "#4a4f9c", "pass": true},
+  "pistol_ice": {
+   "item": "pistol",
+   "name": "Лёд",
+   "pass": true,
+   "glow": "#4ac8ff",
+   "about": "Вырезан из вечного льда. В руке не тает, а вот враги трескаются."
+  },
+  "rifle_gold": {
+   "item": "rifle",
+   "name": "Дракон",
+   "pass": true,
+   "glow": "#ff9a2a",
+   "about": "В стволе живёт маленький дракон. Кормить патронами."
+  },
+  "katana_blood": {
+   "item": "katana",
+   "name": "Аметист",
+   "pass": true,
+   "glow": "#b04bff",
+   "about": "Клинок из цельного кристалла. Поёт на каждом взмахе."
+  },
+  "hero_frost": {
+   "item": "hero",
+   "name": "Иней",
+   "pass": true,
+   "look": "frost",
+   "glow": "#58b8ff",
+   "about": "Волосы из ледяных кристаллов и мех на воротнике.",
+   "aura": {
+    "rate": 9,
+    "up": -0.3,
+    "g": 1.2,
+    "size": 0.9,
+    "shape": "shard",
+    "colors": [
+     "#dff6ff",
+     "#8ad8ff",
+     "#ffffff"
+    ]
+   }
+  },
+  "hero_blood": {
+   "item": "hero",
+   "name": "Пламя",
+   "pass": true,
+   "look": "fire",
+   "glow": "#ff6a1e",
+   "about": "Волосы горят живым огнём, по плащу бегут трещины лавы.",
+   "aura": {
+    "rate": 16,
+    "up": 1.9,
+    "g": -1.5,
+    "size": 1.0,
+    "shape": "dot",
+    "colors": [
+     "#ffd23a",
+     "#ff8a1c",
+     "#ff4a12"
+    ]
+   }
+  },
+  "hero_night": {
+   "item": "hero",
+   "name": "Кракен",
+   "pass": true,
+   "look": "kraken",
+   "glow": "#9a4bff",
+   "about": "На голове устроился живой осьминог. Он за тебя.",
+   "aura": {
+    "rate": 7,
+    "up": 0.2,
+    "g": 9,
+    "size": 0.9,
+    "shape": "dot",
+    "colors": [
+     "#5ad6e8",
+     "#b07cff"
+    ]
+   }
+  },
   "katana_wave": {
    "item": "katana",
    "name": "Волны",
-   "cost": 200
+   "cost": 200,
+   "glow": "#2a9aff",
+   "about": "По клинку бегут морские волны."
   },
   "minigun_octo": {
    "item": "minigun",
    "name": "Осьминог",
-   "cost": 350
+   "cost": 350,
+   "glow": "#ff4a7a",
+   "about": "Шесть стволов и восемь щупалец."
   },
   "hero_neon": {
    "item": "hero",
    "name": "Неон",
-   "dye": "#7a3cff",
-   "gems": 20
+   "gems": 40,
+   "look": "volt",
+   "glow": "#ff3ad0",
+   "about": "Неоновые волосы, визор и светящиеся швы.",
+   "aura": {
+    "rate": 12,
+    "up": 0.6,
+    "g": 0,
+    "size": 0.6,
+    "shape": "shard",
+    "colors": [
+     "#ff3ad0",
+     "#3ae0ff"
+    ]
+   }
   },
   "hero_toxic": {
    "item": "hero",
-   "name": "Токсик",
-   "dye": "#5fd02a",
-   "gems": 20
+   "name": "Мох",
+   "gems": 40,
+   "look": "moss",
+   "glow": "#6ad03a",
+   "about": "Мох, папоротник и грибы растут прямо на герое.",
+   "aura": {
+    "rate": 6,
+    "up": 0.3,
+    "g": 1.6,
+    "size": 1.1,
+    "shape": "leaf",
+    "colors": [
+     "#7ac83a",
+     "#4a9a2a",
+     "#ff8ac0"
+    ]
+   }
   },
   "hero_gold": {
    "item": "hero",
-   "name": "Золото",
-   "dye": "#f0b030",
-   "gems": 40
+   "name": "Сёгун",
+   "gems": 60,
+   "look": "shogun",
+   "glow": "#ffc23a",
+   "about": "Золотой рогатый шлем и доспех последнего сёгуна.",
+   "aura": {
+    "rate": 7,
+    "up": 0.5,
+    "g": 0.8,
+    "size": 0.8,
+    "shape": "leaf",
+    "colors": [
+     "#ffd24a",
+     "#ff5a5a",
+     "#fff0b0"
+    ]
+   }
   },
   "rifle_kraken": {
    "item": "rifle",
-   "name": "Кракен",
-   "cost": 1000
+   "name": "Спрут",
+   "cost": 1000,
+   "glow": "#3ad0b0",
+   "about": "Щупальца сами держат прицел."
   },
   "rifle_kitty": {
    "item": "rifle",
    "name": "Котик",
-   "cost": 1000
+   "cost": 1000,
+   "glow": "#ff7ac8",
+   "about": "Мурлычет очередями."
   },
   "shotgun_bolt": {
    "item": "shotgun",
    "name": "Молния",
-   "cost": 1000
+   "cost": 1000,
+   "glow": "#ffe03a",
+   "about": "Залп с разрядом молнии."
   },
   "plasma_abyss": {
    "item": "plasma",
    "name": "Бездна",
-   "cost": 1000
+   "cost": 1000,
+   "glow": "#8a3aff",
+   "about": "Стреляет тьмой с самого дна."
   },
   "katana_abyss": {
    "item": "katana",
    "name": "Щупальца",
-   "cost": 1000
+   "cost": 1000,
+   "glow": "#c03aff",
+   "about": "Живой клинок, который тянется к врагу."
+  },
+  "shotgun_moss": {
+   "item": "shotgun",
+   "name": "Леший",
+   "pass": true,
+   "glow": "#7ad03a",
+   "about": "Вырос в старом лесу. Не любит, когда шумят."
+  },
+  "minigun_shark": {
+   "item": "minigun",
+   "name": "Акула",
+   "pass": true,
+   "glow": "#4aa0ff",
+   "about": "Плавник, зубы и очень плохой характер."
   }
  },
  "runner": {
@@ -659,5 +865,44 @@
   "cooldown": 4.0,
   "combo_at": 10,
   "low_hp_frac": 0.3
+ },
+ "guard": {
+  "hp": 120,
+  "speed": 0.75,
+  "dmg": 13,
+  "reach": 1.3,
+  "attack_cd": 1.3,
+  "hit": 0.8,
+  "height": 3.0,
+  "shield": 0.22,
+  "coin_mult": 2,
+  "name": "Щит"
+ },
+ "screamer": {
+  "hp": 60,
+  "speed": 1.0,
+  "dmg": 6,
+  "reach": 0.0,
+  "attack_cd": 4.0,
+  "hit": 0.7,
+  "height": 2.8,
+  "range": 6.0,
+  "hurry": 1.7,
+  "near": 3.2,
+  "coin_mult": 2,
+  "name": "Крикунья"
+ },
+ "gasman": {
+  "hp": 75,
+  "speed": 1.15,
+  "dmg": 10,
+  "reach": 1.1,
+  "attack_cd": 1.1,
+  "hit": 0.8,
+  "height": 2.9,
+  "blast": 2.8,
+  "blast_dmg": 70,
+  "coin_mult": 2,
+  "name": "Баллон"
  }
 }

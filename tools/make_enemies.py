@@ -25,9 +25,14 @@ CAST = {
     "coffin": {"kind": "coffin", "px": 350, "stride": 1.3, "strike_time": 0.6, "breath": 1.8, "bob": 0.06, "rock": 0.05},
     "bride": {"kind": "bride", "px": 370, "stride": 2.0, "strike_time": 0.6, "breath": 2.0, "bob": 0.0, "rock": 0.02, "float": 0.28},
     "granny": {"kind": "granny", "px": 260, "stride": 1.2, "strike_time": 0.5, "breath": 2.4, "bob": 0.03, "rock": 0.015},
+    "guard": {"kind": "guard", "px": 330, "stride": 1.2, "strike_time": 0.5, "breath": 2.0, "bob": 0.03, "rock": 0.02},
+    "screamer": {"kind": "screamer", "px": 310, "stride": 1.6, "strike_time": 0.8, "breath": 3.4, "bob": 0.05, "rock": 0.02},
+    "gasman": {"kind": "gasman", "px": 320, "stride": 1.4, "strike_time": 0.45, "breath": 2.8, "bob": 0.04, "rock": 0.03},
+    "survivor": {"kind": "survivor", "px": 300, "stride": 2.3, "strike_time": 0.4, "breath": 3.0, "bob": 0.05, "rock": 0.0},
 }
-PARTS = (("walker", "runner", "builder"), ("digger", "coffin"), ("spitter", "suitcase"), ("butcher", "boss"), ("bride", "granny"))
+PARTS = (("walker", "runner", "builder"), ("digger", "butcher"), ("boss", "bride"), ("guard", "screamer", "gasman"), ("digger", "coffin"), ("spitter", "suitcase"), ("bride", "granny"))
 FIXES = os.path.join(SRC, "enemy_fixes.json")
+SIZES = os.path.join(SRC, "enemy_sizes.json")
 
 
 def cut(path):
@@ -139,6 +144,7 @@ def build(name):
     c = dict(CAST[name])
     kind, px = c.pop("kind"), c.pop("px")
     fix = json.load(open(FIXES)).get(name, {}) if os.path.exists(FIXES) else {}
+    sizes = json.load(open(SIZES)).get(kind, {}) if os.path.exists(SIZES) else {}       # measured by check_sizes.py: how much too big
     out = dict(c, tall=px)
     for sheet in ("walk", "act"):
         a = cut(SRC + "e_%s_%s.webp" % (name, sheet))
@@ -149,7 +155,8 @@ def build(name):
         figs = [figs[i] for i in order]
         tall = np.median([f[0].shape[0] for f in figs]) if sheet == "walk" else figs[0][0].shape[0]
         k = px / tall * fix.get(sheet + "_scale", 1.0)
-        cells = [small(f[0], k) for f in figs]
+        ks = [k / sizes.get(sheet + str(i), 1.0) for i in range(8)]
+        cells = [small(f[0], q) for f, q in zip(figs, ks)]
         frames = []
         for i, ((p, _, _, _), im) in enumerate(zip(figs, cells)):
             lying = sheet == "act" and i in (4, 5, 7)
@@ -161,15 +168,36 @@ def build(name):
                 q = middle(p, 0.1, 0.6)
             else:
                 q = middle(p, 0.55, 1.0)
-            frames.append({"at": [round(q * k, 1), im.height]})
+            frames.append({"at": [round(q * ks[i], 1), im.height]})
         for f, im, (x, y) in zip(frames, cells, pack(cells, OUT + "%s_%s.png" % (kind, sheet))):
             f["rect"] = [x, y, im.width, im.height]
         out[sheet] = frames
-    group = next(g for g in PARTS if name in g)
+    if os.path.exists(SRC + "e_%s_torn.webp" % name):        # 18+: battered, but still coming
+        figs = figures(cut(SRC + "e_%s_torn.webp" % name), 8, 2)
+        if fix.get("lone_foot"):                             # the dead one: a shoe drawn apart from its leg goes
+            q = figs[7][0]
+            lab, _ = ndimage.label(ndimage.binary_dilation(q[..., 3] > 40, iterations=2))
+            q[lab != np.argmax(np.bincount(lab.ravel())[1:]) + 1, 3] = 0
+            q = q[:, np.nonzero(q[..., 3].any(0))[0].min():np.nonzero(q[..., 3].any(0))[0].max() + 1]
+            figs[7] = (q[np.nonzero(q[..., 3].any(1))[0].min():np.nonzero(q[..., 3].any(1))[0].max() + 1],) + figs[7][1:]
+        tall = np.median([f[0].shape[0] for f in figs[:4]])
+        k = px / tall * fix.get("torn_scale", 1.0)
+        ks = [k / sizes.get("torn" + str(i), 1.0) for i in range(8)]
+        cells = [small(f[0], q) for f, q in zip(figs, ks)]
+        out["torn"] = [{"at": [round((middle(f[0], 0.1, 0.6) if i in (0, 1, 2, 3, 6) else f[0].shape[1] / 2) * ks[i], 1), im.height], "rect": [x, y, im.width, im.height]}
+                       for i, (f, im, (x, y)) in enumerate(zip(figs, cells, pack(cells, OUT + kind + "_torn.png")))]
+        figs = figures(cut(SRC + "e_%s_bits.webp" % name), 5, 1)
+        k = px * fix.get("bits", 0.34) / figs[1][0].shape[0] / sizes.get("bits", 1.0)      # an arm is a third of the figure
+        cells = [small(f[0], k * sizes.get("bits", 1.0) / sizes.get("bits%d" % i, sizes.get("bits", 1.0))) for i, f in enumerate(figs)]
+        out["bits"] = [{"at": [im.width / 2, im.height / 2], "rect": [x, y, im.width, im.height]}
+                       for im, (x, y) in zip(cells, pack(cells, OUT + kind + "_bits.png", 512))]
+    group = next((g for g in PARTS if name in g), None)
+    if group is None:                                        # a survivor never comes to pieces
+        return kind, out
     figs = figures(cut(SRC + "e_parts_%s.webp" % "_".join(group)), 4 * len(group), len(group))
     mine = figs[group.index(name) * 4:][:4]
-    k = px * fix.get("parts", 0.36) / max(mine[0][0].shape[0], mine[0][0].shape[1])      # the head gives the scale
-    cells = [small(f[0], k) for f in mine]
+    k = px * fix.get("parts", 0.36) / max(mine[0][0].shape[0], mine[0][0].shape[1]) / sizes.get("parts", 1.0)      # the head gives the scale
+    cells = [small(f[0], k * sizes.get("parts", 1.0) / sizes.get("parts%d" % i, sizes.get("parts", 1.0))) for i, f in enumerate(mine)]
     out["parts"] = [{"at": [im.width / 2, im.height / 2], "rect": [x, y, im.width, im.height]}
                     for im, (x, y) in zip(cells, pack(cells, OUT + kind + "_parts.png", 512))]
     return kind, out

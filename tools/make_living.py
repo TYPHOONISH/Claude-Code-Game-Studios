@@ -34,7 +34,8 @@ def soft_poly(shape, poly, edge):
 
 
 def paint(name, c):
-    im = np.asarray(Image.open(c["file"].replace("res://", "")).convert("RGB"))
+    im = Image.open(c["file"].replace("res://", "")).convert("RGB")
+    im = np.asarray(im.resize(c["size"]) if "size" in c else im)
     shape = im.shape[:2]
     y, x = np.mgrid[:shape[0], :shape[1]].astype(np.float32)
     lum = ndimage.gaussian_filter(im.max(2).astype(np.float32), 1.0)

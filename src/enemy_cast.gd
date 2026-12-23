@@ -8,6 +8,10 @@ const DIR := "res://assets/sprites/cast/enemies/"
 enum {IDLE, WIND, HIT, HURT, THROWN, DEAD, HEADLESS, HEADLESS_DEAD}
 # pictures of the "parts" sheet
 const PARTS := {"head": 0, "arm_f": 1, "arm_b": 1, "leg_f": 2, "leg_b": 2, "torso": 3}
+# pictures of the "torn" sheet (18+): four steps without the near arm, two of crawling, a bite, the body on the ground
+enum {T_WALK, T_CRAWL = 4, T_CRAWL2, T_BITE, T_DEAD}
+# pictures of the "bits" sheet (18+): ragged pieces with bones
+const BITS := {"head": 0, "arm_f": 1, "arm_b": 1, "leg_f": 2, "leg_b": 3, "torso": 4}
 const LAND := 0.34                 # share of the dying time spent in the air
 const SHADER_CODE := """
 shader_type spatial;
@@ -47,6 +51,7 @@ void fragment() {
 static var _data := {}
 static var _shader: Shader
 static var _cold: Array = []
+static var adult := false       # the torn pictures are loaded only for the 18+ mode
 
 var kind := ""
 var cfg := {}                 # its line of assets/data/cast_enemies.json
@@ -58,6 +63,7 @@ var strike := 1.0             # 0 at the moment of the blow .. 1 done
 var hurt := 0.0
 var shown := ""               # sheet and picture shown now, for tests
 var headless := false
+var torn := ""                # what it has lost and lives on without: "arm" or "legs"
 var burst := false            # nothing left but the pieces
 var _mi: MeshInstance3D
 var _mat: ShaderMaterial
@@ -76,7 +82,9 @@ static func data() -> Dictionary:
 static func expect(kinds: Array) -> void:
 	_cold.clear()
 	for k in data():
-		for s in ["parts", "act", "walk"]:
+		for s in ["bits", "torn", "parts", "act", "walk"]:
+			if s in ["bits", "torn"] and (not adult or not data()[k].has(s)):
+				continue
 			var path: String = DIR + k + "_" + s + ".png"
 			if k in kinds:
 				_cold.append(path)
@@ -189,6 +197,15 @@ func animate(dt: float, moving: bool, fwd: float, wind: float) -> void:
 		at.y += absf(sin(phase * TAU)) * float(cfg.bob)
 		turn = sin(phase * TAU) * float(cfg.rock)
 		tall += sin(phase * 2.0 * TAU) * 0.012
+	if torn == "legs":                             # drags itself on its hands
+		sheet = "torn"
+		i = T_CRAWL2 if strike < 0.6 or fposmod(phase * 2.0, 1.0) > 0.5 else T_CRAWL
+		at = Vector2(sin(phase * 2.0 * TAU) * 0.06, 0.0)
+		turn = 0.0
+		tall = 1.0 + 0.03 * sin(phase * 2.0 * TAU)
+	elif torn == "arm":
+		sheet = "torn"
+		i = T_BITE if strike < 0.6 else (T_WALK + int(phase * 8.0) % 4 if walk_w > 0.3 else T_WALK + 1)
 	at.x -= hurt * 0.08
 	turn += hurt * 0.09
 	tall *= 1.0 - 0.07 * _snap * _snap
@@ -209,21 +226,28 @@ func animate_death(dt: float, k: float) -> void:
 		if headless:                               # two more steps, then it folds
 			_show(_mi, "act", HEADLESS, Vector2(sin(u * 9.0) * 0.08, 0.0), sin(u * 11.0) * 0.07 + u * u * 0.5, 1.0 - 0.06 * u)
 		else:
-			_show(_mi, "act", THROWN, Vector2(-0.35 * u, sin(u * PI) * 0.55 + (1.0 - u) * 0.35), lerpf(-0.3, 0.12, u))
+			_show(_mi, "torn" if torn != "" else "act", T_DEAD if torn != "" else THROWN, Vector2(-0.35 * u, sin(u * PI) * 0.55 + (1.0 - u) * 0.35), lerpf(-0.3, 0.12, u))
 	else:
 		var b := clampf((k - lands) / 0.14, 0.0, 1.0)
-		_show(_mi, "act", HEADLESS_DEAD if headless else DEAD, Vector2(-0.35, sin(b * PI) * 0.12), 0.0, 1.0 - 0.2 * sin(b * PI))
+		_show(_mi, "torn" if torn != "" and not headless else "act", HEADLESS_DEAD if headless else (T_DEAD if torn != "" else DEAD), Vector2(-0.35, sin(b * PI) * 0.12), 0.0, 1.0 - 0.2 * sin(b * PI))
 	_mat.set_shader_parameter("gone", clampf((k - 0.78) / 0.22, 0.0, 1.0))
+
+
+## Can it lose a limb and go on? Only with drawn wounds.
+func can_tear() -> bool:
+	return adult and torn == "" and cfg.has("torn")
 
 
 ## A loose part of this body, ready to fly: metas "mat", "at" (where it came from) and "size" (how high it lies).
 func piece(part: String) -> Node3D:
-	var i: int = PARTS[part]
-	var f: Dictionary = cfg.parts[i]
+	var ragged: bool = adult and cfg.has("bits")
+	var sheet := "bits" if ragged else "parts"
+	var i: int = (BITS if ragged else PARTS)[part]
+	var f: Dictionary = cfg[sheet][i]
 	var limb := Node3D.new()
 	var mi := _layer()
 	limb.add_child(mi)
-	_show(mi, "parts", i, Vector2.ZERO)
+	_show(mi, sheet, i, Vector2.ZERO)
 	var h: float = float(cfg.tall) * ps
 	var where: Vector2 = {"head": Vector2(0.1, 0.85), "torso": Vector2(0.0, 0.55), "arm_f": Vector2(0.2, 0.6), "arm_b": Vector2(-0.15, 0.6)}.get(part, Vector2(0.1 if part == "leg_f" else -0.1, 0.25))
 	limb.set_meta("mat", mi.material_override)

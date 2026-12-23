@@ -10,7 +10,7 @@ const FILES := ["ammo", "bats", "big1", "big2", "boom1", "boom2", "brass1", "bra
 	"heal", "hit1", "hit2", "hit3", "hull", "hurt1", "hurt2", "hurt3", "hurt4", "level", "lose", "mag_drop", "mag_in", "mag_out",
 	"minigun1", "minigun2", "nade_throw", "pistol_in", "pistol_out", "plasma1", "plasma2", "pump", "rack", "rifle1", "rifle2", "rifle3",
 	"roar", "shell1", "shell2", "shot1", "shot2", "shotgun1", "shotgun2", "slam", "slash1", "slash2", "slash3", "spin", "spit", "splash",
-	"step1", "step2", "step3", "step4", "train", "wave", "win", "zdie1", "zdie2", "zdie3", "zdie4"]
+	"step1", "step2", "step3", "step4", "thunder", "train", "wave", "win", "zdie1", "zdie2", "zdie3", "zdie4"]
 const LOOPS := ["amb_metro", "amb_night", "amb_street", "mus_menu", "mus_fight", "mus_boss"]
 ## Shortest pause between two sounds of one kind, s: a crowd must not turn into noise.
 const GAP := {"hit": 0.05, "gore": 0.09, "zdie": 0.3, "brass": 0.07, "coin": 0.05, "gem": 0.08, "hurt": 0.3, "fall": 0.12, "boom": 0.08, "splash": 0.1}

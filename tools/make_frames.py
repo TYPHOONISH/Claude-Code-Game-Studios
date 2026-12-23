@@ -2,7 +2,7 @@
 """Rounded frames, buttons and medallions of the interface, drawn from formulas at twice the size they are shown.
 
 Every picture is a nine-patch: a rounded box with PAD px of soft shadow or glow round it. The sizes here and the
-corner sizes in src/ui_layer.gd (BOXES) belong together. Usage: python3 tools/make_frames.py"""
+corner sizes in src/ui_layer.gd (SMOOTH) belong together. Usage: python3 tools/make_frames.py"""
 import os
 import numpy as np
 from PIL import Image
@@ -95,7 +95,7 @@ def bar():
     b.fill(b.dist(0, 22), INK)
     b.fill(b.dist(2.5, 19), "#a99be8", "#4c3f8f")
     b.fill(b.dist(5.5, 16), INK)
-    b.fill(b.dist(7, 15), "#120b26", "#241a45")
+    b.a *= np.clip(b.dist(7, 15) * K * SS + 0.5, 0, 1)             # hollow: the game fills it from behind
     b.save("bar")
 
 

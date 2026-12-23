@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/granny_act.png-8dc1153f65337b35402ef1da225c93
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

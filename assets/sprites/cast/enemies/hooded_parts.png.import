@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/hooded_parts.png-a5d9480e2c656a1220d2fa1723da
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

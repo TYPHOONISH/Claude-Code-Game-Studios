@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/plasma_abyss.png-2b6158fb6d0e31b79eaeeb55bf0e
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

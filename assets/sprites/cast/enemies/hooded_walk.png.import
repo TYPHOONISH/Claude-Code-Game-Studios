@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/hooded_walk.png-03c9e90a1083c187e094547b3fed7
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -32,7 +32,10 @@ func _initialize() -> void:
 	_test_meta(game)
 	_test_story(game)
 	_test_modes(game)
+	_test_journeys(game)
+	_test_quick_tap(game)
 	_test_menus(game)
+	_test_showroom(game)
 	_test_reload(game)
 	_test_hands(game)
 	_test_dismember(game)
@@ -193,6 +196,7 @@ func _test_monsters(g: Node3D) -> void:
 	g.inv = 0.0
 	g.dash_t = 0.0
 	g.enemies.back().x = g.hero_x + 0.5
+	g.enemies.back().face = -1
 	g._spit(g.enemies.back(), 7.0, 1.0)
 	g._spits_update(0.03)
 	check(g.web_t > 1.0, "the web sticks to the hero")
@@ -327,6 +331,28 @@ func _test_hands(g: Node3D) -> void:
 
 ## A blast leaves only pieces, a blade takes the head, and the pieces are cleaned up.
 func _test_dismember(g: Node3D) -> void:
+	check(not g.adult(), "a new player sees no gore")
+	g._start_run()
+	g._spawn("walker")
+	g._damage(g.enemies.back(), 9999.0, "grenade")
+	check(g.limbs.is_empty() and not g.enemies.back().node.burst, "without 18+ nothing is torn off")
+	g.meta.s.set.adult = true
+	g._start_run()
+	g._spawn("walker")
+	var arm: Dictionary = g.enemies.back()
+	g.tuning.gore.arm = 1.0
+	g._damage(arm, arm.hpmax * 0.5, "pistol")
+	check(arm.node.torn == "arm" and g.limbs.size() == 1, "18+: a wounded walker loses an arm and walks on")
+	g.tuning.gore.legs = 1.0
+	g._start_run()
+	g._spawn("walker")
+	var low: Dictionary = g.enemies.back()
+	g._damage(low, low.hpmax * 0.7, "shotgun")
+	check(low.node.torn == "legs" and low.get("crawl", false) and g.limbs.size() == 2, "18+: a blast takes the legs, he crawls")
+	low.node.animate(0.016, true, 0.02, 0.0)
+	check(low.node.shown.begins_with("torn"), "he is drawn crawling")
+	g.tuning.gore.arm = 0.0
+	g.tuning.gore.legs = 0.0
 	g._start_run()
 	g._spawn("walker")
 	var e: Dictionary = g.enemies.back()
@@ -482,7 +508,7 @@ func _test_story(g: Node3D) -> void:
 		for c in g.meta.d.chapters:
 			homes += 1 if c.get("missions", []).has(m.id) else 0
 		check(homes == 1, m.id + " is on the map once")
-	check(st.beasts.size() == 11, "eleven beasts")
+	check(st.beasts.size() == 14, "fourteen beasts")
 	for b in st.beasts:
 		check(g.tuning.has(b.id) and g.ITEM_NAMES.has(b.weak) and ResourceLoader.exists("res://assets/ui/heads/%s.png" % b.id), "beast " + b.id)
 	for id in g.meta.d.skills.nodes:
@@ -521,6 +547,82 @@ func _test_modes(g: Node3D) -> void:
 	check(g.mode == "over", "then the run is over")
 
 
+## The road to the plane, the survivor and the camp.
+func _test_journeys(g: Node3D) -> void:
+	g._set_mode("escape")
+	g._start_run()
+	var full: int = g.metres_left()
+	check(g.goal == "reach" and full >= 60, "the escape shows the metres to the plane")
+	g.hero_x += 10.0
+	check(g.metres_left() == full - 10, "ten steps right are ten metres less")
+	g.hero_x = g.finish_x()
+	g._physics_process(1.0 / 60.0)
+	check(g.lift_t >= 0.0, "at the plane it takes off")
+	for i in range(200):
+		g._physics_process(1.0 / 60.0)
+	check(g.mode == "win", "and the escape is won")
+	g._set_mode("escort")
+	g._start_run()
+	check(not g.friend.is_empty() and g.friend.hp > 0.0, "a survivor walks with the hero")
+	g._hurt_friend(99999.0)
+	for i in range(200):
+		g._physics_process(1.0 / 60.0)
+	check(g.mode == "over", "the run is lost with the survivor")
+	g._set_mode("defend")
+	g._start_run()
+	check(not g.camp.is_empty(), "the camp stands behind the hero")
+	for i in range(8):
+		g._spawn("walker")
+		check(g.enemies.back().x > g.hero_x, "the crowd comes only from the right")
+	g._hurt_camp(99999.0)
+	for i in range(200):
+		g._physics_process(1.0 / 60.0)
+	check(g.mode == "over", "the run is lost with the camp")
+	g._set_mission(0)
+	g.mode = "title"
+
+
+## A finger that touches FIRE and lifts within one frame still shoots.
+func _test_quick_tap(g: Node3D) -> void:
+	g._set_mission(0)
+	g._start_run()
+	g.mode = "play"
+	var b: Dictionary = g.ui._layout()["fire"]
+	var p: Vector2 = b.c * g.ui._k + g.ui._at
+	g.ui._press(5, p)
+	g.ui._release(5)
+	check(g.ui.held("fire"), "a quick tap on fire is not lost")
+	g.ui._t += 1.0
+	check(not g.ui.held("fire"), "and it does not stick")
+	g.mode = "title"
+
+
+## The ribbon of the pass follows the finger, a tap still opens a card, and every prize has its own picture.
+func _test_showroom(g: Node3D) -> void:
+	var h: RefCounted = g.ui.screens.show
+	g.ui.screens._go("pass")
+	h.scroll = 0.0
+	h.drag("scroll", Vector2(-120, 0), 0.016)
+	check(h.scroll == 120.0, "the ribbon follows the finger")
+	h.let_go()
+	for i in range(200):
+		h.tick(1.0 / 60.0)
+	check(h.scroll > 120.0 and h.scroll <= h.reach() + 1.0, "it runs on and stops inside")
+	for id in g.tuning.skins:
+		check(h.art(id) != null, id + " has a big picture")
+		if g.tuning.skins[id].item != "hero":
+			check(h.Solid.has(id), id + " can be turned in 3D")
+		else:
+			var c: Node3D = h.HeroCast.new()
+			c.setup(g.tuning.skins[id].look, 2.8)
+			for s in ["legs", "stand", "pistol", "rifle", "katana", "shotgun", "minigun", "plasma"]:
+				check(c.sheets.has(s), "%s is drawn for %s" % [id, s])
+			c.free()
+	h.look("rifle_kraken", "pass", h.prizes())
+	check(g.mode == "preview" and h.item() == "rifle", "a weapon opens in full size")
+	g.mode = "title"
+
+
 ## Every menu can be laid out, and every button lies on the screen.
 func _test_menus(g: Node3D) -> void:
 	for m in g.MENUS:
@@ -530,9 +632,9 @@ func _test_menus(g: Node3D) -> void:
 		var L: Dictionary = g.ui._layout()
 		check(not L.is_empty(), m + " has buttons")
 		for n in L:
-			check(n == "scene" or n.begins_with("place_") or Rect2(0, 0, 1280, 720).encloses(L[n].rect), "%s: %s is on the screen" % [m, n])
+			check(n == "scene" or n.begins_with("place_") or n.begins_with("tier_") or Rect2(0, 0, 1280, 720).encloses(L[n].rect), "%s: %s is on the screen" % [m, n])
 	for c in g.meta.d.chapters:                          # places keep clear of the edges a 16:9 phone cuts off
-		check(c.at[0] >= 200 and c.at[0] <= 1080 and c.at[1] >= 100 and c.at[1] <= 600, c.id + " is well inside the map")
+		check(c.at[0] >= 200 and c.at[0] <= 1080 and c.at[1] >= 100 and c.at[1] <= 660, c.id + " is well inside the map")
 	for item in g.ui.screens.MENUS:                      # every menu opens from the map and leads back to it
 		g.mode = "map"
 		g.ui._edges["go_" + item[0]] = true

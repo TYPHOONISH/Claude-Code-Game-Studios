@@ -3,12 +3,16 @@ extends Control
 ## the mouse works as one more pointer for desktop tests. Buttons live in the 1280x720 screen.
 
 const Living := preload("res://src/living_picture.gd")
+const HeroCast := preload("res://src/hero_cast.gd")
 
 var main: Node3D                 # the game; set by main.gd before this node enters the tree
 var _down := {}                  # button name -> true while a pointer holds it
+var _brief: Dictionary = {}    # button -> until when a quick tap still counts
+const BRIEF := 0.12
 var _edges := {}                 # button name -> true until consume() reads it
 var _pointers := {}              # pointer id -> button name ("" if none)
 var _tap := false
+var _grip := {}                  # the finger that scrolls or turns something in a menu
 var touch_seen := false
 var _ox := 0.0                   # left offset that centres the 1280x720 screen on wider phones
 var _t := 0.0                    # running clock for everything that breathes
@@ -48,7 +52,7 @@ const SLOT_H := 76.0
 ## The buttons of the current screen. Circles have "c" and "r", rectangles have "rect".
 const ICONS := "res://assets/sprites/icons/"
 const FACES := "res://assets/ui/avatars/"
-const FRAMES := "res://assets/ui/frames/"
+const FRAMES := {true: "res://assets/ui/frames_art/", false: "res://assets/ui/frames/"}   # painted, smooth
 const MAIN_BUTTONS := ["go", "retry", "ok", "resume", "next"]
 const BUTTON_ICONS := {"back": "back", "retry": "retry", "menu": "map", "quit": "home", "go": "arms", "resume": "play"}
 
@@ -117,13 +121,27 @@ func _ready() -> void:
 	screens = load("res://src/screens.gd").new()
 	screens.ui = self
 	screens.main = main
+	screens.show.ui = self
+	screens.show.main = main
 	font = load("res://assets/fonts/RussoOne-Regular.ttf")
 	font.fallbacks = [ThemeDB.fallback_font]
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+## Is the button held? A quick tap counts for a moment longer, so a slow frame never loses a shot.
 func held(name: String) -> bool:
-	return _down.get(name, false)
+	return _down.get(name, false) or _t < float(_brief.get(name, -1.0))
+
+
+## The finger that turns or scrolls something moved to p.
+func _slide(p: Vector2) -> void:
+	if not _grip.moved and p.distance_to(_grip.from) > 14.0 * _k:
+		_grip.moved = true
+		_down[_grip.b] = false
+	if _grip.moved:
+		screens.show.drag(_grip.what, (p - _grip.at) / _k, maxf(_t - float(_grip.t), 0.008))
+	_grip.at = p
+	_grip.t = _t
 
 
 ## True once after a press of an edge button (dash) or an anywhere-tap on the end screens.
@@ -151,16 +169,35 @@ func _button_at(p: Vector2) -> String:
 
 func _press(id: int, p: Vector2) -> void:
 	var b := _button_at((p - _at) / _k)
+	if main.mode != "play" and _grip.is_empty() and screens.ask.is_empty():
+		var g: String = screens.show.grabs((p - _at) / _k)
+		if g != "" and (b == "" or b.begins_with("tier_")):    # it may become a drag: the button waits for the finger to lift
+			_grip = {"id": id, "what": g, "at": p, "from": p, "b": b, "moved": false, "t": _t}
+			_down[b] = b != ""
+			screens.show.speed = 0.0
+			screens.show.yaw_v = 0.0
+			return
 	_pointers[id] = b
 	if b != "":
 		tap_sound = true
 		_down[b] = true
 		_edges[b] = true
+		if b == "fire":
+			_brief[b] = _t + BRIEF
 	else:
 		_tap = true
 
 
 func _release(id: int) -> void:
+	if _grip.get("id", -99) == id:
+		var g := _grip
+		_grip = {}
+		_down[g.b] = false
+		screens.show.let_go()
+		if not g.moved and g.b != "":
+			tap_sound = true
+			_edges[g.b] = true
+		return
 	var b: String = _pointers.get(id, "")
 	_pointers.erase(id)
 	if b != "":
@@ -179,6 +216,9 @@ func _input(event: InputEvent) -> void:
 		else:
 			_release(event.index)
 	elif event is InputEventScreenDrag:
+		if _grip.get("id", -99) == event.index:
+			_slide(event.position)
+			return
 		if main.mode != "play":                    # in a menu a finger that slides presses nothing new
 			return
 		var b := _button_at((event.position - _at) / _k)
@@ -195,6 +235,8 @@ func _input(event: InputEvent) -> void:
 			_press(-1, event.position)
 		else:
 			_release(-1)
+	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION and _grip.get("id", -99) == -1:
+		_slide(event.position)
 
 
 func _process(dt: float) -> void:
@@ -209,6 +251,9 @@ func _process(dt: float) -> void:
 		_edges.clear()                             # a press belongs to the screen it was made on
 		_down.clear()
 		_pointers.clear()
+		_grip = {}
+		screens.show.let_go()
+	screens.show.tick(dt)
 	_insets_t -= dt
 	if _insets_t < 0.0:
 		_insets_t = 0.7
@@ -287,24 +332,30 @@ func _enter(after := 0.0, time := 0.32) -> float:
 	return 1.0 + 2.7 * x * x * x + 1.7 * x * x
 
 
-## Nine-patch pictures of tools/make_frames.py: size of a corner in units of this screen; each has 10 units of
-## shadow round it and is drawn twice as fine as the screen.
-const BOXES := {"panel": 44.0, "slot": 32.0, "slot_on": 32.0, "gold": 32.0, "red": 32.0, "violet": 32.0, "grey": 32.0, "bar": 22.0}
+## Nine-patch pictures of tools/import_frames.py (painted) and tools/make_frames.py (smooth): size of a corner in
+## units of this screen; each has 10 units of shadow round it and is drawn twice as fine as the screen.
+const PAINTED := {"panel": Vector2(54, 46), "slot": Vector2(35, 35), "slot_on": Vector2(35, 35), "gold": Vector2(42, 37), "red": Vector2(42, 37), "violet": Vector2(42, 37), "grey": Vector2(42, 37), "bar": Vector2(26, 21)}
+const SMOOTH := {"panel": Vector2(44, 44), "slot": Vector2(32, 32), "slot_on": Vector2(32, 32), "gold": Vector2(32, 32), "red": Vector2(32, 32), "violet": Vector2(32, 32), "grey": Vector2(32, 32), "bar": Vector2(22, 22)}
 const BOX_PAD := 10.0
+
+## Which set of frames the player chose.
+func _painted() -> bool:
+	return main.meta.s.set.get("art", true)
+
 
 ## A rounded frame, button or bar stretched over `rc`; its corners keep their shape and shrink only in small boxes.
 func _frame(kind: String, rc: Rect2, tint := Color.WHITE) -> void:
-	var tex := _bg_tex(FRAMES + kind + ".png")
-	var side: float = BOXES[kind]
-	var k := minf(1.0, minf(rc.size.x, rc.size.y) / (side * 2.0))
-	var a: float = (side + BOX_PAD) * 2.0            # corner in the picture, px
+	var tex := _bg_tex(FRAMES[_painted()] + kind + ".png")
+	var side: Vector2 = (PAINTED if _painted() else SMOOTH)[kind]
+	var k := minf(1.0, minf(rc.size.x / side.x, rc.size.y / side.y) * 0.5)
+	var a := (side + Vector2.ONE * BOX_PAD) * 2.0    # corner in the picture, px
 	var ts := tex.get_size()
 	var box := rc.grow(BOX_PAD * k)
-	var b := (side + BOX_PAD) * k                    # corner on the screen
-	var sx := [0.0, a, ts.x - a, ts.x]
-	var sy := [0.0, a, ts.y - a, ts.y]
-	var dx := [box.position.x, box.position.x + b, box.end.x - b, box.end.x]
-	var dy := [box.position.y, box.position.y + b, box.end.y - b, box.end.y]
+	var b := a * 0.5 * k                             # corner on the screen
+	var sx := [0.0, a.x, ts.x - a.x, ts.x]
+	var sy := [0.0, a.y, ts.y - a.y, ts.y]
+	var dx := [box.position.x, box.position.x + b.x, box.end.x - b.x, box.end.x]
+	var dy := [box.position.y, box.position.y + b.y, box.end.y - b.y, box.end.y]
 	for y in range(3):
 		for x in range(3):
 			var to := Rect2(dx[x], dy[y], dx[x + 1] - dx[x], dy[y + 1] - dy[y])
@@ -315,7 +366,7 @@ func _frame(kind: String, rc: Rect2, tint := Color.WHITE) -> void:
 ## A round medallion of radius `rad`.
 func _disc(kind: String, c: Vector2, rad: float, tint := Color.WHITE) -> void:
 	var h := Vector2.ONE * rad * 70.0 / 60.0
-	draw_texture_rect(_bg_tex(FRAMES + kind + ".png"), Rect2(c - h, h * 2.0), false, tint)
+	draw_texture_rect(_bg_tex(FRAMES[_painted()] + kind + ".png"), Rect2(c - h, h * 2.0), false, tint)
 
 
 var _flat := StyleBoxFlat.new()
@@ -341,14 +392,15 @@ func _veil(a: float) -> void:
 
 ## A bar in a rounded frame; `lag` is the pale part that follows behind.
 func _gauge(rc: Rect2, f: float, col: Color, lag := 0.0) -> void:
-	_frame("bar", rc)
-	var inner := rc.grow(-8.0)
+	_pill(rc.grow(-5.0), Color(0.08, 0.05, 0.17))
+	var inner := rc.grow(-6.5)
 	if lag > f:
 		_pill(Rect2(inner.position, Vector2(maxf(inner.size.y, inner.size.x * lag), inner.size.y)), Color(1.0, 0.86, 0.7, 0.9))
 	if f > 0.0:
 		_pill(Rect2(inner.position, Vector2(maxf(inner.size.y, inner.size.x * f), inner.size.y)), col.darkened(0.25))
 		_pill(Rect2(inner.position, Vector2(maxf(inner.size.y, inner.size.x * f), inner.size.y * 0.8)), col)
 		_pill(Rect2(inner.position + Vector2(7, 3), Vector2(maxf(4.0, inner.size.x * f - 14.0), inner.size.y * 0.24)), Color(1, 1, 1, 0.38))
+	_frame("bar", rc)
 
 
 ## Size of a button now: pushed in under the finger, the main ones breathe.
@@ -502,7 +554,10 @@ func _draw_screen() -> void:
 	var secs := int(main.play_time)
 	_text("%d:%02d" % [secs / 60, secs % 60], Vector2(640, 44), 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	var wlabel := ""
-	if main.rogue:
+	if main.goal == "reach":
+		wlabel = ""
+		_draw_road()
+	elif main.rogue:
 		wlabel = "Волна %d (рекорд %d)" % [main.wave, main.rogue_best]
 	elif main.game_mode == "timed":
 		wlabel = "Осталось %d с · убито %d" % [maxi(0, int(ceil(main.goal_target - main.play_time))), main.kills]
@@ -513,6 +568,7 @@ func _draw_screen() -> void:
 	else:
 		wlabel = "%s %d/%d" % ["Схватка" if main.game_mode == "bosses" else "Волна", maxi(1, mini(main.wave, main.cur_waves.size())), main.cur_waves.size()]
 	_text(wlabel, Vector2(640, 76), 22, Color(1.0, 0.6, 0.69), HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_wards()
 	for e in main.enemies:
 		if e.kind == "boss":
 			_gauge(Rect2(330, 88, 620, 48), clampf(e.hp / e.hpmax, 0.0, 1.0), Color(0.78, 0.1, 0.55))
@@ -577,6 +633,49 @@ func _draw_screen() -> void:
 	if not touch_seen and main.mode == "play":
 		if not DisplayServer.is_touchscreen_available():
 			_text("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты", Vector2(640, 104), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+
+
+## The way to the plane: a bar with the hero on it and the metres left in big figures.
+func _draw_road() -> void:
+	var full: float = main.finish_x() - 5.0
+	var u := clampf((main.hero_x - 5.0) / full, 0.0, 1.0)
+	var bar := Rect2(474, 62, 332, 30)
+	_gauge(bar, u, Color(0.3, 0.85, 0.5))
+	for i in range(1, int(full / 20.0) + 1):
+		_pill(Rect2(bar.position.x + 10 + (bar.size.x - 20) * i * 20.0 / full, 70, 3, 14), Color(1, 1, 1, 0.45))
+	var plane := HeroCast.picture("res://assets/sprites/stage/plane.png")
+	var ph := 46.0
+	draw_texture_rect(plane, Rect2(bar.end.x + 2, 77 - ph * 0.62 + 2.0 * sin(_t * 3.0), ph * plane.get_width() / plane.get_height(), ph), false)
+	_face(my_face(), Vector2(bar.position.x + 10 + (bar.size.x - 20) * u, 77), 21.0)
+	var left: int = main.metres_left()
+	if main.lift_t >= 0.0:
+		_banner("ВЗЛЁТ!", Color(0.5, 1.0, 0.65), 76, 2.8 - main.lift_t, main.lift_t)
+		return
+	_push(Vector2(640, 128), 1.0 + (0.08 * absf(sin(_t * 6.0)) if left <= 20 else 0.0))
+	_text("%d м" % left if left > 0 else "В САМОЛЁТ!", Vector2(640, 134), 36, Color(0.5, 1.0, 0.65) if left <= 20 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_pop()
+
+
+## Health of those who are being protected.
+func _draw_wards() -> void:
+	if not main.friend.is_empty():
+		var f: float = main.friend.hp / main.friend.hpmax
+		_sx = -_ox * 0.85
+		_pop()
+		_gauge(Rect2(148, 78, 226, 44), f, Color(1.0, 0.72, 0.15) if f > 0.35 else Color(1.0, 0.3, 0.2))
+		_face("survivor", Vector2(140, 100), 27.0, Color.WHITE.lerp(Color(1.0, 0.35, 0.35), clampf(main.friend.flash * 2.0, 0.0, 1.0)))
+		_text("АЛИСА", Vector2(180, 107), 18, Color.WHITE)
+		_sx = 0.0
+		_pop()
+		var at: Vector2 = (main.cam.unproject_position(Vector3(main.friend.x, 3.0, 0.0)) - _at) / _k
+		_pill(Rect2(at.x - 41, at.y - 4, 82, 12), Color(0.05, 0.02, 0.1, 0.85))
+		_pill(Rect2(at.x - 39, at.y - 2, 78.0 * f, 8), Color(0.4, 1.0, 0.5) if f > 0.35 else Color(1.0, 0.3, 0.2))
+	if not main.camp.is_empty():
+		var f: float = main.camp.hp / main.camp.hpmax
+		_push(Vector2(640, 110), 1.0 + 0.04 * main.camp.flash)
+		_gauge(Rect2(470, 88, 340, 44), f, Color(0.3, 0.8, 0.5) if f > 0.35 else Color(1.0, 0.3, 0.2))
+		_text("ЛАГЕРЬ %d%%" % ceili(f * 100.0), Vector2(640, 117), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		_pop()
 
 
 func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
@@ -737,10 +836,10 @@ func my_face() -> String:
 
 
 ## A part of a picture that fills `rc`, with round corners.
-func _crop(t: Texture2D, rc: Rect2, at := 0.5, radius := 18.0) -> void:
+func _crop(t: Texture2D, rc: Rect2, at := 0.5, radius := 18.0, down := 0.5) -> void:
 	var k := maxf(rc.size.x / t.get_width(), rc.size.y / t.get_height())
 	var sz := rc.size / k
-	var src := Rect2(Vector2((t.get_width() - sz.x) * at, (t.get_height() - sz.y) * 0.5), sz)
+	var src := Rect2(Vector2((t.get_width() - sz.x) * at, (t.get_height() - sz.y) * down), sz)
 	var pts := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	var mid := rc.size * 0.5 - Vector2(radius, radius)
@@ -961,14 +1060,20 @@ func _gem(c: Vector2, r: float) -> void:
 
 
 ## Level badge, XP bar, coins and crystals along the top (as in the map mock-up).
-func _top_bar(y: float, money_x := 980.0) -> void:
+func _top_bar(y: float, money_x := 980.0, level := true) -> void:
+	_wallet(y, money_x)
+	if not level:
+		return
 	var li: Dictionary = main.level_info(main.total_xp)
 	var c := Vector2(48, y + 24)
 	_gauge(Rect2(66, y + 2, 262, 44), float(li.into) / float(li.need), Color(0.95, 0.7, 0.1))
 	_disc("disc_gold", c, 31.0)
 	_text("%d" % li.level, c + Vector2(0, 10), 27, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("%d / %d XP" % [li.into, li.need], Vector2(204, y + 30), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	for q in [[0.0, 132.0], [150.0, 112.0]]:             # the wallet
+
+
+func _wallet(y: float, money_x: float) -> void:
+	for q in [[0.0, 132.0], [150.0, 112.0]]:
 		_pill(Rect2(money_x + q[0] - 8.0, y + 6, q[1], 36), Color(0.1, 0.06, 0.2, 0.92), 999.0, 3.0, Color(0.42, 0.34, 0.72))
 	_spinning_coin(Vector2(money_x, y + 24), 21.0)
 	_text("%d" % main.total_coins, Vector2(money_x + 28, y + 33), 24, Color(1.0, 0.82, 0.23))

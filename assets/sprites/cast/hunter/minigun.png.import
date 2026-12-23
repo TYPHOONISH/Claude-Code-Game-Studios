@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/minigun.png-c1cf15f9529f08709d89dc9b67ed7c2e.
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

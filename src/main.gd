@@ -18,14 +18,23 @@ const LivingPicture := preload("res://src/living_picture.gd")
 const Place3D := preload("res://src/world_3d.gd")
 const STEP_NAMES := ["banner", "fight", "gap"]
 const Meta := preload("res://src/meta.gd")
-const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "shop", "settings", "scene"]
+const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "preview", "shop", "settings", "scene"]
 
 var tuning: Dictionary = {}
 var rng := RandomNumberGenerator.new()
+var rng_fx := RandomNumberGenerator.new()    # for looks only: never touches the fight
 var outline_mat: ShaderMaterial
 var cam: Camera3D
 var ui: Control
 
+var lane := WORLD_W              # length of this run's lane; the journeys are longer
+var left_edge := -CAM_OVER      # the picture's left end; on a journey it follows and nobody walks back
+var friend := {}                # the survivor walking with the hero {node, x, hp, hpmax, face, px, flash, cry}
+var camp := {}                  # what is defended {x (its right side), hp, hpmax, flash}
+var lift_t := -1.0              # s since everybody boarded the plane
+var trip_t := 0.0               # s until the next enemy of a journey
+var trip_next := 0.0            # metres walked at which the next ambush springs
+var blasts: Array = []          # gas cylinders about to go off {x, t, r, dmg}
 var hero: Node3D
 var hero_x := 3.0
 var hero_face := 1
@@ -64,7 +73,7 @@ var upgrades := {}          # item id or "armor" -> level (saved)
 const MENU_PIC := Vector2(1560, 720)          # size of the pictures of the title and the map
 const ARMORY_TABS := [
 	["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor"],
-	["rifle_kraken", "rifle_kitty", "shotgun_bolt", "plasma_abyss", "katana_wave", "katana_abyss", "minigun_octo", "pistol_ice", "rifle_gold", "katana_blood"],
+	["rifle_kraken", "rifle_kitty", "shotgun_bolt", "plasma_abyss", "katana_wave", "katana_abyss", "minigun_octo", "pistol_ice", "rifle_gold", "katana_blood", "shotgun_moss", "minigun_shark"],
 ]
 const ARMORY_IDS := ["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor", "katana_wave", "minigun_octo", "hero_neon", "hero_toxic", "hero_gold"]
 var armory_tab := 0
@@ -105,7 +114,7 @@ var voice_t := 2.0          # s until some zombie growls
 var step_n := 0
 var cur_mission := 0
 var cur_waves: Array = []
-var goal := "waves"         # waves | survive | kills
+var goal := "waves"         # waves | survive | kills | reach
 var goal_target := 0
 var bg := ""                # the mission's place (assets/data/world.json)
 var bg_pic: Place3D         # the 3D place behind the fight
@@ -378,8 +387,11 @@ func reach() -> float:
 
 ## The wave definition: authored for missions, generated for the endless mode.
 func wave_def(n: int) -> Dictionary:
-	if not endless():
-		return cur_waves[n - 1]
+	return made_wave(n) if endless() else cur_waves[n - 1]
+
+
+## Wave n of the endless modes; the monsters of the place join the usual crowd.
+func made_wave(n: int) -> Dictionary:
 	var r: Dictionary = tuning.rogue
 	var d := {"walker": int(r.walker_base + r.walker_per_wave * n)}
 	if n >= int(r.sieve_from):
@@ -477,6 +489,15 @@ func _set_mode(id: String) -> void:
 			goal = "survive"
 			goal_target = int(meta.d.timed.target)
 			place = meta.d.timed.places[pick.randi() % meta.d.timed.places.size()]
+		"escape", "escort":
+			goal = "reach"
+			goal_target = int(trip().length) + int(trip().step) * mini(mode_level(id) - 1, 8)
+			place = trip().places[(mode_level(id) - 1) % trip().places.size()]
+		"defend":
+			place = meta.d.defend.places[(mode_level(id) - 1) % meta.d.defend.places.size()]
+			bg = place
+			for n in range(mini(int(meta.d.defend.waves) + mode_level(id) / 3, 8)):
+				cur_waves.append(made_wave(n + mini(mode_level(id), 6)))
 		"daily":
 			var t := trial()
 			goal = "kills"
@@ -484,6 +505,26 @@ func _set_mode(id: String) -> void:
 			mod = t.mod
 			place = t.place
 	_build_background(place)
+
+
+## The next step of a mode that gets harder with every win.
+func mode_level(id: String) -> int:
+	return meta.stat(id) + 1
+
+
+## Numbers of the journey being played (assets/data/meta.json).
+func trip() -> Dictionary:
+	return meta.d[game_mode if game_mode in ["escape", "escort"] else "escape"]
+
+
+## Metres left to the plane.
+func metres_left() -> int:
+	return maxi(0, int(ceil(finish_x() - hero_x)))
+
+
+## Where the ramp of the plane begins.
+func finish_x() -> float:
+	return lane - 5.0
 
 
 ## Today's trial and the location of the map it belongs to.
@@ -613,6 +654,18 @@ func _finish_mode(win: bool) -> void:
 					g += int(meta.d.daily.coins)
 					extra = int(meta.d.daily.gems)
 					rec = "Награда дня: +%d монет и +%d кр." % [int(meta.d.daily.coins), extra]
+		"escape", "escort", "defend":
+			var lv := mode_level(game_mode)
+			var words: Dictionary = {"escape": ["СПАСЁН!", "Осталось пройти: %d м" % metres_left()], "escort": ["ОБА СПАСЕНЫ!", "Осталось пройти: %d м" % metres_left()], "defend": ["ЛАГЕРЬ УСТОЯЛ!", "Волна %d из %d" % [wave, cur_waves.size()]]}
+			var lost := "АЛИСА ПОГИБЛА" if not friend.is_empty() and friend.hp <= 0.0 else ("ЛАГЕРЬ ПАЛ" if not camp.is_empty() and camp.hp <= 0.0 else head)
+			head = words[game_mode][0] if win else lost
+			line = "Уровень %d пройден" % lv if win else words[game_mode][1]
+			rec = "Следующий будет труднее" if win else "Уровень %d" % lv
+			if win:
+				g += int(meta.d[game_mode].coins) + 20 * mini(lv, 10)
+				extra = int(meta.d[game_mode].gems)
+				meta.best(game_mode, lv)
+				rec = "Награда: +%d кр. Дальше уровень %d" % [extra, lv + 1]
 	g = int(g * _bonus())
 	gems += extra
 	total_coins += g
@@ -722,6 +775,8 @@ func _build_background(place: String) -> void:
 	if bg_pic != null:
 		bg_pic.queue_free()
 	bg_pic = Place3D.new()
+	lane = goal_target + 8.0 if goal == "reach" else WORLD_W
+	bg_pic.right = lane + 14.0
 	bg_layer.add_child(bg_pic)
 	bg_layer.move_child(bg_pic, 0)
 	bg_pic.setup(place)
@@ -735,7 +790,7 @@ func _place_pictures() -> void:
 	fxl.follow(cam.position.x, cam.position.y, CAM_SIZE)
 	var key := ""
 	if mode in MENUS and mode != "scene":
-		key = {"title": "title", "map": "map"}.get(mode, "pumpkins")
+		key = {"title": "title", "map": "map"}.get(mode, "hideout")
 	if mode == "settings" and ui.screens.back_to == "pause":
 		key = ""
 	if key != "" and not menu_pics.has(key):
@@ -758,11 +813,13 @@ func _place_pictures() -> void:
 func _run_kinds() -> Array:
 	var kinds := {}
 	if rogue or cur_waves.is_empty():             # endless waves are made up as they come
-		for k in ["walker", "sieve", "runner", "spitter", "krasnukh", "hooded", "boss"] + tuning.rogue.locals.get(bg, []):
+		for k in ["walker", "sieve", "runner", "spitter", "krasnukh", "hooded", "boss", "guard", "screamer", "gasman"] + tuning.rogue.locals.get(bg, []):
 			kinds[k] = true
 	else:
 		for w in cur_waves:
 			kinds.merge(w)
+	if game_mode == "escort":
+		kinds["survivor"] = true
 	return kinds.keys()
 
 
@@ -781,7 +838,7 @@ func _make_hero() -> Node3D:
 	var sd: Dictionary = tuning.skins.get(sk, {})
 	var root := Node3D.new()
 	gun = HeroCast.new()
-	gun.setup(who.look, float(tuning.hero.height), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
+	gun.setup(sd.look if FileAccess.file_exists("res://assets/data/cast_%s.json" % sd.get("look", "-")) else who.look, float(tuning.hero.height), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
 	root.add_child(gun)
 	_add_shadow(root, float(tuning.hero.height) * 0.5)
 	return root
@@ -789,6 +846,8 @@ func _make_hero() -> Node3D:
 
 # ---------------------------------------------------------------- run control
 func _start_run() -> void:
+	EnemyCast.adult = adult()
+	fxl.adult = adult()
 	EnemyCast.expect(_run_kinds())
 	for e in enemies:
 		e.node.queue_free()
@@ -806,6 +865,7 @@ func _start_run() -> void:
 		l.node.queue_free()
 	limbs.clear()
 	spits.clear()
+	blasts.clear()
 	web_t = 0.0
 	loot.clear()
 	shake = 0.0
@@ -845,6 +905,12 @@ func _start_run() -> void:
 	gun.rotation.z = 0.0
 	hero_x = 5.0
 	hero_face = 1
+	left_edge = -CAM_OVER
+	lift_t = -1.0
+	trip_t = 2.5
+	trip_next = 18.0
+	hero.visible = true
+	_place_guests()
 	inv = 0.0
 	dash_t = 0.0
 	dash_cd = 0.0
@@ -924,7 +990,10 @@ func _add_shadow(node: Node3D, width: float) -> void:
 
 ## Where the camera wants to be for the hero's place.
 func cam_goal() -> float:
-	return clampf(hero_x, cam_half_w() - CAM_OVER, WORLD_W - cam_half_w() + CAM_OVER)
+	var ahead := 2.2 if goal == "reach" else (1.5 if not camp.is_empty() else 0.0)      # the way matters more than what is behind
+	if lift_t >= 0.0:                            # the picture follows the plane a little way
+		return hero_x + ahead + minf(5.0, 2.0 + plane_at().x * 0.6)
+	return clampf(hero_x + ahead, cam_half_w() + left_edge, lane - cam_half_w() + CAM_OVER)
 
 
 ## A point past the edge of the picture, wherever the hero stands: the view is taken both as it is
@@ -938,7 +1007,7 @@ func off_screen(left: bool, height: float) -> float:
 
 ## How far the hero stands from the left or right end of the world.
 func edge_gap(left: bool) -> float:
-	return hero_x + CAM_OVER if left else WORLD_W + CAM_OVER - hero_x
+	return hero_x - left_edge if left else lane + CAM_OVER - hero_x
 
 
 func in_view(x: float) -> bool:
@@ -949,17 +1018,25 @@ func _spawn(kind: String) -> void:
 	var left := rng.randf() < 0.5
 	if edge_gap(left) < 4.0 and rng.randf() < 0.7:   # with his back to the wall they come mostly from the front
 		left = not left
+	if not camp.is_empty():
+		left = false                             # behind the camp there is only the river
+	elif goal == "reach":
+		left = rng.randf() < float(trip().behind)
 	var d: Dictionary = tuning[kind]
 	var x := off_screen(left, float(d.height))
 	var node: Node3D
 	var tone := Color.WHITE
 	var hmul := 1.0 + (float(tuning.rogue.hp_growth) * (wave - 1) if endless() else 0.0)
+	if game_mode in ["escape", "escort", "defend"]:
+		hmul = 1.0 + 0.08 * mini(mode_level(game_mode) - 1, 15)
 	var h: float = float(d.height)
 	if kind == "boss":
 		if game_mode == "campaign":
 			hmul *= float(tuning.missions[cur_mission].get("boss_hp", 1.0))
 		elif game_mode == "bosses":
 			hmul *= 1.0 + 0.12 * (wave - 1)
+		elif game_mode == "defend":
+			hmul *= 0.7
 		buzz(80)
 		_bark("boss", true)
 	elif kind == "walker":                       # no two of the crowd look quite the same
@@ -1045,10 +1122,16 @@ func _physics_process(dt: float) -> void:
 	if fall_t > 0.0:                             # the hero goes down before the results
 		_fall_update(dt)
 		return
+	if lift_t >= 0.0:
+		_lift_update(dt)
+		return
 	play_time += dt
 	radio_t = maxf(0.0, radio_t - dt)
 	_hero_update(dt)
-	_wave_update(dt)
+	if goal == "reach":
+		_trip_update(dt)
+	else:
+		_wave_update(dt)
 	if mode != "play":                           # the last wave ended here: nothing else may pay out twice
 		_sync_nodes(dt)
 		return
@@ -1056,6 +1139,8 @@ func _physics_process(dt: float) -> void:
 	_nades_update(dt)
 	_fx_update(dt)
 	_enemies_update(dt)
+	_friend_update(dt)
+	_blasts_update(dt)
 	_voices(dt)
 	_spits_update(dt)
 	_loot_update(dt)
@@ -1069,6 +1154,10 @@ func _physics_process(dt: float) -> void:
 			combo = 0
 	if not rogue and hp > 0.0 and ((goal == "survive" and play_time >= goal_target) or (goal == "kills" and kills >= goal_target)):
 		_win()
+		return
+	if not friend.is_empty() and friend.hp <= 0.0 or not camp.is_empty() and camp.hp <= 0.0:
+		_finish(false)
+		_sync_nodes(dt)
 		return
 	if hp <= 0.0:
 		if meta.rank("wind") > 0 and not risen:
@@ -1160,7 +1249,7 @@ func _hero_update(dt: float) -> void:
 	else:
 		web_t = maxf(0.0, web_t - dt)
 		hero_x += a * (float(tuning.web_slow) if web_t > 0.0 else 1.0) * th.speed * (1.0 + 0.12 * int(perks.get("speed", 0))) * run_mult() * dt
-	hero_x = clampf(hero_x, EDGE - CAM_OVER, WORLD_W + CAM_OVER - EDGE)
+	hero_x = clampf(hero_x, left_edge + EDGE, lane + CAM_OVER - EDGE)
 	if moving:
 		walk_t += dt
 		dust_t -= dt
@@ -1410,8 +1499,7 @@ func _explode(x: float) -> void:
 
 
 func _blood(x: float, y: float, n: int) -> void:
-	if meta.s.set.blood:
-		fxl.blood(x, y, n, signf(x - hero_x))
+	fxl.blood(x, y, n, signf(x - hero_x))
 
 
 ## A number or word that floats up from a hit and fades.
@@ -1631,6 +1719,11 @@ func _bullets_update(dt: float) -> void:
 ## `weapon` is the item it came from: the bestiary knows weak spots.
 func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 	d *= meta.hunt_mult(e.kind, weapon)
+	var kd: Dictionary = tuning[e.kind]
+	if kd.has("shield") and not e.get("crawl", false) and how in ["bullet", "shotgun"] and signf(hero_x - e.x) == float(e.face):
+		d *= float(kd.shield)                    # rounds from the front ring on the shield
+		fxl.clang(e.x + e.face * 0.6, HIT_Y, float(e.face))
+		sfx.play("shell", 1.5)
 	var lucky := weapon != "" and meta.rank("crit") > 0 and rng.randf() * 100.0 < meta.skill("crit")
 	if lucky:
 		d *= 2.0
@@ -1639,7 +1732,7 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 		_dismember(e, how)
 	e.flash = 0.08
 	var push := 0.04 if e.kind in ["boss", "krasnukh"] else 0.15      # the giants hardly budge
-	e.x = clampf(e.x + float(sign(e.x - hero_x)) * push, minf(e.x, -CAM_OVER), maxf(e.x, WORLD_W + CAM_OVER))
+	e.x = clampf(e.x + float(sign(e.x - hero_x)) * push, minf(e.x, left_edge), maxf(e.x, lane + CAM_OVER))
 	_blood(e.x, 1.2 if e.kind != "boss" else 2.2, 5 if e.hp > 0.0 else 14)
 	# quick hits add up in one number instead of piling up
 	var num: Dictionary = e.get("num", {})
@@ -1664,6 +1757,8 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 		for k in range(3):
 			_spawn("walker" if k < 2 else "runner")
 		_floater(e.x, 5.0, "ЯРОСТЬ!", Color(1.0, 0.3, 0.5))
+	if e.hp > 0.0:
+		_maim(e, how)
 	sfx.play("hit" if e.hp > 0.0 else "gore")
 	if e.hp <= 0.0:
 		if e.kind == "boss":
@@ -1683,6 +1778,8 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 			_bark("combo")
 		_drop_loot(e)
 		_drop_gems(e)
+		if kd.has("blast"):
+			blasts.append({"x": e.x, "t": 0.16, "r": float(kd.blast), "dmg": float(kd.blast_dmg)})
 		if tuning[e.kind].has("hatch"):
 			_hatch(e)
 		fxl.gore(e.x, 5 if e.kind == "boss" or e.kind == "krasnukh" else 2)
@@ -1693,6 +1790,8 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 
 ## The last blow: a blade takes the head, a blast leaves only pieces, a bullet does one or the other or just fells it.
 func _dismember(e: Dictionary, how: String) -> void:
+	if not adult():
+		return
 	var gr: Dictionary = tuning.gore
 	var rig: EnemyCast = e.node
 	var dir := signf(e.x - hero_x) if e.x != hero_x else 1.0
@@ -1703,6 +1802,29 @@ func _dismember(e: Dictionary, how: String) -> void:
 	elif how == "katana" or rng.randf() < float(gr.headshot):
 		rig.headless = true
 		_tear(e, "head", dir, 1.0)
+
+
+## Is the 18+ mode on? It is asked for in the settings and has to be confirmed.
+func adult() -> bool:
+	return meta.s.set.get("adult", false)
+
+
+## A wounded enemy may lose an arm, then crawl without legs, and still come on (18+).
+func _maim(e: Dictionary, how: String) -> void:
+	var gr: Dictionary = tuning.gore
+	var rig: EnemyCast = e.node
+	if not rig.can_tear() or e.kind == "boss":
+		return
+	var f: float = e.hp / e.hpmax
+	var dir := signf(e.x - hero_x) if e.x != hero_x else 1.0
+	if f < float(gr.legs_at) and how in gr.legs_by and rng.randf() < float(gr.legs):
+		rig.torn = "legs"
+		e.crawl = true
+		_tear(e, "leg_f", dir, 0.8)
+		_tear(e, "leg_b", dir, 0.7)
+	elif f < float(gr.arm_at) and rng.randf() < float(gr.arm):
+		rig.torn = "arm"
+		_tear(e, "arm_f", dir, 0.9)
 
 
 func _tear(e: Dictionary, part: String, dir: float, force: float) -> void:
@@ -1768,6 +1890,10 @@ func _slam(e: Dictionary, d: Dictionary) -> void:
 	_blood(e.x, 0.2, 10)
 	if absf(hero_x - e.x) < float(d.slam_radius):
 		_hurt(float(d.dmg))
+	if not friend.is_empty() and absf(friend.x - e.x) < float(d.slam_radius):
+		_hurt_friend(float(d.dmg))
+	if not camp.is_empty() and e.x - camp.x < float(d.slam_radius):
+		_hurt_camp(float(d.dmg))
 
 
 ## Damage to the hero (ignored while invulnerable or dashing).
@@ -1796,7 +1922,7 @@ func _hatch(e: Dictionary) -> void:
 ## A glob of acid the Плевун spits toward the hero, or the web of the Бабка.
 func _spit(e: Dictionary, speed: float, dmg: float) -> void:
 	sfx.play("spit")
-	spits.append({"x": e.x, "v": float(sign(hero_x - e.x)) * speed, "dmg": dmg, "life": 3.0, "web": float(tuning[e.kind].get("web", 0.0))})
+	spits.append({"x": e.x, "v": float(e.face) * speed, "dmg": dmg, "life": 3.0, "web": float(tuning[e.kind].get("web", 0.0))})
 
 
 func _spits_update(dt: float) -> void:
@@ -1811,6 +1937,12 @@ func _spits_update(dt: float) -> void:
 				web_t = sp.web
 				_floater(hero_x, 3.2, "ПАУТИНА!", Color(0.95, 0.95, 1.0))
 			sp.life = 0.0
+		elif not friend.is_empty() and absf(sp.x - friend.x) < 0.4:
+			_hurt_friend(sp.dmg)
+			sp.life = 0.0
+		elif not camp.is_empty() and sp.x < camp.x and sp.v < 0.0:
+			_hurt_camp(sp.dmg)
+			sp.life = 0.0
 		if sp.life > 0.0:
 			keep.append(sp)
 	spits = keep
@@ -1819,10 +1951,12 @@ func _spits_update(dt: float) -> void:
 func _enemies_update(dt: float) -> void:
 	for e in enemies:
 		var d: Dictionary = tuning[e.kind]
-		var pace := float(d.speed) * mod_v("speed", 1.0)
+		e.rush = maxf(0.0, float(e.get("rush", 0.0)) - dt)
+		var pace := float(d.speed) * mod_v("speed", 1.0) * (float(tuning.screamer.hurry) if e.rush > 0.0 else 1.0) * (float(tuning.gore.crawl) if e.get("crawl", false) else 1.0)
 		e.flash = maxf(0.0, e.flash - dt)
 		e.cd = maxf(0.0, e.cd - dt)
-		var dx: float = hero_x - e.x
+		var prey := prey_of(e)
+		var dx: float = prey[0] - e.x
 		e.face = 1 if dx >= 0.0 else -1
 		var rng_d: float = float(d.get("range", 0.0))
 		if rng_d > 0.0:                          # ranged: come into range, back off when crowded, spit
@@ -1836,7 +1970,10 @@ func _enemies_update(dt: float) -> void:
 			if seen and absf(dx) < rng_d and e.cd <= 0.0:
 				e.cd = d.attack_cd
 				e.atk = 0.4
-				_spit(e, float(d.spit_speed), float(d.dmg))
+				if d.has("hurry"):
+					_scream(e, d)
+				else:
+					_spit(e, float(d.spit_speed), float(d.dmg))
 			continue
 		if d.has("slam_radius"):                 # Краснух: stops, rises, and slams the ground in an area
 			if e.slam > 0.0:
@@ -1859,7 +1996,10 @@ func _enemies_update(dt: float) -> void:
 		if absf(dx) < d.reach and e.cd <= 0.0:
 			e.cd = d.attack_cd
 			e.atk = 0.4
-			_hurt(float(d.dmg))
+			match prey[1]:
+				"hero": _hurt(float(d.dmg))
+				"friend": _hurt_friend(float(d.dmg))
+				"camp": _hurt_camp(float(d.dmg))
 	for i in range(enemies.size()):
 		for j in range(i + 1, enemies.size()):
 			var gap: float = enemies[j].x - enemies[i].x
@@ -1891,7 +2031,7 @@ func _animate_enemy(e: Dictionary, dt: float) -> void:
 	if d.has("slam_radius"):
 		wind = smoothstep(0.0, 0.7, 1.0 - e.slam / float(d.windup)) if e.slam > 0.0 else 0.0
 	else:
-		var near: bool = absf(hero_x - e.x) < maxf(float(d.reach) * 1.15, float(d.get("range", 0.0)))
+		var near: bool = absf(prey_of(e)[0] - e.x) < maxf(float(d.reach) * 1.15, float(d.get("range", 0.0)))
 		wind = smoothstep(0.0, 1.0, 1.0 - e.cd / WINDUP) if near and e.cd < WINDUP else 0.0
 	if e.flash > e.lit:
 		rig.hurt = 1.0
@@ -1930,6 +2070,9 @@ func _sync_nodes(dt: float) -> void:
 	hero.scale.x = float(hero_face)
 	_animate_hero(dt)
 	hero.visible = not (inv > 0.0 and int(inv * 18.0) % 2 == 0)
+	var aura: Dictionary = tuning.skins.get(skin.get("hero", ""), {}).get("aura", {})
+	if not aura.is_empty() and mode == "play" and hero.visible and rng_fx.randf() < dt * float(aura.rate):
+		fxl.aura(hero_x - hero_face * 0.12, 2.35, aura, -hero_face if moving else 0)
 	for e in enemies:
 		e.node.position = Vector3(e.x, 0.0, e.z)
 		_animate_enemy(e, dt)
@@ -1939,6 +2082,9 @@ func _sync_nodes(dt: float) -> void:
 			f.node.visible = k >= 0.0
 			f.node.rotation.z = -0.25 * k * f.node.scale.x
 			(f.node.material_override as StandardMaterial3D).albedo_color.a = 1.0 - k * k
+	if goal == "reach" and mode == "play":
+		left_edge = maxf(left_edge, cam.position.x - cam_half_w())
+	_sync_guests(dt)
 	var target := cam_goal()
 	cam.position.x = lerpf(cam.position.x, target, minf(1.0, dt * 6.0))
 	shake = maxf(0.0, shake - dt * 3.0)
@@ -1950,6 +2096,188 @@ func _sync_nodes(dt: float) -> void:
 	_place_pictures()
 
 
+# ---------------------------------------------------------------- journeys, the survivor and the camp
+## Puts the survivor or the camp of this run on the lane.
+func _place_guests() -> void:
+	if friend.has("node"):
+		friend.node.queue_free()
+	friend = {}
+	camp = {}
+	if game_mode == "escort":
+		var rig := EnemyCast.new()
+		rig.setup("survivor", float(meta.d.escort.height))
+		_add_shadow(rig, 1.3)
+		add_child(rig)
+		friend = {"node": rig, "x": 3.4, "px": 3.4, "hp": float(meta.d.escort.hp), "hpmax": float(meta.d.escort.hp), "face": 1, "flash": 0.0, "moving": false, "calm": 0.0}
+	elif game_mode == "defend":
+		camp = {"x": 3.0, "hp": float(meta.d.defend.hp), "hpmax": float(meta.d.defend.hp), "flash": 0.0}
+
+
+## Whom an enemy goes for: [x, "hero" | "friend" | "camp"], the nearest one.
+func prey_of(e: Dictionary) -> Array:
+	var best := [hero_x, "hero"]
+	if not friend.is_empty() and absf(friend.x - e.x) < absf(hero_x - e.x):
+		best = [friend.x, "friend"]
+	if not camp.is_empty() and hero_x < camp.x + 0.5 or not camp.is_empty() and hero_x > e.x and e.x - camp.x < hero_x - e.x:
+		best = [camp.x, "camp"]
+	return best
+
+
+func _hurt_friend(dmg: float) -> void:
+	if friend.flash > 0.0:
+		return
+	friend.hp = maxf(0.0, friend.hp - dmg * float(meta.d.escort.soft))
+	friend.flash = 0.5
+	friend.calm = 0.0
+	friend.node.hurt = 1.0
+	sfx.play("hurt", 1.35)
+	_floater(friend.x, 2.9, "АЙ!", Color(1.0, 0.7, 0.4))
+
+
+func _hurt_camp(dmg: float) -> void:
+	camp.hp = maxf(0.0, camp.hp - dmg)
+	camp.flash = 1.0
+	shake = maxf(shake, 0.3)
+	sfx.play("hit", 0.7)
+	fxl.splinters(camp.x, 1.0)
+
+
+## The survivor keeps close behind the hero, cowers when a monster is near and catches her breath in quiet moments.
+func _friend_update(dt: float) -> void:
+	if not camp.is_empty():
+		camp.flash = maxf(0.0, camp.flash - dt * 4.0)
+	if friend.is_empty():
+		return
+	var f := friend
+	f.flash = maxf(0.0, f.flash - dt)
+	f.calm += dt
+	if f.calm > 5.0 and f.hp < f.hpmax:
+		f.hp = minf(f.hpmax, f.hp + float(meta.d.escort.regen) * dt)
+	var want := hero_x - 1.5
+	var gap: float = want - f.x
+	if f.moving:
+		f.moving = absf(gap) > 0.15
+	else:
+		f.moving = absf(gap) > 0.7
+	if f.moving:
+		var v := float(meta.d.escort.speed) * (1.5 if absf(gap) > 3.5 else 1.0)
+		f.x += clampf(gap, -v * dt, v * dt)
+		f.face = 1 if gap > 0.0 else -1
+	else:
+		f.face = 1
+	f.x = maxf(f.x, left_edge + EDGE * 0.6)
+
+
+func _sync_guests(dt: float) -> void:
+	if friend.is_empty():
+		return
+	var f := friend
+	var scared: bool = not f.moving and enemies.any(func(e: Dictionary) -> bool: return absf(e.x - f.x) < 2.4)
+	f.node.position = Vector3(f.x, 0.0, -0.02)
+	f.node.scale.x = float(f.face)
+	f.node.set_flash(clampf(f.flash * 2.0 - 0.6, 0.0, 0.4))
+	f.node.animate(dt, f.moving, (f.x - f.px) * f.face, 1.0 if scared else 0.0)
+	f.px = f.x
+
+
+## The road to the plane: enemies trickle in, an ambush waits every so many metres, the last stretch is the hardest.
+func _trip_update(dt: float) -> void:
+	var t := trip()
+	var done := clampf((hero_x - 5.0) / maxf(1.0, finish_x() - 5.0), 0.0, 1.0)
+	phase = "fight"
+	wave = 1 + int(done * 3.99)
+	for e in enemies.duplicate():                # those left far behind give up
+		if e.x < left_edge - 9.0:
+			e.node.queue_free()
+			enemies.erase(e)
+	if hero_x >= trip_next:
+		trip_next += float(t.ambush) * rng.randf_range(0.8, 1.2)
+		for i in range(2 + int(done * 3.0) + mini(mode_level(game_mode) / 3, 2)):
+			queue.append(_trip_kind(done))
+		_floater(hero_x, 3.6, "ЗАСАДА!", Color(1.0, 0.5, 0.3))
+		sfx.play("wave")
+	trip_t -= dt
+	if trip_t <= 0.0 and enemies.size() < int(tuning.max_alive):
+		if not queue.is_empty():
+			_spawn(queue.pop_back())
+			trip_t = 0.35
+		else:
+			_spawn(_trip_kind(done))
+			trip_t = lerpf(float(t.every[0]), float(t.every[1]), done) / (1.0 + 0.05 * mini(mode_level(game_mode) - 1, 10))
+	if hero_x >= finish_x():
+		if not friend.is_empty() and friend.x < finish_x() - 4.0:
+			return
+		lift_t = 0.0
+		hero.visible = false
+		if not friend.is_empty():
+			friend.node.visible = false
+		sfx.play("level")
+		fxl.sparkle(finish_x() + 1.0, 1.2, Color(1.0, 0.85, 0.4))
+
+
+## An enemy for this part of the road: the further, the nastier.
+func _trip_kind(done: float) -> String:
+	var steps: Array = trip().crowd
+	var list: Array = steps[mini(int(done * steps.size()), steps.size() - 1)]
+	return list[rng.randi() % list.size()]
+
+
+## The plane rolls, lifts off and the run is won.
+func _lift_update(dt: float) -> void:
+	lift_t += dt
+	moving = false
+	for e in enemies:
+		e.moving = false
+	shake = maxf(shake, 0.25 * clampf(1.5 - absf(lift_t - 1.0), 0.0, 1.0))
+	if fmod(lift_t, 0.08) < dt:
+		fxl.dust(finish_x() + plane_at().x + 2.0, 1.0, 3.0)
+	_fx_update(dt)
+	_sync_nodes(dt)
+	hero.visible = false
+	if lift_t > 2.8:
+		_win()
+
+
+## How far the plane has flown from where it stood, world units.
+func plane_at() -> Vector2:
+	var t := maxf(0.0, lift_t - 0.7)
+	return Vector2(2.6 * t * t, 1.5 * pow(maxf(0.0, t - 0.7), 2.0))
+
+
+## The singer's cry: the others hurry, and it hurts whoever stands close.
+func _scream(e: Dictionary, d: Dictionary) -> void:
+	sfx.play("roar", 1.7)
+	fxl.wail(e.x + e.face * 0.9, 1.9, float(e.face))
+	bg_pic.startle()
+	for o in enemies:
+		if o != e and absf(o.x - e.x) < 9.0:
+			o.rush = 3.5
+	if absf(hero_x - e.x) < float(d.near):
+		_hurt(float(d.dmg))
+	if not friend.is_empty() and absf(friend.x - e.x) < float(d.near):
+		_hurt_friend(float(d.dmg))
+
+
+## Gas cylinders go off a moment after their owner falls; the blast makes no difference between friend and foe.
+func _blasts_update(dt: float) -> void:
+	for b in blasts.duplicate():
+		b.t -= dt
+		if b.t > 0.0:
+			continue
+		blasts.erase(b)
+		sfx.play("boom", 1.15)
+		shake = maxf(shake, 0.8)
+		fxl.boom(b.x, b.r)
+		bg_pic.flare(b.x, 1.0, Color(1.0, 0.6, 0.2), 12.0, 5.0, 4.0)
+		for e in enemies.duplicate():
+			if e.hp > 0.0 and absf(e.x - b.x) < b.r:
+				_damage(e, b.dmg, "grenade", "")
+		if absf(hero_x - b.x) < b.r * 0.8:
+			_hurt(b.dmg * 0.3)
+		if not friend.is_empty() and absf(friend.x - b.x) < b.r * 0.7:
+			_hurt_friend(b.dmg * 0.2)
+
+
 ## Chance of a medkit or ammo crate when a zombie dies (tuning.loot).
 func _drop_loot(e: Dictionary) -> void:
 	var lt: Dictionary = tuning.loot
@@ -1957,7 +2285,7 @@ func _drop_loot(e: Dictionary) -> void:
 	if randf() > chance:
 		return
 	var kind := "medkit" if randf() < float(lt.medkit_share) else "ammo"
-	var lx := clampf(float(e.x), 1.0 - CAM_OVER, WORLD_W + CAM_OVER - 1.0)
+	var lx := clampf(float(e.x), left_edge + 1.0, lane + CAM_OVER - 1.0)
 	loot.append({"x": lx, "kind": kind, "t": 0.0})
 
 

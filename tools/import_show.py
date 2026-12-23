@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Big pictures: weapons and rewards without their background, splash arts of the hero's costumes, the plane and the
+camp of the journeys, and the round portraits cut from the splash arts.
+Sources: design/art/sources/{show_<skin>,splash_<skin>,stage_<name>}.webp. usage: python3 tools/import_show.py"""
+import glob, json, os
+import numpy as np
+from PIL import Image
+from make_hero import ROOT, SRC
+from make_enemies import cut, figures
+
+ART = os.path.join(ROOT, "assets/ui/art/")
+STAGE = os.path.join(ROOT, "assets/sprites/stage/")
+# where the face is on a splash art: x, y, half width, parts of the picture's width
+FACES = {"hero_blood": (.66, .24, .23), "hero_frost": (.57, .20, .22), "hero_night": (.55, .23, .25), "hero_toxic": (.51, .27, .22), "hero_gold": (.50, .22, .20), "hero_neon": (.52, .22, .22)}
+
+
+def trim(a):
+    ys, xs = np.nonzero(a[..., 3] > 20)
+    return Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
+
+
+if __name__ == "__main__":
+    os.makedirs(ART, exist_ok=True)
+    os.makedirs(STAGE, exist_ok=True)
+    for p in sorted(glob.glob(SRC + "show_*.webp")):
+        n = os.path.basename(p)[5:-5]
+        im = trim(cut(p))
+        im.thumbnail((800, 440) if n not in ("coins", "gems") else (300, 300), Image.LANCZOS)
+        im.save(ART + n + ".webp", quality=90)
+    for p in sorted(glob.glob(SRC + "splash_*.webp")):
+        n = os.path.basename(p)[7:-5]
+        im = Image.open(p).convert("RGB")
+        im.resize((600, round(600 * im.height / im.width)), Image.LANCZOS).save(ART + n + ".webp", quality=88)
+        x, y, r = (v * im.width for v in FACES[n])
+        im.crop((round(x - r), round(y * 1.0 - r * .75), round(x + r), round(y + r * 1.25))).resize((192, 192), Image.LANCZOS).save(os.path.join(ROOT, "assets/ui/avatars/%s.png" % n))
+    for n, f in zip(("post", "arrow", "flare"), figures(cut(SRC + "signs.webp"), 3, 1)):
+        im = Image.fromarray(f[0])
+        im.thumbnail((420, 420), Image.LANCZOS)
+        im.save(STAGE + n + ".png")
+    for p in sorted(glob.glob(SRC + "stage_*.webp")):
+        im = trim(cut(p))
+        im.thumbnail((1500, 620), Image.LANCZOS)
+        im.save(STAGE + os.path.basename(p)[6:-5] + ".png")

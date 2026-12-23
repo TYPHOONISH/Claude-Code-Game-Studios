@@ -4,6 +4,7 @@
 extends Node2D
 
 const PROPS := "res://assets/sprites/props/"
+const STAGE := "res://assets/sprites/stage/"
 const U := 100.0
 const MAX_BITS := 280
 const Living := preload("res://src/living_picture.gd")
@@ -15,6 +16,7 @@ var ground := Node2D.new()    # below the characters; the game puts it on its ow
 var bits: Array = []
 var marks: Array = []
 var clock := 0.0
+var adult := false             # blood and gore are shown only in the 18+ mode
 var _rng := RandomNumberGenerator.new()
 
 
@@ -60,6 +62,11 @@ func rnd(a: float, b: float) -> float:
 
 
 func blood(x: float, y: float, n: int, dir := 0.0) -> void:
+	if not adult:                                # for the younger ones: a puff of violet dust instead
+		for i in range(mini(n, 5)):
+			_bit("smoke", x, y + rnd(-0.2, 0.2), Vector2(rnd(-1.2, 1.2) + dir * rnd(0.4, 2.0), rnd(0.2, 1.8)), rnd(0.3, 0.55), {"g": 0.0, "s": rnd(0.12, 0.26), "c": Color(0.62, 0.42, 0.95, 0.45)})
+			_bit("spark", x, y, Vector2(rnd(-3, 3) + dir * 2.0, rnd(0, 4)), 0.2, {"c": Color(0.8, 0.6, 1.0)})
+		return
 	for i in range(n):
 		_bit("blood", x, y + rnd(-0.2, 0.2), Vector2(rnd(-2.6, 2.6) + dir * rnd(1.0, 5.0), rnd(0.8, 4.8)), 1.4, {"s": rnd(0.6, 1.5), "c": Color(rnd(0.6, 0.85), 0.05, 0.13)})
 	_bit("mist", x, y, Vector2(dir * 1.2, 0.4), 0.3, {"g": 0.0, "s": 0.55, "c": Color(0.7, 0.04, 0.12, 0.55)})
@@ -68,13 +75,25 @@ func blood(x: float, y: float, n: int, dir := 0.0) -> void:
 const GIBS := ["bone", "eye", "blob", "ribs", "jaw", "brain"]
 
 func gore(x: float, n: int) -> void:
+	if not adult:
+		blood(x, 0.9, 5)
+		return
+	marks.append({"k": "pool", "p": Vector2(x, -0.04), "s": rnd(0.55, 0.85), "t": 0.0, "life": 8.0, "c": Color(0.42, 0.02, 0.08)})
 	for i in range(n):
 		var tex := HeroCast.picture(PROPS + "gib_%s.png" % GIBS[_rng.randi() % GIBS.size()])
 		_bit("sprite", x + rnd(-0.3, 0.3), 1.3, Vector2(rnd(-3.4, 3.4), rnd(3.0, 6.4)), 4.0, {"tex": tex, "s": rnd(0.42, 0.56), "vr": rnd(-14, 14), "bounce": true, "fade": true})
 
 
+## What a costume sheds: embers, snow, drops, leaves or sparks around the head (tuning.skins.*.aura).
+func aura(x: float, y: float, a: Dictionary, back: float) -> void:
+	var cols: Array = a.colors
+	_bit("mote", x + rnd(-0.42, 0.42), y + rnd(-0.75, 0.35), Vector2(rnd(-0.4, 0.4) + back * 0.9, float(a.up) * rnd(0.5, 1.2)), rnd(0.5, 1.1), {"g": float(a.g), "s": float(a.size) * rnd(0.6, 1.3), "c": Color(String(cols[_rng.randi() % cols.size()])), "vr": rnd(-4.0, 4.0), "shape": a.shape})
+
+
 ## One drop of blood that falls and leaves a stain.
 func drop(x: float, y: float) -> void:
+	if not adult:
+		return
 	_bit("blood", x, y, Vector2(rnd(-0.5, 0.5), rnd(-0.4, 0.8)), 1.4, {"s": rnd(0.5, 1.0), "c": Color(rnd(0.6, 0.8), 0.05, 0.12)})
 
 
@@ -99,7 +118,8 @@ func brass(x: float, y: float, dir: float, kind: String) -> void:
 func flash(x: float, y: float, dir: float, gun: String) -> void:
 	var c := Color(1.0, 0.72, 0.25) if gun != "plasma" else Color(0.95, 0.3, 1.0)
 	_bit("flash", x, y, Vector2(dir, 0), 0.07, {"g": 0.0, "s": {"shotgun": 1.7, "minigun": 1.1, "pistol": 0.8}.get(gun, 1.15) * rnd(0.85, 1.15), "c": c})
-	for i in range(8 if gun == "shotgun" else 2):
+	_bit("beam", x, y, Vector2(dir, 0), 0.06, {"g": 0.0, "s": {"shotgun": 1.5, "minigun": 1.2, "pistol": 0.7}.get(gun, 1.0), "c": c})
+	for i in range(10 if gun == "shotgun" else 4):
 		_bit("spark", x, y, Vector2(dir * rnd(4, 11), rnd(-2, 2.4)), rnd(0.1, 0.22), {"g": 6.0, "c": c})
 	_bit("smoke", x, y, Vector2(dir * 0.7, 0.7), 0.5, {"g": 0.0, "s": 0.16 if gun != "shotgun" else 0.34, "c": Color(0.8, 0.78, 0.85, 0.3)})
 
@@ -143,6 +163,26 @@ func rush(x: float, dir: float) -> void:
 func reward(kind: String, x: float, n: int) -> void:
 	for i in range(n):
 		_bit("reward", x, 1.1, Vector2(rnd(-2.4, 2.4), rnd(3.4, 5.6)), 1.5 + i * 0.05, {"tex": HeroCast.picture(PROPS + kind + ".png"), "s": 0.62 if kind == "coin" else 0.8, "coin": kind == "coin"})
+
+
+## A round rings on a shield: hard blue-white sparks thrown back at the shooter.
+func clang(x: float, y: float, dir: float) -> void:
+	_bit("pop", x, y, Vector2.ZERO, 0.09, {"g": 0.0, "s": 0.34, "c": Color(0.75, 0.9, 1.0)})
+	for i in range(5):
+		_bit("spark", x, y, Vector2(dir * rnd(2, 7), rnd(-3, 5)), rnd(0.12, 0.26), {"c": Color(0.8, 0.92, 1.0)})
+
+
+## Rings of a scream that spread from the mouth.
+func wail(x: float, y: float, dir: float) -> void:
+	for i in range(4):
+		_bit("ring", x + dir * 0.2 * i, y, Vector2(dir * 5.0, 0), 0.35 + 0.12 * i, {"g": 0.0, "s": 1.3 + 0.55 * i, "c": Color(1.0, 0.35, 0.7)})
+
+
+## Chips of the barricade.
+func splinters(x: float, y: float) -> void:
+	for i in range(7):
+		_bit("rock", x, y + rnd(-0.6, 0.6), Vector2(rnd(-1, 3.4), rnd(1.5, 5)), rnd(0.5, 0.9), {"vr": rnd(-12, 12), "bounce": true, "s": rnd(0.4, 1.0), "c": Color(0.62, 0.42, 0.22)})
+	dust(x, -1.0, 1.4)
 
 
 func sparkle(x: float, y: float, c: Color) -> void:
@@ -216,12 +256,65 @@ func _spr(tex: Texture2D, p: Vector2, rot: float, s: Vector2, c := Color.WHITE) 
 	draw_set_transform(Vector2.ZERO)
 
 
+## The camp to defend and the plane to reach stand behind everybody.
+func _draw_stage() -> void:
+	if not main.camp.is_empty():
+		var t := HeroCast.picture(STAGE + "camp.png")
+		var h := 4.3 * U
+		var w := h * t.get_width() / t.get_height()
+		var hit: float = main.camp.flash
+		var jolt := Vector2(-6.0 * hit * absf(sin(clock * 50.0)), 0)
+		var worn: float = main.camp.hp / main.camp.hpmax
+		ground.draw_texture_rect(t, Rect2(at(main.camp.x + 0.5, 0.0) + Vector2(-w, -h * 0.985) + jolt, Vector2(w, h)), false, Color.WHITE.lerp(Color(1.0, 0.45, 0.4), hit * 0.6).darkened(0.35 * (1.0 - worn)))
+	if main.goal == "reach":
+		var t := HeroCast.picture(STAGE + "plane.png")
+		var x: float = main.finish_x()
+		var fly: Vector2 = main.plane_at()
+		var h := 5.0 * U
+		var w := h * t.get_width() / t.get_height()
+		var sh := at(x + fly.x, 0.0)
+		ground.draw_texture_rect(Living.puff(), Rect2(sh + Vector2(0, -34), Vector2(w, 68)), false, Color(0, 0, 0, 0.6 / (1.0 + fly.y * 2.0)))
+		ground.draw_set_transform(at(x + fly.x, fly.y - 0.05) + Vector2(0, 3.0 * sin(clock * 31.0)) , -minf(0.16, fly.y * 0.07))
+		ground.draw_texture_rect(t, Rect2(Vector2(-0.6 * U, -h), Vector2(w, h)), false)
+		ground.draw_set_transform(Vector2.ZERO)
+		for i in range(3):                       # lamps and arrows show the way to the ramp, one after another
+			var on := clampf(sin(clock * 5.0 - i * -1.1) * 1.6, 0.0, 1.0)
+			_sign("arrow" if i < 2 else "flare", x - 2.2 - i * 2.6, 1.25 if i < 2 else 0.95, on)
+		for m in range(10, int(x) - 8, 10):      # a post every ten metres
+			if absf(m - main.cam.position.x) < 9.0:
+				var r := _sign("post", m, 1.9, 0.0)
+				ground.draw_string_outline(main.ui.font, r.position + Vector2(0, r.size.y * 0.42), "%d м" % int(x - m), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 40, 8, Color(0.03, 0.08, 0.06))
+				ground.draw_string(main.ui.font, r.position + Vector2(0, r.size.y * 0.42), "%d м" % int(x - m), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 40, Color(0.92, 1.0, 0.86))
+
+
+## A painted sign standing at x, h units tall; `lit` 0..1 makes its lamps shine. Returns where it was drawn.
+func _sign(kind: String, x: float, h: float, lit: float) -> Rect2:
+	var t := HeroCast.picture(STAGE + kind + ".png")
+	var w := h * U * t.get_width() / t.get_height()
+	var foot := at(x, -0.06)
+	var r := Rect2(foot + Vector2(-w * 0.5, -h * U), Vector2(w, h * U))
+	ground.draw_texture_rect(Living.puff(), Rect2(foot + Vector2(-w * 0.5, -12), Vector2(w, 26)), false, Color(0, 0, 0, 0.55))
+	ground.draw_texture_rect(t, r, false, Color(0.62, 0.62, 0.7).lerp(Color(1.12, 1.12, 1.12), lit) if kind != "post" else Color.WHITE)
+	if lit > 0.02:
+		var c := r.position + r.size * Vector2(0.5, 0.36)
+		ground.draw_texture_rect(Living.soft_dot(), Rect2(c - Vector2(w, w) * 0.8, Vector2(w, w) * 1.6), false, Color(0.4, 1.0, 0.45, 0.34 * lit))
+	return r
+
+
 func _draw_ground() -> void:
+	_draw_stage()
 	for m in marks:
 		var p := at(m.p.x, m.p.y)
 		var a: float = clampf((m.life - m.t) / 1.5, 0.0, 1.0)
 		if m.k == "scorch":
 			ground.draw_texture_rect(Living.puff(), Rect2(p - Vector2(m.s * U, m.s * U * 0.22), Vector2(m.s * U * 2.0, m.s * U * 0.44)), false, Color(0.02, 0.01, 0.03, 0.75 * a))
+		elif m.k == "pool":                          # spreads slowly under the body
+			var grow: float = 0.25 + 0.75 * minf(1.0, m.t * 0.7)
+			ground.draw_set_transform(p, 0.0, Vector2(1.0, 0.2))
+			for q in [[0.0, 0.0, 1.0], [0.62, 0.4, 0.55], [-0.7, 0.2, 0.5], [0.2, -0.7, 0.45]]:
+				Living.spot(ground, Vector2(q[0], q[1]) * m.s * U * grow, m.s * U * grow * q[2], Color(m.c, 0.9 * a))
+			Living.spot(ground, Vector2(-0.2, -0.25) * m.s * U * grow, m.s * U * grow * 0.3, Color(0.85, 0.25, 0.3, 0.5 * a))
+			ground.draw_set_transform(Vector2.ZERO)
 		else:
 			var grow: float = minf(1.0, m.t * 9.0)
 			ground.draw_set_transform(p, 0.0, Vector2(1.0, 0.34))
@@ -264,6 +357,15 @@ func _draw() -> void:
 				Living.spot(self, p + Vector2(-1.2, -1.4) * b.s, 1.3 * b.s, Color(1.0, 0.6, 0.6, 0.8))
 			"mist":
 				_dot(self, p, b.s * U * (0.5 + u), Color(b.c, b.c.a * (1.0 - u)))
+			"mote":
+				var c := Color(b.c, minf(1.0, 2.4 * (1.0 - u)))
+				var r: float = 9.0 * b.s
+				if b.shape == "dot":
+					Living.spot(self, p, r * (1.0 - 0.6 * u), c)
+				else:                                    # a leaf or a splinter of ice, turning
+					var ax := Vector2.from_angle(b.r + b.t * b.vr * 2.0)
+					var w := ax.orthogonal() * r * (0.55 if b.shape == "leaf" else 0.32)
+					draw_colored_polygon(PackedVector2Array([p - ax * r * 1.3, p + w, p + ax * r * 1.3, p - w]), c)
 			"smoke":
 				draw_texture_rect(Living.puff(), Rect2(p - Vector2.ONE * b.s * U * (0.6 + u), Vector2.ONE * b.s * U * (1.2 + 2.0 * u)), false, Color(b.c, b.c.a * (1.0 - u)))
 			"sprite", "reward":
@@ -274,7 +376,7 @@ func _draw() -> void:
 				draw_set_transform(p, b.r, Vector2.ONE * b.s)
 				var a := clampf((b.life - b.t) * 3.0, 0.0, 1.0)
 				draw_colored_polygon(PackedVector2Array([Vector2(-10, 5), Vector2(-7, -7), Vector2(4, -9), Vector2(10, 1), Vector2(5, 8)]), Color(0.08, 0.05, 0.1, a))
-				draw_colored_polygon(PackedVector2Array([Vector2(-7, 3), Vector2(-5, -5), Vector2(3, -6), Vector2(7, 0), Vector2(3, 5)]), Color(0.5, 0.45, 0.55, a))
+				draw_colored_polygon(PackedVector2Array([Vector2(-7, 3), Vector2(-5, -5), Vector2(3, -6), Vector2(7, 0), Vector2(3, 5)]), Color(b.c if b.c != Color.WHITE else Color(0.5, 0.45, 0.55), a))
 				draw_set_transform(Vector2.ZERO)
 
 
@@ -330,6 +432,12 @@ func _draw_light() -> void:
 					var side: Vector2 = ax.orthogonal() * r[2] * b.s
 					light.draw_colored_polygon(PackedVector2Array([p + side, p + ax * r[1] * b.s, p - side]), Color(b.c, 1.0 - u * 0.6))
 				_dot(light, p, 24.0 * b.s, Color(1, 1, 1, 1.0 - u * 0.5))
+			"beam":                              # the air in front of the barrel lights up
+				var d: float = b.v.x
+				var far := p + Vector2(d * 330.0 * b.s, 0)
+				var wide: float = 60.0 * b.s
+				light.draw_polygon(PackedVector2Array([p + Vector2(0, -6), far + Vector2(0, -wide), far + Vector2(0, wide), p + Vector2(0, 6)]), PackedColorArray([Color(b.c, 0.4 * (1.0 - u)), Color(b.c, 0.0), Color(b.c, 0.0), Color(b.c, 0.4 * (1.0 - u))]))
+				light.draw_texture_rect(Living.soft_dot(), Rect2(Vector2(p.x - 150.0 * b.s, -22.0), Vector2(300.0 * b.s, 44.0)), false, Color(b.c, 0.35 * (1.0 - u)))   # and the floor under it
 			"pop":
 				_dot(light, p, b.s * U * (0.6 + 0.6 * u), Color(b.c, 1.0 - u))
 			"fire":

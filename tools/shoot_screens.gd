@@ -2,7 +2,8 @@
 ## xvfb-run godot --path . --resolution 1560x720 -s tools/shoot_screens.gd -- <output folder> [screen ...]
 extends SceneTree
 const SCREENS := ["title", "map", "place0", "place2", "place4", "armory0", "armory1", "weapon", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop", "settings", "ask",
-	"scene_intro", "scene_metro_platform", "scene_lab_heart", "loadout", "howto", "perk", "win", "over", "win_mode", "pause", "radio", "bg0", "bg1", "bg4", "bg6", "bg8", "bg10", "bg0r", "bg4r", "bg10r"]
+	"scene_intro", "scene_metro_platform", "scene_lab_heart", "loadout", "howto", "perk", "win", "over", "win_mode", "pause", "radio", "bg0", "bg1", "bg4", "bg6", "bg8", "bg10", "bg0r", "bg4r", "bg10r",
+	"pass_end", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape"]
 var g: Node3D
 var i := -1
 var t := 9.0
@@ -26,6 +27,7 @@ func _process(dt: float) -> bool:
 		return true
 	var s: String = SCREENS[i]
 	var only := OS.get_cmdline_user_args().slice(1)
+	g.meta.s.set.art = OS.get_environment("FRAMES") != "smooth"
 	if not only.is_empty() and not s in only:
 		t = 9.0
 		skip = true
@@ -54,6 +56,47 @@ func _show(s: String) -> void:
 	g.radio_t = 0.0
 	g.result = {"win": s.begins_with("win"), "stars": 2, "gain": 84, "gems": 2, "xp": 120, "level_up": 1, "hp_ok": true, "combo_ok": false}
 	var num := int(s.right(1)) if s.right(1).is_valid_int() else 0
+	if s == "pass_end":
+		g.mode = "pass"
+		g.ui.screens.show.scroll = g.ui.screens.show.reach()
+		return
+	if s.begins_with("show_"):
+		var h: RefCounted = g.ui.screens.show
+		h.look("hero_night" if s.begins_with("show_skin") else "rifle_kraken", "pass", h.prizes())
+		h.on_hero = s in ["show_skin_run", "show_skin_cut", "show_gun_hero"]
+		h.doing = {"show_skin_run": "run", "show_skin_cut": "blade"}.get(s, "fire")
+		if s in ["show_gun_edge", "show_gun_shot", "show_gun_kat"]:
+			h.look({"show_gun_edge": "rifle_kraken", "show_gun_shot": "shotgun", "show_gun_kat": "katana"}[s], "pass", h.prizes())
+			h.yaw = 1.15
+			h.tilt = 0.35
+			h.yaw_v = 0.0
+		if s in ["show_gun_turn", "show_gun_back"]:
+			h.yaw = 0.0 if s == "show_gun_turn" else 2.2
+			h.yaw_v = 1.9
+			h.idle_t = -9.0
+		return
+	if s in ["escape", "escape_end", "lift", "escort", "defend"] or s.begins_with("gore"):
+		g.meta.s.set.adult = s.begins_with("gore")
+		if s.begins_with("gore"):
+			g._set_mission(0)
+		else:
+			g._set_mode(s.get_slice("_", 0) if s != "lift" else "escape")
+		g._start_run()
+		if s == "lift":
+			g.hero_x = g.finish_x() + 0.1
+		elif s == "escape_end":
+			g.hero_x = g.finish_x() - 3.0
+		elif s.begins_with("gore"):
+			var kind: String = s.get_slice(":", 1) if ":" in s else "walker"
+			for q in range(4):
+				g._spawn(kind)
+				g.enemies.back().x = 7.5 + q * 1.7
+			g.enemies[-4].node.torn = "arm"
+			g.enemies[-3].node.torn = "legs"
+			g._damage(g.enemies[-2], 9999.0, "grenade")
+			g._damage(g.enemies[-1], 9999.0, "katana")
+		g.mode = "play"
+		return
 	if s.begins_with("bg") or s == "radio" or s == "pause":
 		g._set_mission(int(s.trim_prefix("bg").trim_suffix("r")) if s != "pause" else 0)
 		g._start_run()

@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/runner_parts.png-75c3c8da1b04975521bd77e2ce4a
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

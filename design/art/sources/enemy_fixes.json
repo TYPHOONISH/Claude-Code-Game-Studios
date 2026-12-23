@@ -1,5 +1,8 @@
 {
  "runner": {
   "walk_scale": 0.94
+ },
+ "walker": {
+  "lone_foot": 1
  }
 }

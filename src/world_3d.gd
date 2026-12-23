@@ -9,7 +9,6 @@ const EYE := 12.0              # camera distance from the fight
 const HIGH := 7.2              # visible height at z = 0, same as the flat camera
 const LIGHTS := 6
 const LEFT := -14.0            # the built stretch of world
-const RIGHT := 38.0
 const CODE := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, %s;
@@ -70,6 +69,7 @@ static var _places := {}
 static var _solid: Shader
 static var _clear: Shader
 
+var right := 38.0              # the longer the lane, the further it is built; set before setup()
 var spec_: Dictionary
 var room: SubViewport
 var eye: Camera3D
@@ -83,6 +83,7 @@ var spots := {}                # prop picture -> [[x, z, w, h], ...]
 var sharp := 1.0               # picture size of the 3D view, lowered by itself on slow phones
 var _slow := 0.0
 var _near: Array = []
+var bolt := 0.0                # lightning, 0..1
 var _k := 100.0                # screen px per world unit at z = 0
 var _mid := Vector2.ZERO
 
@@ -236,8 +237,8 @@ func _size(tex: String) -> Vector2:
 
 func _plane(y: float, near: float, far: float, tile: float, down: bool) -> ArrayMesh:
 	var nor := Vector3.DOWN if down else Vector3.UP
-	return _faces([[[Vector3(LEFT, y, far), Vector3(RIGHT, y, far), Vector3(RIGHT, y, near), Vector3(LEFT, y, near)], nor,
-		Rect2(LEFT / tile, far / tile, (RIGHT - LEFT) / tile, (near - far) / tile)]])
+	return _faces([[[Vector3(LEFT, y, far), Vector3(right, y, far), Vector3(right, y, near), Vector3(LEFT, y, near)], nor,
+		Rect2(LEFT / tile, far / tile, (right - LEFT) / tile, (near - far) / tile)]])
 
 
 func _lamp_at(l: Dictionary, p: Vector3) -> void:
@@ -255,19 +256,20 @@ func _build() -> void:
 	if spec_.has("wall"):
 		var wl: Dictionary = spec_.wall
 		var w: float = float(wl.h) * _size(wl.tex).aspect()
-		_put(_faces([[[Vector3(LEFT, wl.h, 0), Vector3(RIGHT, wl.h, 0), Vector3(RIGHT, 0, 0), Vector3(LEFT, 0, 0)], Vector3.BACK, Rect2(LEFT / w, 0, (RIGHT - LEFT) / w, 1)]]),
+		_put(_faces([[[Vector3(LEFT, wl.h, 0), Vector3(right, wl.h, 0), Vector3(right, 0, 0), Vector3(LEFT, 0, 0)], Vector3.BACK, Rect2(LEFT / w, 0, (right - LEFT) / w, 1)]]),
 			wl.tex, Vector3(0, 0, wl.z), 0, false, true)
-		for i in range(floori(LEFT / w), ceili(RIGHT / w)):
+		for i in range(floori(LEFT / w), ceili(right / w)):
 			on_wall.append([i * w, w, float(wl.h), float(wl.z), posmod(i, 2) == 1])
 	if spec_.has("mid"):
 		var md: Dictionary = spec_.mid
 		var w: float = float(md.h) * _size(md.tex).aspect()
-		_put(_faces([[[Vector3(LEFT, md.h, 0), Vector3(RIGHT, md.h, 0), Vector3(RIGHT, 0, 0), Vector3(LEFT, 0, 0)], Vector3.BACK, Rect2(LEFT / w, 0, (RIGHT - LEFT) / w, 1)]]),
+		_put(_faces([[[Vector3(LEFT, md.h, 0), Vector3(right, md.h, 0), Vector3(right, 0, 0), Vector3(LEFT, 0, 0)], Vector3.BACK, Rect2(LEFT / w, 0, (right - LEFT) / w, 1)]]),
 			md.tex, Vector3(0, 0, md.z), -20, true, true)
 		if md.has("back"):                       # the same row again, further off in the mist
 			var bw: float = float(md.back[1]) * _size(md.tex).aspect()
-			_put(_card(bw * 5.0, md.back[1], Rect2(0, 0, 5, 1)), md.tex, Vector3(12.0 + float(md.back[2]), 0, md.back[0]), -30, true, true)
-		for i in range(floori(LEFT / w), ceili(RIGHT / w)):
+			var many := ceilf((right - LEFT + 36.0) / bw)
+			_put(_card(bw * many, md.back[1], Rect2(0, 0, many, 1)), md.tex, Vector3((LEFT + right) * 0.5 + float(md.back[2]), 0, md.back[0]), -30, true, true)
+		for i in range(floori(LEFT / w), ceili(right / w)):
 			on_wall.append([i * w, w, float(md.h), float(md.z), posmod(i, 2) == 1])
 	if spec_.has("blocks"):                      # houses with real sides, sky between them
 		var bl: Dictionary = spec_.blocks
@@ -275,7 +277,7 @@ func _build() -> void:
 		var side := Rect2(bl.side[0], bl.side[1], bl.side[2], bl.side[3])
 		var x := LEFT
 		var i := 0
-		while x < RIGHT:
+		while x < right:
 			var c: Array = bl.cuts[i % bl.cuts.size()]
 			var w: float = (float(c[1]) - float(c[0])) * full
 			_put(_block(w, bl.h, bl.deep, Rect2(c[0], 0, float(c[1]) - float(c[0]), 1), side), bl.tex, Vector3(x + w / 2, 0, bl.z), 0, false, true, {"half": w})
@@ -292,12 +294,12 @@ func _build() -> void:
 			[[Vector3(0.3, 0, 0), Vector3(0.3, 0, -deep), Vector3(0.3, -0.5, -deep), Vector3(0.3, -0.5, 0)], Vector3.RIGHT, Rect2(0, 0, 3, 0.1)],
 			[[Vector3(-0.3, 0, -deep), Vector3(-0.3, 0, 0), Vector3(-0.3, -0.5, 0), Vector3(-0.3, -0.5, -deep)], Vector3.LEFT, Rect2(0, 0, 3, 0.1)]])
 		var bx := LEFT + 1.0
-		while bx < RIGHT:
+		while bx < right:
 			_put(beam, ce.tex, Vector3(bx, y, 6.0), 0, false, false, {"dark": float(ce.dark) * 1.9, "half": 4.0, "bump": 0.4})
 			bx += float(ce.beams)
 	for so in spec_.get("solids", []):
 		var sx: float = so.from
-		while sx < RIGHT:
+		while sx < right:
 			var mesh := _tube(so.w, so.h) if so.get("round", false) else _block(so.w, so.h, so.w, Rect2(0, 0, 1, 1), Rect2(0, 0, 1, 1))
 			var front: float = float(so.z) + (0.0 if so.get("round", false) else float(so.w) * 0.5)
 			_put(mesh, so.tex, Vector3(sx, 0, front), 0, so.get("round", false), true, {"half": 1.0})
@@ -305,6 +307,12 @@ func _build() -> void:
 			posts.append([sx, float(so.z) + float(so.w) * 0.5, float(so.w) * 0.5])
 			sx += float(so.every)
 	var list: Array = (spec_.props as Array).duplicate()
+	var set_w := 34.0                             # long roads repeat the furniture, every second time the other way round
+	for lap in range(1, ceili((right - 30.0) / set_w) + 1):
+		for pr in spec_.props:
+			var x: float = lap * set_w + (float(pr.x) if lap % 2 == 0 else 25.0 - float(pr.x))
+			if x < right:
+				list.append((pr as Dictionary).merged({"x": x, "flip": pr.get("flip", false) != (lap % 2 == 1)}, true))
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.z) < float(b.z))
 	for i in range(list.size()):
 		var pr: Dictionary = list[i]
@@ -335,7 +343,7 @@ func _wall_points(at: Array, on_wall: Array) -> Array:
 		if t.size() > 5 and (u < float(t[5]) or u > float(t[6])):
 			continue
 		var x: float = t[0] + (1.0 - u if t[4] else u) * float(t[1])
-		if x > LEFT and x < RIGHT:
+		if x > LEFT and x < right:
 			out.append(Vector3(x, (1.0 - float(at[1])) * float(t[2]), float(t[3]) + 0.5))
 	return out
 
@@ -485,6 +493,14 @@ func _live(a: Dictionary, dt: float) -> void:
 					_again(a)
 		"crow", "eyes":
 			_step(a, dt)
+		"storm":                                     # a flash, a second weaker one, then the thunder
+			if a.t > 0.0:
+				if a.t - dt <= 0.0:
+					heard.emit("thunder")
+				bolt = maxf(0.0, 1.0 - a.t * 5.0) + (maxf(0.0, 1.0 - absf(a.t - 0.34) * 7.0) * 0.7)
+				if a.t > 0.8:
+					bolt = 0.0
+					_again(a)
 
 
 func _draw() -> void:
@@ -511,6 +527,38 @@ func _draw() -> void:
 					draw_set_transform(at(Vector3(x, 6.4 * (1.0 - u), z)), turn, Vector2(1.0, 0.3 + 0.7 * absf(sin(turn * 1.7))) * (0.6 + 0.5 * p[1]))
 					draw_colored_polygon(PackedVector2Array([Vector2(-9, 0), Vector2(-2, -5), Vector2(9, 0), Vector2(-2, 5)]), Color((a.c as Color).darkened(p[2] * 0.5), clampf((1.0 - u) * 6.0, 0.0, 1.0)))
 				draw_set_transform(Vector2.ZERO)
+			"rain":
+				var far := PackedVector2Array()
+				var near := PackedVector2Array()
+				var wind: float = d.wind
+				for p in a.p:
+					var z: float = lerpf(-6.0, 3.0, p[1])
+					var u: float = fposmod(clock * (1.7 + 0.5 * p[2]) + p[3], 1.0)
+					var y := 6.8 * (1.0 - u)
+					var x: float = cx - 12.0 + fposmod(p[0] * 24.0 - wind * u - cx, 24.0)
+					var w := at(Vector3(x, y, z))
+					var tail := Vector2(wind * 0.055, -0.42) * _scale_at(z)
+					if p[1] > 0.6:
+						near.append_array([w, w + tail])
+					else:
+						far.append_array([w, w + tail])
+					if u < 0.22 and p[1] < 0.75:         # where the one before it broke on the floor
+						draw_set_transform(at(Vector3(x + wind * 0.2, 0.0, z)), 0.0, Vector2(1.0, 0.28))
+						draw_arc(Vector2.ZERO, 3.0 + 60.0 * u, 0.0, TAU, 10, Color(a.c, 0.5 * (1.0 - u / 0.22)), 2.0)
+						draw_set_transform(Vector2.ZERO)
+				if not far.is_empty():
+					draw_multiline(far, Color(a.c, float(d.a)), 1.6)
+				if not near.is_empty():
+					draw_multiline(near, Color(a.c, float(d.a) * 1.3), 2.6)
+			"steam":                                     # white breath out of the floor and the pipes
+				for i in range(int(ceilf((right - LEFT) / float(d.gap)))):
+					var x: float = LEFT + (i + 0.5) * float(d.gap)
+					if absf(x - cx) > 12.0:
+						continue
+					var gust := clampf(sin(clock * 0.8 + i * 2.1) * 2.0, 0.0, 1.0)
+					for p in a.p:
+						var u: float = fposmod(clock * 0.42 + p[3], 1.0)
+						_blob(self, at(Vector3(x + (p[0] - 0.5) * 0.3 + 0.7 * u * u, 0.1 + u * 2.8, d.z)), Vector2.ONE * (0.12 + 0.6 * u) * _k, Color(a.c, float(d.a) * gust * sin(u * PI)), puff())
 			"drops":
 				for p in a.p:
 					var x: float = cx - 10.0 + fposmod(p[0] * 20.0 - cx, 20.0)
@@ -556,9 +604,34 @@ func _draw_light() -> void:
 		_blob(_glow, c, Vector2.ONE * k * 0.5, Color(l.c, 0.34 * v * v))
 	if burst.v > 0.02:
 		_blob(_glow, at(burst.p), Vector2(1.6, 1.0) * float(burst.r) * 0.55 * _k, Color(burst.c, minf(0.16, 0.07 * burst.v)))
+	if bolt > 0.01:
+		_glow.draw_rect(Rect2(Vector2.ZERO, _mid * 2.0), Color(0.62, 0.72, 1.0, 0.42 * bolt))
 	for a in _a:
 		var d: Dictionary = a.d
 		match a.k:
+			"shafts":                                    # dusty light falling from the lamps to the floor
+				for l in _near:
+					if l.p.y < 2.5 or _hidden(l.p):
+						continue
+					var top := at(l.p)
+					var foot := at(Vector3(l.p.x, 0.0, l.p.z + 0.6))
+					var w: float = 0.18 * _k
+					var sw := 0.12 * _k * sin(clock * 0.5 + l.p.x)
+					var c0 := Color(l.c, float(d.a) * float(l.v))
+					_glow.draw_polygon(PackedVector2Array([top + Vector2(-w, 0), top + Vector2(w, 0), foot + Vector2(w * 7.0 + sw, 0), foot + Vector2(-w * 7.0 + sw, 0)]), PackedColorArray([c0, c0, Color(l.c, 0.0), Color(l.c, 0.0)]))
+			"sparks":                                    # a broken cable spits
+				for i in range(int(ceilf((right - LEFT) / float(d.gap)))):
+					var x: float = LEFT + (i + 0.35) * float(d.gap)
+					var u: float = fposmod(clock * 0.31 + i * 0.37, 1.0) * 6.0
+					if absf(x - cx) > 12.0 or u > 1.0:
+						continue
+					var o := at(Vector3(x, d.y, d.z))
+					_blob(_glow, o, Vector2.ONE * 60.0 * (1.0 - u), Color(0.7, 0.85, 1.0, 0.8 * (1.0 - u)))
+					for p in a.p:
+						var v := Vector2((p[0] - 0.5) * 3.4, (p[1] - 0.2) * 2.0)
+						var q := Vector2(v.x * u, v.y * u - 3.4 * u * u) * _k
+						var q0 := Vector2(v.x * (u - 0.06), v.y * (u - 0.06) - 3.4 * (u - 0.06) * (u - 0.06)) * _k
+						_glow.draw_line(o + Vector2(q.x, -q.y), o + Vector2(q0.x, -q0.y), Color(1.0, 0.85, 0.5, 1.0 - u), 2.5)
 			"embers":
 				for s in spots.get(d.tex, []):
 					if absf(s[0] - cx) > 13.0:
@@ -574,7 +647,7 @@ func _draw_light() -> void:
 					_blob(_glow, at(Vector3(x, 0.4 + 4.6 * p[3] + 0.16 * sin(clock * 0.7 + p[3] * 9.0), z)), Vector2.ONE * (2.0 + 2.6 * p[2]), Color(a.c, 0.24 + 0.2 * sin(clock * 1.5 + p[3] * 20.0)))
 			"wisps":
 				for p in a.p:
-					var x: float = p[0] * 24.0 + 1.6 * sin(clock * (0.2 + 0.1 * p[2]) + p[0] * 9.0)
+					var x: float = cx - 12.0 + fposmod(p[0] * 24.0 - cx, 24.0) + 1.6 * sin(clock * (0.2 + 0.1 * p[2]) + p[0] * 9.0)
 					var pos := at(Vector3(x, 1.0 + 1.6 * p[1] + 0.3 * sin(clock * 0.8 + p[3] * 9.0), lerpf(-5.5, -2.0, p[2])))
 					var v: float = 0.55 + 0.45 * sin(clock * 2.0 + p[3] * 20.0)
 					_blob(_glow, pos, Vector2.ONE * 30.0, Color(a.c, 0.35 * v))

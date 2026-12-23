@@ -111,3 +111,5 @@ Every recording is CC0 1.0 (public domain): free for commercial use, no credit r
 | notifications/notification-failure-fall | deny, lose |
 | cinematic-hits/cinematic-slam-big | wave, lose |
 | logo-stings/sting-bold-short | win |
+
+`thunder.ogg` is synthesised for this game (filtered noise), no outside source.

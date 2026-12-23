@@ -213,7 +213,8 @@ func _l_map(L: Dictionary) -> void:
 		var at: Vector2 = ui.pic_point(Vector2(list[i].at[0], list[i].at[1]))
 		var w: float = 250.0 if list[i].id in ["cemetery", "city", "lab", "base"] and act_now() == 1 else 190.0 if act_now() == 1 else clampf(ui.font.get_string_size(list[i].name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 80.0, 230.0, 380.0)
 		var side: float = 130.0 - ui._ox * 0.72              # on a narrow screen the signs keep clear of the menu columns
-		L["place_%d" % i] = {"rect": Rect2(clampf(at.x - w * 0.5, side, 1280.0 - side - w), at.y - 32, w, 64), "label": "", "col": Color.WHITE, "chapter": i}
+		var low: float = 260.0 if at.y > 500.0 and at.x < 640.0 else 0.0      # and of the two big buttons below on the left
+		L["place_%d" % i] = {"rect": Rect2(clampf(at.x - w * 0.5, side + low, 1280.0 - side - w), at.y - 32, w, 64), "label": "", "col": Color.WHITE, "chapter": i}
 	for i in range(MENUS.size()):
 		var x: float = 1158.0 + ui._ox * 0.72 if i >= 4 else 14.0 - ui._ox * 0.72
 		L["go_" + MENUS[i][0]] = {"rect": Rect2(x, 100 + (i % 4) * 128, 108, 122), "label": "", "col": Color.WHITE, "menu": MENUS[i]}

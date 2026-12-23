@@ -80,6 +80,8 @@ for part in ("src", "assets"):
             data = json.dumps(edits.meta(json.loads(data)), ensure_ascii=False).encode()
         elif rel == "assets/data/en.json":
             data = json.dumps({**json.loads(data), **edits.PHRASES}, ensure_ascii=False).encode()
+        if rel.startswith("assets/data/") and rel.endswith(".json"):
+            data = json.dumps(json.loads(data), ensure_ascii=False, separators=(",", ":")).encode()
         os.makedirs(os.path.dirname(to), exist_ok=True)
         if rel.endswith((".png", ".webp")) and rel.startswith(("assets/sprites", "assets/world", "assets/ui")):
             stamp = hashlib.md5(data).hexdigest()

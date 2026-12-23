@@ -4,6 +4,7 @@ Zombies are built by tools/make_rigs.py. Guns in moving parts -> assets/sprites/
 rounds and pickups -> assets/sprites/props/, icons -> assets/sprites/icons/, portraits -> assets/ui/avatars/, title screen -> assets/ui/title.jpg.
 Run after tools/make_props.py:  python3 tools/import_art.py
 """
+import json
 import os
 import cv2
 import numpy as np
@@ -188,6 +189,29 @@ def frames():
         print(n, im.size)
 
 
+def hands():
+    """The hero's gripping hands: one picture each; joints for src/gun_rig.gd are in assets/data/hands.json."""
+    a = key("hero_hands")
+    face = key("ch_hero")                                   # the same skin as the face
+    skin = lambda p: np.median(p[(p[..., 3] > 250) & (p[..., 0] > 235) & (p[..., 2] < 185) & (p[..., 1] > 170)][:, :3].astype(float), axis=0)
+    a[..., :3] = (a[..., :3] * (skin(face) / skin(a))).clip(0, 255).astype(np.uint8)
+    def cut(x0, y0, x1, y1):
+        return Image.fromarray(a[y0:y1, x0:x1])
+    box = {"trigger": (0, 198, 434, 516), "sword": (886, 211, 1320, 517)}
+    out = {n: (cut(*b), b[:2]) for n, b in box.items()}
+    tips, palm = cut(540, 190, 850, 317).transpose(Image.FLIP_TOP_BOTTOM), cut(428, 358, 845, 582)
+    c = Image.new("RGBA", (417, 300))                       # the fingers come up around the barrel, out of the palm
+    c.alpha_composite(tips, (100, 0))
+    c.alpha_composite(palm, (0, 76))
+    out["support"] = (c, (428, 282))
+    joints = {"trigger": ((256, 390), (66, 396)), "sword": ((1208, 335), (970, 412)), "support": ((690, 376), (532, 515))}
+    k, spec = 0.4, {"_note": "written by tools/import_art.py: grip and wrist in picture pixels; scale: hero pixels per picture pixel", "scale": 0.4}
+    for n, (im, o) in out.items():
+        save(size(im, im.width * k, im.height * k), "assets/sprites/hands/%s.png" % n)
+        spec[n] = {"grip": [round((joints[n][0][i] - o[i]) * k, 1) for i in (0, 1)], "wrist": [round((joints[n][1][i] - o[i]) * k, 1) for i in (0, 1)]}
+    json.dump(spec, open("assets/data/hands.json", "w"), indent=1)
+
+
 def avatars():
     im = Image.open(SRC + "avatars.webp").convert("RGB")
     s = im.width / 4
@@ -210,5 +234,6 @@ if __name__ == "__main__":
     icons()
     blades()
     frames()
+    hands()
     avatars()
     title()

@@ -310,6 +310,11 @@ func overlay(part: String, z: float) -> MeshInstance3D:
 	return mi
 
 
+## Leaves these parts out of the body (they are shown by overlays of their own); an empty list brings them back.
+func without(parts: Array) -> void:
+	body.mesh = _mesh_of("", lost.keys() + parts)
+
+
 ## Bends a two-bone arm so that its rest point `palm` lands on `target` (px); the elbow hangs down.
 func reach(arm: String, palm: Vector2, target: Vector2, w: float) -> void:
 	if w <= 0.0:

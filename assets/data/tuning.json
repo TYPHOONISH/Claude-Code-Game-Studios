@@ -401,19 +401,19 @@
   "hero_neon": {
    "item": "hero",
    "name": "Неон",
-   "dir": "res://assets/sprites/hero_neon/",
+   "dir": "hero_neon",
    "gems": 20
   },
   "hero_toxic": {
    "item": "hero",
    "name": "Токсик",
-   "dir": "res://assets/sprites/hero_toxic/",
+   "dir": "hero_toxic",
    "gems": 20
   },
   "hero_gold": {
    "item": "hero",
    "name": "Золото",
-   "dir": "res://assets/sprites/hero_gold/",
+   "dir": "hero_gold",
    "gems": 40
   },
   "rifle_kraken": {

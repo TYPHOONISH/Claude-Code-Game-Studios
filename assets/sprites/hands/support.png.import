@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://de4mnc88wxvl3"
-path="res://.godot/imported/near_leg.png-6cc5476a856aed07cdc3d0c71dda7c2f.ctex"
+uid="uid://bdo2dwx2rw74d"
+path="res://.godot/imported/support.png-64d97a958a6110394ca46ade819a8b66.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/hero_gold/near_leg.png"
-dest_files=["res://.godot/imported/near_leg.png-6cc5476a856aed07cdc3d0c71dda7c2f.ctex"]
+source_file="res://assets/sprites/hands/support.png"
+dest_files=["res://.godot/imported/support.png-64d97a958a6110394ca46ade819a8b66.ctex"]
 
 [params]
 

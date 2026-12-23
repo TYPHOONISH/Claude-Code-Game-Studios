@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4trpvo7x3sfe"
-path="res://.godot/imported/far_leg.png-2a6bd2fffe2cf9aa2d099e56dc5dbd51.ctex"
+uid="uid://fexe418w2tsc"
+path="res://.godot/imported/sword.png-87e99e95d8a0f637e3c9284995cb4b4c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/hero_gold/far_leg.png"
-dest_files=["res://.godot/imported/far_leg.png-2a6bd2fffe2cf9aa2d099e56dc5dbd51.ctex"]
+source_file="res://assets/sprites/hands/sword.png"
+dest_files=["res://.godot/imported/sword.png-87e99e95d8a0f637e3c9284995cb4b4c.ctex"]
 
 [params]
 

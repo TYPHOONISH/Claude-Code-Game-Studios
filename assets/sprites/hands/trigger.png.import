@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://smoji66iaovm"
-path="res://.godot/imported/rear_arm.png-b064ce7e648a5da0ce1aaaccc06e77a1.ctex"
+uid="uid://p2x32rx6528j"
+path="res://.godot/imported/trigger.png-33eae88d73661eea599927234a757439.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/hero/rear_arm.png"
-dest_files=["res://.godot/imported/rear_arm.png-b064ce7e648a5da0ce1aaaccc06e77a1.ctex"]
+source_file="res://assets/sprites/hands/trigger.png"
+dest_files=["res://.godot/imported/trigger.png-33eae88d73661eea599927234a757439.ctex"]
 
 [params]
 

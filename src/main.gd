@@ -419,54 +419,14 @@ func _build_world() -> void:
 	add_child(hero)
 
 
-## The hero is a puppet cut from the character picture by tools/make_sprites.py:
-## head, torso, two arms and two legs as Sprite3D parts on pivots, plus one sprite per weapon in the
-## near hand. Positions and pivots come from assets/sprites/hero/parts.json (source-picture pixels).
-const SPRITE_DIR := "res://assets/sprites/hero/"
-var hero_parts := {}        # the front arm (it holds the gun): {node, base}
-var hero_rig: SoftRig       # the rest of the body
-var hero_weapons := {}      # weapon name -> Sprite3D
+## The hero is a soft rig like the zombies (tools/make_rigs.py, hero): one picture of it per colour skin.
+var hero_rig: SoftRig
 var swing_s := 0.0
 var hero_px := 0.0
 var hero_inv := 0.0
 var dash_w := 0.0
 var aim_w := 0.0
 var kick := 0.0
-
-
-## A sprite whose top-left corner sits at `top_left` (world units, relative to its parent).
-func _sprite(path: String, top_left: Vector2, ps: float) -> Sprite3D:
-	var sp := Sprite3D.new()
-	sp.texture = load(path)
-	sp.centered = false
-	sp.pixel_size = ps
-	# a non-centered Sprite3D grows upward from its origin, so the origin is the bottom-left corner
-	sp.position = Vector3(top_left.x, top_left.y - sp.texture.get_height() * ps, 0.0)
-	sp.shaded = false
-	sp.double_sided = true
-	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	return sp
-
-
-## Builds a puppet from <dir>/parts.json: pivots at the joints with a Sprite3D each.
-## Returns {root, parts (name -> {node, base}), meta, ps_src (world units per source pixel)}.
-func _build_puppet(dir: String, height: float, only: Array) -> Dictionary:
-	var f := FileAccess.open(dir + "parts.json", FileAccess.READ)
-	var meta: Dictionary = JSON.parse_string(f.get_as_text())
-	var sc: float = meta.scale
-	var bb: Array = meta.bbox
-	var ps_src := height / float(bb[3] - bb[1])
-	var root := Node3D.new()
-	var parts := {}
-	for pname in only:
-		var d: Dictionary = meta.parts[pname]
-		var pv: Array = d.pivot
-		var pivot := Node3D.new()
-		pivot.position = Vector3((pv[0] - meta.feet_x) * ps_src, (bb[3] - pv[1]) * ps_src, float(d.z) * 0.01)
-		root.add_child(pivot)
-		pivot.add_child(_sprite(dir + pname + ".png", Vector2((d.x - pv[0]) * ps_src, -(d.y - pv[1]) * ps_src), ps_src / sc))
-		parts[pname] = {"node": pivot, "base": pivot.position}
-	return {"root": root, "parts": parts, "meta": meta, "ps_src": ps_src}
 
 
 ## Builds the 3D place of a mission (assets/data/world.json) behind the lane.
@@ -511,7 +471,6 @@ func _place_pictures() -> void:
 ## Swaps the hero for the equipped colour skin (or the default look).
 func _apply_hero_skin() -> void:
 	var old := hero
-	hero_weapons.clear()
 	gun = null
 	hero = _make_hero()
 	add_child(hero)
@@ -520,47 +479,18 @@ func _apply_hero_skin() -> void:
 
 func _make_hero() -> Node3D:
 	var sk: String = skin.get("hero", "")
-	var dir: String = tuning.skins[sk].dir if sk != "" and tuning.skins.has(sk) else SPRITE_DIR
-	var pup := _build_puppet(dir, float(tuning.hero.height), ["front_arm"])
-	hero_parts = pup.parts
+	var dir: String = tuning.skins[sk].dir if sk != "" and tuning.skins.has(sk) else "hero"
+	var root := Node3D.new()
 	hero_rig = SoftRig.new()
 	hero_rig.setup("hero", float(tuning.hero.height))
-	hero_rig.set_state(maxi(0, HERO_SKINS.find(dir.trim_suffix("/").get_file())))
-	pup.root.add_child(hero_rig)
-	var meta: Dictionary = pup.meta
-	var sc: float = meta.scale
-	var arm: Node3D = hero_parts.front_arm.node
-	var apv: Array = meta.parts.front_arm.pivot
+	hero_rig.set_state(maxi(0, HERO_SKINS.find(dir)))
+	root.add_child(hero_rig)
 	gun = GunRig.new()
-	pup.root.add_child(gun)
-	gun.setup(hero_rig, arm)
+	root.add_child(gun)
+	gun.setup(hero_rig)
 	gun.line_y = float(hero_rig.data.h) - MUZZLE_Y / hero_rig.ps
-	for wname in meta.weapons:
-		if GunRig.spec().has(wname) or wname == "katana":
-			continue
-		var w: Dictionary = meta.weapons[wname]
-		var grip: Array = w.get("grip", [w.w * 0.5, 40.0])
-		var ws := _sprite(SPRITE_DIR + "w_" + wname + ".png",
-			Vector2((meta.fist[0] - grip[0] - apv[0]) * pup.ps_src, -(meta.fist[1] - grip[1] - apv[1]) * pup.ps_src), pup.ps_src / sc / float(w.get("res", 1.0)))
-		ws.sorting_offset = GunRig.Z_FAR - 1.0
-		arm.add_child(ws)
-		hero_weapons[wname] = ws
-	# extra weapon art (new guns and skins) from the user's concept folder
-	var wf := FileAccess.open("res://assets/sprites/weapons/weapons.json", FileAccess.READ)
-	var extra: Dictionary = JSON.parse_string(wf.get_as_text())
-	for wid in extra:
-		if hero_weapons.has(wid) or GunRig.spec().has(wid) or wid.begins_with("katana"):
-			continue
-		var w2: Dictionary = extra[wid]
-		var g2: Array = w2.grip
-		var ws2 := _sprite("res://assets/sprites/weapons/" + wid + ".png",
-			Vector2((meta.fist[0] - g2[0] - apv[0]) * pup.ps_src, -(meta.fist[1] - g2[1] - apv[1]) * pup.ps_src), pup.ps_src / sc / float(w2.res))
-		ws2.sorting_offset = GunRig.Z_FAR - 1.0
-		ws2.visible = false
-		arm.add_child(ws2)
-		hero_weapons[wid] = ws2
-	_add_shadow(pup.root, float(tuning.hero.height) * 0.5)
-	return pup.root
+	_add_shadow(root, float(tuning.hero.height) * 0.5)
+	return root
 
 
 # ---------------------------------------------------------------- run control
@@ -1612,7 +1542,6 @@ func _animate_enemy(e: Dictionary, dt: float) -> void:
 
 
 func _animate_hero(dt: float) -> void:
-	var k := minf(1.0, dt * 22.0)
 	var rig := hero_rig
 	var cfg: Dictionary = rig.cfg
 	var fwd := absf(hero_x - hero_px)
@@ -1626,16 +1555,8 @@ func _animate_hero(dt: float) -> void:
 	var armed := gun.id != ""
 	var aiming := mode == "play" and armed and (fire_held() or idle_t < 0.35)
 	kick = maxf(0.0, kick - dt * 9.0)
-	var target := 0.6 + swing_s * 0.1
-	target -= kick * 0.2
 	slash_fx = maxf(0.0, slash_fx - dt)
 	gun.cut = 1.0 - slash_fx / SLASH_TIME
-	var arm: Node3D = hero_parts.front_arm.node
-	if not armed and gun.blade == "":
-		arm.rotation.z = lerp_angle(arm.rotation.z, target, k)
-		arm.scale.y = 1.0
-	for wname in hero_weapons:
-		hero_weapons[wname].visible = wname == art_for(sel)
 	# the body follows the action: lean into a dash, brace when aiming, twist through a slash
 	dash_w = move_toward(dash_w, 1.0 if dash_t > 0.0 else 0.0, dt * 9.0)
 	aim_w = move_toward(aim_w, 1.0 if aiming else 0.0, dt * 8.0)
@@ -1654,10 +1575,6 @@ func _animate_hero(dt: float) -> void:
 	gun.tick(dt)
 	rig.animate(dt, moving and dash_t <= 0.0 and mode == "play", fwd, 0.0)
 	_gun_events()
-	if armed or gun.blade != "":                 # the gun rig has placed both arms
-		return
-	var pv := Vector2(254.0, 246.0)              # the shoulder in rig pixels
-	arm.position = rig.point("chest", pv) + Vector3(0.0, 0.0, 0.06)
 
 
 func _sync_nodes(dt: float) -> void:

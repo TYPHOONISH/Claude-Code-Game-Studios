@@ -39,19 +39,6 @@ RIGS = {
                 "neck": ((0.52, 0.93), (0.45, 0.08)), "hair": []},
     "boss": {"head": 1.3, "torso": 0.84, "arm": 1.12, "leg": 0.86, "hip": 0.74, "stand": 0.17, "arms": ((0.22, 0.2), (0.76, 0.2)),
              "neck": ((0.48, 0.93), (0.45, 0.12)), "hair": [(0.06, 0.7, 45), (0.93, 0.7, 50)]},
-    "hero": {
-        "files": ["hero", "hero_neon", "hero_toxic", "hero_gold"], "layers": True, "feet": 205,
-        "parts": [
-            ("leg_b", None, [("leg_b1",250,330),("leg_b2",250,376),("leg_b3",246,415)], "root", "far_leg", (272,440)),
-            ("leg_f", None, [("leg_f1",172,330),("leg_f2",168,376),("leg_f3",160,415)], "root", "near_leg", (190,440)),
-            ("torso", None, [("root",205,328),("chest",205,280)], "", "torso", (208,215)),
-            ("head", None, [("head",212,214)], "chest", "head", (205,60)),
-            ("arm_b", None, [("arm_b1",155,248),("arm_b2",140,290)], "chest", "rear_arm", (142,335)),
-        ],
-        "soft": [("hair1","head","head",(130,110),(80,100),62), ("hair2","head","head",(120,170),(90,185),55),
-                 ("hair3","head","head",(250,60),(265,15),52), ("hair4","head","head",(300,90),(340,90),55),
-                 ("hair5","head","head",(150,50),(125,30),50)],
-    },
 }
 
 
@@ -243,52 +230,101 @@ def weights(v, part, soft, ids, tail=None):
     return ids[a], ids[b], round(t, 3)
 
 
-# part: (outline to keep, area to repaint, pixel that gives the colour)
-HERO_FIX = {
-    "torso": ([(0,0),(152,0),(163,55),(160,120),(28,120),(24,60),(20,48),(0,44)], "flat", (100, 80)),
-    "near_leg": ([(16,0),(98,0),(97,55),(92,72),(92,116),(0,116),(4,80),(8,52),(15,30)], (0, 0, 48, 25), (75, 30)),
-    "far_leg": ([(6,0),(58,0),(63,30),(61,62),(80,75),(90,100),(90,116),(0,116),(2,60)], (38, 0, 64, 27), (22, 40)),
-    "rear_arm": ([(20,14),(50,-4),(76,14),(74,45),(65,60),(63,75),(67,95),(58,113),(30,113),(6,100),(6,75),(9,60),(5,45),(14,28)], None, None),
-}
+# The hero: drawn at his final size, so guns.json and gun_rig.gd can use the same pixels. Near hand = arm_b, far = arm_f.
+# item of the sheet, factor on the sheet's scale
+HERO = {"head": (1, 0.69), "torso": (2, 0.61), "arm_b": (3, 0.47), "arm_f": (4, 0.45), "leg_f": (5, 0.43), "leg_b": (6, 0.43)}
+HERO_SOLE, HERO_MID = 440, 205
+HERO_SKINS = {"": 0, "neon": 175, "toxic": 110, "gold": 48}    # the red of the clothes turned by so many degrees
+HERO_HEM = 0.795                                               # the jacket ends here, the trousers below lie under the legs
 
 
-def hero_layers(folder, rig):
-    """The hero is already cut into parts: put them on one canvas, back to front."""
-    meta = json.load(open("assets/sprites/hero/parts.json"))
-    sc, out = meta["scale"], []
-    for p in rig["parts"]:
-        im = np.asarray(Image.open("assets/sprites/%s/%s.png" % (folder, p[4])).convert("RGBA")).copy()
-        fix = HERO_FIX.get(p[4])
-        if fix:
-            keep, patch, sample = fix
-            m = np.zeros(im.shape[:2], np.uint8)
-            cv2.fillPoly(m, [np.array(keep)], 1)
-            if patch == "flat":                              # the blank areas under the arms become jacket
-                f = np.abs(im[..., :3].astype(int) - im[90, 40, :3]).sum(2) < 14
-                im[ndimage.binary_dilation(f, iterations=2), :3] = im[sample[1], sample[0], :3]
-            elif patch:                                      # a second fist is painted on both legs
-                x0, y0, x1, y1 = patch
-                im[y0:y1, x0:x1, :3] = im[sample[1], sample[0], :3]
-            edge = ndimage.distance_transform_edt(np.pad(m, 1, mode="edge"))[1:-1, 1:-1] < 3.2
-            im[edge & (m > 0), :3] = (12, 8, 14)
-            soft = ndimage.gaussian_filter(m.astype(float), 0.7)
-            im[..., 3] = (im[..., 3] * np.where(m > 0, 1.0, soft)).astype(np.uint8)
-        c = np.zeros((460, 470, 4), np.uint8)
-        x, y = round(meta["parts"][p[4]]["x"] * sc), round(meta["parts"][p[4]]["y"] * sc)
-        if p[4] == "torso":                                  # hips, so no gap opens above a raised leg
-            leg = np.asarray(Image.open("assets/sprites/%s/near_leg.png" % folder).convert("RGBA"))
-            cv2.ellipse(c, (208, 322), (60, 27), 0, 0, 360, tuple(int(v) for v in leg[30, 75, :3]) + (255,), -1)
-        box = c[y:y + im.shape[0], x:x + im.shape[1]]
-        al = im[..., 3:] / 255.0
-        box[..., :3] = im[..., :3] * al + box[..., :3] * (1 - al)
-        box[..., 3] = np.maximum(box[..., 3], im[..., 3])
-        out.append(c)
-    return out
+def recolour(im, deg):
+    """Turns the hue of the saturated reds; skin, hair and greys stay."""
+    a = np.asarray(im).copy()
+    hsv = cv2.cvtColor(a[..., :3], cv2.COLOR_RGB2HSV)
+    h, s, v = hsv[..., 0].astype(int) * 2, hsv[..., 1], hsv[..., 2]
+    red = ((h < 14) | (h > 335)) & (s > 128) & (v > 64)
+    hsv[..., 0] = np.where(red, ((h + deg) % 360) // 2, hsv[..., 0])
+    a[..., :3] = np.where(red[..., None], cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB), a[..., :3])
+    return Image.fromarray(a)
+
+
+def hero():
+    ps = sorted((p for p in pieces_at(key("ch_hero"), 1) if p[0].width * p[0].height > 9000), key=lambda p: p[1])
+    assert len(ps) == 7, "hero: %d parts" % len(ps)
+    im = {n: size(ps[i][0], ps[i][0].width * f, ps[i][0].height * f) for n, (i, f) in HERO.items()}
+    layers, parts, places = [], [], {}
+
+    def put(n, pic, anchor, place, chain, tip, parent, shade=1.0):
+        x0, y0 = round(place[0] - anchor[0] * pic.width), round(place[1] - anchor[1] * pic.height)
+        c = Image.new("RGBA", (470, HERO_SOLE + 6))
+        c.alpha_composite(pic, (x0, y0))
+        a = np.asarray(c).copy()
+        a[..., :3] = (a[..., :3] * shade).astype(np.uint8)
+        layers.append(Image.fromarray(a))
+        at = lambda fx, fy: (round(x0 + fx * pic.width), round(y0 + fy * pic.height))
+        places[n] = at
+        parts.append((n, None, [(b,) + at(fx, fy) for b, fx, fy in chain], parent, at(*tip)))
+
+    def part_of(pic, y0, y1):
+        a = np.asarray(pic).copy()
+        a[:round(y0 * pic.height), :, 3] = 0
+        a[round(y1 * pic.height):, :, 3] = 0
+        return Image.fromarray(a)
+
+    def sleeve(pic, x0, x1):
+        """Opens the shoulder: no outline from x0 to x1 at the top, the cloth runs into the jacket."""
+        a = np.asarray(pic).copy()
+        h, w = a.shape[:2]
+        rim = ndimage.distance_transform_edt(np.pad(a[..., 3] > 90, 1))[1:-1, 1:-1] < 6.5
+        yy, xx = np.mgrid[0:h, 0:w]
+        gone = rim & (yy < 0.33 * h) & (xx >= x0 * w) & (xx <= x1 * w)
+        a[..., 3] = (a[..., 3] * (1 - ndimage.gaussian_filter(gone.astype(float), 0.8))).astype(np.uint8)
+        a[gone, 3] = 0
+        return Image.fromarray(a)
+
+    im["arm_b"], im["arm_f"] = sleeve(im["arm_b"], 0.25, 1.0), sleeve(im["arm_f"], 0.0, 0.62)
+    hood = np.asarray(part_of(im["torso"], 0.0, 0.46)).copy()   # the grey hood lies over the near shoulder
+    grey = (hood[..., 3] > 60) & (hood[..., :3].min(2) > 100)
+    grey[:, round(0.6 * hood.shape[1]):] = False
+    lab, _ = ndimage.label(ndimage.binary_closing(grey, iterations=2))
+    lab[:, round(0.5 * hood.shape[1]):] = 0
+    grey = lab == np.argmax(np.bincount(lab.ravel())[1:]) + 1
+    hood[..., 3] = np.where(ndimage.binary_dilation(ndimage.binary_fill_holes(grey), iterations=5), hood[..., 3], 0)
+    im["hood"] = Image.fromarray(hood)
+    leg = lambda n: [(n + "1", 0.52, 0.16), (n + "2", 0.5, 0.44), (n + "3", 0.4, 0.72)]
+    arm = lambda n: [(n + "1", 0.5, 0.14), (n + "2", 0.48, 0.46)]
+    hips = (0.5, 0.78)
+    chest = [("root", 0.5, 0.82), ("chest", 0.5, 0.6)]
+    put("hips", part_of(im["torso"], 0.74, 1.0), hips, (206, 328), [], (0.5, 1.0), "root")
+    put("leg_b", im["leg_b"], (0.52, 0.16), (238, 316), leg("leg_b"), (0.9, 0.95), "root", 0.88)
+    put("leg_f", im["leg_f"], (0.52, 0.16), (176, 316), leg("leg_f"), (0.9, 0.95), "root")
+    put("torso", part_of(im["torso"], 0.0, HERO_HEM), hips, (206, 328), chest, (0.5, 0.1), "")
+    # the fists are parts of their own: a hand that holds something is another picture (assets/sprites/hands)
+    put("hand_f", part_of(im["arm_f"], 0.6, 1.0), (0.5, 0.14), (264, 258), [], (0.5, 1.0), "arm_f2")
+    put("arm_f", part_of(im["arm_f"], 0.0, 0.685), (0.5, 0.14), (264, 258), arm("arm_f"), (0.48, 0.82), "chest")
+    put("hand_b", part_of(im["arm_b"], 0.6, 1.0), (0.5, 0.14), (146, 258), [], (0.5, 1.0), "arm_b2")
+    put("arm_b", part_of(im["arm_b"], 0.0, 0.685), (0.5, 0.14), (146, 258), arm("arm_b"), (0.48, 0.82), "chest")
+    put("hood", im["hood"], hips, (200, 336), [], (0.5, 0.1), "chest")
+    put("head", im["head"], (0.55, 0.9), (212, 202), [("head", 0.55, 0.92)], (0.5, 0.2), "chest")
+    names = [q[0] for q in parts]                            # the hood is also drawn over the gun: never over the face
+    face = ndimage.binary_erosion(np.asarray(layers[names.index("head")])[..., 3] > 60, iterations=3)
+    h = np.asarray(layers[names.index("hood")]).copy()
+    h[face, 3] = 0
+    layers[names.index("hood")] = Image.fromarray(h)
+    at, (hx, hy) = places["head"], (212, 206)
+    soft = []
+    for i, (fx, fy, r) in enumerate([(0.12, 0.4, 62), (0.12, 0.72, 55), (0.68, 0.06, 52), (0.95, 0.36, 55), (0.3, 0.1, 50)]):
+        cx, cy = at(fx, fy)
+        soft.append(("hair%d" % (i + 1), "head", "head", (round(cx + (hx - cx) * 0.45), round(cy + (at(0, 0.5)[1] - cy) * 0.5)), (cx, cy), r))
+    bare = ("head", "hand_b", "hand_f")
+    states = [[np.asarray(recolour(l, d) if d and n not in bare else l) for n, l in zip(names, layers)] for d in HERO_SKINS.values()]
+    return states, {"parts": parts, "soft": soft, "feet": HERO_MID}
 
 
 def build(name, rig):
-    if "layers" in rig:
-        states = [hero_layers(f, rig) for f in rig["files"]]
+    if name == "hero":
+        states, rig = hero()
     elif name in MONSTERS:
         states, rig = monster(name, rig)
     else:
@@ -378,4 +414,4 @@ def build(name, rig):
 if __name__ == "__main__":
     from multiprocessing import Pool
     with Pool(4) as pool:
-        pool.starmap(build, list(RIGS.items()) + list(MONSTERS.items()))
+        pool.starmap(build, [("hero", HERO)] + list(RIGS.items()) + list(MONSTERS.items()))

@@ -294,10 +294,14 @@ func _test_hands(g: Node3D) -> void:
 		g.gun.solve()
 		var rig: Node3D = g.hero_rig
 		rig.solve(0.0)
-		var fist: Vector2 = rig.glob[rig.data.ids.arm_b2] * Vector2(146, 326)
+		var cuff: Vector2 = rig.glob[rig.data.ids.arm_b2] * g.gun.near_wrist
+		var hand: Node3D = g.gun._hand.trigger
+		check(hand.visible and g.gun.near_at.distance_to(g.gun.at(Vector2(gd.grip[0], gd.grip[1]))) < 2.0, id + ": the near hand holds the grip")
+		check(cuff.distance_to(g.gun.near_at) < 48.0, "%s: the near hand is on its arm (%d px)" % [id, cuff.distance_to(g.gun.near_at)])
+		check(g.gun._hand.support.visible == long, id + ": the far hand carries long guns only")
 		if long:
-			var grip: Vector2 = g.gun.at(Vector2(gd.grip[0], gd.grip[1]))
-			check(fist.distance_to(grip) < 40.0, "%s: near hand on the grip (%d px off)" % [id, fist.distance_to(grip)])
+			var cuff2: Vector2 = rig.glob[rig.data.ids.arm_f2] * g.gun.far_wrist
+			check(cuff2.distance_to(g.gun.at(Vector2(gd.fore[0], gd.fore[1]))) < 48.0, "%s: the far hand is on its arm (%d px)" % [id, cuff2.distance_to(g.gun.far_at)])
 		check(g.gun.muzzle.x > 0.6 and absf(g.gun.muzzle.y - g.MUZZLE_Y) < 0.35, id + " points forward at chest height")
 	_arm(g, "katana")
 	check(g.gun.id == "" and g.gun.blade == "katana", "the katana is a blade, not a gun")

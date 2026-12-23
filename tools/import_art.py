@@ -211,6 +211,9 @@ def story():
     for n, half in (("lisa", a[:, :a.shape[1] // 2]), ("mefody", a[:, a.shape[1] // 2:])):
         im = trim(Image.fromarray(half))
         lossy(size(im, 460 * im.width / im.height, 460), "assets/ui/story/%s.webp" % n)
+    for n in ("grom", "yuki"):
+        im = trim(Image.fromarray(key("portrait_" + n, "m")))
+        lossy(size(im, 460 * im.width / im.height, 460), "assets/ui/story/%s.webp" % n)
     im = Image.open("assets/sprites/cast/hunter/pistol.png")          # the hero talks with the pistol lowered
     r = json.load(open("assets/data/cast_hunter.json"))["sheets"]["pistol"][0]["rect"]
     lossy(im.crop((r[0], r[1], r[0] + r[2], r[1] + r[3])), "assets/ui/story/hero.webp")

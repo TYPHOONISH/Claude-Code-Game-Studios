@@ -25,6 +25,8 @@ var ask := {}                   # an open question {text, yes, ok}
 var note := ""                  # a line about the last action
 var note_t := 0.0
 var show: RefCounted            # the season pass and the showroom (src/showroom.gd)
+var invited := false            # the link of a friend was followed
+var digits := ""                # the room number being typed
 var how_back := false           # the how-to was opened from the settings
 var _dots := {}
 var _dots_at := -1.0
@@ -124,6 +126,7 @@ func layout() -> Dictionary:
 		"preview": show.layout_show(L)
 		"shop": _l_shop(L)
 		"settings": _l_settings(L)
+		"coop": _l_coop(L)
 	if m == "map":
 		L["gear"] = {"rect": Rect2(1170 + ui._ox * 0.72, 8, 84, 84), "label": "", "col": Color.WHITE, "round": "gear"}
 	elif m != "title" and not (m == "settings" and back_to == "pause"):
@@ -144,6 +147,7 @@ func _l_map(L: Dictionary) -> void:
 	for i in range(MENUS.size()):
 		var x: float = 1158.0 + ui._ox * 0.72 if i >= 4 else 14.0 - ui._ox * 0.72
 		L["go_" + MENUS[i][0]] = {"rect": Rect2(x, 100 + (i % 4) * 128, 108, 122), "label": "", "col": Color.WHITE, "menu": MENUS[i]}
+	L["duo"] = _b(150 - ui._ox * 0.72, 628, 236, 78, "ВДВОЁМ", "red", {"ic": "skins", "size": 28})
 	L["go_title"] = {"rect": Rect2(26 - ui._ox * 0.72, 624, 84, 84), "label": "", "col": Color.WHITE, "round": "home"}
 	if chapter_open(chapter()):
 		L["enter"] = _b(1032, 616, 214, 82, "ИГРАТЬ", "gold", {"ic": "play", "size": 30})
@@ -271,12 +275,11 @@ func _l_settings(L: Dictionary) -> void:
 			var on: bool = main.meta.s.set.get(ROWS[i][0], false)
 			L["set_" + ROWS[i][0]] = _b(x + 360, y, 194, 74, "ВКЛ" if on else "ВЫКЛ", "gold" if on else "grey", {"size": 26})
 	L["full"] = _b(660, 398, 554, 74, "ВО ВЕСЬ ЭКРАН", "violet", {"ic": "aim", "size": 26})
-	L["set_art"] = _b(756, 508, 458, 74, "РАМКИ: " + ("РИСОВАННЫЕ" if main.meta.s.set.get("art", true) else "ГЛАДКИЕ"), "grey", {"ic": "skins", "size": 24})
-	L["how"] = _b(76, 508, 280, 74, "КАК ИГРАТЬ", "grey", {"ic": "book", "size": 24})
+	L["how"] = _b(76, 508, 530, 74, "КАК ИГРАТЬ", "grey", {"ic": "book", "size": 24})
 	if back_to == "pause":
-		L["to_pause"] = _b(924, 508, 280, 74, "НАЗАД", "red", {"ic": "back", "size": 26})
+		L["to_pause"] = _b(660, 508, 554, 74, "НАЗАД", "red", {"ic": "back", "size": 26})
 	else:
-		L["wipe"] = _b(376, 508, 360, 74, "СБРОСИТЬ ВСЁ", "grey", {"ic": "trash", "size": 24})
+		L["wipe"] = _b(660, 508, 554, 74, "СБРОСИТЬ ВСЁ", "grey", {"ic": "trash", "size": 24})
 
 
 # ---------------------------------------------------------------- actions
@@ -306,6 +309,10 @@ func act() -> void:
 		main.mode = "title"
 		return
 	if ui.consume("back"):
+		if main.mode == "coop":
+			main.coop.leave()
+			main.coop.note = ""
+			digits = ""
 		main.mode = show.back if main.mode == "preview" else "armory" if main.mode == "weapon" else ("map" if main.mode == "missions" or back_to != "title" else "title")
 		note_t = 0.0
 		return
@@ -315,7 +322,12 @@ func act() -> void:
 	match main.mode:
 		"title":
 			if ui.consume("play"):
-				if main.meta.scene_new("intro"):
+				if not invited and main.coop.invited() != "":    # came by the link of a friend
+					invited = true
+					_go("coop")
+					back_to = "map"
+					main.coop.open(main.coop.invited())
+				elif main.meta.scene_new("intro"):
 					main.play_scene("intro", func() -> void: main.mode = "map")
 				else:
 					_go("map")
@@ -332,6 +344,7 @@ func act() -> void:
 		"preview": show.act_show()
 		"shop": _a_shop()
 		"settings": _a_settings()
+		"coop": _a_coop()
 		"scene":
 			if ui.consume("skip"):
 				main.scene_next(true)
@@ -350,6 +363,9 @@ func _a_map() -> void:
 			main.chapter_sel = i
 			main.card_sel = _first_card()
 			return
+	if ui.consume("duo"):
+		_go("coop")
+		return
 	if ui.consume("enter"):
 		main.card_sel = _first_card()
 		main.mode = "missions"
@@ -632,9 +648,6 @@ func _a_settings() -> void:
 			main._write_save()
 			if r[0] == "vibro":
 				main.buzz(80)
-	if ui.consume("set_art"):
-		st.art = not st.get("art", true)
-		main._write_save()
 	if ui.consume("full"):
 		ui.go_full()
 	if ui.consume("how"):
@@ -666,6 +679,7 @@ func draw() -> void:
 		"preview": show.draw_show()
 		"shop": _d_shop()
 		"settings": _d_settings()
+		"coop": _d_coop()
 	if m != "scene":
 		_chrome()
 	if note_t > 0.0 and note != "":
@@ -1238,6 +1252,110 @@ func _d_shop() -> void:
 
 
 # ---------------------------------------------------------------- settings
+# ---------------------------------------------------------------- two players
+func _l_coop(L: Dictionary) -> void:
+	match main.coop.state:
+		main.Coop.OFF:
+			L["make"] = _b(120, 416, 440, 96, "СОЗДАТЬ КОМНАТУ", "gold", {"ic": "play", "size": 30})
+			for i in range(10):
+				var k := (i + 1) % 10
+				L["num_%d" % k] = _b(716 + (i % 5) * 92, 316 + (i / 5) * 88, 82, 78, str(k), "grey", {"size": 34})
+			L["num_del"] = _b(716, 498, 174, 82, "СТЕРЕТЬ", "grey", {"size": 23})
+			L["join"] = _b(902, 498, 264, 82, "ВОЙТИ", "gold" if digits.length() == 5 else "grey", {"size": 30, "off": digits.length() < 5})
+		main.Coop.WAITING:
+			L["invite"] = _b(420, 480, 440, 96, "ПОЗВАТЬ ДРУГА", "gold", {"ic": "skins", "size": 30})
+		main.Coop.READY:
+			if not main.coop.ready_me:
+				L["arm"] = _b(440, 548, 400, 92, "К БОЮ", "gold", {"ic": "arms", "size": 38})
+
+
+func _a_coop() -> void:
+	var c: Node = main.coop
+	if ui.consume("make"):
+		c.open()
+	for i in range(10):
+		if ui.consume("num_%d" % i) and digits.length() < 5:
+			digits += str(i)
+			c.note = ""
+	if ui.consume("num_del"):
+		digits = digits.left(-1)
+	if ui.consume("join") and digits.length() == 5:
+		c.open(digits)
+	if ui.consume("invite"):
+		_invite()
+	if ui.consume("arm"):
+		main._set_mode("coop")
+		main.mode = "loadout"
+
+
+## Hands the link of the room to the phone: its own "share" sheet, or the clipboard.
+func _invite() -> void:
+	var link := "%s/?room=%s" % [String(main.coop.address()).replace("ws", "http").replace("httphttp", "http"), main.coop.code]
+	if main.coop.address().begins_with("wss://"):
+		link = "https://%s/?room=%s" % [main.coop.address().substr(6), main.coop.code]
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("(function(u){var c=function(){navigator.clipboard&&navigator.clipboard.writeText(u).catch(function(){})};if(navigator.share){navigator.share({title:'Vesperrot',text:'Давай вдвоём против зомби!',url:u}).catch(function(e){if(e.name!='AbortError')c()})}else c()})(%s)" % JSON.stringify(link), true)
+	else:
+		DisplayServer.clipboard_set(link)
+	say("Отправь другу ссылку или номер комнаты")
+
+
+## A hero standing in the room with his name under him.
+func _seat(face: String, title: String, sub: String, x: float, ok: bool, flip: bool) -> void:
+	var r := Rect2(x, 150, 380, 372)
+	ui._frame("slot_on" if ok else "slot", r)
+	var t: Texture2D = ui._maybe(FACE_DIR + face + ".webp")
+	if t != null:
+		var k := minf(330.0 / t.get_width(), 250.0 / t.get_height())
+		var sz := t.get_size() * k
+		var at := Vector2(r.get_center().x, r.position.y + 272)
+		ui.draw_set_transform_matrix(ui._base() * Transform2D(0.0, at) * Transform2D(0.0, Vector2(-1.0 if flip else 1.0, 1.0), 0.0, Vector2.ZERO))
+		ui.draw_texture_rect(t, Rect2(-sz.x * 0.5, -sz.y, sz.x, sz.y), false)
+		ui._pop()
+	ui._fit(title, Vector2(r.get_center().x, r.position.y + 312), 30, 330, Color.WHITE)
+	ui._fit(sub, Vector2(r.get_center().x, r.position.y + 346), 21, 330, Color(0.6, 1.0, 0.7) if ok else DIM)
+
+
+func _d_coop() -> void:
+	_title("ВДВОЁМ")
+	var c: Node = main.coop
+	var me: Dictionary = main.meta.hero()
+	match c.state:
+		main.Coop.OFF:
+			ui._frame("panel", Rect2(70, 110, 540, 500))
+			ui._frame("panel", Rect2(670, 110, 540, 500))
+			ui._fit("НОВАЯ КОМНАТА", Vector2(340, 182), 34, 460, GOLD)
+			ui._para("Создай комнату и отправь ссылку другу. Вместе против волн зомби. Упал напарник: встань рядом и подними его.", Rect2(116, 216, 448, 170), 25, Color.WHITE, true)
+			ui._fit("ЕСТЬ НОМЕР?", Vector2(940, 182), 34, 460, GOLD)
+			for i in range(5):
+				var r := Rect2(740 + i * 82, 204, 72, 84)
+				ui._pill(r, Color(0.07, 0.04, 0.16), 14.0, 3.0, GOLD if i == digits.length() else Color(0.42, 0.34, 0.72))
+				if i < digits.length():
+					ui._text(digits[i], r.get_center() + Vector2(0, 19), 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+			if c.note != "":
+				ui._fit(c.note, Vector2(640, 96), 24, 700, Color(1.0, 0.65, 0.5))
+				if c.note.begins_with("Сервер") or c.note.begins_with("Не получ"):
+					ui._fit("Для игры вдвоём открой: " + String(main.meta.d.coop.site), Vector2(760, 682), 24, 900, GOLD)
+		main.Coop.CALLING:
+			ui._frame("panel", Rect2(340, 250, 600, 200))
+			ui._fit("Соединяюсь" + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 366), 40, 520, Color.WHITE)
+		main.Coop.WAITING:
+			ui._frame("panel", Rect2(290, 120, 700, 490))
+			ui._fit("НОМЕР КОМНАТЫ", Vector2(640, 196), 32, 600, GOLD)
+			for i in range(5):
+				var r := Rect2(395 + i * 100, 222, 90, 116)
+				ui._pill(r, Color(0.07, 0.04, 0.16), 18.0, 4.0, GOLD)
+				ui._text(c.code[i], r.get_center() + Vector2(0, 26), 72, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+			ui._fit((c.note + ". " if c.note != "" else "") + "Ждём напарника" + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 400), 28, 620, Color.WHITE)
+			ui._fit("Не закрывай игру, пока он не войдёт", Vector2(640, 442), 21, 620, DIM)
+		main.Coop.READY:
+			_seat(me.face, me.name, "К БОЮ!" if c.ready_me else "собирается", 190, c.ready_me, false)
+			_seat(c._hero(c.mate.get("hero", "vesper")).face, c.mate_name(), "К БОЮ!" if c.ready_mate else "уровень %d" % int(c.mate.get("level", 1)), 710, c.ready_mate, true)
+			ui._text("+", Vector2(640, 356), 74, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			if c.ready_me:
+				ui._fit("Ждём, пока напарник возьмёт оружие" + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 600), 28, 800, Color.WHITE)
+
+
 func _d_settings() -> void:
 	ui._veil(0.7)
 	ui._frame("violet", Rect2(346 if back_to != "pause" else 510, 10, 260 if back_to == "pause" else 240, 64))

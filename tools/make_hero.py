@@ -198,20 +198,24 @@ def build(look, fixes):
     json.dump(out, open(os.path.join(ROOT, "assets/data/cast_%s.json" % look), "w"), indent=1)
 
 
-def faces():
-    """The round portrait of the hero, cut from the first rifle pose (costumes: tools/import_show.py)."""
-    f = figures(key(SRC + "hunter_rifle.webp"), UPPER)[0]
+GLOW = {"hunter": (0x8c, 0x23, 0x38), "lisa": (0xb8, 0x6a, 0x1c), "mefody": (0x3c, 0x6b, 0x4a), "grom": (0x9a, 0x55, 0x1a), "yuki": (0x4a, 0x35, 0x9a)}
+
+
+def faces(look):
+    """The round portrait of a hero, cut from the first rifle pose (costumes: tools/import_show.py)."""
+    f = figures(key(SRC + look + "_rifle.webp"), UPPER)[0]
     im = Image.fromarray(f).crop((-8, -14, 232, 226)).resize((192, 192), Image.LANCZOS)
     a = np.asarray(im).astype(float) / 255
     yy, xx = np.mgrid[:192, :192]
     glow = np.clip(1 - np.hypot(xx - 96, yy - 90) / 130, 0, 1)[..., None]
-    b = np.array([0x8c, 0x23, 0x38]) / 255 * (0.35 + 0.85 * glow)
+    b = np.array(GLOW[look]) / 255 * (0.35 + 0.85 * glow)
     out = b * (1 - a[..., 3:]) + a[..., :3] * a[..., 3:]
-    Image.fromarray((out.clip(0, 1) * 255).astype(np.uint8)).save(os.path.join(ROOT, "assets/ui/avatars/hero.png"))
+    Image.fromarray((out.clip(0, 1) * 255).astype(np.uint8)).save(os.path.join(ROOT, "assets/ui/avatars/%s.png" % ("hero" if look == "hunter" else look)))
 
 
 if __name__ == "__main__":
     fx = json.load(open(SRC + "hero_fixes.json")) if os.path.exists(SRC + "hero_fixes.json") else {}
     for l in sys.argv[1:] or ["hunter"]:
         build(l, {**fx.get(l, {}), "hunter": fx["hunter"]})
-    faces()
+        if l in GLOW:
+            faces(l)

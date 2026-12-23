@@ -18,7 +18,8 @@ const LivingPicture := preload("res://src/living_picture.gd")
 const Place3D := preload("res://src/world_3d.gd")
 const STEP_NAMES := ["banner", "fight", "gap"]
 const Meta := preload("res://src/meta.gd")
-const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "preview", "shop", "settings", "scene"]
+const Coop := preload("res://src/coop.gd")
+const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "preview", "shop", "settings", "scene", "coop"]
 
 var tuning: Dictionary = {}
 var rng := RandomNumberGenerator.new()
@@ -29,6 +30,7 @@ var ui: Control
 
 var lane := WORLD_W              # length of this run's lane; the journeys are longer
 var left_edge := -CAM_OVER      # the picture's left end; on a journey it follows and nobody walks back
+var coop: Node                  # the second player (src/coop.gd)
 var friend := {}                # the survivor walking with the hero {node, x, hp, hpmax, face, px, flash, cry}
 var camp := {}                  # what is defended {x (its right side), hp, hpmax, flash}
 var lift_t := -1.0              # s since everybody boarded the plane
@@ -163,6 +165,9 @@ func _ready() -> void:
 	tuning = _load_tuning()
 	meta = Meta.new()
 	day = Meta.today()
+	coop = Coop.new()
+	coop.main = self
+	add_child(coop)
 	outline_mat = ShaderMaterial.new()
 	outline_mat.shader = OUTLINE_SHADER
 	_build_world()
@@ -498,6 +503,10 @@ func _set_mode(id: String) -> void:
 			bg = place
 			for n in range(mini(int(meta.d.defend.waves) + mode_level(id) / 3, 8)):
 				cur_waves.append(made_wave(n + mini(mode_level(id), 6)))
+		"coop":
+			place = coop.place if coop.place != "" else meta.d.coop.places[0]
+			bg = place
+			cur_waves = coop.waves()
 		"daily":
 			var t := trial()
 			goal = "kills"
@@ -575,6 +584,10 @@ func scene_next(skip := false) -> void:
 
 ## From the equipment screen into the fight: the mission's scene first, then the how-to on the first run.
 func launch() -> void:
+	if game_mode == "coop":
+		mode = "coop"
+		coop.ready_up()
+		return
 	var id: String = tuning.missions[cur_mission].id
 	if game_mode == "campaign" and meta.scene_new(id):
 		play_scene(id, launch)
@@ -586,6 +599,10 @@ func launch() -> void:
 
 ## Leaves the results: the scene that follows a won mission, then the screen asked for.
 func leave_results(next: bool) -> void:
+	if game_mode == "coop":
+		coop.leave()
+		mode = "map"
+		return
 	var then := func() -> void:
 		if next and cur_mission + 1 < tuning.missions.size() and mission_unlocked(cur_mission + 1):
 			_set_mission(cur_mission + 1)
@@ -654,6 +671,16 @@ func _finish_mode(win: bool) -> void:
 					g += int(meta.d.daily.coins)
 					extra = int(meta.d.daily.gems)
 					rec = "Награда дня: +%d монет и +%d кр." % [int(meta.d.daily.coins), extra]
+		"coop":
+			var alone: bool = not coop.active()
+			head = ("ТЫ ВЫЖИЛ!" if alone else "ОБА ВЫЖИЛИ!") if win else "ТЫ ПАЛ" if alone else "ОБА ПАЛИ"
+			line = "Уровень %d пройден" % coop.level if win else "Волна %d из %d" % [wave, cur_waves.size()]
+			rec = "Упал друг? Встань рядом, и он поднимется" if not win else ""
+			if win:
+				g += int(meta.d.coop.coins) + 25 * mini(coop.level, 12)
+				extra = int(meta.d.coop.gems)
+				meta.best("coop", maxi(coop.level, meta.stat("coop")))
+				rec = "Награда: +%d кр. Дальше труднее" % extra
 		"escape", "escort", "defend":
 			var lv := mode_level(game_mode)
 			var words: Dictionary = {"escape": ["СПАСЁН!", "Осталось пройти: %d м" % metres_left()], "escort": ["ОБА СПАСЕНЫ!", "Осталось пройти: %d м" % metres_left()], "defend": ["ЛАГЕРЬ УСТОЯЛ!", "Волна %d из %d" % [wave, cur_waves.size()]]}
@@ -672,6 +699,7 @@ func _finish_mode(win: bool) -> void:
 	total_gems += gems
 	var xr := _grant_xp(int((kills * int(tuning.xp.per_kill) + wave * int(tuning.xp.per_kill) * 3) * _bonus()))
 	result = {"win": win, "rogue": true, "wave": wave, "gain": g, "gems": gems, "xp": xr.xp, "level_up": xr.ups, "head": head, "line": line, "rec": rec}
+	coop.finish()
 	_write_save()
 	sfx.play("win" if win else "lose")
 	mode = "win" if win else "over"
@@ -905,6 +933,7 @@ func _start_run() -> void:
 	gun.rotation.z = 0.0
 	hero_x = 5.0
 	hero_face = 1
+	coop.begin()
 	left_edge = -CAM_OVER
 	lift_t = -1.0
 	trip_t = 2.5
@@ -945,6 +974,8 @@ func _wave_queue(n: int) -> Array:
 		var many := int(def[kind])
 		if kind != "boss":
 			many = int(ceil(many * mod_v("count", 1.0)))
+		if game_mode == "coop" and kind != "boss":
+			many = int(ceil(many * float(meta.d.coop.count)))
 		for i in many:
 			q.append(kind)
 	if n > 1 or endless():                       # a mixed crowd; the big one comes last
@@ -999,10 +1030,11 @@ func cam_goal() -> float:
 ## A point past the edge of the picture, wherever the hero stands: the view is taken both as it is
 ## and as it will be once the camera has caught up, and the whole width of the body stays outside.
 func off_screen(left: bool, height: float) -> float:
+	var eyes := [cam.position.x, cam_goal()] + ([coop.eye()] if coop.active() else [])
 	var out := cam_half_w() + maxf(1.8, height * 0.55)
 	if edge_gap(left) < 4.0:                     # at the edge of the map nobody jumps out right beside him
 		out += 1.6
-	return minf(cam.position.x, cam_goal()) - out if left else maxf(cam.position.x, cam_goal()) + out
+	return eyes.min() - out if left else eyes.max() + out
 
 
 ## How far the hero stands from the left or right end of the world.
@@ -1011,7 +1043,7 @@ func edge_gap(left: bool) -> float:
 
 
 func in_view(x: float) -> bool:
-	return absf(x - cam.position.x) < cam_half_w() - 0.7
+	return absf(x - cam.position.x) < cam_half_w() - 0.7 or coop.active() and absf(x - coop.eye()) < cam_half_w() - 0.7
 
 
 func _spawn(kind: String) -> void:
@@ -1024,11 +1056,12 @@ func _spawn(kind: String) -> void:
 		left = rng.randf() < float(trip().behind)
 	var d: Dictionary = tuning[kind]
 	var x := off_screen(left, float(d.height))
-	var node: Node3D
 	var tone := Color.WHITE
 	var hmul := 1.0 + (float(tuning.rogue.hp_growth) * (wave - 1) if endless() else 0.0)
 	if game_mode in ["escape", "escort", "defend"]:
 		hmul = 1.0 + 0.08 * mini(mode_level(game_mode) - 1, 15)
+	elif game_mode == "coop":
+		hmul = float(meta.d.coop.hp) + 0.08 * mini(coop.level - 1, 15)
 	var h: float = float(d.height)
 	if kind == "boss":
 		if game_mode == "campaign":
@@ -1037,21 +1070,28 @@ func _spawn(kind: String) -> void:
 			hmul *= 1.0 + 0.12 * (wave - 1)
 		elif game_mode == "defend":
 			hmul *= 0.7
+		elif game_mode == "coop":
+			hmul *= float(meta.d.coop.boss_hp)
 		buzz(80)
 		_bark("boss", true)
 	elif kind == "walker":                       # no two of the crowd look quite the same
 		h *= rng.randf_range(0.93, 1.07)
 		tone = Color.from_hsv(rng.randf_range(0.0, 1.0), rng.randf_range(0.0, 0.14), rng.randf_range(0.88, 1.0))
+	coop.spawned(_put_enemy(kind, x, h, tone, float(d.hp) * hmul), h)
+
+
+## Stands an enemy on the lane.
+func _put_enemy(kind: String, x: float, h: float, tone: Color, life: float) -> Dictionary:
 	var rig := EnemyCast.new()
 	rig.setup(kind, h)
 	rig.set_tint(tone)
 	rig.phase = rng.randf()
 	rig.clock = rng.randf() * 10.0
-	node = rig
-	_add_shadow(node, float(d.get("height", 2.4)) * 0.55)
-	add_child(node)
-	enemies.append({"node": node, "px": x, "z": -0.05 - rng.randf() * 0.3, "atk": 0.0, "moving": false, "x": x, "hp": float(d.hp) * hmul, "hpmax": float(d.hp) * hmul, "cd": 1.0 + rng.randf(),
+	_add_shadow(rig, float(tuning[kind].get("height", 2.4)) * 0.55)
+	add_child(rig)
+	enemies.append({"node": rig, "px": x, "z": -0.05 - rng.randf() * 0.3, "atk": 0.0, "moving": false, "x": x, "hp": life, "hpmax": life, "cd": 1.0 + rng.randf(),
 		"face": 1, "flash": 0.0, "tone": tone, "lit": 0.0, "slam": 0.0, "tele": null, "phase2": false, "kind": kind, "seed": rng.randf() * 10.0})
+	return enemies.back()
 
 
 # ---------------------------------------------------------------- input helpers
@@ -1111,7 +1151,10 @@ func _physics_process(dt: float) -> void:
 			if ui.consume("next"):
 				leave_results(true)
 			elif ui.consume("retry"):
-				_start_run()
+				if game_mode == "coop":
+					mode = "loadout" if coop.state == Coop.READY else "coop"
+				else:
+					_start_run()
 			elif ui.consume("menu"):
 				leave_results(false)
 		_sync_nodes(dt)
@@ -1127,10 +1170,13 @@ func _physics_process(dt: float) -> void:
 		return
 	play_time += dt
 	radio_t = maxf(0.0, radio_t - dt)
-	_hero_update(dt)
+	if coop.down:
+		coop.down_update(dt)
+	else:
+		_hero_update(dt)
 	if goal == "reach":
 		_trip_update(dt)
-	else:
+	elif not coop.guest() and mode == "play":
 		_wave_update(dt)
 	if mode != "play":                           # the last wave ended here: nothing else may pay out twice
 		_sync_nodes(dt)
@@ -1159,7 +1205,7 @@ func _physics_process(dt: float) -> void:
 		_finish(false)
 		_sync_nodes(dt)
 		return
-	if hp <= 0.0:
+	if hp <= 0.0 and not coop.down:
 		if meta.rank("wind") > 0 and not risen:
 			risen = true
 			hp = hp_max * meta.skill("wind") / 100.0
@@ -1167,6 +1213,8 @@ func _physics_process(dt: float) -> void:
 			fxl.sparkle(hero_x, 1.2, Color(1.0, 1.0, 1.0))
 			_floater(hero_x, 3.6, "ЕЩЁ НЕ ВСЁ!", Color(1.0, 1.0, 1.0))
 			sfx.play("level")
+		elif coop.active():
+			coop.fall()
 		else:
 			fall_t = float(tuning.hero.get("fall", 1.3))
 			inv = 0.0
@@ -1289,6 +1337,7 @@ func _shoot(id: String) -> void:
 	fire_cd = gun_rate(id)
 	idle_t = 0.0
 	clip[id] = int(clip[id]) - 1
+	coop.tell(["shot", id])
 	if ammo[id] > 0:
 		ammo[id] -= 1
 	sfx.play({"pistol": "shot"}.get(id, id))
@@ -1406,6 +1455,7 @@ func use_slot(i: int) -> void:
 		sfx.play("nade_throw")
 		nades.append({"x": hero_x + hero_face * 0.6, "y": 1.4, "vx": hero_face * float(tuning.grenade.throw_speed),
 			"vy": 4.5, "t": float(tuning.grenade.fuse)})
+		coop.tell(["nade", snappedf(hero_x + hero_face * 0.6, 0.01), hero_face * float(tuning.grenade.throw_speed)])
 
 
 func _slash() -> void:
@@ -1413,6 +1463,7 @@ func _slash() -> void:
 	slash_cd = gun_rate("katana")
 	var far := float(k.range) * (1.0 + _axis("katana", 1) / 100.0)
 	slash_fx = SLASH_TIME
+	coop.tell(["slash"])
 	gun.blade_up = not gun.blade_up              # cuts go down and up in turn
 	sfx.play("slash")
 	var target := _nearest_enemy()
@@ -1424,8 +1475,13 @@ func _slash() -> void:
 		if e.hp > 0.0 and dx > -float(k.behind) and dx < far:
 			_damage(e, float(k.dmg) * dmg_mult("katana"), "katana", "katana")
 			fxl.hit(e.x, HIT_Y, -float(hero_face), Color(1.0, 0.85, 0.85))
+	_arc_fx(hero_x, hero_face, gun.blade_up)
+
+
+## The white trail of a cut made at x.
+func _arc_fx(x: float, face: int, up: bool) -> void:
 	var m := MeshInstance3D.new()
-	m.mesh = _slash_arc(float(k.arc), gun.blade_up)
+	m.mesh = _slash_arc(float(tuning.katana.arc), up)
 	var mm := StandardMaterial3D.new()
 	mm.albedo_color = Color(1.0, 0.95, 0.96)
 	mm.vertex_color_use_as_albedo = true
@@ -1433,8 +1489,8 @@ func _slash() -> void:
 	mm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.material_override = mm
-	m.position = Vector3(hero_x + hero_face * 0.3, 1.4, 0.3)
-	m.scale.x = float(hero_face)
+	m.position = Vector3(x + face * 0.3, 1.4, 0.3)
+	m.scale.x = float(face)
 	m.sorting_offset = 25.0
 	add_child(m)
 	fx.append({"node": m, "t": -0.1, "life": 0.2, "arc": true})
@@ -1478,20 +1534,21 @@ func _nades_update(dt: float) -> void:
 			g.vx *= 0.9
 			g.vy = 0.0
 		if g.t <= 0.0:
-			_explode(g.x)
+			_explode(g.x, g.get("fake", false))
 		else:
 			keep.append(g)
 	nades = keep
 
 
-func _explode(x: float) -> void:
+## `fake`: the grenade of the other player, whose phone counts the damage.
+func _explode(x: float, fake := false) -> void:
 	sfx.play("boom")
 	shake = 1.0
 	var gd: Dictionary = tuning.grenade
 	buzz(60)
 	var wide := float(gd.radius) * (1.0 + _axis("grenade", 2) / 100.0)
 	for e in enemies.duplicate():
-		if e.hp > 0.0 and absf(e.x - x) < wide:
+		if not fake and e.hp > 0.0 and absf(e.x - x) < wide:
 			_damage(e, float(gd.dmg) * dmg_mult("grenade"), "grenade", "grenade")
 	fxl.boom(x, wide)
 	bg_pic.flare(x, 1.0, Color(1.0, 0.6, 0.2), 14.0, 6.0, 4.0)
@@ -1584,6 +1641,9 @@ func _pause_update() -> void:
 		mode = "play"
 	elif ui.consume("quit"):
 		mode = "missions"
+		if game_mode == "coop":
+			mode = "map"
+			coop.leave()
 	elif ui.consume("settings"):
 		ui.screens.back_to = "pause"
 		mode = "settings"
@@ -1610,7 +1670,7 @@ func _menu_update() -> void:
 		ui.screens.act()
 		return
 	if ui.consume("back"):
-		mode = "missions"
+		mode = "coop" if game_mode == "coop" else "missions"
 		return
 	if ui.consume("mod") and game_mode == "campaign" and won("metro_train"):
 		var ids: Array = [""] + meta.d.mods.keys()
@@ -1701,7 +1761,8 @@ func _bullets_update(dt: float) -> void:
 		b.y = lerpf(b.y, HIT_Y + float(b.get("off", 0.0)), 1.0 - exp(-dt * 7.0))
 		for e in enemies.duplicate():
 			if e.hp > 0.0 and not b.hit.has(e) and absf(b.x - e.x) < float(tuning[e.kind].get("hit", 0.6)):
-				_damage(e, b.dmg, "shotgun" if b.gun == "shotgun" else "bullet", b.gun)
+				if not b.get("fake", false):
+					_damage(e, b.dmg, "shotgun" if b.gun == "shotgun" else "bullet", b.gun)
 				b.hit.append(e)
 				b.pierce -= 1
 				fxl.hit(e.x - signf(b.v) * 0.3, b.y, signf(b.v), Color(1.0, 0.8, 0.4) if b.gun != "plasma" else Color(0.95, 0.4, 1.0))
@@ -1718,21 +1779,25 @@ func _bullets_update(dt: float) -> void:
 ## `how` is what hit: bullet, shotgun, katana or grenade (tuning.gore decides what comes off).
 ## `weapon` is the item it came from: the bestiary knows weak spots.
 func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
-	d *= meta.hunt_mult(e.kind, weapon)
+	var theirs: bool = coop.landing              # already counted on the phone of the one who hit
+	if not theirs:
+		d *= meta.hunt_mult(e.kind, weapon)
 	var kd: Dictionary = tuning[e.kind]
-	if kd.has("shield") and not e.get("crawl", false) and how in ["bullet", "shotgun"] and signf(hero_x - e.x) == float(e.face):
+	if not theirs and kd.has("shield") and not e.get("crawl", false) and how in ["bullet", "shotgun"] and signf(hero_x - e.x) == float(e.face):
 		d *= float(kd.shield)                    # rounds from the front ring on the shield
 		fxl.clang(e.x + e.face * 0.6, HIT_Y, float(e.face))
 		sfx.play("shell", 1.5)
-	var lucky := weapon != "" and meta.rank("crit") > 0 and rng.randf() * 100.0 < meta.skill("crit")
+	var lucky := not theirs and weapon != "" and meta.rank("crit") > 0 and rng.randf() * 100.0 < meta.skill("crit")
 	if lucky:
 		d *= 2.0
-	e.hp -= d
-	if e.hp <= 0.0:
-		_dismember(e, how)
+	if coop.guest():                             # the host decides who dies
+		coop.tell(["hit", e.id, snappedf(d, 0.1), how, weapon])
+		e.hp = maxf(0.5, e.hp - d)
+	else:
+		e.hp -= d
 	e.flash = 0.08
 	var push := 0.04 if e.kind in ["boss", "krasnukh"] else 0.15      # the giants hardly budge
-	e.x = clampf(e.x + float(sign(e.x - hero_x)) * push, minf(e.x, left_edge), maxf(e.x, lane + CAM_OVER))
+	e.x = clampf(e.x + float(sign(e.x - (coop.mate.x if theirs else hero_x))) * push, minf(e.x, left_edge), maxf(e.x, lane + CAM_OVER))
 	_blood(e.x, 1.2 if e.kind != "boss" else 2.2, 5 if e.hp > 0.0 else 14)
 	# quick hits add up in one number instead of piling up
 	var num: Dictionary = e.get("num", {})
@@ -1748,7 +1813,7 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 		num = _floater(e.x, 2.2 if e.kind != "boss" else 4.2, str(int(round(d))), hot)
 		num.sum = d
 		e.num = num
-	if e.kind == "boss" and not e.phase2 and e.hp > 0.0 and e.hp < e.hpmax * 0.5:
+	if e.kind == "boss" and not coop.guest() and not e.phase2 and e.hp > 0.0 and e.hp < e.hpmax * 0.5:
 		e.phase2 = true                          # the progenitor enrages and calls its brood
 		e.tone = Color(1.0, 0.3, 0.3)
 		e.node.set_tint(e.tone)
@@ -1758,34 +1823,44 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 			_spawn("walker" if k < 2 else "runner")
 		_floater(e.x, 5.0, "ЯРОСТЬ!", Color(1.0, 0.3, 0.5))
 	if e.hp > 0.0:
-		_maim(e, how)
-	sfx.play("hit" if e.hp > 0.0 else "gore")
-	if e.hp <= 0.0:
-		if e.kind == "boss":
-			sfx.play("roar", 0.75)
-		else:
-			sfx.play("zdie", {"runner": 1.2, "krasnukh": 0.72, "hooded": 0.78}.get(e.kind, 1.0))
-		sfx.later(0.5, "fall", 0.8 if e.kind in ["boss", "krasnukh", "hooded"] else 1.0)
-		shake = maxf(shake, 0.35 if e.kind != "boss" else 1.0)
-		kills += 1
-		combo += 1
-		meta.killed(e.kind, weapon if weapon != "" else "other", e.node.headless)
-		if rage_t <= 0.0:
-			rage = minf(1.0, rage + float(meta.d.rage.per_big if e.kind in ["boss", "krasnukh"] else meta.d.rage.per_kill) * float(meta.hero().get("rage", 1.0)) * (1.0 + meta.skill("rage") / 100.0))
-		combo_t = float(tuning.combo_window) + int(perks.get("combo", 0)) + meta.skill("combo") / 10.0
-		best_combo = maxi(best_combo, combo)
-		if combo == int(tuning.barks.combo_at):
-			_bark("combo")
-		_drop_loot(e)
-		_drop_gems(e)
-		if kd.has("blast"):
-			blasts.append({"x": e.x, "t": 0.16, "r": float(kd.blast), "dmg": float(kd.blast_dmg)})
-		if tuning[e.kind].has("hatch"):
-			_hatch(e)
-		fxl.gore(e.x, 5 if e.kind == "boss" or e.kind == "krasnukh" else 2)
-		var pay := int(round(int(tuning.coin_value) * (1 + mini(combo / 5, int(tuning.get("combo_cap", 4)) - 1)) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
-		coins += pay
-		fxl.reward("coin", e.x, clampi(pay / 2, 1, 8))
+		if not coop.guest():
+			_maim(e, how)
+		sfx.play("hit")
+	else:
+		_killed(e, how, weapon)
+
+
+## An enemy falls: pieces, sounds, score and loot.
+func _killed(e: Dictionary, how: String, weapon: String) -> void:
+	var kd: Dictionary = tuning[e.kind]
+	coop.tell(["die", e.id, how, weapon])
+	_dismember(e, how)
+	sfx.play("gore")
+	if e.kind == "boss":
+		sfx.play("roar", 0.75)
+	else:
+		sfx.play("zdie", {"runner": 1.2, "krasnukh": 0.72, "hooded": 0.78}.get(e.kind, 1.0))
+	sfx.later(0.5, "fall", 0.8 if e.kind in ["boss", "krasnukh", "hooded"] else 1.0)
+	shake = maxf(shake, 0.35 if e.kind != "boss" else 1.0)
+	kills += 1
+	combo += 1
+	meta.killed(e.kind, weapon if weapon != "" else "other", e.node.headless)
+	if rage_t <= 0.0:
+		rage = minf(1.0, rage + float(meta.d.rage.per_big if e.kind in ["boss", "krasnukh"] else meta.d.rage.per_kill) * float(meta.hero().get("rage", 1.0)) * (1.0 + meta.skill("rage") / 100.0))
+	combo_t = float(tuning.combo_window) + int(perks.get("combo", 0)) + meta.skill("combo") / 10.0
+	best_combo = maxi(best_combo, combo)
+	if combo == int(tuning.barks.combo_at):
+		_bark("combo")
+	_drop_loot(e)
+	_drop_gems(e)
+	if kd.has("blast"):
+		blasts.append({"x": e.x, "t": 0.16, "r": float(kd.blast), "dmg": float(kd.blast_dmg)})
+	if tuning[e.kind].has("hatch") and not coop.guest():
+		_hatch(e)
+	fxl.gore(e.x, 5 if e.kind == "boss" or e.kind == "krasnukh" else 2)
+	var pay := int(round(int(tuning.coin_value) * (1 + mini(combo / 5, int(tuning.get("combo_cap", 4)) - 1)) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
+	coins += pay
+	fxl.reward("coin", e.x, clampi(pay / 2, 1, 8))
 
 
 ## The last blow: a blade takes the head, a blast leaves only pieces, a bullet does one or the other or just fells it.
@@ -1898,7 +1973,7 @@ func _slam(e: Dictionary, d: Dictionary) -> void:
 
 ## Damage to the hero (ignored while invulnerable or dashing).
 func _hurt(dmg: float) -> void:
-	if inv > 0.0 or dash_t > 0.0:
+	if coop.down or inv > 0.0 or dash_t > 0.0:
 		return
 	hp -= dmg
 	calm_t = 0.0
@@ -1915,6 +1990,7 @@ func _hatch(e: Dictionary) -> void:
 	var out: Dictionary = enemies.back()
 	out.x = e.x
 	out.px = out.x
+	coop.tell(["at", out.id, snappedf(out.x, 0.01)])
 	out.node.position = Vector3(out.x, 0.0, out.z)
 	_floater(e.x, 3.4, "СЮРПРИЗ!", Color(0.8, 0.55, 1.0))
 
@@ -1922,6 +1998,7 @@ func _hatch(e: Dictionary) -> void:
 ## A glob of acid the Плевун spits toward the hero, or the web of the Бабка.
 func _spit(e: Dictionary, speed: float, dmg: float) -> void:
 	sfx.play("spit")
+	coop.tell(["spit", snappedf(e.x, 0.01), float(e.face) * speed, dmg, float(tuning[e.kind].get("web", 0.0))])
 	spits.append({"x": e.x, "v": float(e.face) * speed, "dmg": dmg, "life": 3.0, "web": float(tuning[e.kind].get("web", 0.0))})
 
 
@@ -1930,7 +2007,9 @@ func _spits_update(dt: float) -> void:
 	for sp in spits:
 		sp.x += sp.v * dt
 		sp.life -= dt
-		if absf(sp.x - hero_x) < 0.45 and inv <= 0.0 and dash_t <= 0.0:
+		if coop.active() and not coop.mate.down and not coop.mate.dash and absf(sp.x - coop.mate.x) < 0.4:
+			sp.life = 0.0                        # his phone counts what it did to him
+		elif absf(sp.x - hero_x) < 0.45 and inv <= 0.0 and dash_t <= 0.0 and not coop.down:
 			_hurt(sp.dmg)
 			fxl.hit(hero_x, 1.5, signf(sp.v), Color(0.45, 0.85, 1.0) if sp.web == 0.0 else Color(0.95, 0.95, 1.0))
 			if sp.web > 0.0:
@@ -1949,6 +2028,10 @@ func _spits_update(dt: float) -> void:
 
 
 func _enemies_update(dt: float) -> void:
+	if coop.guest():
+		coop.follow(dt)
+		_bury()
+		return
 	for e in enemies:
 		var d: Dictionary = tuning[e.kind]
 		e.rush = maxf(0.0, float(e.get("rush", 0.0)) - dt)
@@ -1970,6 +2053,7 @@ func _enemies_update(dt: float) -> void:
 			if seen and absf(dx) < rng_d and e.cd <= 0.0:
 				e.cd = d.attack_cd
 				e.atk = 0.4
+				coop.tell(["attack", e.id])
 				if d.has("hurry"):
 					_scream(e, d)
 				else:
@@ -1987,6 +2071,7 @@ func _enemies_update(dt: float) -> void:
 				e.x += float(sign(dx)) * pace * dt
 			elif e.cd <= 0.0:
 				e.slam = float(d.windup)
+				coop.tell(["wind", e.id])
 				e.cd = d.attack_cd
 				e.tele = {"x": e.x, "r": float(d.slam_radius)}      # drawn on the floor by the effects layer
 			continue
@@ -1996,7 +2081,9 @@ func _enemies_update(dt: float) -> void:
 		if absf(dx) < d.reach and e.cd <= 0.0:
 			e.cd = d.attack_cd
 			e.atk = 0.4
+			coop.tell(["attack", e.id])
 			match prey[1]:
+				"mate": coop.tell(["hurt", float(d.dmg)])
 				"hero": _hurt(float(d.dmg))
 				"friend": _hurt_friend(float(d.dmg))
 				"camp": _hurt_camp(float(d.dmg))
@@ -2007,6 +2094,11 @@ func _enemies_update(dt: float) -> void:
 				var push := (0.5 - absf(gap)) * 0.5 * (1.0 if gap >= 0.0 else -1.0)
 				enemies[i].x -= push
 				enemies[j].x += push
+	_bury()
+
+
+## Takes the fallen out of the fight; they lie a while before they crumble.
+func _bury() -> void:
 	var alive: Array = []
 	for e in enemies:
 		if e.hp > 0.0:
@@ -2069,6 +2161,7 @@ func _sync_nodes(dt: float) -> void:
 	hero.position = Vector3(hero_x, 0.0, 0.0)
 	hero.scale.x = float(hero_face)
 	_animate_hero(dt)
+	coop.sync(dt)
 	hero.visible = not (inv > 0.0 and int(inv * 18.0) % 2 == 0)
 	var aura: Dictionary = tuning.skins.get(skin.get("hero", ""), {}).get("aura", {})
 	if not aura.is_empty() and mode == "play" and hero.visible and rng_fx.randf() < dt * float(aura.rate):
@@ -2115,6 +2208,8 @@ func _place_guests() -> void:
 
 ## Whom an enemy goes for: [x, "hero" | "friend" | "camp"], the nearest one.
 func prey_of(e: Dictionary) -> Array:
+	if coop.active():
+		return coop.prey(e.x)
 	var best := [hero_x, "hero"]
 	if not friend.is_empty() and absf(friend.x - e.x) < absf(hero_x - e.x):
 		best = [friend.x, "friend"]
@@ -2246,6 +2341,7 @@ func plane_at() -> Vector2:
 
 ## The singer's cry: the others hurry, and it hurts whoever stands close.
 func _scream(e: Dictionary, d: Dictionary) -> void:
+	coop.tell(["scream", e.get("id", 0)])
 	sfx.play("roar", 1.7)
 	fxl.wail(e.x + e.face * 0.9, 1.9, float(e.face))
 	bg_pic.startle()
@@ -2270,7 +2366,7 @@ func _blasts_update(dt: float) -> void:
 		fxl.boom(b.x, b.r)
 		bg_pic.flare(b.x, 1.0, Color(1.0, 0.6, 0.2), 12.0, 5.0, 4.0)
 		for e in enemies.duplicate():
-			if e.hp > 0.0 and absf(e.x - b.x) < b.r:
+			if not coop.guest() and e.hp > 0.0 and absf(e.x - b.x) < b.r:
 				_damage(e, b.dmg, "grenade", "")
 		if absf(hero_x - b.x) < b.r * 0.8:
 			_hurt(b.dmg * 0.3)

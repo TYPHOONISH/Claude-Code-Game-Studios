@@ -3,7 +3,7 @@
 extends SceneTree
 const SCREENS := ["title", "map", "place0", "place2", "place4", "armory0", "armory1", "weapon", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop", "settings", "ask",
 	"scene_intro", "scene_metro_platform", "scene_lab_heart", "loadout", "howto", "perk", "win", "over", "win_mode", "pause", "radio", "bg0", "bg1", "bg4", "bg6", "bg8", "bg10", "bg0r", "bg4r", "bg10r",
-	"pass_end", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape"]
+	"pass_end", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "duo_lisa", "duo_mefody", "duo_grom", "duo_yuki"]
 var g: Node3D
 var i := -1
 var t := 9.0
@@ -27,7 +27,6 @@ func _process(dt: float) -> bool:
 		return true
 	var s: String = SCREENS[i]
 	var only := OS.get_cmdline_user_args().slice(1)
-	g.meta.s.set.art = OS.get_environment("FRAMES") != "smooth"
 	if not only.is_empty() and not s in only:
 		t = 9.0
 		skip = true
@@ -74,6 +73,37 @@ func _show(s: String) -> void:
 			h.yaw = 0.0 if s == "show_gun_turn" else 2.2
 			h.yaw_v = 1.9
 			h.idle_t = -9.0
+		return
+	if s.begins_with("coop_") or s.begins_with("duo_"):
+		var c: Node = g.coop
+		c.code = "48215"
+		c.host = true
+		c.note = ""
+		c.state = {"coop_off": c.OFF, "coop_wait": c.WAITING}.get(s, c.READY)
+		if c.mate.has("node"):
+			c.mate.node.queue_free()
+		c.mate = {"hero": s.substr(4) if s.begins_with("duo_") else "lisa", "skin": "", "level": 9, "reached": 1}
+		c.ready_mate = true
+		g.ui.screens.digits = "482"
+		g.mode = "coop"
+		if s in ["coop_off", "coop_wait", "coop_ready"]:
+			return
+		c.start()
+		var pal: Dictionary = c.mate
+		g.hero_x = 9.0
+		pal.tx = {"coop_away": 25.0}.get(s, 12.2)
+		pal.x = pal.tx
+		pal.aim = true
+		pal.art = "shotgun"
+		pal.hp = 62.0
+		if s == "coop_down":
+			pal.down = true
+			pal.hp = 0.0
+			pal.help = 0.6
+		for q in range(4):
+			g._spawn(["walker", "granny", "gasman", "runner"][q])
+			g.enemies.back().x = 15.5 + q * 1.3
+		g.mode = "play"
 		return
 	if s in ["escape", "escape_end", "lift", "escort", "defend"] or s.begins_with("gore"):
 		g.meta.s.set.adult = s.begins_with("gore")

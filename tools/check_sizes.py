@@ -93,7 +93,7 @@ if __name__ == "__main__" and what == "enemies":
                         mine[l] = round(min(mid * 1.25, max(mid * 0.8, r)), 3)
             json.dump(old, open(FIX, "w"), indent=1)
 elif __name__ == "__main__":
-    for look in ("hunter", "kraken", "fire", "moss", "frost", "volt", "shogun"):
+    for look in [l for l in ("hunter", "kraken", "fire", "moss", "frost", "volt", "shogun", "lisa", "mefody", "grom", "yuki") if (len(args) < 2 or l in args[1:]) and os.path.exists("assets/data/cast_%s.json" % l)]:
         c = json.load(open("assets/data/cast_%s.json" % look))["sheets"]
         P = "assets/sprites/cast/" + look + "/%s.png"
         ref = [load(P % "rifle", c["rifle"][i]["rect"]) for i in (0, 1)]

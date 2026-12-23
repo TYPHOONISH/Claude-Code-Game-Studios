@@ -441,7 +441,7 @@ func draw_show() -> void:
 				if _solid == null:
 					_solid = Solid.new()
 					main.add_child(_solid)
-				_solid.pose(id, art(id), yaw, tilt)
+				_solid.pose(id, yaw, tilt)
 				var box := Vector2(1120, 640) * 0.72 * come
 				ui.draw_texture_rect(_solid.get_texture(), Rect2(at - box * 0.5, box), false)
 			else:

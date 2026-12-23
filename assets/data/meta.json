@@ -610,7 +610,6 @@
   "shake": true,
   "numbers": true,
   "adult": false,
-  "art": true,
   "big": false
  },
  "chapters": [
@@ -1170,5 +1169,25 @@
    "pumpkins",
    "cemetery"
   ]
+ },
+ "coop": {
+  "site": "vesperrot.romabraslavsk.workers.dev",
+  "places": [
+   "platform",
+   "street",
+   "checkpoint"
+  ],
+  "waves": 5,
+  "harder": 6,
+  "count": 1.4,
+  "hp": 1.15,
+  "boss_hp": 1.2,
+  "coins": 150,
+  "gems": 3,
+  "max_hit": 3000,
+  "help_reach": 1.5,
+  "help_time": 2.5,
+  "help_hp": 0.4,
+  "patience": 14
  }
 }

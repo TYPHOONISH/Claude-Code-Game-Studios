@@ -177,3 +177,4 @@ $RECYCLE.BIN/
 # Godot editor cache
 .godot/
 prototypes/**/*.import
+.wrangler/

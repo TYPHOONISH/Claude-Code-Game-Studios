@@ -34,6 +34,7 @@ func _initialize() -> void:
 	_test_modes(game)
 	_test_journeys(game)
 	_test_quick_tap(game)
+	_test_coop(game)
 	_test_menus(game)
 	_test_showroom(game)
 	_test_reload(game)
@@ -594,6 +595,45 @@ func _test_quick_tap(g: Node3D) -> void:
 	check(g.ui.held("fire"), "a quick tap on fire is not lost")
 	g.ui._t += 1.0
 	check(not g.ui.held("fire"), "and it does not stick")
+	g.mode = "title"
+
+
+## Two players without a server: the messages of the other phone are fed in by hand.
+func _test_coop(g: Node3D) -> void:
+	var c: Node = g.coop
+	c.host = false
+	c.state = c.READY
+	c._got({"e": [["me", "lisa", "", 7], ["ready", 4], ["go", g.meta.d.coop.places[0], 3]]})
+	check(g.mode == "play" and c.guest(), "the word of the host starts the fight")
+	check(g.cur_waves.size() == int(g.meta.d.coop.waves) and g.cur_waves[-1].has("boss"), "the shared fight ends with the boss")
+	check(c.mate.has("node") and c.mate_name() == "Лиса", "the mate stands on the lane")
+	c._got({"e": [["spawn", 1, "walker", 15.0, 3.0, "ffffffff", 50.0]], "w": [1, 1, 0.5, 3, 2.0, [[1, 14.0, 0.5, -1, 1, 0.0, 0, 0]]]})
+	check(g.enemies.size() == 1 and g.enemies[0].nx == 14.0 and g.enemies[0].hp == 25.0, "the crowd of the host is shown")
+	g._damage(g.enemies[0], 9999.0, "bullet", "rifle")
+	check(g.enemies[0].hp > 0.0 and c._out.any(func(e: Array) -> bool: return e[0] == "hit"), "the guest reports a hit and kills nobody")
+	c._got({"e": [["die", 1, "bullet", "rifle"]]})
+	check(g.enemies[0].hp <= 0.0 and g.kills == 1, "the host says who dies")
+	c._got({"s": [g.hero_x + 0.5, -1, 0, 1, "shotgun", "00000000", -1.0, 0, 60, 120, 0, 0.0, 0]})
+	c.mate.x = c.mate.tx
+	g.hp = 0.0
+	g._physics_process(0.016)
+	check(c.down and g.mode == "play", "a fallen hero waits for help")
+	for i in range(200):
+		c.down_update(0.016)
+	check(not c.down and g.hp > 0.0, "the mate helps him up")
+	for bad in [{}, {"e": 5}, {"e": [[], 3, ["go"], ["hit", 1], ["spawn", 2, "none", 1, 1, "x", 1], ["shot", "bomb"], ["hurt"]]}, {"s": [1, 2]}, {"s": "x"}, {"w": [1, 2, 3, 4, 5, 6]}, {"w": [1, 9, 0, -5, 0, [[1], 7, ["x", 1, 1, 1, 1, 1, 1, 1]]]}, {"sys": 4}]:
+		c._got(bad)
+	check(g.mode == "play" and g.enemies.size() <= 1, "nonsense from the line changes nothing")
+	c._got({"sys": "gone"})
+	check(not c.active() and g.mode == "play" and c.host, "a mate who left leaves the fight running")
+	c.leave()
+	c.note = ""
+	for e in g.enemies + g.dying:
+		if e is Dictionary and e.has("node") and is_instance_valid(e.node):
+			e.node.queue_free()
+	g.enemies.clear()
+	g.dying.clear()
+	g._set_mission(0)
 	g.mode = "title"
 
 

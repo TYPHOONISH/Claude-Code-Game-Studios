@@ -52,7 +52,7 @@ const SLOT_H := 76.0
 ## The buttons of the current screen. Circles have "c" and "r", rectangles have "rect".
 const ICONS := "res://assets/sprites/icons/"
 const FACES := "res://assets/ui/avatars/"
-const FRAMES := {true: "res://assets/ui/frames_art/", false: "res://assets/ui/frames/"}   # painted, smooth
+const FRAMES := "res://assets/ui/frames_art/"
 const MAIN_BUTTONS := ["go", "retry", "ok", "resume", "next"]
 const BUTTON_ICONS := {"back": "back", "retry": "retry", "menu": "map", "quit": "home", "go": "arms", "resume": "play"}
 
@@ -71,7 +71,7 @@ func _layout() -> Dictionary:
 		if next:
 			L["next"] = {"rect": Rect2(830, 594, 320, 92), "label": "ДАЛЬШЕ", "kind": "gold", "ic": "play", "col": Color.WHITE}
 		L["retry"] = {"rect": Rect2(130 if next else 300, 594, 320, 92), "label": "ЕЩЁ РАЗ", "kind": "grey" if next else "red", "col": Color.WHITE}
-		L["menu"] = {"rect": Rect2(480 if next else 660, 594, 320, 92), "label": "МИССИИ", "col": Color.WHITE}
+		L["menu"] = {"rect": Rect2(480 if next else 660, 594, 320, 92), "label": "МИССИИ" if main.game_mode != "coop" else "НА КАРТУ", "col": Color.WHITE}
 		return L
 	if main.mode == "loadout":
 		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
@@ -332,21 +332,15 @@ func _enter(after := 0.0, time := 0.32) -> float:
 	return 1.0 + 2.7 * x * x * x + 1.7 * x * x
 
 
-## Nine-patch pictures of tools/import_frames.py (painted) and tools/make_frames.py (smooth): size of a corner in
+## Nine-patch pictures of tools/import_frames.py: size of a corner in
 ## units of this screen; each has 10 units of shadow round it and is drawn twice as fine as the screen.
-const PAINTED := {"panel": Vector2(54, 46), "slot": Vector2(35, 35), "slot_on": Vector2(35, 35), "gold": Vector2(42, 37), "red": Vector2(42, 37), "violet": Vector2(42, 37), "grey": Vector2(42, 37), "bar": Vector2(26, 21)}
-const SMOOTH := {"panel": Vector2(44, 44), "slot": Vector2(32, 32), "slot_on": Vector2(32, 32), "gold": Vector2(32, 32), "red": Vector2(32, 32), "violet": Vector2(32, 32), "grey": Vector2(32, 32), "bar": Vector2(22, 22)}
+const CORNER := {"panel": Vector2(54, 46), "slot": Vector2(35, 35), "slot_on": Vector2(35, 35), "gold": Vector2(42, 37), "red": Vector2(42, 37), "violet": Vector2(42, 37), "grey": Vector2(42, 37), "bar": Vector2(26, 21)}
 const BOX_PAD := 10.0
-
-## Which set of frames the player chose.
-func _painted() -> bool:
-	return main.meta.s.set.get("art", true)
-
 
 ## A rounded frame, button or bar stretched over `rc`; its corners keep their shape and shrink only in small boxes.
 func _frame(kind: String, rc: Rect2, tint := Color.WHITE) -> void:
-	var tex := _bg_tex(FRAMES[_painted()] + kind + ".png")
-	var side: Vector2 = (PAINTED if _painted() else SMOOTH)[kind]
+	var tex := _bg_tex(FRAMES + kind + ".png")
+	var side: Vector2 = CORNER[kind]
 	var k := minf(1.0, minf(rc.size.x / side.x, rc.size.y / side.y) * 0.5)
 	var a := (side + Vector2.ONE * BOX_PAD) * 2.0    # corner in the picture, px
 	var ts := tex.get_size()
@@ -366,7 +360,7 @@ func _frame(kind: String, rc: Rect2, tint := Color.WHITE) -> void:
 ## A round medallion of radius `rad`.
 func _disc(kind: String, c: Vector2, rad: float, tint := Color.WHITE) -> void:
 	var h := Vector2.ONE * rad * 70.0 / 60.0
-	draw_texture_rect(_bg_tex(FRAMES[_painted()] + kind + ".png"), Rect2(c - h, h * 2.0), false, tint)
+	draw_texture_rect(_bg_tex(FRAMES + kind + ".png"), Rect2(c - h, h * 2.0), false, tint)
 
 
 var _flat := StyleBoxFlat.new()
@@ -658,6 +652,8 @@ func _draw_road() -> void:
 
 ## Health of those who are being protected.
 func _draw_wards() -> void:
+	if main.coop.active() and main.coop.mate.has("node"):
+		_draw_mate()
 	if not main.friend.is_empty():
 		var f: float = main.friend.hp / main.friend.hpmax
 		_sx = -_ox * 0.85
@@ -885,6 +881,39 @@ func _draw_loadout() -> void:
 	if main.mod != "":
 		var m: Dictionary = main.meta.d.mods[main.mod]
 		_fit("%s · награда +%d%%" % [m.about, int(float(m.reward) * 100.0)], Vector2(640, 556), 22, 1100, Color(0.85, 0.7, 1.0))
+
+
+## The other player: his health under my own, an arrow when he is out of the picture, a call when he lies.
+func _draw_mate() -> void:
+	var m: Dictionary = main.coop.mate
+	var f: float = clampf(m.hp / m.hpmax, 0.0, 1.0)
+	_sx = -_ox * 0.85
+	_pop()
+	_gauge(Rect2(148, 78, 226, 44), f, Color(0.25, 0.75, 0.95) if f > 0.35 else Color(1.0, 0.3, 0.2))
+	_face(main.coop.mate_face(), Vector2(140, 100), 27.0, Color(0.55, 0.55, 0.6) if m.down else Color.WHITE)
+	_text("НЕТ СВЯЗИ" if main.coop.silence > 1.5 else main.coop.mate_name().to_upper() if not m.down else "УПАЛ", Vector2(180, 107), 18, Color.WHITE)
+	_sx = 0.0
+	_pop()
+	var at: Vector2 = (main.cam.unproject_position(Vector3(m.x, 1.9 if m.down else 3.1, 0.0)) - _at) / _k
+	var lo := -_ox + 60.0
+	var hi := 1280.0 + _ox - 60.0
+	if at.x < lo or at.x > hi:                        # out of the picture: his face at the edge
+		var c := Vector2(clampf(at.x, lo, hi), 330)
+		var way := -1.0 if at.x < lo else 1.0
+		_face(main.coop.mate_face(), c, 34.0, Color(1.0, 0.5, 0.5) if m.down else Color.WHITE)
+		_arrow(c + Vector2(way * 50.0, 0), 15.0, way)
+	elif m.down:
+		_ring_call(at, m.help, "ПОДНИМИ!")
+	if main.coop.down:
+		var me: Vector2 = (main.cam.unproject_position(Vector3(main.hero_x, 1.9, 0.0)) - _at) / _k
+		_ring_call(me, main.coop.help, "ЖДИ НАПАРНИКА")
+
+
+func _ring_call(c: Vector2, part: float, s: String) -> void:
+	draw_arc(c, 30.0, 0.0, TAU, 40, Color(0.05, 0.02, 0.1, 0.85), 13.0, true)
+	draw_arc(c, 30.0, -PI * 0.5, -PI * 0.5 + TAU * maxf(0.001, part), 40, Color(0.5, 1.0, 0.6), 7.0, true)
+	_icon("medkit", c, 17.0 + 2.0 * sin(_t * 7.0))
+	_text(s, c + Vector2(0, -48), 24, Color(1.0, 0.85, 0.4), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## A friend on the radio: a face and a line under the clock.

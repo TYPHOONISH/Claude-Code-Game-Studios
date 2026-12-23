@@ -128,485 +128,8 @@
   "gems": 2
  },
  "death_coin_frac": 0.25,
- "missions": [
-  {
-   "id": "metro_platform",
-   "name": "Платформа",
-   "sub": "Станция «Северная»",
-   "place": "platform",
-   "waves": [
-    {
-     "walker": 3,
-     "hound": 1
-    },
-    {
-     "walker": 3,
-     "sieve": 1,
-     "runner": 4,
-     "hound": 2
-    },
-    {
-     "walker": 2,
-     "sieve": 2,
-     "runner": 3,
-     "hooded": 1,
-     "hound": 2,
-     "granny": 1
-    },
-    {
-     "boss": 1,
-     "hound": 1
-    }
-   ],
-   "brief": "Станция «Северная». Свет мигает, мертвецы пришли первыми.",
-   "win": "Поезд не опоздал. А вот они — да."
-  },
-  {
-   "id": "metro_train",
-   "name": "Вагон",
-   "sub": "Заражённый состав",
-   "place": "train",
-   "waves": [
-    {
-     "walker": 4,
-     "hound": 2
-    },
-    {
-     "walker": 3,
-     "sieve": 2,
-     "runner": 3,
-     "hound": 3,
-     "gasman": 1
-    },
-    {
-     "walker": 4,
-     "sieve": 3,
-     "spitter": 2,
-     "krasnukh": 1,
-     "runner": 3,
-     "hound": 3,
-     "granny": 1,
-     "gasman": 1,
-     "screamer": 1
-    },
-    {
-     "walker": 4,
-     "sieve": 3,
-     "boss": 1,
-     "spitter": 2,
-     "krasnukh": 1,
-     "hooded": 2,
-     "hound": 2,
-     "gasman": 1
-    }
-   ],
-   "brief": "Заражённый состав. Билеты проверять нечем, стреляй.",
-   "win": "Следующая станция: конец света."
-  },
-  {
-   "id": "siege",
-   "name": "Осада",
-   "sub": "Продержись 75 секунд",
-   "goal": "survive",
-   "target": 75,
-   "place": "platform",
-   "brief": "Держись 75 секунд. Лиса ищет выход.",
-   "win": "Минута пятнадцать. Лиса, где мой выход?"
-  },
-  {
-   "id": "purge",
-   "name": "Зачистка",
-   "sub": "Убей 40 заражённых",
-   "goal": "kills",
-   "target": 40,
-   "place": "train",
-   "brief": "Убей 40 заражённых. Считай вслух.",
-   "win": "Сорок. Скидку на следующих не жду."
-  },
-  {
-   "id": "cemetery",
-   "name": "Кладбище",
-   "sub": "Могилы открыты",
-   "place": "cemetery",
-   "waves": [
-    {
-     "walker": 5,
-     "runner": 2,
-     "coffin": 1
-    },
-    {
-     "walker": 4,
-     "hooded": 1,
-     "runner": 5,
-     "coffin": 1,
-     "bride": 1
-    },
-    {
-     "walker": 3,
-     "sieve": 2,
-     "hooded": 2,
-     "spitter": 2,
-     "coffin": 2,
-     "bride": 2,
-     "screamer": 1
-    },
-    {
-     "walker": 5,
-     "hooded": 2,
-     "krasnukh": 1,
-     "boss": 1,
-     "bride": 1
-    }
-   ],
-   "brief": "Могилы открыты. Мефодий говорит: это не он.",
-   "win": "Мефодий, твои клиенты сегодня без выходных."
-  },
-  {
-   "id": "fullmoon",
-   "name": "Полнолуние",
-   "sub": "Продержись 90 секунд",
-   "goal": "survive",
-   "target": 90,
-   "place": "cemetery",
-   "brief": "Продержись 90 секунд под красной луной.",
-   "win": "Луна красная, куртка тоже. Совпадение."
-  },
-  {
-   "id": "checkpoint",
-   "name": "Блокпост",
-   "sub": "Прорвись через заслон",
-   "place": "street",
-   "waves": [
-    {
-     "walker": 5,
-     "runner": 3,
-     "hound": 2,
-     "guard": 1
-    },
-    {
-     "walker": 5,
-     "sieve": 2,
-     "runner": 3,
-     "bride": 2,
-     "guard": 2
-    },
-    {
-     "walker": 4,
-     "hooded": 2,
-     "spitter": 2,
-     "runner": 3,
-     "hound": 2,
-     "bride": 2,
-     "gasman": 2,
-     "screamer": 1
-    },
-    {
-     "walker": 5,
-     "krasnukh": 2,
-     "hooded": 1,
-     "boss": 1,
-     "granny": 1,
-     "guard": 2
-    }
-   ],
-   "brief": "Прорвись через заслон. Шлагбаум закрыт навсегда.",
-   "win": "Шлагбаум поднят. Пропуск не нужен."
-  },
-  {
-   "id": "street",
-   "name": "Улица",
-   "sub": "Убей 60 заражённых",
-   "goal": "kills",
-   "target": 60,
-   "place": "street",
-   "brief": "Убей 60 заражённых. Город сам не очистится.",
-   "win": "Шестьдесят. Уборщикам надбавка."
-  },
-  {
-   "id": "halloween",
-   "name": "Хэллоуин",
-   "sub": "Ночь тыкв",
-   "place": "pumpkins",
-   "waves": [
-    {
-     "walker": 6,
-     "runner": 5,
-     "coffin": 1,
-     "bride": 1
-    },
-    {
-     "walker": 6,
-     "hooded": 2,
-     "sieve": 2,
-     "runner": 3,
-     "granny": 1,
-     "coffin": 1,
-     "screamer": 1
-    },
-    {
-     "walker": 5,
-     "hooded": 2,
-     "spitter": 3,
-     "runner": 3,
-     "bride": 2,
-     "granny": 2,
-     "gasman": 2
-    },
-    {
-     "walker": 6,
-     "krasnukh": 2,
-     "hooded": 2,
-     "spitter": 2,
-     "boss": 1,
-     "coffin": 2,
-     "screamer": 1
-    }
-   ],
-   "brief": "Ночь тыкв. Конфеты отдай, иначе зубы.",
-   "win": "Сладость или гадость? Выбрали гадость."
-  },
-  {
-   "id": "pumpkins",
-   "name": "Тыквы",
-   "sub": "Продержись 120 секунд",
-   "goal": "survive",
-   "target": 120,
-   "place": "pumpkins",
-   "brief": "Продержись 120 секунд среди тыкв.",
-   "win": "Тыквы разбиты. Суп отменяется."
-  },
-  {
-   "id": "lab_gate",
-   "name": "Шлюз",
-   "sub": "Внутри «Веспер-Рот»",
-   "place": "lab",
-   "waves": [
-    {
-     "walker": 6,
-     "spitter": 3,
-     "sieve": 2,
-     "guard": 2
-    },
-    {
-     "runner": 8,
-     "hound": 3,
-     "bride": 2,
-     "gasman": 2
-    },
-    {
-     "sieve": 4,
-     "hooded": 3,
-     "spitter": 3,
-     "granny": 1,
-     "screamer": 1
-    },
-    {
-     "krasnukh": 3,
-     "runner": 5,
-     "coffin": 2,
-     "guard": 3
-    },
-    {
-     "boss": 1,
-     "krasnukh": 1,
-     "walker": 6,
-     "gasman": 1
-    }
-   ],
-   "brief": "Дверь открылась сама. Плохая примета.",
-   "win": "Стерильно. Наконец-то."
-  },
-  {
-   "id": "lab_heart",
-   "name": "Сердце",
-   "sub": "Прародитель ждёт",
-   "place": "lab",
-   "boss_name": "ПРАРОДИТЕЛЬ",
-   "boss_hp": 2.2,
-   "waves": [
-    {
-     "runner": 6,
-     "spitter": 3,
-     "coffin": 2,
-     "guard": 2
-    },
-    {
-     "krasnukh": 2,
-     "bride": 3,
-     "hooded": 2,
-     "gasman": 3
-    },
-    {
-     "granny": 2,
-     "sieve": 4,
-     "runner": 6,
-     "krasnukh": 1,
-     "screamer": 2
-    },
-    {
-     "boss": 1,
-     "walker": 6,
-     "spitter": 2,
-     "guard": 2
-    }
-   ],
-   "brief": "Последняя дверь. За ней тот, с кого всё началось.",
-   "win": "Спи. Теперь по-настоящему."
-  },
-  {
-   "id": "sewer_gate",
-   "name": "Коллектор",
-   "sub": "По следу под городом",
-   "place": "sewer",
-   "waves": [
-    {
-     "walker": 5,
-     "hound": 3
-    },
-    {
-     "runner": 5,
-     "spitter": 2,
-     "gasman": 2,
-     "hound": 2
-    },
-    {
-     "walker": 5,
-     "diver": 1,
-     "hound": 3,
-     "granny": 1
-    },
-    {
-     "diver": 1,
-     "sieve": 3,
-     "runner": 5,
-     "gasman": 2,
-     "screamer": 1
-    }
-   ],
-   "brief": "Под городом кто-то ходит в свинцовых сапогах.",
-   "win": "Сухо. Не в сапогах, а по существу."
-  },
-  {
-   "id": "sewer_flood",
-   "name": "Потоп",
-   "sub": "Продержись 100 секунд",
-   "goal": "survive",
-   "target": 100,
-   "place": "sewer",
-   "brief": "Держись 100 секунд, пока сходит вода.",
-   "win": "Вода ушла. Настроение осталось."
-  },
-  {
-   "id": "sewer_nest",
-   "name": "Гнездо",
-   "sub": "Коконы открываются",
-   "place": "sewer",
-   "waves": [
-    {
-     "runner": 7,
-     "spitter": 3,
-     "hound": 3
-    },
-    {
-     "diver": 1,
-     "hooded": 3,
-     "hound": 4
-    },
-    {
-     "krasnukh": 2,
-     "granny": 2,
-     "gasman": 3,
-     "runner": 5
-    },
-    {
-     "diver": 3,
-     "hound": 5,
-     "screamer": 1,
-     "walker": 5
-    }
-   ],
-   "brief": "Третья выращивает армию. Коконы уже тёплые.",
-   "win": "Гнездо закрыто на санитарный день."
-  },
-  {
-   "id": "base_yard",
-   "name": "Плац",
-   "sub": "Рота не сдаётся",
-   "place": "base",
-   "waves": [
-    {
-     "soldier": 3,
-     "walker": 5,
-     "hound": 3
-    },
-    {
-     "soldier": 4,
-     "guard": 2,
-     "hound": 4
-    },
-    {
-     "krasnukh": 2,
-     "soldier": 4,
-     "gasman": 2,
-     "runner": 5
-    },
-    {
-     "soldier": 5,
-     "guard": 3,
-     "hound": 4,
-     "boss": 1
-    }
-   ],
-   "brief": "Солдаты стреляют. Рядом бочки. Подумай об этом.",
-   "win": "Рота, вольно. Теперь насовсем."
-  },
-  {
-   "id": "base_alarm",
-   "name": "Тревога",
-   "sub": "Убей 80 заражённых",
-   "goal": "kills",
-   "target": 80,
-   "place": "base",
-   "brief": "Убей 80 заражённых, пока воет сирена.",
-   "win": "Восемьдесят. Сирена охрипла первой."
-  },
-  {
-   "id": "roof_third",
-   "name": "Крыша",
-   "sub": "Третья ждёт",
-   "place": "roof",
-   "boss_name": "ТРЕТЬЯ",
-   "boss_hp": 1.7,
-   "waves": [
-    {
-     "soldier": 3,
-     "runner": 6,
-     "hound": 3
-    },
-    {
-     "bride": 3,
-     "guard": 3,
-     "screamer": 2,
-     "hound": 4
-    },
-    {
-     "krasnukh": 2,
-     "soldier": 4,
-     "diver": 1,
-     "gasman": 2
-    },
-    {
-     "third": 1,
-     "walker": 4,
-     "hound": 3
-    }
-   ],
-   "brief": "Выше только луна. И она.",
-   "win": "Спокойной ночи, сестра."
-  }
- ],
  "armory": {
-  "max_level": 5,
+  "max_level": 10,
   "dmg_per_level": 0.2,
   "hp_per_level": 15,
   "costs": [
@@ -614,7 +137,12 @@
    450,
    900,
    1600,
-   2600
+   2600,
+   3800,
+   5200,
+   7000,
+   9000,
+   11500
   ],
   "plan_from": 2
  },
@@ -1254,5 +782,51 @@
   "fuse": 0.45,
   "radius": 2.7,
   "dmg": 110
+ },
+ "champions": {
+  "_note": "Champions of the stages (src/stage.gd): hp and coins are multipliers; the marked enemy of a hunt has a health of his own.",
+  "hp": 3.0,
+  "height": 1.16,
+  "coins": 4,
+  "marked_hp": 640,
+  "marked_height": 1.32,
+  "marked_coins": 14,
+  "marked_gems": 2,
+  "traits": {
+   "swift": {
+    "name": "БЫСТРЫЙ",
+    "glow": "#ffe14a",
+    "speed": 1.6
+   },
+   "stone": {
+    "name": "КАМЕННЫЙ",
+    "glow": "#8fb4ff",
+    "armor": 0.55,
+    "speed": 0.85
+   },
+   "bomb": {
+    "name": "ВЗРЫВНОЙ",
+    "glow": "#ff7a2a",
+    "blast": 2.6,
+    "blast_dmg": 60
+   },
+   "toxic": {
+    "name": "ЯДОВИТЫЙ",
+    "glow": "#7dff4a",
+    "cloud": 5.0,
+    "reach": 1.3,
+    "sting": 7
+   },
+   "leech": {
+    "name": "ЖИВУЧИЙ",
+    "glow": "#ff5a9a",
+    "heal": 0.06
+   }
+  }
+ },
+ "collect": {
+  "far": 5.0,
+  "reach": 0.95,
+  "time": 1.6
  }
 }

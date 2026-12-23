@@ -40,6 +40,11 @@ func _initialize() -> void:
 	_test_coop(game)
 	_test_menus(game)
 	_test_showroom(game)
+	_test_cards(game)
+	_test_stage(game)
+	_test_arena(game)
+	_test_quality(game)
+	_test_loading(game)
 	_test_reload(game)
 	_test_hands(game)
 	_test_dismember(game)
@@ -207,6 +212,8 @@ func _test_monsters(g: Node3D) -> void:
 	for m in g.tuning.missions:
 		for w in m.get("waves", []):
 			for kind in w:
+				if kind == "foe":                    # the marked enemy: its kind stands in the stage itself
+					kind = m.foe
 				check(g.tuning.has(kind) and g.tuning[kind].has("hp"), "%s: %s is a known enemy" % [m.id, kind])
 		check(g.tuning.rogue.locals.has(m.place), m.place + " has monsters of its own")
 
@@ -439,7 +446,7 @@ func _test_single_payout(g: Node3D) -> void:
 	g.queue = []
 	g.enemies.clear()
 	var before: int = g.total_coins
-	g._physics_process(1.0 / 60.0)
+	g.step(1.0 / 60.0)
 	check(g.mode == "win", "the mission is won")
 	check(g.total_coins - before == 50, "coins are paid once, got %d" % (g.total_coins - before))
 
@@ -637,7 +644,6 @@ func _test_story(g: Node3D) -> void:
 		for l in st.scenes[id].lines:
 			check(not l.has("who") or st.names.has(l.who), id + " has known speakers")
 	for m in g.tuning.missions:
-		check(st.scenes.has(m.id), m.id + " has a scene")
 		var homes := 0
 		for c in g.meta.d.chapters:
 			homes += 1 if c.get("missions", []).has(m.id) else 0
@@ -674,15 +680,15 @@ func _test_modes(g: Node3D) -> void:
 	check(g.go_wild() and g.dmg_mult("pistol") > plain and not g.go_wild(), "rage hits harder and is spent")
 	g.rage_t = 0.0
 	g.hp = 0.0
-	g._physics_process(1.0 / 60.0)
+	g.step(1.0 / 60.0)
 	check(g.mode == "play" and g.fall_t > 0.0, "the hero falls before the results")
 	g._spawn("walker")
 	g.enemies.back().x = g.hero_x + 3.0
 	for i in range(int(float(g.tuning.swarm.time) * 60.0) - 20):
-		g._physics_process(1.0 / 60.0)
+		g.step(1.0 / 60.0)
 	check(g.gun.lower == "down%d" % g.gun.LYING and g.enemies.back().node.shown.begins_with("feed"), "he lies and what is near feeds")
 	for i in range(40):
-		g._physics_process(1.0 / 60.0)
+		g.step(1.0 / 60.0)
 	check(g.mode == "over", "then the run is over")
 
 
@@ -695,17 +701,17 @@ func _test_journeys(g: Node3D) -> void:
 	g.hero_x += 10.0
 	check(g.metres_left() == full - 10, "ten steps right are ten metres less")
 	g.hero_x = g.finish_x()
-	g._physics_process(1.0 / 60.0)
+	g.step(1.0 / 60.0)
 	check(g.lift_t >= 0.0, "at the plane it takes off")
 	for i in range(200):
-		g._physics_process(1.0 / 60.0)
+		g.step(1.0 / 60.0)
 	check(g.mode == "win", "and the escape is won")
 	g._set_mode("escort")
 	g._start_run()
 	check(not g.friend.is_empty() and g.friend.hp > 0.0, "a survivor walks with the hero")
 	g._hurt_friend(99999.0)
 	for i in range(200):
-		g._physics_process(1.0 / 60.0)
+		g.step(1.0 / 60.0)
 	check(g.mode == "over", "the run is lost with the survivor")
 	g._set_mode("defend")
 	g._start_run()
@@ -715,7 +721,7 @@ func _test_journeys(g: Node3D) -> void:
 		check(g.enemies.back().x > g.hero_x, "the crowd comes only from the right")
 	g._hurt_camp(99999.0)
 	for i in range(200):
-		g._physics_process(1.0 / 60.0)
+		g.step(1.0 / 60.0)
 	check(g.mode == "over", "the run is lost with the camp")
 	g._set_mission(0)
 	g.mode = "title"
@@ -754,7 +760,7 @@ func _test_coop(g: Node3D) -> void:
 	c._got({"s": [g.hero_x + 0.5, -1, 0, 1, "shotgun", "00000000", -1.0, 0, 60, 120, 0, 0.0, 0]})
 	c.mate.x = c.mate.tx
 	g.hp = 0.0
-	g._physics_process(0.016)
+	g.step(0.016)
 	check(c.down and g.mode == "play", "a fallen hero waits for help")
 	g._put_enemy("walker", g.hero_x + 0.8, 2.4, Color.WHITE, 50.0).feed = true
 	for i in range(200):
@@ -800,6 +806,158 @@ func _test_coop(g: Node3D) -> void:
 	g.mode = "title"
 
 
+## Mission cards keep their size, a finger moves the row, and every card can be reached; the second act and the modes open.
+func _test_cards(g: Node3D) -> void:
+	var s: RefCounted = g.ui.screens
+	var h: RefCounted = s.show
+	var stars: Dictionary = g.stars_best.duplicate()
+	for m in g.tuning.missions:
+		g.stars_best[m.id] = 1
+	g._front = -1
+	g.chapter_sel = 0
+	s.open_place(false)
+	g.card_sel = 0
+	h.centre_card(0, 20, true)
+	var L: Dictionary = g.ui._layout()
+	check(L.card_0.rect.size == Vector2(290, 330), "a card has its full size")
+	check(not L.has("card_19"), "the last card waits beyond the edge")
+	check(h.grabs(Vector2(600, 300)) == "scroll", "a finger on the row moves it")
+	check(h.grabs(Vector2(600, 660)) == "", "and below it does not")
+	h.drag("scroll", Vector2(-300, 0), 0.05)
+	check(h.scroll == 300.0, "the row follows the finger")
+	h.let_go()
+	h.speed = 0.0
+	h.centre_card(19, 20, true)
+	L = g.ui._layout()
+	check(L.has("card_19") and L.card_19.rect.end.x < 1280.0 + g.ui._ox, "the last card can be seen whole")
+	h.centre_card(9, 20)
+	for i in range(240):
+		h.tick(1.0 / 60.0)
+	check(absf(g.ui._layout().card_9.rect.get_center().x - 640.0) < 30.0, "a chosen card slides to the middle")
+	g.mode = "map"
+	s._turn_act(2)
+	check(int(s.spot().act) == 2 and g.ui._layout().has("place_%d" % g.chapter_sel), "the second act has its own map")
+	s._turn_act(1)
+	check(int(s.spot().act) == 1, "and the way back")
+	s.open_place(true)
+	check(s.cards(s.chapter()).size() == 9, "nine modes")
+	for k in s.cards(s.chapter()):
+		check(k.name != "" and k.sub != "" and k.about != "" and k.icon != "", "a card of the mode %s tells everything" % k.mode)
+		check(FileAccess.file_exists("res://assets/sprites/icons/" + k.icon + ".png"), "icon " + k.icon)
+	g.arena_on = false
+	g.stars_best = stars
+	g._front = -1
+	g.chapter_sel = 0
+	g.card_sel = 0
+	g.mode = "title"
+
+
+## Every stage of the campaign can be played: a task in words, an icon, its strength never falls within an act.
+func _test_stage(g: Node3D) -> void:
+	check(g.tuning.missions.size() == 240, "240 stages")
+	var was := 0.0
+	for m in g.tuning.missions:
+		check(g.Stage.task(m) != "" and g.Stage.icon(m) != "", m.id + " says what to do")
+		check(float(m.get("hp", 1.0)) >= was - 0.6, m.id + " is not easier than the one before")
+		was = float(m.get("hp", 1.0))
+	var at: int = -1
+	for i in range(g.tuning.missions.size()):
+		if g.tuning.missions[i].get("goal", "") == "collect":
+			at = i
+			break
+	g._set_mission(at)
+	g._start_run()
+	g.mode = "play"
+	g.stage.tick(0.01)
+	check(g.stage.relics.size() == 1, "a thing to collect lies there")
+	g.hero_x = g.stage.relics[0].x
+	for i in range(200):
+		g.hero_x = g.stage.relics[0].x if not g.stage.relics.is_empty() else g.hero_x
+		g.stage.tick(0.05)
+	check(g.stage.got > 0, "standing at it takes it")
+	g.stage.got = g.goal_target
+	check(g.stage.done(), "all of them end the stage")
+	g.stage.m = {"limit": 10}
+	g.play_time = 4.0
+	check(g.stage.clock() == 6.0 and not g.stage.timed_out(), "the clock runs down")
+	g.play_time = 11.0
+	check(g.stage.timed_out(), "and ends the fight")
+	g._set_mission(0)
+	g.mode = "title"
+
+
+## The Tower grows, the event of the week changes, contracts and the chest pay once.
+func _test_arena(g: Node3D) -> void:
+	var a: RefCounted = g.arena
+	check(JSON.stringify(a.tower_floor(7)) == JSON.stringify(a.tower_floor(7)), "a floor is the same for everybody")
+	check(float(a.tower_floor(40).hp) > float(a.tower_floor(5).hp), "higher floors are harder")
+	check(a.event(g.day).id != a.event(g.day + 7).id, "a new event every week")
+	check(a.event_left(g.day) >= 1 and a.event_left(g.day) <= 7, "a week has seven days")
+	for id in ["tower", "event"]:
+		g._set_mode(id)
+		check(g.cur_waves.size() > 0 or g.goal != "waves", id + " can be started")
+	a.new_day(g.day)
+	check(g.meta.s.pacts.size() == 4, "four contracts")
+	check(a.take_pact(0).is_empty(), "an unfinished contract pays nothing")
+	for i in range(4):
+		g.meta.s.pacts[i].n = 99999
+	check(not a.chest_ready() or a.pact_done(0), "the chest waits for the contracts")
+	for i in range(4):
+		check(not a.take_pact(i).is_empty(), "a finished contract pays")
+		check(a.take_pact(i).is_empty(), "but only once")
+	check(a.chest_ready() and not a.take_chest().is_empty() and a.take_chest().is_empty(), "the chest opens once")
+	g._set_mission(0)
+	g.mode = "title"
+
+
+## The picture gets simpler on a slow phone, stays on a quick one, and the player's own choice is kept.
+func _test_quality(g: Node3D) -> void:
+	var q: Node = g.quality
+	var levels: Array = q.data().levels
+	g.meta.s.set.gfx = 0
+	g.meta.s.set.gfx_auto = 0
+	q.apply()
+	var run := func(ms: Callable, secs: float) -> void:
+		var t := 0.0
+		while t < secs:
+			var dt: float = ms.call(q.level)
+			q.tick(dt)
+			t += dt
+	run.call(func(_l: int) -> float: return 1.0 / 60.0, 20.0)
+	check(q.level == 0, "sixty frames a second keep the best picture")
+	run.call(func(l: int) -> float: return [0.045, 0.030, 0.0166, 0.0166][l], 25.0)
+	check(q.level == 2, "a slow phone gets a simpler picture until it runs smoothly, level %d" % q.level)
+	g.meta.s.set.gfx = 1
+	q.apply()
+	run.call(func(_l: int) -> float: return 0.05, 10.0)
+	check(q.level == 0, "the player's own choice is kept")
+	for l in levels:
+		check(q.label(levels.find(l) + 1) != "", "quality %s has a name" % l.id)
+	g.meta.s.set.gfx = 0
+	g.meta.s.set.gfx_auto = 0
+	q.apply()
+
+
+## Behind the curtain nothing of the fight moves, and it lifts by itself.
+func _test_loading(g: Node3D) -> void:
+	g._set_mission(25)
+	g.curtain = true
+	g._start_run()
+	g.mode = "play"
+	check(g.loading(), "a fight begins with the curtain")
+	var n := 0
+	while g.loading() and n < 900:
+		g._process(1.0 / 60.0)
+		check(g.play_time == 0.0 or not g.loading(), "the clock stands still")
+		n += 1
+	check(not g.loading() and n >= 3, "the curtain lifts, %d frames" % n)
+	check(g.EnemyCast.left() == 0, "every picture is ready")
+	check(g.ui.whole().encloses(Rect2(0, 0, 1280, 720)), "the edge of a hit covers the whole screen")
+	g.curtain = false
+	g._set_mission(0)
+	g.mode = "title"
+
+
 ## The ribbon of the pass follows the finger, a tap still opens a card, and every prize has its own picture.
 func _test_showroom(g: Node3D) -> void:
 	var h: RefCounted = g.ui.screens.show
@@ -835,7 +993,7 @@ func _test_menus(g: Node3D) -> void:
 		var L: Dictionary = g.ui._layout()
 		check(not L.is_empty(), m + " has buttons")
 		for n in L:
-			check(n == "scene" or n.begins_with("place_") or n.begins_with("tier_") or Rect2(0, 0, 1280, 720).encloses(L[n].rect), "%s: %s is on the screen" % [m, n])
+			check(n == "scene" or n.begins_with("place_") or n.begins_with("tier_") or n.begins_with("card_") or Rect2(0, 0, 1280, 720).encloses(L[n].rect), "%s: %s is on the screen" % [m, n])
 	for c in g.meta.d.chapters:                          # places keep clear of the edges a 16:9 phone cuts off
 		check(c.at[0] >= 200 and c.at[0] <= 1080 and c.at[1] >= 100 and c.at[1] <= 660, c.id + " is well inside the map")
 	for item in g.ui.screens.MENUS:                      # every menu opens from the map and leads back to it

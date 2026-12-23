@@ -1,0 +1,270 @@
+# The campaign of Vesperrot, one line for a stage. Read by tools/make_campaign.py.
+# @chapter id | act | icon | colour | places | ИМЯ | NAME
+# =id  a stage whose waves and texts were made by hand (tools/campaign_keys.json)
+# kind | name | english | brief | english | options
+# kinds: w waves, s survive, k kills, r kills against the clock, e road, a road with Alice, d camp, c collect, m a marked enemy, b boss
+# options: place=, foe=kind (who carries the name), boss=НАЗВАНИЕ/ENGLISH, air=weather, mod=condition
+
+@metro | 1 | lantern | #35d0c8 | platform train | МЕТРО | METRO
+=metro_platform
+k | Турникеты | Turnstiles | Двадцать пять безбилетников. Пропускать никого не надо. | Twenty-five fare dodgers. Let nobody through. |
+w | Касса закрыта | Ticket Office Closed | Кассир всё ещё на месте. Сдачи не даст. | The clerk is still at the desk. No change given. |
+s | Технический перерыв | Maintenance Break | Лиса чинит свет. Продержись, пока темно. | Fox is fixing the lights. Hold out in the dark. | mod=dark
+=metro_train
+c | Предохранители | Fuses | Собери предохранители: без них поезд не тронется. | Collect the fuses: the train will not move without them. | place=train
+r | Тамбур | The Vestibule | Двери закроются через минуту. Успей расчистить. | The doors close in a minute. Clear the way in time. | place=train
+m | Контролёр | The Inspector | Он проверяет билеты с самой первой ночи. | He has been checking tickets since the first night. | foe=sieve boss=КОНТРОЛЁР/THE INSPECTOR place=train
+w | Депо | The Depot | Сорок пустых вагонов. Ну, почти пустых. | Forty empty cars. Well, almost empty. | place=train
+k | Час пик | Rush Hour | Толпа как в понедельник утром. Только голоднее. | A crowd like Monday morning, only hungrier. |
+s | Аварийный свет | Emergency Lights | Красные лампы горят, пока есть заряд. Держись под ними. | The red lamps glow while there is charge. Stay under them. |
+=siege
+d | Медпункт | First Aid Post | За баррикадой люди. Живые. Не пусти никого к ним. | There are people behind the barricade. Living ones. Let nothing reach them. |
+=purge
+c | Ящик машиниста | The Driver's Box | Ключи от тоннеля разбросаны по платформе. | The tunnel keys are scattered on the platform. |
+w | Служебный тоннель | Service Tunnel | Тут не ходят поезда. Тут ходят другие. | Trains don't run here. Others do. | place=train mod=dark
+r | Последний поезд | The Last Train | Он отходит по расписанию. Впервые за неделю. | It leaves on schedule, for the first time in a week. |
+m | Дежурная | The Attendant | Тридцать лет она просила не стоять у края. | For thirty years she asked people to stand clear. | foe=granny boss=ДЕЖУРНАЯ/THE ATTENDANT
+k | Эскалатор | The Escalator | Они едут снизу. Без остановок. | They are riding up from below, non-stop. |
+b | Конечная | End of the Line | На путях стоит кто-то большой. Поезд ему по пояс. | Someone big stands on the rails. The train reaches his waist. | boss=МАШИНИСТ/THE DRIVER place=train
+
+@cemetery | 1 | skull | #ffc21e | cemetery | КЛАДБИЩЕ | CEMETERY
+=cemetery
+k | Аллея вдов | Widows' Alley | Невесты не любят, когда на них смотрят. Стреляй не глядя. | The brides hate being stared at. Shoot without looking. |
+c | Венки | Wreaths | Мефодий просит вернуть венки. Они кому-то дороги. | Mefody asks you to bring the wreaths back. Someone cares about them. |
+w | Свежая земля | Fresh Earth | Копали снаружи. А потом изнутри. | It was dug from outside. Then from inside. |
+s | Сторожка | The Caretaker's Hut | Чайник закипит через полторы минуты. Это важно. | The kettle boils in a minute and a half. It matters. |
+m | Старый Прохор | Old Prokhor | Могильщик, который сам себя закопал. И передумал. | A gravedigger who buried himself, then changed his mind. | foe=hooded boss=СТАРЫЙ ПРОХОР/OLD PROKHOR
+r | Последний звонок | The Last Bell | Пока звонит колокол, они идут на звук. Успей. | While the bell rings they follow the sound. Be quick. |
+a | Алиса | Alice | Девочка прячется за оградой. Доведи её до самолёта. | A girl hides behind the fence. Get her to the plane. |
+w | Склеп Орловых | The Orlov Crypt | Древний род. Очень сплочённый. | An ancient family. Very close-knit. | mod=dark
+k | Поминки | The Wake | Стол накрыт. Гости уже встали. | The table is laid. The guests have already risen. |
+c | Свечи | Candles | Зажги свечи на могилах: на свету они спят крепче. | Light the candles on the graves: they sleep better in the light. |
+=fullmoon
+w | Роса | Dew | После луны трава красная. Это не роса. | After that moon the grass is red. It isn't dew. | air=fog
+d | Часовня | The Chapel | В часовне спят выжившие. Не шуми громче мертвецов. | Survivors sleep in the chapel. Don't be louder than the dead. |
+s | Туман с низины | Lowland Fog | Туман пришёл не один. | The fog did not come alone. | air=fog
+e | Старая дорога | The Old Road | Два километра до трассы. Не оглядывайся, назад не пустят. | Two kilometres to the highway. No looking back. |
+m | Белая дама | The White Lady | Её боятся даже остальные. | Even the others are afraid of her. | foe=bride boss=БЕЛАЯ ДАМА/THE WHITE LADY
+r | Рассвет не скоро | Dawn Is Far | Чем быстрее закончишь, тем дольше поспишь. | The faster you finish, the longer you sleep. |
+k | Братская могила | Mass Grave | Здесь лежало сто человек. Лежало. | A hundred people lay here. Lay. |
+b | Хозяин погоста | Lord of the Graveyard | Он поднял их всех. Мефодий узнал лопату. | He raised them all. Mefody recognised the spade. | boss=ХОЗЯИН ПОГОСТА/LORD OF THE GRAVEYARD
+
+@city | 1 | flame | #ff3b6a | street pumpkins | ГОРОД | CITY
+=checkpoint
+c | Аптека на углу | Corner Pharmacy | Лисе нужны бинты. Полки пусты, а прохожие нет. | Fox needs bandages. The shelves are empty, the passers-by are not. |
+k | Пробка | Traffic Jam | Машины стоят второй день. Водители вышли размяться. | Cars have stood for two days. The drivers got out to stretch. |
+w | Школьный двор | School Yard | Каникулы отменили. Звонок сломался и звенит. | Holidays are off. The bell is broken and keeps ringing. |
+=street
+s | Сирены | Sirens | Скорая едет. Пустая. Но сирена зовёт всех. | An ambulance is coming. Empty. But its siren calls them all. |
+m | Участковый | The Constable | Он всё ещё ведёт приём граждан. | He is still receiving citizens. | foe=guard boss=УЧАСТКОВЫЙ/THE CONSTABLE
+e | Проспект | The Avenue | Прямо, никуда не сворачивая. Других улиц больше нет. | Straight on, no turns. There are no other streets left. |
+r | Супермаркет | Supermarket | Распродажа закончится через минуту. Очередь не согласна. | The sale ends in a minute. The queue disagrees. |
+=halloween
+k | Кукурузное поле | Corn Field | Шуршит. Значит, стреляй на шорох. | It rustles. So shoot at the rustle. | place=pumpkins
+c | Фонари из тыкв | Jack-o'-Lanterns | Мефодию нужны семена для весны. Он верит в весну. | Mefody needs seeds for spring. He believes in spring. | place=pumpkins
+w | Пугало | The Scarecrow | Пугало сегодня пропало с шеста. | The scarecrow left its pole today. | place=pumpkins mod=dark
+d | Ферма | The Farm | Семья закрылась в амбаре. Двери тонкие. | A family locked itself in the barn. The doors are thin. | place=pumpkins
+=pumpkins
+a | Через мост | Across the Bridge | Алиса знает короткую дорогу. Мертвецы тоже. | Alice knows a short cut. So do the dead. | place=street
+s | Пожар | Fire | Огонь дойдёт сюда через две минуты. Они уже здесь. | The fire will be here in two minutes. They already are. | place=street air=embers
+m | Мясная лавка | The Butcher's Shop | Свежее мясо. Он про тебя. | Fresh meat. He means you. | foe=krasnukh boss=ДЯДЯ ВАСЯ/UNCLE VASYA place=street
+r | Ворота купола | Gates of the Dome | Ворота закрываются. Толпа между вами. | The gates are closing. A crowd stands between you. | place=street
+b | Мэр | The Mayor | Он обещал остаться с народом. Сдержал слово. | He promised to stay with the people. He kept his word. | boss=МЭР/THE MAYOR place=street air=embers
+
+@lab | 1 | hard | #c44bff | lab | ЛАБОРАТОРИЯ | LABORATORY
+=lab_gate
+k | Проходная | The Entrance Hall | Пропуска у всех настоящие. Лица нет. | Everyone's pass is genuine. The faces are not. |
+c | Карты доступа | Access Cards | Три уровня, три карты. Карманы чужие. | Three levels, three cards, other people's pockets. |
+w | Санпропускник | Decontamination | Душ работает. Вода почему-то зелёная. | The shower works. The water is green for some reason. |
+s | Продувка | The Purge Cycle | Вентиляция чистит воздух. Дышать пока нечем. | Ventilation is cleaning the air. Nothing to breathe yet. | air=fog
+m | Лаборант Семён | Lab Assistant Simon | Он пробовал все пробирки. По алфавиту. | He tasted every vial, in alphabetical order. | foe=spitter boss=ЛАБОРАНТ СЕМЁН/ASSISTANT SIMON
+w | Виварий | The Vivarium | Клетки открыты. Собаки помнят, кто их держал. | The cages are open. The dogs remember who kept them. |
+r | Карантин | Quarantine | Через девяносто секунд отсек зальют кислотой. | In ninety seconds the section floods with acid. |
+k | Столовая | The Canteen | Меню на среду: персонал. | Wednesday's menu: the staff. |
+d | Выжившие учёные | The Surviving Scientists | Трое за стеклом ещё люди. Они знают формулу. | Three behind the glass are still human. They know the formula. |
+c | Дневники | The Diaries | Страницы разлетелись по коридору. В них твоё имя. | Pages are scattered along the corridor. Your name is in them. |
+w | Чёрный коридор | The Black Corridor | Свет выключили специально. Чтобы не видеть. | They switched off the light on purpose, so as not to see. | mod=dark
+s | Реактор | The Reactor | Стержни опускаются две минуты. Не раньше. | The rods take two minutes to go down. No sooner. | air=embers
+m | Охрана периметра | Perimeter Guard | Щит выдержал всё. Кроме первой ночи. | His shield withstood everything but the first night. | foe=guard boss=НАЧАЛЬНИК ОХРАНЫ/CHIEF OF SECURITY
+k | Инкубатор | The Incubator | Восемьдесят колб. Все треснули сразу. | Eighty flasks. They all cracked at once. |
+r | Лифт | The Lift | Лифт приедет один раз. Он не любит ждать. | The lift comes once. It hates waiting. |
+w | Нулевой этаж | Level Zero | На кнопке нет цифры. Только отпечаток. | There is no number on the button, only a fingerprint. |
+c | Противоядие | The Antidote | Ампулы ещё целы. Собери все. | The ampoules are still whole. Collect them all. |
+m | Доктор Рот | Doctor Rot | Тот самый, чья фамилия на вывеске. | The very one whose name is on the sign. | foe=hooded boss=ДОКТОР РОТ/DOCTOR ROT
+=lab_heart
+
+@drain | 1 | endless | #3dff6a | sewer | СТОКИ | SEWERS
+=sewer_gate
+k | Крысиный ход | Rat Run | Крысы ушли первыми. Умные. | The rats left first. Clever ones. |
+c | Вентили | Valves | Собери ручки вентилей: иначе воду не остановить. | Collect the valve wheels or the water won't stop. |
+w | Старый кирпич | Old Brick | Этим стенам двести лет. Жильцам поменьше. | These walls are two hundred years old. The tenants are younger. |
+s | Прилив | High Tide | Вода поднялась по колено. Они идут по дну. | The water is knee-deep. They walk along the bottom. |
+m | Водяной | The Water Man | Сорок лет чистил трубы. Теперь трубы чистят им. | He cleaned pipes for forty years. Now pipes are cleaned with him. | foe=diver boss=ВОДЯНОЙ/THE WATER MAN
+r | Сброс | The Discharge | Насосы включатся через минуту. Лучше быть сухим. | The pumps start in a minute. Better be dry by then. |
+k | Паутина | Cobweb | Бабки сплели тут целый район. | The grannies have woven a whole district here. |
+w | Мокрые следы | Wet Footprints | Маленькие, босые. Ведут вниз. | Small and barefoot. They lead down. | mod=dark
+=sewer_flood
+c | Рации связиста | The Signalman's Radios | Лиса слышит здесь чужой голос. Найди, откуда. | Fox hears a strange voice here. Find where it comes from. |
+d | Лагерь под мостом | Camp Under the Bridge | Тут живут те, кому наверх нельзя. Защити их. | Those who can't go up live here. Protect them. |
+w | Метан | Methane | Не стреляй в баллоны. Хотя нет, стреляй. | Don't shoot the gas tanks. Actually, do. |
+s | Глухая камера | The Sealed Chamber | Дверь откроется сама. Когда-нибудь. | The door will open by itself. Someday. |
+m | Няня | The Nanny | Она качает коконы и поёт. Песня знакомая. | She rocks the cocoons and sings. You know the song. | foe=screamer boss=НЯНЯ/THE NANNY
+k | Кладка | The Clutch | Девяносто. Она считала их по именам. | Ninety. She had a name for each. |
+r | Обвал | Cave-In | Потолок держится на честном слове. Слово кончается. | The ceiling holds on a promise. The promise is running out. |
+w | Подземное озеро | Underground Lake | Вода чёрная и тёплая. Как молоко. | The water is black and warm, like milk. |
+=sewer_nest
+b | Колыбель | The Cradle | Самый большой кокон открылся последним. | The biggest cocoon opened last. | boss=ПЕРВЕНЕЦ/THE FIRSTBORN
+
+@base | 1 | king | #ffc21e | base roof | ВОЕННАЯ БАЗА | MILITARY BASE
+=base_yard
+k | Полоса препятствий | Obstacle Course | Норматив: семьдесят. Гром засекает время. | The standard is seventy. Grom keeps the time. |
+w | Казарма | The Barracks | Подъём был три недели назад. Встали не все. | Reveille was three weeks ago. Not all got up. |
+c | Сухпайки | Rations | Гром сказал: без еды не воюем. Собери. | Grom said: no fighting without food. Gather it. |
+m | Прапорщик | The Quartermaster | Склад он не отдаст. Даже сейчас. | He won't give up the warehouse. Not even now. | foe=soldier boss=ПРАПОРЩИК/THE QUARTERMASTER
+s | Минное поле | Minefield | Сапёры разметят проход за две минуты. Стой на месте. | Sappers will mark a path in two minutes. Stay put. | air=ash
+r | Тревожная группа | Quick Reaction Force | Они прибудут через минуту. Их не должно остаться. | They arrive in a minute. None may remain. |
+e | Взлётная полоса | The Runway | Самолёт уже катится. Беги рядом. | The plane is already rolling. Run beside it. |
+d | Госпиталь | Field Hospital | Раненые ждут эвакуации. Держи дверь. | The wounded await evacuation. Hold the door. |
+k | Стрельбище | Firing Range | Мишени идут сами. Очень удобно. | The targets come on their own. Very convenient. |
+=base_alarm
+w | Ночной караул | Night Watch | Пароль забыли все. Ответ тоже. | Everyone forgot the password. The reply, too. | mod=dark
+c | Коды запуска | Launch Codes | Четыре папки, четыре подписи. Генералы разбрелись. | Four folders, four signatures. The generals wandered off. |
+m | Генерал | The General | Он всё ещё командует. И его слушаются. | He is still in command. And they still obey. | foe=hooded boss=ГЕНЕРАЛ/THE GENERAL
+a | Эвакуация | Evacuation | Алиса не бросила раненых. Проводи её. | Alice stayed with the wounded. See her off. |
+s | Глушилка | The Jammer | Пока глушилка гудит, Третья не поёт. | While the jammer hums, Third can't sing. | place=roof
+k | Лестница на крышу | Stairs to the Roof | Сто двадцать ступеней. На каждой кто-то стоит. | A hundred and twenty steps, someone on each. | place=roof
+r | Грозовой фронт | Storm Front | Молния ударит в антенну. Расчисти площадку. | Lightning will hit the mast. Clear the platform. | place=roof
+w | Хор | The Choir | Они ещё не поют. Они распеваются. | They aren't singing yet. They are warming up. | place=roof
+=roof_third
+
+@metro2 | 2 | lantern | #7fd8ff | platform train | МЕТРО: ЛЕДНИК | METRO: GLACIER
+w | Первый снег | First Snow | Снег идёт под землёй. Лиса проверила дважды. | It is snowing underground. Fox checked twice. |
+k | Сосульки | Icicles | Они висели на потолке. И отпустили руки. | They hung from the ceiling. Then let go. |
+c | Тёплые вещи | Warm Clothes | Людям холодно. Собери куртки, пока их не надели другие. | People are cold. Gather coats before the others put them on. |
+s | Обогреватель | The Heater | Греется две минуты. Гостей тоже греет. | It takes two minutes to warm up. It warms the guests, too. |
+m | Кондуктор мороз | Conductor Frost | Следующая остановка: минус сорок. | Next stop: forty below. | foe=sieve boss=КОНДУКТОР МОРОЗ/CONDUCTOR FROST
+r | Ледяной состав | The Ice Train | Поезд примёрз. Отбей его, пока греется котёл. | The train froze to the rails. Clear it while the boiler warms. | place=train
+w | Замёрзшие пассажиры | Frozen Passengers | Сидели тихо, пока ты не включил свет. | They sat quietly until you switched on the light. | place=train
+k | Снежная пробка | Snow Jam | Тоннель забит. Прокопай его патронами. | The tunnel is blocked. Dig it out with bullets. | place=train
+d | Станция живых | Station of the Living | Триста человек у одной печки. Не пусти холод. | Three hundred people around one stove. Keep the cold out. |
+c | Уголь | Coal | Печке нужен уголь. Он рассыпан по путям. | The stove needs coal. It is spilled along the tracks. |
+w | Тихая ветка | The Silent Line | Этой ветки нет на схеме. А шаги есть. | This line isn't on the map. The footsteps are. | mod=dark
+s | Метель на путях | Blizzard on the Rails | Ничего не видно две минуты. Слышно всё. | Nothing to see for two minutes. Everything to hear. | mod=dark
+m | Снегурочка | The Snow Maiden | Ёлку ей не нарядили. Она обиделась. | Nobody decorated a tree for her. She took offence. | foe=bride boss=СНЕГУРОЧКА/THE SNOW MAIDEN
+k | Ледоход | Ice Drift | Девяносто. Они трескаются красиво. | Ninety. They crack beautifully. |
+r | Сигнал осколка | The Shard's Signal | Осколок поёт минуту в час. Пробейся к нему. | The shard sings one minute an hour. Break through to it. |
+w | Зал ожидания | The Waiting Hall | Дождались. | Their wait is over. |
+c | Искры кристалла | Sparks of the Crystal | Фиолетовые искры на снегу. Собери, не касаясь кожей. | Violet sparks in the snow. Gather them, don't touch them bare-handed. |
+s | Белый шум | White Noise | Рация шипит чужим голосом. Не отвечай. | The radio hisses in a strange voice. Don't answer. |
+m | Близнецы Каски | The Helmet Brothers | Один смотрит вперёд. Второй тоже. | One looks ahead. So does the other. | foe=guard boss=БРАТЬЯ/THE BROTHERS place=train
+b | Ледяной экспресс | The Ice Express | Осколок вмёрз ему в грудь. Первый из шести. | A shard is frozen into his chest. The first of six. | boss=ЛЕДЯНОЙ МАШИНИСТ/THE ICE DRIVER place=train
+
+@cemetery2 | 2 | skull | #a9c4ff | cemetery | КЛАДБИЩЕ: ВЬЮГА | CEMETERY: SNOWSTORM
+w | Белые кресты | White Crosses | Снег укрыл могилы. Не все остались довольны. | Snow covered the graves. Not everyone was pleased. |
+c | Письма Анны | Anna's Letters | Мефодий ищет письма. Не спрашивает, читал ли ты. | Mefody looks for letters. He doesn't ask if you read them. |
+k | Волчий час | Hour of the Wolf | Псы сбились в стаю. Вожака нет, есть голод. | The hounds made a pack. No leader, only hunger. |
+s | Последний костёр | The Last Bonfire | Пока горит огонь, они держатся тени. Почти. | While the fire burns they keep to the shadows. Almost. | air=embers
+w | Гробовщики | Coffin Makers | Работа кипит. Заказчик пришёл сам. | Business is booming. The client came in person. |
+m | Плакальщица | The Mourner | Плачет так, что бегут даже мёртвые. К тебе. | She weeps so that even the dead run. Towards you. | foe=screamer boss=ПЛАКАЛЬЩИЦА/THE MOURNER
+a | Снежная тропа | Snowy Path | Алиса несёт лекарства. Следы заметает. | Alice carries medicine. The snow hides her tracks. |
+r | Полночь | Midnight | Часы бьют двенадцать. Уложись до последнего удара. | The clock strikes twelve. Finish before the last stroke. |
+k | Ограда | The Fence | Её строили, чтобы не вошли. Надо было, чтобы не вышли. | It was built to keep people out. It should have kept them in. |
+w | Фамильный склеп | The Family Vault | Мефодий молчит. Это его фамилия на двери. | Mefody is silent. It is his name on the door. | mod=dark
+c | Белые розы | White Roses | Анна любила белые. Под снегом их не видно. | Anna loved white ones. They don't show under the snow. |
+d | Ночь в часовне | A Night in the Chapel | Те же люди, та же дверь. Ветер сильнее. | The same people, the same door. A stronger wind. |
+s | Мороз крепчает | The Frost Deepens | Пули звенят. Держись, пока не стихнет. | Bullets ring in the air. Hold until it calms. |
+m | Чёрный копатель | The Black Digger | Он искал золото. Нашёл компанию. | He looked for gold. He found company. | foe=hooded boss=ЧЁРНЫЙ КОПАТЕЛЬ/THE BLACK DIGGER
+k | Снежные бабы | Snow Women | Слепили за ночь семьдесят. Без морковок. | Seventy built overnight. No carrots. |
+w | Свадебный марш | Wedding March | Тридцать лет назад здесь играла музыка. | Thirty years ago there was music here. |
+r | Лёд на пруду | Ice on the Pond | Лёд держит минуту. Или нет. | The ice holds for a minute. Or doesn't. |
+e | Дорога в тумане | Road in the Fog | Фонари гаснут за спиной. Не отставай от света. | The lamps go out behind you. Keep up with the light. | air=fog
+s | Прощание | Farewell | Мефодию нужна минута наедине. Дай ему две. | Mefody needs a minute alone. Give him two. |
+m | Анна | Anna | Она помнит только, что её кто-то ждал. | She only remembers that someone was waiting for her. | foe=bride boss=АННА/ANNA
+
+@drain2 | 2 | endless | #6df0d0 | sewer | СТОКИ: ПОДО ЛЬДОМ | SEWERS: UNDER THE ICE
+w | Ледяная труба | The Ice Pipe | Скользко всем. Падать интереснее им. | Everyone slips. They enjoy falling more. |
+k | Оттепель | The Thaw | Всё, что замёрзло, проснулось голодным. | Everything that froze woke up hungry. |
+c | Насосы | The Pumps | Деталей пять, насос один, мастера съели. | Five parts, one pump, and they ate the mechanic. |
+m | Боцман | The Boatswain | Свистит подъём всему дну. | He whistles the whole riverbed awake. | foe=diver boss=БОЦМАН/THE BOATSWAIN
+s | Пузыри | Bubbles | Считай пузыри. Когда кончатся, стреляй. | Count the bubbles. When they stop, shoot. |
+w | Утопленники | The Drowned | Они не спешат. Вода их приведёт. | They don't hurry. The water will bring them. | mod=dark
+r | Шлюз номер семь | Sluice Seven | Минута до затопления. Шлюзовик против. | A minute to flooding. The sluice keeper objects. |
+k | Лягушачий хор | Frog Choir | Плевуны облюбовали лёд. Поют мокро. | The spitters fancied the ice. They sing wetly. |
+d | Ковчег | The Ark | Люди построили плот. Дай им отчалить. | People built a raft. Let them cast off. |
+c | Жемчуг | Pearls | Третья просит вернуть её бусы. Вежливо. | Third asks for her beads back. Politely. |
+w | Брошенные коконы | Abandoned Cocoons | Мать ушла. Они ждут. Они злятся. | Their mother left. They wait. They are angry. |
+s | Колыбельная | The Lullaby | Третья поёт им, чтобы уснули. Дай ей допеть. | Third sings them to sleep. Let her finish. |
+m | Старший сын | The Eldest Son | Он не хочет спать. Он хочет к маме. | He doesn't want to sleep. He wants his mother. | foe=krasnukh boss=СТАРШИЙ СЫН/THE ELDEST SON
+k | Чистый лёд | Clear Ice | Сквозь него видно, сколько их. Сотня. | You can see through it how many there are. A hundred. |
+r | Водоворот | The Whirlpool | Вода уходит. С ней уйдёт и пол. | The water is leaving. The floor goes with it. |
+w | Затонувшая часовня | The Sunken Chapel | Колокол звонит под водой. Сам. | The bell rings underwater, by itself. | mod=dark
+c | Осколки льда | Splinters | Второй осколок раскрошился. Собери крошки. | The third shard crumbled. Pick up the crumbs. |
+s | Течь | The Leak | Гром держит стену плечом. Недолго. | Grom holds the wall with his shoulder. Not for long. |
+m | Две бабки | Two Grannies | Одна вяжет. Другая вяжет тебя. | One knits. The other knits you. | foe=granny boss=СТАРШАЯ ПРЯХА/THE ELDER SPINNER
+b | Ледяное сердце | Heart of Ice | Он спал на осколке, как дракон на золоте. | He slept on the shard like a dragon on gold. | boss=ПОДЛЁДНЫЙ/THE ONE BELOW
+
+@city2 | 2 | flame | #ff9ad0 | street pumpkins | ГОРОД: БЕЛАЯ МГЛА | CITY: WHITEOUT
+w | Белая улица | The White Street | Огонь погас. Стало хуже. | The fires went out. It got worse. |
+k | Каток | The Ice Rink | Коньки не нужны. Они сами скользят к тебе. | No skates needed. They slide to you by themselves. |
+c | Подарки | Presents | Кто-то обещал детям праздник. Помоги сдержать слово. | Someone promised the children a holiday. Help keep the promise. |
+r | Салют | Fireworks | Пока гремит салют, они смотрят вверх. Минуту. | While the fireworks bang, they look up. For a minute. |
+m | Дед Холод | Old Man Cold | Мешок у него большой. И он шевелится. | His sack is big. And it moves. | foe=krasnukh boss=ДЕД ХОЛОД/OLD MAN COLD
+s | Витрины | Shop Windows | Манекены тоже замёрзли. Или ждут. | The dummies froze, too. Or they are waiting. |
+w | Последний автобус | The Last Bus | Маршрут прежний. Пассажиры постоянные. | The same route. Regular passengers. |
+d | Детский дом | The Orphanage | Сорок кроватей. Ни одна не должна опустеть. | Forty beds. Not one may go empty. |
+e | Белый проспект | The White Avenue | Лиса кашляет в рацию. Говорит, простуда. Беги быстрее. | Fox coughs into the radio. A cold, she says. Run faster. |
+c | Лекарство для Лисы | Medicine for Fox | Это не простуда. Собери всё, что найдёшь. | It isn't a cold. Gather all you can find. |
+k | Замёрзший фонтан | The Frozen Fountain | Они бросали монетки. Желание одно на всех. | They threw coins in. One wish for all of them. |
+w | Мёртвая ярмарка | The Dead Fair | Карусель крутится. Лошадок съели. | The carousel turns. The horses were eaten. | place=pumpkins
+m | Тыквенный король | The Pumpkin King | Корона подмёрзла, характер тоже. | His crown froze. So did his temper. | foe=hooded boss=ТЫКВЕННЫЙ КОРОЛЬ/THE PUMPKIN KING place=pumpkins
+s | Поле под снегом | Field Under Snow | Две минуты тишины. Шутка. | Two minutes of silence. Just kidding. | place=pumpkins
+a | К врачу | To the Doctor | Алиса знает врача. Живого. Идём. | Alice knows a doctor. A living one. Come on. |
+r | Скорая помощь | Ambulance | Мотор заведётся через минуту. Лиса внутри. | The engine starts in a minute. Fox is inside. |
+k | Баррикады | The Barricades | Город строил их от живых. Теперь пригодились. | The city built them against the living. Now they're useful. |
+w | Чужой голос | The Other Voice | В рации Лиса. Лиса рядом с тобой. Кто в рации? | Fox is on the radio. Fox is next to you. Who's on the radio? | mod=dark
+c | Осколок в снегу | A Shard in the Snow | Четвёртый осколок разнесло по кварталу. | The fourth shard is scattered around the block. |
+b | Метель | The Blizzard | Эта метель ходит на двух ногах. | This blizzard walks on two legs. | boss=МЕТЕЛЬ/THE BLIZZARD
+
+@base2 | 2 | king | #ffd27a | base roof | БАЗА: ПОСЛЕДНИЙ ПРИКАЗ | BASE: THE LAST ORDER
+w | Возвращение | The Return | Гром вернулся в часть. Часть заметила. | Grom came back to his unit. The unit noticed. |
+c | Жетоны | Dog Tags | Гром собирает жетоны. Молча. | Grom gathers the dog tags. In silence. |
+k | Перекличка | Roll Call | Сто фамилий. Каждый отвечает: я. | A hundred names. Each answers: here. |
+s | Радиомолчание | Radio Silence | Лиса спит. Не буди её выстрелами. Ладно, буди. | Fox is asleep. Don't wake her with gunfire. All right, do. |
+m | Снайпер | The Sniper | Он ни разу не промахнулся. До тебя. | He never missed. Until you. | foe=soldier boss=СНАЙПЕР/THE SNIPER
+r | Склад горючего | Fuel Depot | Фитиль уже горит. У тебя полторы минуты. | The fuse is already lit. You have ninety seconds. | air=embers
+d | Конвой | The Convoy | Колонна с ранеными стоит. Не дай её взять. | The column of wounded is stuck. Don't let it fall. |
+w | Подземный ангар | Underground Hangar | Свет экономят. Мертвецов нет. | They save on light, but not on the dead. | mod=dark
+k | Штыковая | Bayonet Charge | Патроны у них кончились. Привычка осталась. | They ran out of ammo. The habit stayed. |
+e | Прорыв | The Breakthrough | Вся техника замёрзла. Пешком быстрее. | All the vehicles froze. Faster on foot. |
+c | Блоки питания | Power Cells | Лифту нужно питание. Батареи в чужих руках. | The lift needs power. Other hands hold the batteries. |
+m | Капитан Рощин | Captain Roshchin | Командир Грома. Отдал последний приказ и сам его выполняет. | Grom's commander. He gave the last order and still obeys it. | foe=guard boss=КАПИТАН РОЩИН/CAPTAIN ROSHCHIN
+s | Залп | The Salvo | Орудия наведутся через две минуты. Держи точку. | The guns will be aimed in two minutes. Hold the point. | air=ash
+w | Оттаявшая рота | The Thawed Company | Двести человек. Гром знал каждого. | Two hundred men. Grom knew each of them. |
+k | Обледенелая крыша | The Icy Roof | Перил нет. Это плюс. | No railings. That's a plus. | place=roof
+r | Вертолёт | The Helicopter | Он сядет на минуту. Освободи площадку. | It lands for one minute. Clear the pad. | place=roof
+c | Пятый осколок | The Fifth Shard | Его разобрали на сувениры. Забери. | It was taken apart for souvenirs. Take it back. | place=roof
+w | Молчаливый строй | The Silent Rank | Они стоят и смотрят. Потом перестают стоять. | They stand and stare. Then they stop standing. | place=roof
+s | Песня Третьей | Third's Song | Она поёт за нас. Прикрой её. | She sings for us. Cover her. | place=roof
+b | Последний приказ | The Last Order | Приказ был: не пропустить никого. Он не пропускает. | The order was to let no one pass. He lets no one pass. | boss=КОМБАТ/THE COMMANDER place=roof
+
+@lab2 | 2 | hard | #e08bff | lab | ЛАБОРАТОРИЯ: ЯДРО | LABORATORY: THE CORE
+w | Снова дома | Home Again | Дверь узнала тебя и сделала вид, что нет. | The door recognised you and pretended not to. |
+c | Записи Рота | Rot's Notes | Он знал, что кристалл упал с луны. И посадил его. | He knew the crystal fell from the moon. And he planted it. |
+k | Копии | Copies | У каждой белая прядь. Не смотри в лицо. | Each has a white lock. Don't look at the faces. |
+s | Стабилизация | Stabilisation | Лисе вводят первую дозу. Две минуты тишины. | Fox gets her first dose. Two quiet minutes, please. |
+m | Образец ноль | Specimen Zero | До Первого был нулевой. Его не записали. | Before the First there was a zero. No one wrote it down. | foe=hooded boss=ОБРАЗЕЦ НОЛЬ/SPECIMEN ZERO
+w | Оранжерея | The Greenhouse | Кристалл пустил корни. Корни пустили зубы. | The crystal put down roots. The roots grew teeth. |
+r | Перегрузка | Overload | Щит упадёт через полторы минуты. Со всеми внутри. | The shield falls in ninety seconds, with all inside. | air=embers
+k | Конвейер | The Assembly Line | Сотня в смену. План перевыполнен. | A hundred per shift. Ahead of the plan. |
+d | Палата Лисы | Fox's Ward | За этой дверью Лиса. Больше ничего знать не надо. | Fox is behind this door. That's all you need to know. |
+c | Шесть замков | Six Locks | По осколку на замок. Ключи у охраны. | A shard for each lock. The guards have the keys. |
+w | Гравитация | Gravity | Здесь падает вверх. Крови это не мешает. | Things fall upwards here. The blood doesn't mind. | mod=dark
+m | Мать осколков | Mother of Shards | Она поёт голосом Третьей. Третьей это не нравится. | She sings in Third's voice. Third dislikes that. | foe=screamer boss=МАТЬ ОСКОЛКОВ/MOTHER OF SHARDS
+s | Корни | The Roots | Огонь выжигает корни две минуты. Они против. | Fire burns the roots for two minutes. They object. | air=embers
+k | Белые пряди | White Locks | Сто десять братьев. Семья тебя достала. | A hundred and ten brothers. Family can be tiresome. |
+r | Обратный отсчёт | Countdown | Девяносто секунд до пробуждения. Чужого. | Ninety seconds to awakening. Not yours. |
+w | Предпоследняя дверь | The Last Door But One | За ней дверь. За той дверью луна. | Behind it is a door. Behind that door is the moon. |
+c | Осколки вместе | Shards Together | Собери их, пока они не собрались сами. | Gather them before they gather themselves. |
+m | Доктор Рот, дубль два | Doctor Rot, Take Two | Он сделал копию и себе. Поскромнее не вышло. | He made a copy of himself, too. No less vain. | foe=krasnukh boss=ДОКТОР РОТ/DOCTOR ROT
+s | Тишина перед | The Quiet Before | Все в сборе. Две минуты, чтобы это запомнить. | Everyone is here. Two minutes to remember it. |
+b | Корона | The Crown | Сердце луны надело брата, как корону. | The heart of the moon wears your brother like a crown. | boss=КОРОНА/THE CROWN

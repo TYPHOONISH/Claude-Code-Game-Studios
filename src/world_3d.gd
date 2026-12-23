@@ -22,9 +22,18 @@ uniform vec4 lp[6];
 uniform vec3 lc[6];
 uniform float flip_y = 1.0;    // -1 for the mirror image under the floor
 uniform float bump = 1.0;
+uniform float snow = 0.0;
+uniform bool fine = true;            // off on slow phones
 uniform float kind = 0.0;      // 0 upright, 1 floor, 2 sky
 varying vec3 wp;
 varying vec3 wn;
+float rnd(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(rnd(i), rnd(i + vec2(1.0, 0.0)), f.x), mix(rnd(i + vec2(0.0, 1.0)), rnd(i + vec2(1.0)), f.x), f.y);
+}
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -37,12 +46,25 @@ void fragment() {
 	if (kind < 1.5) {
 		vec3 p = vec3(wp.x, wp.y * flip_y, wp.z);
 		vec3 n = vec3(wn.x, wn.y * flip_y, wn.z);
-		if (bump > 0.0) {                          // the picture's own brightness serves as relief
+		if (fine && bump > 0.0) {                          // the picture's own brightness serves as relief
 			vec2 px = 1.6 / vec2(textureSize(tex, 0));
 			float h = dot(t.rgb, vec3(0.33));
 			float dx = dot(texture(tex, at + vec2(px.x, 0.0)).rgb, vec3(0.33)) - h;
 			float dy = dot(texture(tex, at + vec2(0.0, px.y)).rgb, vec3(0.33)) - h;
 			n = normalize(n + (kind > 0.5 ? vec3(-dx, 0.0, -dy) : vec3(-dx, dy, 0.0)) * 2.4 * bump);
+		}
+		if (snow > 0.0) {                          // it lies in drifts on the ground and on every ledge
+			float lie;
+			if (kind > 0.5) {
+				float d = noise(wp.xz * 0.55) * 0.6 + (fine ? noise(wp.xz * 2.3) * 0.28 + noise(wp.xz * 9.0) * 0.12 : 0.2);
+				lie = smoothstep(0.72 - snow * 0.42, 0.92 - snow * 0.42, d + 0.14 * dot(t.rgb, vec3(0.33)));
+			} else {
+				vec2 up = 5.0 / vec2(textureSize(tex, 0));
+				float over = dot(texture(tex, at - vec2(0.0, up.y)).rgb, vec3(0.33));
+				lie = smoothstep(0.05, 0.16, dot(t.rgb, vec3(0.33)) - over) * snow;
+				lie = max(lie, smoothstep(0.35, 0.0, p.y + noise(vec2(wp.x * 2.0, wp.z)) * 0.3 - 0.1) * snow * 0.9);
+			}
+			col = mix(col, vec3(0.62, 0.72, 0.9) * (0.85 + 0.15 * noise(wp.xz * 22.0 + wp.yy * 9.0)), lie * 0.86);
 		}
 		vec3 sum = ambient * (0.72 + 0.28 * n.y + 0.2 * n.z);
 		for (int i = 0; i < 6; i++) {
@@ -69,19 +91,22 @@ static var _places := {}
 static var _solid: Shader
 static var _clear: Shader
 
+var snow := 0.0                # 0..1: how much of the ground and the ledges it covers; set before setup()
 var right := 38.0              # the longer the lane, the further it is built; set before setup()
 var spec_: Dictionary
 var room: SubViewport
 var eye: Camera3D
 var sheet: TextureRect
 var mats: Array = []           # every lit material
+var mats_all: Array[ShaderMaterial] = []
 var lamps: Array = []          # {p: Vector3, c, r, power, kind, size}
 var sky: MeshInstance3D
 var burst := {"p": Vector3.ZERO, "c": Color.WHITE, "r": 1.0, "v": 0.0, "fade": 8.0}   # the light of a shot or a blast
 var posts: Array = []          # [x, z, half width] of the columns: they hide the glow of lamps behind them
 var spots := {}                # prop picture -> [[x, z, w, h], ...]
-var sharp := 1.0               # picture size of the 3D view, lowered by itself on slow phones
-var _slow := 0.0
+var sharp := 1.0               # picture size of the 3D view, and what else src/quality.gd saves on slow phones
+var fine := true
+var _twins: Array[MeshInstance3D] = []   # reflections under the floor
 var _near: Array = []
 var bolt := 0.0                # lightning, 0..1
 var _k := 100.0                # screen px per world unit at z = 0
@@ -155,6 +180,7 @@ func _put(mesh: Mesh, tex: String, at: Vector3, prio: int, clear: bool, mirror: 
 		mat.set_shader_parameter("fog_c", _rgb(Color(String(spec_.fog[0]))))
 		mat.set_shader_parameter("fog_d", Vector3(spec_.fog[1], spec_.fog[2], spec_.fog[3]))
 		mat.set_shader_parameter("flip_y", m)
+		mat.set_shader_parameter("snow", snow)
 		mat.set_shader_parameter("kind", more.get("kind", 0.0))
 		mat.set_shader_parameter("bump", 0.0 if m < 0.0 else more.get("bump", 1.0))
 		mat.set_shader_parameter("part", more.get("part", Vector4(0, 0, 1, 1)))
@@ -167,9 +193,22 @@ func _put(mesh: Mesh, tex: String, at: Vector3, prio: int, clear: bool, mirror: 
 		room.add_child(mi)
 		if more.get("kind", 0.0) < 1.5:
 			mats.append([mat, at.x - float(more.get("half", 100.0)), at.x + float(more.get("half", 100.0))])
+		if m < 0.0:
+			_twins.append(mi)
+		mats_all.append(mat)
 		if first == null:
 			first = mi
 	return first
+
+
+## Takes a line of assets/data/quality.json.
+func set_quality(q: Dictionary) -> void:
+	sharp = float(q.sharp)
+	fine = bool(q.fine)
+	for t in _twins:
+		t.visible = bool(q.mirror)
+	for m in mats_all:
+		m.set_shader_parameter("fine", fine)
 
 
 func _rgb(c: Color) -> Vector3:
@@ -418,12 +457,6 @@ func _process(dt: float) -> void:
 		_live(a, dt)
 	burst.v = maxf(0.0, burst.v - dt * burst.fade * maxf(burst.v, 0.3))
 	_light_up()
-	# a phone that cannot keep up gets a smaller 3D picture
-	if clock > 3.0:
-		_slow = lerpf(_slow, 1.0 if dt > 1.0 / 40.0 else 0.0, minf(1.0, dt * 0.6))
-		if _slow > 0.7 and sharp > 0.55:
-			sharp -= 0.15
-			_slow = 0.0
 	queue_redraw()
 	_glow.queue_redraw()
 

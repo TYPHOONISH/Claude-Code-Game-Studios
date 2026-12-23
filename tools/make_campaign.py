@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Builds the campaign of Vesperrot from the hand-written texts.
+
+design/narrative/campaign.txt          240 stages: kind, name, brief, both languages
+design/narrative/campaign_scenes.txt   the scenes between them
+tools/campaign_keys.json               the 18 stages whose waves were made by hand
+
+Writes assets/data/campaign.json, the chapters of assets/data/meta.json, the scenes of assets/data/story.json and the
+English of assets/data/en.json. The crowds are dealt with a fixed seed: the same texts always give the same campaign.
+Usage: python3 tools/make_campaign.py
+"""
+import json
+import os
+import random
+import re
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, "assets", "data")
+TEXT = os.path.join(ROOT, "design", "narrative")
+
+# what one of them weighs in a wave
+COST = dict(walker=1.0, runner=1.0, hound=1.2, sieve=2.0, spitter=2.0, granny=2.6, hooded=3.2, coffin=2.8, bride=2.0,
+            guard=3.0, screamer=2.2, gasman=2.0, soldier=2.4, krasnukh=7.0, diver=8.0)
+# who lives where: the usual crowd, and those who join as the chapter goes on
+ROSTER = {
+    "metro": (["walker", "runner", "hound"], ["sieve", "granny", "gasman", "hooded", "spitter", "krasnukh"]),
+    "cemetery": (["walker", "runner", "coffin"], ["bride", "hooded", "screamer", "granny", "spitter", "krasnukh"]),
+    "city": (["walker", "runner", "hound", "sieve"], ["guard", "bride", "gasman", "hooded", "screamer", "krasnukh"]),
+    "lab": (["walker", "runner", "spitter"], ["guard", "gasman", "sieve", "hound", "granny", "coffin", "krasnukh"]),
+    "drain": (["walker", "runner", "hound", "spitter"], ["gasman", "granny", "sieve", "screamer", "diver", "krasnukh"]),
+    "base": (["soldier", "walker", "hound"], ["guard", "gasman", "runner", "screamer", "bride", "krasnukh"]),
+}
+AIR = {"metro2": ["snow"], "cemetery2": ["blizzard", "snow"], "drain2": ["snow"], "city2": ["snow", "blizzard"],
+       "base2": ["snow", "blizzard"], "lab2": ["", "snow"]}
+RAIN = {"city": ["", "", "rain"], "base": ["", "rain", ""], "cemetery": ["", "", "", "rain"]}
+STAGES = 20
+
+
+WORDS = {"Двадцать пять": 25, "семьдесят": 70, "Восемьдесят": 80, "Девяносто": 90, "Сотня": 100, "Сто фамилий": 100, "Сто десять": 110}
+
+
+def said(brief, among):
+    """The number the brief itself names, so the text and the counter agree."""
+    return next((n for w, n in among.items() if w in brief), None)
+
+
+def curve(i, n):
+    """Strength of stage i of n: health and damage of everybody."""
+    u = i / (n - 1)
+    return round(1.0 + 6.0 * u ** 1.05, 3), round(1.0 + 3.2 * u ** 1.05, 3)
+
+
+def crowd(rng, chapter, pos, budget):
+    """One wave: two or three of the usual ones and a few of those who have already joined."""
+    usual, later = ROSTER[chapter.rstrip("2")]
+    open_ = later if chapter.endswith("2") else later[: 1 + round(pos / (STAGES - 1) * (len(later) - 1))]
+    wave = {}
+    left = budget
+    picks = rng.sample(usual, min(len(usual), rng.choice([2, 3]))) + rng.sample(open_, min(len(open_), rng.choice([1, 2, 2, 3])))
+    share = sorted((rng.uniform(0.6, 1.4) for _ in picks), reverse=True)
+    for kind, s in zip(picks, share):
+        many = max(1, round(budget * s / sum(share) / COST[kind]))
+        many = min(many, {"krasnukh": 3, "diver": 2, "granny": 3, "screamer": 2, "hooded": 4, "guard": 4, "coffin": 4, "bride": 4, "gasman": 4}.get(kind, 12))
+        wave[kind] = many
+        left -= many * COST[kind]
+    if left > 1.0:
+        wave["walker"] = wave.get("walker", 0) + int(left)
+    return wave
+
+
+def parse():
+    chapters, en = [], {}
+    for line in open(os.path.join(TEXT, "campaign.txt"), encoding="utf-8"):
+        line = line.rstrip("\n")
+        if not line or line.startswith("#"):
+            continue
+        cells = [c.strip() for c in line.lstrip("@").split("|")]
+        if line.startswith("@"):
+            chapters.append(dict(id=cells[0], act=int(cells[1]), icon=cells[2], color=cells[3], places=cells[4].split(), name=cells[5], rows=[]))
+            en[cells[5]] = cells[6]
+            continue
+        rows = chapters[-1]["rows"]
+        if line.startswith("="):
+            rows.append(dict(key=line[1:].strip()))
+            continue
+        kind, name, name_en, brief, brief_en, more = cells
+        opts = dict(re.findall(r"(place|foe|boss|air|mod)=(.*?)(?=\s+(?:place|foe|boss|air|mod)=|$)", more))
+        en[name], en[brief] = name_en, brief_en
+        if "boss" in opts:
+            opts["boss"], en_boss = opts["boss"].split("/")
+            en[opts["boss"]] = en_boss
+        rows.append(dict(kind=kind, name=name, brief=brief, **opts))
+    return chapters, en
+
+
+def build(chapters, keys):
+    out, n = [], sum(len(c["rows"]) for c in chapters)
+    level = dict(escape=0, escort=0, defend=0)
+    for c in chapters:
+        assert len(c["rows"]) == STAGES, (c["id"], len(c["rows"]))
+        for pos, row in enumerate(c["rows"]):
+            i = len(out)
+            hp, dmg = curve(i, n)
+            rng = random.Random("%s %d" % (c["id"], pos))
+            if "key" in row:
+                s = dict(next(k for k in keys if k["id"] == row["key"]))
+                s.pop("sub", None)
+                s.update(hp=hp, dmg=dmg)
+                if s.get("goal") in ("survive", "kills"):
+                    s["waves"] = [crowd(rng, c["id"], pos, 9 + 7 * i / n + w) for w in range(6)]
+                row["id"] = s["id"]
+                out.append(s)
+                continue
+            u = i / (n - 1)
+            kind = row["kind"]
+            s = dict(id="%s_%02d" % (c["id"], pos + 1), name=row["name"], brief=row["brief"], hp=hp, dmg=dmg)
+            row["id"] = s["id"]
+            s["place"] = row.get("place") or c["places"][0]
+            sky = AIR.get(c["id"]) or RAIN.get(c["id"]) or [""]
+            air = row.get("air") or sky[pos % len(sky)]
+            if air and not (s["place"] in ("platform", "train", "lab", "sewer") and air in ("rain",)):
+                s["air"] = air
+            if "mod" in row:
+                s["mod"] = row["mod"]
+            s["elite"] = round(0.0 if i < 8 else 0.03 + 0.09 * u, 3)
+            budget = 14.0 + 16.0 * u
+            waves = lambda many, b: [crowd(rng, c["id"], pos, b * (0.8 + 0.4 * w / max(1, many - 1))) for w in range(many)]
+            if kind == "w":
+                s["waves"] = waves(6 + (i > 4) + (u > 0.1) + (u > 0.35) + (u > 0.7), budget)
+            elif kind == "s":
+                time = said(row["brief"], {"полторы минуты": 90, "вух минут": 120, "ве минуты": 120, "Дай ему две": 120})
+                s.update(goal="survive", target=time or int(round((110 + 100 * u) / 5) * 5), waves=waves(6, budget * 0.9))
+            elif kind == "k":
+                s.update(goal="kills", target=said(row["brief"], WORDS) or int(round((75 + 120 * u ** 0.8) / 5) * 5), waves=waves(6, budget))
+            elif kind == "r":
+                limit = said(row["brief"], {"полторы минуты": 90, "девяносто секунд": 90, "Девяносто секунд": 90, "минут": 60, "Минут": 60}) or 90
+                s.update(goal="kills", target=int(limit / 2.4), limit=limit, pace=0.55, waves=waves(5, budget * 0.8))
+            elif kind == "c":
+                s.update(goal="collect", target=int(round(16 + 10 * u)), waves=waves(6, budget * 0.9))
+            elif kind == "d":
+                level["defend"] += 1
+                s.update(rule="defend", level=level["defend"], waves=waves(6 + (u > 0.2) + (u > 0.6), budget))
+            elif kind in "ea":
+                rule = "escape" if kind == "e" else "escort"
+                level[rule] += 1
+                s.update(rule=rule, goal="reach", level=level[rule], target=(100 if kind == "e" else 80) + 12 * (level[rule] - 1))
+            elif kind == "m":
+                s.update(foe=row["foe"], boss_name=row["boss"], waves=waves(5 + (u > 0.15) + (u > 0.6), budget))
+                last = crowd(rng, c["id"], pos, budget * 0.7)
+                s["waves"].append(dict(foe=1, **last))
+            elif kind == "b":
+                s.update(boss_name=row["boss"], boss_hp=round(1.2 + 0.5 * u, 2), waves=waves(5 + (u > 0.15) + (u > 0.6), budget))
+                last = crowd(rng, c["id"], pos, budget * 0.6)
+                s["waves"].append(dict(boss=1, **last))
+            else:
+                raise SystemExit("unknown kind " + kind)
+            s.setdefault("pace", round(0.8 - 0.25 * u, 2))
+            s["crowd"] = 9 + (u > 0.3) + (u > 0.65)
+            out.append(s)
+    return out
+
+
+def scenes(chapters):
+    """The scenes file as {id: {title, lines}}, plus what plays after a stage, plus the English."""
+    made, after, en, cur = {}, {}, {}, None
+    for line in open(os.path.join(TEXT, "campaign_scenes.txt"), encoding="utf-8"):
+        line = line.strip()
+        if line.startswith("## "):
+            at, title, title_en = [c.strip() for c in line[3:].split("|")]
+            sid = "after_" + at[1:] if at[0] == "+" else at
+            if at[0] == "+":
+                after[at[1:]] = sid
+            cur = made[sid] = dict(title=title, lines=[])
+            en[title] = title_en
+        elif line and not line.startswith("#"):
+            who, text = line.split(":", 1)
+            ru, eng = [c.strip() for c in text.split(" | ")]
+            pic = re.match(r"(\w+|-)\[(\w+)\]", who)
+            who, pic = (pic.group(1), pic.group(2)) if pic else (who, None)
+            one = {}
+            if pic:
+                one["pic"] = pic
+            if who != "-":
+                one["who"] = who
+            one["text"] = ru
+            cur["lines"].append(one)
+            en[ru] = eng
+    known = {r["id"] for c in chapters for r in c["rows"]}
+    for sid in list(made) + list(after):
+        assert re.sub("^after_", "", sid) in known, "a scene for an unknown stage: " + sid
+    return made, after, en
+
+
+def load(name):
+    return json.load(open(os.path.join(DATA, name), encoding="utf-8"))
+
+
+def save(name, what):
+    with open(os.path.join(DATA, name), "w", encoding="utf-8") as f:
+        json.dump(what, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+
+
+def main():
+    chapters, en = parse()
+    keys = json.load(open(os.path.join(ROOT, "tools", "campaign_keys.json"), encoding="utf-8"))
+    stages = build(chapters, keys)
+    with open(os.path.join(DATA, "campaign.json"), "w", encoding="utf-8") as f:
+        f.write('{\n "_note": "Made by tools/make_campaign.py from design/narrative/campaign.txt: change it there.",\n "stages": [\n')
+        f.write(",\n".join("  " + json.dumps(s, ensure_ascii=False) for s in stages))
+        f.write("\n ]\n}\n")
+    meta = load("meta.json")
+    at = {c["id"].rstrip("2"): c["at"] for c in meta["chapters"]}
+    meta["chapters"] = [dict(id=c["id"], act=c["act"], name=c["name"], icon=c["icon"], at=at[c["id"].rstrip("2")], color=c["color"], missions=[r["id"] for r in c["rows"]]) for c in chapters]
+    save("meta.json", meta)
+    story = load("story.json")
+    old = {k: v for k, v in story["scenes"].items() if not re.match(r"(after_)?(metro|cemetery|city|lab|drain|base)2?_\d\d$", k)}
+    more, after, en2 = scenes(chapters)
+    story["after"] = {k: v for k, v in story["after"].items() if v in old}
+    story["after"].update(after)
+    story["scenes"] = dict(old, **more)
+    order = ["intro"]
+    for s in stages:
+        order += [x for x in (s["id"], story["after"].get(s["id"])) if x in story["scenes"]]
+    story["order"] = order
+    assert set(order) == set(story["scenes"]), set(order) ^ set(story["scenes"])
+    save("story.json", story)
+    words = load("en.json")
+    words.update(en)
+    words.update(en2)
+    save("en.json", words)
+    print("%d stages, %d scenes, %d lines" % (len(stages), len(order), sum(len(s["lines"]) for s in story["scenes"].values())))
+
+
+if __name__ == "__main__":
+    main()

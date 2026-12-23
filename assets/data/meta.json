@@ -578,9 +578,9 @@
   {
    "id": "stars2",
    "what": "stars",
-   "n": 54,
-   "name": "Безупречный",
-   "text": "Собрать все 54 звезды",
+   "n": 240,
+   "name": "Созвездие",
+   "text": "Собрать 240 звёзд",
    "icon": "star",
    "gems": 30
   },
@@ -664,6 +664,51 @@
    "text": "Одолеть Третью",
    "icon": "scroll",
    "gems": 30
+  },
+  {
+   "id": "stars3",
+   "what": "stars",
+   "n": 720,
+   "name": "Безупречный",
+   "text": "Собрать все 720 звёзд",
+   "icon": "star",
+   "gems": 100
+  },
+  {
+   "id": "tower1",
+   "what": "tower",
+   "n": 10,
+   "name": "Лифт не работает",
+   "text": "Башня: 10 этаж",
+   "icon": "badge",
+   "gems": 10
+  },
+  {
+   "id": "tower2",
+   "what": "tower",
+   "n": 50,
+   "name": "Выше облаков",
+   "text": "Башня: 50 этаж",
+   "icon": "badge",
+   "gems": 40
+  },
+  {
+   "id": "champs",
+   "what": "champions",
+   "n": 100,
+   "name": "Гаси свет",
+   "text": "Убить 100 чемпионов",
+   "icon": "hard",
+   "gems": 15
+  },
+  {
+   "id": "crown",
+   "what": "story3",
+   "n": 1,
+   "name": "Без короны",
+   "text": "Закончить «Багровую зиму»",
+   "icon": "scroll",
+   "gems": 60
   }
  ],
  "study": {
@@ -696,11 +741,14 @@
   "shake": true,
   "numbers": true,
   "adult": false,
-  "big": false
+  "big": false,
+  "gfx": 0,
+  "gfx_auto": 0
  },
  "chapters": [
   {
    "id": "metro",
+   "act": 1,
    "name": "МЕТРО",
    "icon": "lantern",
    "at": [
@@ -710,13 +758,30 @@
    "color": "#35d0c8",
    "missions": [
     "metro_platform",
+    "metro_02",
+    "metro_03",
+    "metro_04",
     "metro_train",
+    "metro_06",
+    "metro_07",
+    "metro_08",
+    "metro_09",
+    "metro_10",
+    "metro_11",
     "siege",
-    "purge"
+    "metro_13",
+    "purge",
+    "metro_15",
+    "metro_16",
+    "metro_17",
+    "metro_18",
+    "metro_19",
+    "metro_20"
    ]
   },
   {
    "id": "cemetery",
+   "act": 1,
    "name": "КЛАДБИЩЕ",
    "icon": "skull",
    "at": [
@@ -726,11 +791,30 @@
    "color": "#ffc21e",
    "missions": [
     "cemetery",
-    "fullmoon"
+    "cemetery_02",
+    "cemetery_03",
+    "cemetery_04",
+    "cemetery_05",
+    "cemetery_06",
+    "cemetery_07",
+    "cemetery_08",
+    "cemetery_09",
+    "cemetery_10",
+    "cemetery_11",
+    "fullmoon",
+    "cemetery_13",
+    "cemetery_14",
+    "cemetery_15",
+    "cemetery_16",
+    "cemetery_17",
+    "cemetery_18",
+    "cemetery_19",
+    "cemetery_20"
    ]
   },
   {
    "id": "city",
+   "act": 1,
    "name": "ГОРОД",
    "icon": "flame",
    "at": [
@@ -740,13 +824,30 @@
    "color": "#ff3b6a",
    "missions": [
     "checkpoint",
+    "city_02",
+    "city_03",
+    "city_04",
     "street",
+    "city_06",
+    "city_07",
+    "city_08",
+    "city_09",
     "halloween",
-    "pumpkins"
+    "city_11",
+    "city_12",
+    "city_13",
+    "city_14",
+    "pumpkins",
+    "city_16",
+    "city_17",
+    "city_18",
+    "city_19",
+    "city_20"
    ]
   },
   {
    "id": "lab",
+   "act": 1,
    "name": "ЛАБОРАТОРИЯ",
    "icon": "hard",
    "at": [
@@ -756,11 +857,30 @@
    "color": "#c44bff",
    "missions": [
     "lab_gate",
+    "lab_02",
+    "lab_03",
+    "lab_04",
+    "lab_05",
+    "lab_06",
+    "lab_07",
+    "lab_08",
+    "lab_09",
+    "lab_10",
+    "lab_11",
+    "lab_12",
+    "lab_13",
+    "lab_14",
+    "lab_15",
+    "lab_16",
+    "lab_17",
+    "lab_18",
+    "lab_19",
     "lab_heart"
    ]
   },
   {
    "id": "drain",
+   "act": 1,
    "name": "СТОКИ",
    "icon": "endless",
    "at": [
@@ -768,19 +888,32 @@
     470
    ],
    "color": "#3dff6a",
-   "after": "metro_platform",
-   "modes": [
-    "escort",
-    "rogue"
-   ],
    "missions": [
     "sewer_gate",
+    "drain_02",
+    "drain_03",
+    "drain_04",
+    "drain_05",
+    "drain_06",
+    "drain_07",
+    "drain_08",
+    "drain_09",
     "sewer_flood",
-    "sewer_nest"
+    "drain_11",
+    "drain_12",
+    "drain_13",
+    "drain_14",
+    "drain_15",
+    "drain_16",
+    "drain_17",
+    "drain_18",
+    "sewer_nest",
+    "drain_20"
    ]
   },
   {
    "id": "base",
+   "act": 1,
    "name": "ВОЕННАЯ БАЗА",
    "icon": "king",
    "at": [
@@ -788,21 +921,245 @@
     246
    ],
    "color": "#ffc21e",
-   "after": "metro_platform",
-   "modes": [
-    "escape",
-    "defend",
-    "bosses",
-    "timed"
-   ],
    "missions": [
     "base_yard",
+    "base_02",
+    "base_03",
+    "base_04",
+    "base_05",
+    "base_06",
+    "base_07",
+    "base_08",
+    "base_09",
+    "base_10",
     "base_alarm",
+    "base_12",
+    "base_13",
+    "base_14",
+    "base_15",
+    "base_16",
+    "base_17",
+    "base_18",
+    "base_19",
     "roof_third"
+   ]
+  },
+  {
+   "id": "metro2",
+   "act": 2,
+   "name": "МЕТРО: ЛЕДНИК",
+   "icon": "lantern",
+   "at": [
+    640,
+    652
+   ],
+   "color": "#7fd8ff",
+   "missions": [
+    "metro2_01",
+    "metro2_02",
+    "metro2_03",
+    "metro2_04",
+    "metro2_05",
+    "metro2_06",
+    "metro2_07",
+    "metro2_08",
+    "metro2_09",
+    "metro2_10",
+    "metro2_11",
+    "metro2_12",
+    "metro2_13",
+    "metro2_14",
+    "metro2_15",
+    "metro2_16",
+    "metro2_17",
+    "metro2_18",
+    "metro2_19",
+    "metro2_20"
+   ]
+  },
+  {
+   "id": "cemetery2",
+   "act": 2,
+   "name": "КЛАДБИЩЕ: ВЬЮГА",
+   "icon": "skull",
+   "at": [
+    1040,
+    496
+   ],
+   "color": "#a9c4ff",
+   "missions": [
+    "cemetery2_01",
+    "cemetery2_02",
+    "cemetery2_03",
+    "cemetery2_04",
+    "cemetery2_05",
+    "cemetery2_06",
+    "cemetery2_07",
+    "cemetery2_08",
+    "cemetery2_09",
+    "cemetery2_10",
+    "cemetery2_11",
+    "cemetery2_12",
+    "cemetery2_13",
+    "cemetery2_14",
+    "cemetery2_15",
+    "cemetery2_16",
+    "cemetery2_17",
+    "cemetery2_18",
+    "cemetery2_19",
+    "cemetery2_20"
+   ]
+  },
+  {
+   "id": "drain2",
+   "act": 2,
+   "name": "СТОКИ: ПОДО ЛЬДОМ",
+   "icon": "endless",
+   "at": [
+    212,
+    470
+   ],
+   "color": "#6df0d0",
+   "missions": [
+    "drain2_01",
+    "drain2_02",
+    "drain2_03",
+    "drain2_04",
+    "drain2_05",
+    "drain2_06",
+    "drain2_07",
+    "drain2_08",
+    "drain2_09",
+    "drain2_10",
+    "drain2_11",
+    "drain2_12",
+    "drain2_13",
+    "drain2_14",
+    "drain2_15",
+    "drain2_16",
+    "drain2_17",
+    "drain2_18",
+    "drain2_19",
+    "drain2_20"
+   ]
+  },
+  {
+   "id": "city2",
+   "act": 2,
+   "name": "ГОРОД: БЕЛАЯ МГЛА",
+   "icon": "flame",
+   "at": [
+    632,
+    412
+   ],
+   "color": "#ff9ad0",
+   "missions": [
+    "city2_01",
+    "city2_02",
+    "city2_03",
+    "city2_04",
+    "city2_05",
+    "city2_06",
+    "city2_07",
+    "city2_08",
+    "city2_09",
+    "city2_10",
+    "city2_11",
+    "city2_12",
+    "city2_13",
+    "city2_14",
+    "city2_15",
+    "city2_16",
+    "city2_17",
+    "city2_18",
+    "city2_19",
+    "city2_20"
+   ]
+  },
+  {
+   "id": "base2",
+   "act": 2,
+   "name": "БАЗА: ПОСЛЕДНИЙ ПРИКАЗ",
+   "icon": "king",
+   "at": [
+    340,
+    246
+   ],
+   "color": "#ffd27a",
+   "missions": [
+    "base2_01",
+    "base2_02",
+    "base2_03",
+    "base2_04",
+    "base2_05",
+    "base2_06",
+    "base2_07",
+    "base2_08",
+    "base2_09",
+    "base2_10",
+    "base2_11",
+    "base2_12",
+    "base2_13",
+    "base2_14",
+    "base2_15",
+    "base2_16",
+    "base2_17",
+    "base2_18",
+    "base2_19",
+    "base2_20"
+   ]
+  },
+  {
+   "id": "lab2",
+   "act": 2,
+   "name": "ЛАБОРАТОРИЯ: ЯДРО",
+   "icon": "hard",
+   "at": [
+    972,
+    256
+   ],
+   "color": "#e08bff",
+   "missions": [
+    "lab2_01",
+    "lab2_02",
+    "lab2_03",
+    "lab2_04",
+    "lab2_05",
+    "lab2_06",
+    "lab2_07",
+    "lab2_08",
+    "lab2_09",
+    "lab2_10",
+    "lab2_11",
+    "lab2_12",
+    "lab2_13",
+    "lab2_14",
+    "lab2_15",
+    "lab2_16",
+    "lab2_17",
+    "lab2_18",
+    "lab2_19",
+    "lab2_20"
    ]
   }
  ],
  "modes": {
+  "tower": {
+   "name": "Башня",
+   "sub": "",
+   "icon": "badge",
+   "place": "roof",
+   "after": "metro_train",
+   "about": "Башне нет конца: каждый этаж труднее, а каждый пятый охраняет босс."
+  },
+  "event": {
+   "name": "Событие недели",
+   "sub": "",
+   "icon": "hourglass",
+   "place": "street",
+   "after": "metro_platform",
+   "about": ""
+  },
   "rogue": {
    "name": "Рогалик",
    "sub": "Волны без конца",
@@ -1514,5 +1871,22 @@
  "boost": {
   "mult": 2.0
  },
- "reset_hour": 2
+ "reset_hour": 2,
+ "arena": {
+  "id": "arena",
+  "name": "РЕЖИМЫ",
+  "color": "#ff9a3c",
+  "icon": "cup",
+  "modes": [
+   "tower",
+   "event",
+   "daily",
+   "rogue",
+   "bosses",
+   "timed",
+   "escape",
+   "escort",
+   "defend"
+  ]
+ }
 }

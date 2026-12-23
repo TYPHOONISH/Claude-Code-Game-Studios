@@ -31,6 +31,8 @@ var _press_k := {}               # button name -> 0 free .. 1 pushed in
 var _lag_hp := 1.0               # the pale part of the health bar that follows behind
 var _was_hp := 1.0
 var _hurt := 0.0
+var _edge: GradientTexture2D     # the red rim of a blow
+var _load_out := 0.0             # the loading curtain goes up: 1..0
 var _combo_pop := 0.0
 var _was_combo := 0
 var _coin_pop := 0.0
@@ -72,7 +74,7 @@ func _layout() -> Dictionary:
 		var next: bool = main.mode == "win" and main.game_mode == "campaign"
 		if next:
 			L["next"] = {"rect": Rect2(830, 594, 320, 92), "label": Words.t("ДАЛЬШЕ"), "kind": "gold", "ic": "play", "col": Color.WHITE}
-		L["retry"] = {"rect": Rect2(130 if next else 300, 594, 320, 92), "label": Words.t("ЕЩЁ РАЗ"), "kind": "grey" if next else "red", "col": Color.WHITE}
+		L["retry"] = {"rect": Rect2(130 if next else 300, 594, 320, 92), "label": Words.t("ВЫШЕ") if main.game_mode == "tower" and main.result.get("win", false) else Words.t("ЕЩЁ РАЗ"), "kind": "grey" if next else "red", "col": Color.WHITE}
 		L["menu"] = {"rect": Rect2(480 if next else 660, 594, 320, 92), "label": Words.t("МИССИИ") if main.game_mode != "coop" else Words.t("НА КАРТУ"), "col": Color.WHITE}
 		return L
 	if main.mode == "loadout":
@@ -175,7 +177,7 @@ func _press(id: int, p: Vector2) -> void:
 	var b := _button_at((p - _at) / _k)
 	if main.mode != "play" and _grip.is_empty() and screens.ask.is_empty():
 		var g: String = screens.show.grabs((p - _at) / _k)
-		if g != "" and (b == "" or b.begins_with("tier_")):    # it may become a drag: the button waits for the finger to lift
+		if g != "" and (b == "" or b.begins_with("tier_") or b.begins_with("card_")):    # it may become a drag: the button waits for the finger to lift
 			_grip = {"id": id, "what": g, "at": p, "from": p, "b": b, "moved": false, "t": _t}
 			_down[b] = b != ""
 			screens.show.speed = 0.0
@@ -249,6 +251,7 @@ func _process(dt: float) -> void:
 		return
 	_t += dt
 	_scr_t += dt
+	_load_out = 1.0 if main.loading() else maxf(0.0, _load_out - dt * 3.0)
 	if main.mode != _scr:
 		_scr = main.mode
 		_scr_t = 0.0
@@ -257,6 +260,8 @@ func _process(dt: float) -> void:
 		_pointers.clear()
 		_grip = {}
 		screens.show.let_go()
+		if _scr == "missions":
+			screens.show.centre_card(main.card_sel, screens.cards(screens.chapter()).size(), true)
 	screens.show.tick(dt)
 	_insets_t -= dt
 	if _insets_t < 0.0:
@@ -303,6 +308,11 @@ func _fit_view() -> void:
 	_k = minf(free.size.x / 1280.0, free.size.y / 720.0)
 	_ox = maxf(0.0, (free.size.x / _k - 1280.0) * 0.5)
 	_at = free.position + Vector2(_ox * _k, (free.size.y - 720.0 * _k) * 0.5)
+
+
+## The whole screen in units of this canvas, the strips under the phone's camera and bars included.
+func whole() -> Rect2:
+	return Rect2(-_at / _k - Vector2(_sx, 0.0), get_viewport_rect().size / _k)
 
 
 func _base() -> Transform2D:
@@ -381,6 +391,26 @@ func _pill(rc: Rect2, col: Color, radius := 999.0, edge := 0.0, edge_col := Colo
 	_flat.shadow_size = int(glow)
 	_flat.shadow_color = Color(edge_col, 0.28 * edge_col.a)
 	_flat.draw(get_canvas_item(), rc)
+
+
+## The curtain while the pictures of the coming fight are unpacked: the place, the task and how far it is.
+func _draw_loading() -> void:
+	var a := _load_out
+	draw_rect(whole(), Color(0.05, 0.025, 0.11, a))
+	var pic: Texture2D = _bg_tex("res://assets/world/thumb_%s.webp" % main.bg) if ResourceLoader.exists("res://assets/world/thumb_%s.webp" % main.bg) else null
+	if pic != null:
+		var full := whole()
+		var sz := pic.get_size() * maxf(full.size.x / pic.get_width(), full.size.y / pic.get_height())
+		draw_texture_rect(pic, Rect2(full.get_center() - sz * 0.5, sz), false, Color(0.55, 0.5, 0.7, 0.4 * a))
+	_text(main.place_title(), Vector2(640, 300), 58, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER)
+	_fit(main.task_text(), Vector2(640, 356), 27, 1000, Color(1.0, 0.86, 0.5, a))
+	var c := Vector2(640, 482)                      # the ring turns, its bright part grows with what is ready
+	var turn := _t * 5.0
+	draw_arc(c, 46.0, 0.0, TAU, 64, Color(0.02, 0.01, 0.05, a), 17.0, true)
+	draw_arc(c, 46.0, 0.0, TAU, 64, Color(0.24, 0.16, 0.42, a), 10.0, true)
+	draw_arc(c, 46.0, turn, turn + TAU * (0.16 + 0.8 * main.load_share()), 64, Color(1.0, 0.72, 0.2, a), 10.0, true)
+	_text("%d%%" % int(main.load_share() * 100.0), c + Vector2(0, 8), 22, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER)
+	_text(Words.t("ЗАГРУЗКА"), c + Vector2(0, 92), 24, Color(0.85, 0.8, 1.0, a), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## Darkens the whole screen behind a window.
@@ -498,7 +528,11 @@ func _draw() -> void:
 	if main == null:
 		return
 	_draw_screen()
+	_sx = 0.0
 	_pop()
+	if main.mode == "play" and _load_out > 0.0:
+		_draw_loading()
+		return
 	if _scr_t < 0.22 and main.mode != "pause" and main.mode != "perk":
 		_veil(1.0 - _scr_t / 0.22)
 
@@ -549,8 +583,12 @@ func _draw_screen() -> void:
 	_draw_weapon_slot()
 	_sx = 0.0
 	_pop()
-	var secs := int(main.play_time)
-	_text("%d:%02d" % [secs / 60, secs % 60], Vector2(640, 44), 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	var clock: float = main.stage.clock()                # counts down where there is a limit, and beats red at the end
+	var hot: bool = clock >= 0.0 and clock < 15.0
+	var secs := int(main.play_time) if clock < 0.0 else ceili(clock)
+	_push(Vector2(640, 34), 1.0 + (0.14 * maxf(0.0, 1.0 - fposmod(-clock, 1.0) * 3.0) if hot else 0.0))
+	_text("%d:%02d" % [secs / 60, secs % 60], Vector2(640, 44), 32 if clock < 0.0 else 38, Color(1.0, 0.3, 0.3) if hot else (Color.WHITE if clock < 0.0 else Color(1.0, 0.85, 0.4)), HORIZONTAL_ALIGNMENT_CENTER)
+	_pop()
 	var wlabel := ""
 	if main.goal == "reach":
 		wlabel = ""
@@ -561,6 +599,8 @@ func _draw_screen() -> void:
 		wlabel = Words.t("Осталось %d с · убито %d") % [maxi(0, int(ceil(main.goal_target - main.play_time))), main.kills]
 	elif main.goal == "survive":
 		wlabel = Words.t("Продержись: ещё %d с") % maxi(0, int(ceil(main.goal_target - main.play_time)))
+	elif main.goal == "collect":
+		wlabel = Words.t("Собрано %d/%d") % [main.stage.got, main.goal_target]
 	elif main.goal == "kills":
 		wlabel = Words.t("Убито %d/%d") % [main.kills, main.goal_target]
 	else:
@@ -568,21 +608,25 @@ func _draw_screen() -> void:
 	_text(wlabel, Vector2(640, 76), 22, Color(1.0, 0.6, 0.69), HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_wards()
 	for e in main.enemies:
-		if main.is_boss(e.kind):
+		if main.is_boss(e.kind) or e.get("marked", false):
 			_gauge(Rect2(330, 88, 620, 48), clampf(e.hp / e.hpmax, 0.0, 1.0), Color(0.78, 0.1, 0.55))
-			_face(e.kind, Vector2(330, 112), 34.0)
+			if main.is_boss(e.kind):
+				_face(e.kind, Vector2(330, 112), 34.0)
+			else:
+				_disc("disc_red", Vector2(330, 112), 34.0)
+				_icon("crit", Vector2(330, 112), 22)
 			var called: String = Words.t("ТРЕТЬЯ") if e.kind == "third" else Words.t("ОТРОСТОК")
-			_text(main.tuning.missions[main.cur_mission].get("boss_name", called) if main.game_mode == "campaign" else called, Vector2(640, 119), 20, Color(1.0, 0.75, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text(main.stage.m.get("boss_name", called), Vector2(640, 119), 20, Color(1.0, 0.75, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# banners
 	if main.mode == "play" and main.phase == "banner":
 		var boss_next: bool
 		if main.endless():
 			boss_next = (main.wave + 1) % int(main.tuning.rogue.boss_every) == 0
 		else:
-			boss_next = main.wave < main.cur_waves.size() and main.cur_waves[main.wave].has("boss")
-		_banner(Words.t("БОСС") if boss_next else Words.t("ВОЛНА %d") % (main.wave + 1), Color(1.0, 0.29, 0.42), 76, 2.2 - main.phase_t, main.phase_t)
+			boss_next = main.wave < main.cur_waves.size() and (main.cur_waves[main.wave].has("boss") or main.cur_waves[main.wave].has("foe") or main.cur_waves[main.wave].has("third"))
+		_banner((Words.t("БОСС") if main.stage.m.get("boss_name", "") == "" else String(main.stage.m.boss_name)) if boss_next else Words.t("ВОЛНА %d") % (main.wave + 1), Color(1.0, 0.29, 0.42), 76, 2.2 - main.phase_t, main.phase_t)
 		if main.wave == 0:
-			_text(Words.t("Держи комбо. Не теряй здоровье."), Vector2(640, 320), 28, Color(1, 1, 1, clampf((1.9 - main.phase_t) * 3.0, 0.0, 1.0) * clampf(main.phase_t * 4.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text(Words.t("Держи комбо. Не теряй здоровье."), Vector2(640, 300), 26, Color(1, 1, 1, clampf((1.9 - main.phase_t) * 3.0, 0.0, 1.0) * clampf(main.phase_t * 4.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	elif main.mode == "play" and main.phase == "gap":
 		_banner(Words.t("Волна отбита!"), Color(0.42, 1.0, 0.6), 56, 2.4 - main.phase_t, main.phase_t)
 	elif main.mode == "over" or main.mode == "win":
@@ -631,7 +675,7 @@ func _draw_screen() -> void:
 		_pop()
 	if not touch_seen and main.mode == "play":
 		if not DisplayServer.is_touchscreen_available():
-			_text(Words.t("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты"), Vector2(640, 104), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text(Words.t("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты"), Vector2(640, 158), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 
 
 ## The way to the plane: a bar with the hero on it and the metres left in big figures.
@@ -760,14 +804,18 @@ func _draw_danger(frac: float) -> void:
 		a = maxf(a, 0.22 + 0.2 * pow(absf(sin(_t * 3.4)), 6.0))
 	if a <= 0.01:
 		return
-	var c0 := Color(0.85, 0.0, 0.08, a)
-	var c1 := Color(0.85, 0.0, 0.08, 0.0)
-	var l := -_ox
-	var r := 1280.0 + _ox
-	for q in [[Vector2(l, 0), Vector2(l + 190, 0), Vector2(l + 190, 720), Vector2(l, 720)], [Vector2(r, 0), Vector2(r - 190, 0), Vector2(r - 190, 720), Vector2(r, 720)]]:
-		draw_polygon(PackedVector2Array(q), PackedColorArray([c0, c1, c1, c0]))
-	for q in [[Vector2(l, 0), Vector2(l, 110), Vector2(r, 110), Vector2(r, 0)], [Vector2(l, 720), Vector2(l, 610), Vector2(r, 610), Vector2(r, 720)]]:
-		draw_polygon(PackedVector2Array(q), PackedColorArray([c0, c1, c1, c0]))
+	if _edge == null:                             # one soft oval frame: clear in the middle, full in the corners
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.5, 0.72, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 0.42), Color.WHITE])
+		_edge = GradientTexture2D.new()
+		_edge.gradient = g
+		_edge.fill = GradientTexture2D.FILL_RADIAL
+		_edge.fill_from = Vector2(0.5, 0.5)
+		_edge.fill_to = Vector2(1.16, 0.5)
+		_edge.width = 256
+		_edge.height = 128
+	draw_texture_rect(_edge, whole(), false, Color(0.85, 0.0, 0.08, minf(1.0, a * 1.5)))
 
 
 ## A star, dark until it is earned.
@@ -967,11 +1015,12 @@ func _draw_results() -> void:
 	_veil(0.6)
 	_frame("panel", Rect2(160, 30, 960, 552))
 	_push(Vector2(640, 105), _enter(0.0, 0.4))
-	_text(Words.t("СЕКТОР ОЧИЩЕН") if win else Words.t("МИССИЯ ПРОВАЛЕНА"), Vector2(640, 130), 62, Color(1.0, 0.82, 0.23) if win else Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text(Words.t("СЕКТОР ОЧИЩЕН") if win else (Words.t("ВРЕМЯ ВЫШЛО") if main.stage.late else Words.t("МИССИЯ ПРОВАЛЕНА")), Vector2(640, 130), 62, Color(1.0, 0.82, 0.23) if win else Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_pop()
 	if win:
 		_confetti()
-		_text(Words.t("«%s»") % String(main.tuning.missions[main.cur_mission].get("win", "")), Vector2(640, 180), 26, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		if String(main.tuning.missions[main.cur_mission].get("win", "")) != "":
+			_text(Words.t("«%s»") % String(main.tuning.missions[main.cur_mission].get("win", "")), Vector2(640, 180), 26, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var rows := [[Words.t("Победа"), win], [Words.t("HP не ниже %d%%") % int(main.tuning.stars.hp_frac * 100), main.result.get("hp_ok", false)], [Words.t("Комбо x%d") % int(main.tuning.stars.combo), main.result.get("combo_ok", false)]]
 	for k in range(3):
 		var pop := _enter(0.35 + k * 0.3, 0.4)

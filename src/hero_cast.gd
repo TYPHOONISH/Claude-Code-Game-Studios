@@ -162,6 +162,16 @@ func pictures() -> Array:
 	return _seen
 
 
+## Files of the pictures he needs to carry these weapons (art ids), and to run, fall and stand.
+func sheets_for(arts: Array) -> Array:
+	var list := {}
+	for a in arts + ["stand", "legs", "down"]:
+		var sheet := _sheet_of(a) if a not in ["stand", "legs", "down"] else String(a)
+		if ResourceLoader.exists(_dir + sheet + ".png"):
+			list[_dir + sheet + ".png"] = true
+	return list.keys()
+
+
 ## Takes gun `art` (a key of guns.json) into the hands; "" puts it away.
 func hold(art: String) -> void:
 	if art == id:

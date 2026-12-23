@@ -102,9 +102,22 @@ static func expect(kinds: Array) -> void:
 				continue
 			var path: String = DIR + k + "_" + s + ".png"
 			if k in kinds:
-				_cold.append(path)
+				if not HeroCast._tex.has(path):
+					_cold.append(path)
 			else:
 				HeroCast._tex.erase(path)
+
+
+## How many pictures are still to be loaded.
+static func left() -> int:
+	return _cold.size()
+
+
+## Adds more pictures to be loaded before the fight.
+static func also(paths: Array) -> void:
+	for p in paths:
+		if not HeroCast._tex.has(p):
+			_cold.append(p)
 
 
 ## Loads the next expected picture, so no wave starts with a hitch; false when all are there.

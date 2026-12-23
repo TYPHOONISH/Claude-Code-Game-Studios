@@ -4,7 +4,7 @@ extends SceneTree
 const Words := preload("res://src/words.gd")
 const SCREENS := ["title", "map", "place0", "place2", "place4", "armory", "weapon", "wskins", "wskins_locked", "hero_pass", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop0", "shop1", "shop2", "settings", "ask",
 	"scene_intro", "scene_metro_platform", "scene_lab_heart", "loadout", "howto", "perk", "win", "over", "win_mode", "pause", "radio", "bg0", "bg1", "bg4", "bg6", "bg8", "bg10", "bg0r", "bg4r", "bg10r",
-	"pass_end", "pass_mid", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "duo_lisa", "duo_mefody", "duo_grom", "duo_yuki", "duo_grom+grom_bear", "duo_yuki+yuki_kitsune", "scene_meet_grom", "scene_meet_yuki", "heroes_grom", "gallery", "gallery2", "scene_roof_third", "place_sewer", "place_base", "bg12", "bg15", "bg17"]
+	"pass_end", "pass_mid", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "duo_lisa", "duo_mefody", "duo_grom", "duo_yuki", "duo_grom+grom_bear", "duo_yuki+yuki_kitsune", "scene_meet_grom", "scene_meet_yuki", "heroes_grom", "gallery", "gallery2", "scene_roof_third", "place_sewer", "place_base", "map2", "act2", "modes", "goals3", "comeback", "load", "hit", "collect", "clock", "marked", "tower_win", "event", "champs", "bg130", "bg150", "bg170", "bg200", "bg225", "flamer", "tesla", "bg12", "bg15", "bg17"]
 var g: Node3D
 var i := -1
 var t := 9.0
@@ -73,6 +73,70 @@ func _show(s: String) -> void:
 		g.mode = "heroes"
 		g.ui.screens.gallery = 0 if s == "gallery" else 9
 		g.ui.screens.gallery_t = g.ui._t - 1.0
+		return
+	if s in ["map2", "act2", "modes", "tower_win", "event", "champs"] or s.is_valid_identifier() and s.begins_with("bg") and num < 0:
+		for x in g.tuning.missions.slice(0, 126):
+			g.stars_best[x.id] = 2
+		g._front = -1
+		m.s.tower = 11
+		m.s.event_pts = 340
+	if s == "map2":
+		g.mode = "map"
+		g.ui.screens._turn_act(2)
+		return
+	if s == "act2":
+		g.mode = "map"
+		g.ui.screens._turn_act(2)
+		g.ui.screens.open_place(false)
+		return
+	if s == "modes":
+		g.ui.screens.open_place(true)
+		return
+	if s == "comeback":
+		m.s.away = 9
+		g.tutorial_done = true
+		g.mode = "map"
+		g.ui.screens._a_map()
+		return
+	if s == "tower_win":
+		g._set_mode("tower")
+		g.result.merge({"rogue": true, "head": Words.t("ЭТАЖ %d ПРОЙДЕН") % 12, "line": Words.t("Башня, этаж %d") % 12, "rec": Words.t("Награда этажа: +%d монет") % 90})
+		g.mode = "win"
+		return
+	if s in ["load", "hit", "collect", "clock", "marked", "event", "champs", "flamer", "tesla"]:
+		var want := {"collect": "collect", "clock": "limit", "marked": "foe"}
+		var at := 44
+		for x in range(g.tuning.missions.size()):
+			var ms: Dictionary = g.tuning.missions[x]
+			if want.has(s) and (ms.get("goal", "") == want[s] or ms.has(want[s])):
+				at = x
+				break
+		if s in ["event", "champs"]:
+			g._set_mode("event")
+		else:
+			g._set_mission(at)
+		g.curtain = s == "load"
+		if s in ["flamer", "tesla"]:
+			g.owned[s] = true
+			g.loadout = [s, "katana"]
+		g._start_run()
+		g.mode = "play"
+		if s == "load":
+			g.load_wait = 999999
+			g.EnemyCast.also(["res://assets/data/none.png"])
+		if s == "hit":
+			g.hp = 18.0
+		if s in ["flamer", "tesla"]:
+			g.sel = s
+		if s in ["marked", "champs"]:
+			for q in range(4):
+				g._spawn("walker")
+				var e: Dictionary = g.enemies.back()
+				e.x = 8.0 + q * 2.4
+				if s == "champs":
+					e.trait = ["swift", "bomb", "toxic", "leech"][q]
+				elif q == 0:
+					g.stage.crown(e, true)
 		return
 	if s in ["place_sewer", "place_base"]:
 		for id in m.d.chapters.map(func(c: Dictionary) -> Array: return c.get("missions", [])).reduce(func(a: Array, b: Array) -> Array: return a + b, []):

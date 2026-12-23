@@ -284,7 +284,7 @@ func _falls_update(dt: float) -> void:
 ## Stands the barrels of the place on the lane; not in a game for two and not where people must be protected.
 func place_barrels() -> void:
 	var b: Dictionary = main.tuning.barrels
-	if main.game_mode in ["coop", "defend"] or main.goal == "reach":
+	if main.rule() in ["coop", "defend"] or main.goal == "reach":
 		return
 	for i in range(int(b.count.get(main.bg, 0))):
 		barrels.append({"x": main.hero_x + (4.2 + 3.1 * (i / 2)) * (1.0 if i % 2 == 0 else -1.0), "hp": float(b.hp), "fuse": -1.0, "hit": 0.0})

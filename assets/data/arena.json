@@ -1,0 +1,46 @@
+{
+ "_note": "The endless Tower, the event of the week and the contracts of the week (src/arena.gd). crowds: who comes in a place and what one of them weighs in a wave.",
+ "cost": {"walker": 1.0, "runner": 1.0, "hound": 1.2, "sieve": 2.0, "spitter": 2.0, "granny": 2.6, "hooded": 3.2, "coffin": 2.8, "bride": 2.0, "guard": 3.0, "screamer": 2.2, "gasman": 2.0, "soldier": 2.4, "krasnukh": 7.0, "diver": 8.0},
+ "tower": {
+  "places": ["street", "platform", "cemetery", "sewer", "train", "base", "lab", "pumpkins", "roof"],
+  "airs": ["", "fog", "rain", "ash", "snow", "embers", "blizzard"],
+  "crowd": ["runner", "hound", "sieve", "spitter", "granny", "gasman", "coffin", "bride", "screamer", "guard", "soldier", "hooded", "krasnukh", "diver"],
+  "kinds": ["waves", "kills", "waves", "survive", "foe", "waves", "collect", "kills", "clock", "boss"],
+  "bosses": ["СТОРОЖ ЭТАЖА", "ЛИФТЁР", "ГОЛОС ИЗ АНТЕННЫ", "ХОЗЯИН ЛЕСТНИЦЫ", "ТОТ, КТО ВЫШЕ"],
+  "hp": 0.09, "dmg": 0.045, "budget": 12.0, "budget_step": 0.22, "budget_max": 34.0,
+  "coins": 90, "coins_step": 6, "coins_max": 900,
+  "milestone": 10, "gems": 10, "gems_step": 2, "gems_max": 40, "plans": 1
+ },
+ "event": {
+  "time": 150, "per_kill": 10, "per_combo": 5, "per_champion": 40, "sleep": 0.55,
+  "ladder": [
+   {"at": 400, "coins": 200}, {"at": 1200, "gems": 6}, {"at": 2500, "boost": 2}, {"at": 4500, "coins": 600, "gems": 8},
+   {"at": 7500, "plans": 2}, {"at": 12000, "gems": 25}, {"at": 20000, "coins": 2500, "gems": 40}
+  ],
+  "list": [
+   {"id": "dogs", "name": "Собачья ночь", "about": "Все псы города сорвались с цепи. Туман, лай и ни одного хозяина.", "place": "street", "air": "fog", "icon": "hard", "crowd": ["hound"], "pace": 0.4, "elite": 0.1, "alive": 13},
+   {"id": "wedding", "name": "Чёрная свадьба", "about": "Невесты ищут жениха. Подойдёт любой, у кого есть пульс.", "place": "cemetery", "air": "", "icon": "heart", "crowd": ["bride", "walker", "coffin"], "mod": "dark", "elite": 0.08, "alive": 10},
+   {"id": "parade", "name": "Парад чемпионов", "about": "Каждый третий светится и умеет что-то особенное. За каждого чемпиона много очков.", "place": "pumpkins", "air": "embers", "icon": "king", "crowd": ["walker", "runner", "sieve"], "elite": 0.36, "alive": 9},
+   {"id": "army", "name": "Последний призыв", "about": "Рота подняла сама себя по тревоге. Приказа отступать не было.", "place": "base", "air": "ash", "icon": "armor", "crowd": ["soldier", "guard", "gasman"], "elite": 0.06, "alive": 9},
+   {"id": "storm", "name": "Белая мгла", "about": "Метель такая, что своих рук не видно. Чужие видно.", "place": "roof", "air": "blizzard", "icon": "wings", "crowd": ["walker", "runner", "screamer"], "pace": 0.45, "elite": 0.1, "alive": 12},
+   {"id": "gold", "name": "Золотая лихорадка", "about": "У бегунов полные карманы. Монет втрое больше, но они спешат.", "place": "train", "air": "", "icon": "coins", "crowd": ["runner"], "purse": 3, "pace": 0.45, "elite": 0.05, "alive": 12},
+   {"id": "flood", "name": "Высокая вода", "about": "Ливень поднял из стоков тех, кто там жил. Водолазы недовольны.", "place": "sewer", "air": "rain", "icon": "magnet", "crowd": ["spitter", "walker", "diver", "gasman"], "elite": 0.08, "alive": 9},
+   {"id": "choir", "name": "Хор палачей", "about": "Капюшоны, топоры и очень громкие соседки. Бей крикуний первыми.", "place": "lab", "air": "ash", "icon": "crit", "crowd": ["hooded", "screamer", "walker"], "elite": 0.08, "alive": 9}
+  ]
+ },
+ "pacts_a_week": 4,
+ "pacts": [
+  {"what": "kills", "n": 600, "text": "Убей %d заражённых", "icon": "skull", "coins": 500, "gems": 8},
+  {"what": "wins", "n": 12, "text": "Победи в %d боях", "icon": "cup", "coins": 500, "gems": 8},
+  {"what": "bosses", "n": 4, "text": "Одолей боссов: %d", "icon": "king", "coins": 600, "gems": 8},
+  {"what": "champions", "n": 25, "text": "Убей светящихся чемпионов: %d", "icon": "hard", "coins": 500, "gems": 8},
+  {"what": "floors", "n": 5, "text": "Поднимись в Башне на %d этажей", "icon": "badge", "coins": 600, "gems": 10},
+  {"what": "events", "n": 5, "text": "Сыграй в событие недели: %d", "icon": "calendar", "coins": 500, "gems": 8},
+  {"what": "heads", "n": 150, "text": "Снеси %d голов", "icon": "crit", "coins": 500, "gems": 8},
+  {"what": "by_katana", "n": 150, "text": "Заруби катаной %d врагов", "icon": "damage", "coins": 500, "gems": 8},
+  {"what": "combo", "n": 35, "text": "Собери комбо x%d", "icon": "combo", "coins": 500, "gems": 8, "best": true},
+  {"what": "by_grenade", "n": 40, "text": "Взорви гранатами %d врагов", "icon": "flame", "coins": 500, "gems": 8}
+ ],
+ "chest": {"coins": 1500, "gems": 25, "plans": 2},
+ "comeback": {"from": 3, "coins": 150, "days": 14, "gems": 2, "boost": 3}
+}

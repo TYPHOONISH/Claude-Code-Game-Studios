@@ -2,11 +2,12 @@
 """Export the Godot project to the web and pack it for the artifact page host.
 
 The host serves only some file types and caps a file at 32 MiB, so the game's wasm (gzipped) and
-pck travel inside .js files as base64 and fetch() for them is answered from there.
+pck travel inside .js files as base64 and fetch() for them is answered from there. The game's own site gets them
+as plain pieces instead: a quarter less to download, and no copy of the game stays in the phone's memory as text.
 Usage: python3 tools/pack_web.py   (needs `godot` on PATH and the 4.7.2 web export templates)
-Output: build/web/ (ready to publish as the page's files)
+Output: build/web/ (ready to publish as the page's files) and build/site/ (for the Cloudflare worker)
 """
-import base64, gzip, json, os, re, subprocess, sys
+import base64, glob, gzip, hashlib, json, os, re, subprocess, sys
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 out = os.path.join(root, "build", "web")
@@ -19,9 +20,10 @@ if r.returncode != 0 or not os.path.exists(os.path.join(out, "index.wasm")):
 b64 = lambda b: base64.b64encode(b).decode()
 wasm = open(os.path.join(out, "index.wasm"), "rb").read()
 pck = open(os.path.join(out, "index.pck"), "rb").read()
-open(os.path.join(out, "data_wasm.js"), "w").write('window.__GD_WASM_GZ="%s";' % b64(gzip.compress(wasm, 9, mtime=0)))
+packed = gzip.compress(wasm, 9, mtime=0)
+open(os.path.join(out, "data_wasm.js"), "w").write('window.__GD_WASM_GZ="%s";' % b64(packed))
 whole = b64(pck)
-PARTS = 4                                              # Cloudflare takes no file above 25 MiB
+PARTS = 5                                              # Cloudflare takes no file above 25 MiB
 part = len(whole) // (PARTS * 4) * 4 + 4               # a cut at 4 characters keeps every part valid base64
 for k in range(PARTS):
     text = whole[k * part:(k + 1) * part]
@@ -87,30 +89,56 @@ body.turned #canvas{transform-origin:0 0;left:100% !important;transform:rotate(9
 })();
 </script>
 <script src="gate.js"></script>
-<script src="data_wasm.js"></script>
-<script src="data_pck.js"></script>
-<script src="data_pck2.js"></script>
-<script src="data_pck3.js"></script>
-<script src="data_pck4.js"></script>
+%FILES%
 <script>
 (function () {
   const realFetch = window.fetch.bind(window);
-  const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const answer = (body, type, size) => new Response(body, { status: 200, headers: Object.assign({ 'Content-Type': type }, size ? { 'Content-Length': String(size) } : {}) });
+%LOADER%
   window.fetch = function (url, opts) {
     const u = typeof url === 'string' ? url : (url && url.url) || '';
-    if (/index\\.wasm(\\?.*)?$/.test(u)) {
-      const body = new Blob([bytes(window.__GD_WASM_GZ)]).stream().pipeThrough(new DecompressionStream('gzip'));
-      return Promise.resolve(new Response(body, { status: 200, headers: { 'Content-Type': 'application/wasm' } }));
-    }
-    if (/index\\.pck(\\?.*)?$/.test(u)) {
-      const b = new Blob(window.__GD_PCK.map(bytes));
-      return Promise.resolve(new Response(b, { status: 200, headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(b.size) } }));
-    }
+    if (/index\\.wasm(\\?.*)?$/.test(u)) return wasm();
+    if (/index\\.pck(\\?.*)?$/.test(u)) return pck();
     return realFetch(url, opts);
   };
 })();
 </script>
 '''
+inside = '''  const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const wasm = async () => {
+    const z = bytes(window.__GD_WASM_GZ); window.__GD_WASM_GZ = '';      // the text is let go as soon as it is read
+    return answer(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip')), 'application/wasm');
+  };
+  const pck = async () => {
+    const list = window.__GD_PCK, parts = [];
+    while (list.length) parts.push(new Blob([bytes(list.shift())]));
+    const b = new Blob(parts);
+    return answer(b, 'application/octet-stream', b.size);
+  };'''
+mark = hashlib.sha256(packed + pck).hexdigest()[:10]      # new files have new names: an old page never gets half of a new game
+PIECE = 20 << 20
+pieces = ["game.%s.%d.bin" % (mark, k) for k in range((len(pck) + PIECE - 1) // PIECE)]
+plain = '''  const get = async (name) => {
+    for (let k = 0; ; k++) {                          // a phone on the move loses the line: three more tries
+      try { const r = await realFetch(name); if (r.ok) return r; throw new Error(name + ' ' + r.status); }
+      catch (e) { if (k >= 3) throw e; await new Promise(go => setTimeout(go, 700 * (k + 1))); }
+    }
+  };
+  const wasm = async () => answer((await get('%s')).body.pipeThrough(new DecompressionStream('gzip')), 'application/wasm');
+  const names = %s, next = get(names[0]);
+  const pck = async () => {
+    let k = 0, from = (await next).body.getReader();
+    return answer(new ReadableStream({
+      async pull(to) {
+        for (;;) {
+          const { done, value } = await from.read();
+          if (!done) return to.enqueue(value);
+          if (++k >= names.length) return to.close();
+          from = (await get(names[k])).body.getReader();
+        }
+      }
+    }), 'application/octet-stream', %d);
+  };''' % ("game.%s.wasm.bin" % mark, json.dumps(pieces), len(pck))
 page = page.replace('<script src="index.js"></script>', patch + '<script src="index.js"></script>', 1)
 page = page.replace("user-scalable=no, initial-scale=1.0", "user-scalable=no, initial-scale=1.0, viewport-fit=cover", 1)
 page = page.replace("<title>", """<meta name="mobile-web-app-capable" content="yes">
@@ -120,6 +148,9 @@ page = page.replace("<title>", """<meta name="mobile-web-app-capable" content="y
 		<meta name="theme-color" content="#0d0618">
 		<link rel="manifest" href="app.webmanifest">
 		<title>""", 1)
+names = ["data_wasm.js"] + ["data_pck%s.js" % ("" if k == 0 else k + 1) for k in range(PARTS)]
+site_page = page.replace("%FILES%\n", "").replace("%LOADER%", plain)
+page = page.replace("%FILES%", "\n".join('<script src="%s"></script>' % n for n in names)).replace("%LOADER%", inside)
 open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(page)
 # the door with the nick and the password (src/web), one file with its pictures inside: it is up before the game is loaded
 from PIL import Image
@@ -151,11 +182,28 @@ engine = open(os.path.join(out, "index.js"), encoding="utf-8").read()
 for old, new in (
     ("width=Math.floor(window.innerWidth*scale);height=Math.floor(window.innerHeight*scale)",
      "const tw=window.__turned,vw=window.__view;width=Math.floor((tw?vw.h:vw.w)*scale);height=Math.floor((tw?vw.w:vw.h)*scale)"),
+    ("getPixelRatio:function(){return GodotDisplayScreen.hidpi?window.devicePixelRatio||1:1}",   # src/quality.gd sets __lines
+     "getPixelRatio:function(){const v=window.__view,r=window.devicePixelRatio||1;return GodotDisplayScreen.hidpi?Math.min(r,(window.__lines||1080)/Math.min(v.w,v.h)):1}"),
+    ("const csw=`${Math.floor(width/scale)}px`;const csh=`${Math.floor(height/scale)}px`;",
+     "const csw=`${Math.ceil(width/scale)}px`;const csh=`${Math.ceil(height/scale)}px`;"),
     ("computePosition:function(evt,rect){const canvas=GodotConfig.canvas;",
      "computePosition:function(evt,rect){const canvas=GodotConfig.canvas;if(window.__turned){return[(evt.clientY-rect.y)*canvas.width/rect.height,(rect.right-evt.clientX)*canvas.height/rect.width]}")):
     if engine.count(old) != 1:
         sys.exit("index.js has changed, the full-screen patch does not fit: " + old[:60])
     engine = engine.replace(old, new)
 open(os.path.join(out, "index.js"), "w", encoding="utf-8").write(engine)
+# the site: the same page with plain files
+site = os.path.join(root, "build", "site")
+os.makedirs(site, exist_ok=True)
+for f in glob.glob(os.path.join(site, "data_*.js")) + glob.glob(os.path.join(site, "game.*.bin")):
+    os.remove(f)
+for f in os.listdir(out):
+    if not f.startswith("data_") and not f.endswith(".import"):
+        shutil.copy(os.path.join(out, f), site)
+open(os.path.join(site, "index.html"), "w", encoding="utf-8").write(site_page)
+open(os.path.join(site, "game.%s.wasm.bin" % mark), "wb").write(packed)
+for k, f in enumerate(pieces):
+    open(os.path.join(site, f), "wb").write(pck[k * PIECE:(k + 1) * PIECE])
+open(os.path.join(site, "_headers"), "w").write("/game.*\n  Cache-Control: public, max-age=31536000, immutable\n")
 for f in sorted(os.listdir(out)):
     print("%9d  %s" % (os.path.getsize(os.path.join(out, f)), f))

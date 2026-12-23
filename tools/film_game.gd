@@ -36,6 +36,9 @@ func _process(dt: float) -> bool:
 			idx += 1
 		g.ui._down["fire"] = fmod(t, 6.0) > 4.3
 		return t > secs
+	if args.size() > 1 and args[1] == "fx":            # 2 s for every look of a shot, on a small crowd
+		_fx(int(args[2]) if args.size() > 2 else 0)
+		return t > secs
 	if args.size() > 1 and args[1] == "katana":      # only the blade, no buttons in the way
 		g.ui.visible = false
 		g.sel = "katana"
@@ -86,3 +89,35 @@ func _guns(_dt: float) -> void:
 		g.enemies[0].x = 13.5
 	g.ui._down["right"] = beat < 0.8
 	g.ui._down["fire"] = beat > 0.8
+
+
+const LOOKS := [["flamer", "", 12], ["tesla", "", 15], ["cryo", "", 17], ["pistol", "pistol_ice", 12], ["shotgun", "shotgun_moss", 4], ["shotgun", "shotgun_bolt", 17],
+	["rifle", "rifle_kraken", 12], ["rifle", "rifle_kitty", 4], ["rifle", "rifle_gold", 15], ["minigun", "minigun_shark", 12], ["minigun", "minigun_octo", 17], ["plasma", "", 15], ["plasma", "plasma_abyss", 4], ["grenade", "", 15]]
+
+func _fx(from: int) -> void:
+	var i := (from + int(t / 3.0)) % LOOKS.size()
+	var beat := fmod(t, 3.0)
+	var w: Array = LOOKS[i]
+	if i != idx or t < 0.05:
+		idx = i
+		g.skin = {w[0]: w[1]} if w[1] != "" else {}
+		g._set_mission(w[2])
+		var held: String = "rifle" if w[0] in g.THROWN else w[0]
+		g.loadout = [held, w[0]] if held != w[0] else [held]
+		g._start_run()
+		g.sel = held
+		g.hero_x = 9.0
+		g.cam.position.x = 11.0
+		g.ammo[held] = 500
+		if w[0] in g.THROWN:
+			g.grenades = 3
+			g.cryos = 3
+		for q in range(6):
+			g._spawn(["walker", "sieve", "hound", "soldier", "walker", "diver"][q])
+			g.enemies.back().x = 12.6 + q * 0.75
+	if w[0] in g.THROWN:
+		if beat > 0.4 and not g.has_meta("threw%d" % i):
+			g.set_meta("threw%d" % i, true)
+			g.use_slot(1)
+		return
+	g.ui._down["fire"] = beat > 0.3 and beat < 2.6

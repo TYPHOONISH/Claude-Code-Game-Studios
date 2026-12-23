@@ -67,6 +67,8 @@ func dots() -> Dictionary:
 	if absf(ui._t - _dots_at) > 0.4 or _dots_at < 0.0:
 		_dots_at = ui._t
 		_dots = main.meta.dots(main.day, main.level())
+		_dots["goals"] = _dots.get("goals", false) or main.arena.waiting()
+		_dots["modes"] = main.won("metro_platform") and int(main.meta.s.daily_day) < main.day
 	return _dots
 
 
@@ -84,39 +86,91 @@ func chapter_stars(c: Dictionary) -> Array:
 	return [got, c.get("missions", []).size() * 3]
 
 
-## What can be started in a location: its missions, its modes, and today's trial when it falls here.
+## What can be started in a location: its missions; or, in the arena, the modes, the trial of the day among them.
 func cards(c: Dictionary) -> Array:
 	var out: Array = []
 	for id in c.get("missions", []):
 		var i: int = main.mission_index(id)
 		var m: Dictionary = main.tuning.missions[i]
-		out.append({"mission": i, "name": m.name, "sub": m.sub, "place": m.place, "about": m.brief, "open": main.mission_unlocked(i), "stars": int(main.stars_best.get(id, 0))})
+		out.append({"mission": i, "name": "%d. %s" % [out.size() + 1, m.name], "sub": main.Stage.task(m), "icon": main.Stage.icon(m), "place": m.place, "about": m.brief, "open": main.mission_unlocked(i),
+			"stars": int(main.stars_best.get(id, 0)), "air": String(m.get("air", "")), "boss": m.has("boss_name")})
 	for id in c.get("modes", []):
-		var m: Dictionary = main.meta.d.modes[id]
-		out.append({"mode": id, "name": m.name, "sub": m.sub, "place": m.place, "about": m.about, "open": main.won(m.get("after", "")), "icon": m.icon})
-	var t: Dictionary = main.trial()
-	if t.chapter == c.id and main.won("metro_platform"):
-		var md: Dictionary = main.meta.d.mods[t.mod]
-		out.append({"mode": "daily", "name": Words.t("Испытание дня"), "sub": Words.t("Награда получена") if int(main.meta.s.daily_day) >= main.day else Words.t("Награда: 150 монет, 2 кр."), "place": t.place, "icon": "calendar",
-			"about": Words.t("Убей %d. Условие «%s»: %s.") % [int(main.meta.d.daily.target), md.name, md.about], "open": true, "daily": true})
+		out.append(_mode_card(id))
 	return out
 
 
-func chapter() -> Dictionary:
+func _mode_card(id: String) -> Dictionary:
+	var day: int = main.day
+	if id == "daily":
+		var t: Dictionary = main.trial()
+		var md: Dictionary = main.meta.d.mods[t.mod]
+		return {"mode": "daily", "name": Words.t("Испытание дня"), "sub": Words.t("Награда получена") if int(main.meta.s.daily_day) >= day else Words.t("Награда: 150 монет, 2 кр."), "place": t.place, "icon": "calendar",
+			"about": Words.t("Убей %d. Условие «%s»: %s.") % [int(main.meta.d.daily.target), md.name, md.about], "open": main.won("metro_platform"), "daily": true}
+	var m: Dictionary = main.meta.d.modes[id]
+	var out := {"mode": id, "name": m.name, "sub": m.sub, "place": m.place, "about": m.about, "open": main.won(m.get("after", "")), "icon": m.icon, "air": ""}
+	if id == "tower":
+		var n := int(main.meta.s.tower) + 1
+		var f: Dictionary = main.arena.tower_floor(n)
+		var pay: Dictionary = main.arena.tower_pay(n)
+		out.merge({"name": Words.t("Башня: этаж %d") % n, "sub": main.Stage.task(f), "place": f.place, "air": f.air,
+			"about": Words.t("За победу: %d монет") % int(pay.coins) + (Words.t(", %d кр. и чертёж") % int(pay.gems) if pay.has("gems") else "") + ". " + m.about}, true)
+	elif id == "event":
+		var e: Dictionary = main.arena.event(day)
+		var next: Dictionary = main.arena.event_next()
+		out.merge({"name": e.name, "icon": e.icon, "place": e.place, "air": e.air, "daily": true,
+			"sub": Words.t("Очки: %d / %d") % [int(main.meta.s.event_pts), int(next.at)] if not next.is_empty() else Words.t("Все награды недели получены"),
+			"about": Words.t("Событие недели, осталось дней: %d. ") % main.arena.event_left(day) + e.about}, true)
+	return out
+
+
+## The location chosen on the map, and what the cards show now: that location or the arena with the modes.
+func spot() -> Dictionary:
 	return main.meta.d.chapters[main.chapter_sel]
+
+
+func chapter() -> Dictionary:
+	return main.meta.d.arena if main.arena_on else spot()
+
+
+## Is the second act within reach?
+func act_open(n: int) -> bool:
+	for c in main.meta.d.chapters:
+		if int(c.act) == n:
+			return chapter_open(c)
+	return false
+
+
+## Shows the other act on the map, at its furthest open location.
+func _turn_act(n: int) -> void:
+	if not act_open(n):
+		say(Words.t("Акт II откроется после победы на военной базе"), false)
+		return
+	for i in range(main.meta.d.chapters.size()):
+		var c: Dictionary = main.meta.d.chapters[i]
+		if int(c.act) == n and chapter_open(c):
+			main.chapter_sel = i
+
+
+func open_place(modes: bool) -> void:
+	main.arena_on = modes
+	main.card_sel = _first_card()
+	main.mode = "missions"
 
 
 # ---------------------------------------------------------------- layout
 func layout() -> Dictionary:
 	var L := {}
 	if not ask.is_empty():
+		if ask.get("only", false):
+			L["yes"] = _b(500, 440, 280, 80, ask.ok, "gold", {"ic": "gift"})
+			return L
 		L["yes"] = _b(400, 440, 230, 80, ask.ok, "gold")
 		L["no"] = _b(650, 440, 230, 80, Words.t("ОТМЕНА"))
 		return L
 	var m: String = main.mode
 	match m:
 		"scene":
-			L["scene"] = {"rect": Rect2(-ui._ox, 0, 1280 + ui._ox * 2, 720), "label": "", "hidden": true, "col": Color.WHITE}
+			L["scene"] = {"rect": ui.whole(), "label": "", "hidden": true, "col": Color.WHITE}
 			L["skip"] = _b(1070 + ui._ox * 0.85, 40, 190, 60, Words.t("ПРОПУСТИТЬ"), "grey", {"size": 20})
 			return {"skip": L.skip, "scene": L.scene}
 		"title": _l_title(L)
@@ -148,24 +202,32 @@ func _l_title(L: Dictionary) -> void:
 func _l_map(L: Dictionary) -> void:
 	var list: Array = main.meta.d.chapters
 	for i in range(list.size()):
+		if int(list[i].act) != int(spot().act):
+			continue
 		var at: Vector2 = ui.pic_point(Vector2(list[i].at[0], list[i].at[1]))
-		var w: float = 250.0 if list[i].id in ["cemetery", "city", "lab", "base"] else 190.0
+		var w: float = 250.0 if list[i].id in ["cemetery", "city", "lab", "base"] else 190.0 if int(list[i].act) == 1 else clampf(ui.font.get_string_size(list[i].name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 80.0, 230.0, 380.0)
 		L["place_%d" % i] = {"rect": Rect2(at.x - w * 0.5, at.y - 32, w, 64), "label": "", "col": Color.WHITE, "chapter": i}
 	for i in range(MENUS.size()):
 		var x: float = 1158.0 + ui._ox * 0.72 if i >= 4 else 14.0 - ui._ox * 0.72
 		L["go_" + MENUS[i][0]] = {"rect": Rect2(x, 100 + (i % 4) * 128, 108, 122), "label": "", "col": Color.WHITE, "menu": MENUS[i]}
+	var act := int(spot().act)
+	L["act"] = _b(846, 14, 262, 62, Words.t("АКТ II: ЗИМА") if act == 1 else Words.t("АКТ I: ОСЕНЬ"), "violet" if act_open(3 - act) else "grey", {"ic": "map" if act_open(3 - act) else "lock", "size": 22})
+	L["modes"] = _b(150 - ui._ox * 0.72, 542, 236, 78, Words.t("РЕЖИМЫ"), "violet", {"ic": "cup", "size": 27, "dot": "modes"})
 	L["duo"] = _b(150 - ui._ox * 0.72, 628, 236, 78, Words.t("ВДВОЁМ"), "red", {"ic": "skins", "size": 28})
 	L["go_title"] = {"rect": Rect2(26 - ui._ox * 0.72, 624, 84, 84), "label": "", "col": Color.WHITE, "round": "home"}
-	if chapter_open(chapter()):
+	if chapter_open(spot()):
 		L["enter"] = _b(1032, 616, 214, 82, Words.t("ИГРАТЬ"), "gold", {"ic": "play", "size": 30})
 
 
+const CARD_STEP := 302.0       # the cards keep their size; a finger moves the row
+
 func _l_place(L: Dictionary) -> void:
 	var list := cards(chapter())
-	var w := minf(290.0, (1240.0 - 12.0 * (list.size() - 1)) / list.size())
-	var x := 640.0 - (w * list.size() + 12.0 * (list.size() - 1)) * 0.5
+	var x: float = show.cards_from(list.size())
 	for i in range(list.size()):
-		L["card_%d" % i] = {"rect": Rect2(x + i * (w + 12.0), 134, w, 330), "label": "", "col": Color.WHITE, "card": list[i]}
+		var r := Rect2(x + i * CARD_STEP, 126, 290, 330)
+		if r.end.x > -ui._ox - 60.0 and r.position.x < 1340.0 + ui._ox:      # the rest wait beyond the edges
+			L["card_%d" % i] = {"rect": r, "label": "", "col": Color.WHITE, "card": list[i]}
 	if main.card_sel < list.size() and list[main.card_sel].open:
 		L["start"] = _b(960, 548, 280, 84, Words.t("НАЧАТЬ"), "gold", {"ic": "play"})
 
@@ -208,7 +270,7 @@ func axes() -> Array:
 
 func _l_heroes(L: Dictionary) -> void:
 	if gallery >= 0:                                 # the picture alone, as big as the phone allows
-		L["art_all"] = {"rect": Rect2(-ui._ox, 0, 1280 + ui._ox * 2, 720), "label": "", "hidden": true, "col": Color.WHITE}
+		L["art_all"] = {"rect": ui.whole(), "label": "", "hidden": true, "col": Color.WHITE}
 		L["art_prev"] = _b(150, 312, 88, 96, "", "grey", {"arrow": -1.0})
 		L["art_next"] = _b(1042, 312, 88, 96, "", "grey", {"arrow": 1.0})
 		return
@@ -244,8 +306,15 @@ func _l_skills(L: Dictionary) -> void:
 
 
 func _l_goals(L: Dictionary) -> void:
-	for i in range(3):
-		L["gtab%d" % i] = _b(180 + i * 312, 92, 300, 56, [Words.t("ЗАДАНИЯ ДНЯ"), Words.t("ДОСТИЖЕНИЯ"), Words.t("ПОДАРКИ")][i], "gold" if goal_tab == i else "grey", {"size": 23})
+	for i in range(4):
+		L["gtab%d" % i] = _b(32 + i * 306, 92, 296, 56, [Words.t("ЗАДАНИЯ ДНЯ"), Words.t("ДОСТИЖЕНИЯ"), Words.t("ПОДАРКИ"), Words.t("КОНТРАКТЫ")][i], "gold" if goal_tab == i else "grey", {"size": 22})
+	if goal_tab == 3:
+		for i in range(main.meta.s.pacts.size()):
+			if main.arena.pact_done(i) and not main.meta.s.pacts[i].got:
+				L["pact%d" % i] = _b(990, 176 + i * 100, 220, 66, Words.t("ЗАБРАТЬ"), "gold", {"size": 24})
+		if main.arena.chest_ready():
+			L["chest"] = _b(900, 568, 310, 74, Words.t("ОТКРЫТЬ"), "gold", {"ic": "gift", "size": 28})
+		return
 	if goal_tab == 0:
 		for i in range(main.meta.s.tasks.size()):
 			if main.meta.task_done(i) and not main.meta.s.tasks[i].got:
@@ -302,24 +371,25 @@ const ROWS := [["music", "Музыка", "music"], ["sound", "Звуки", "soun
 func _l_settings(L: Dictionary) -> void:
 	for i in range(ROWS.size()):
 		var x := 60.0 + (i % 2) * 600.0
-		var y := 122.0 + (i / 2) * 92.0
+		var y := 112.0 + (i / 2) * 86.0
 		if i < 2:
 			L["vol-" + ROWS[i][0]] = _b(x + 270, y, 74, 74, "", "grey", {"arrow": -1.0})
 			L["vol+" + ROWS[i][0]] = _b(x + 480, y, 74, 74, "", "grey", {"arrow": 1.0})
 		else:
 			var on: bool = main.meta.s.set.get(ROWS[i][0], false)
 			L["set_" + ROWS[i][0]] = _b(x + 360, y, 194, 74, Words.t("ВКЛ") if on else Words.t("ВЫКЛ"), "gold" if on else "grey", {"size": 26})
-	L["full"] = _b(660, 398, 554 if back_to == "pause" else 336, 74, Words.t("ВО ВЕСЬ ЭКРАН"), "violet", {"ic": "aim", "size": 24})
+	L["full"] = _b(660, 370, 554 if back_to == "pause" else 336, 74, Words.t("ВО ВЕСЬ ЭКРАН"), "violet", {"ic": "aim", "size": 24})
 	if back_to != "pause":
-		L["lang"] = _b(1010, 398, 204, 74, "ENGLISH" if Words.lang == "ru" else "РУССКИЙ", "gold", {"size": 24})
+		L["lang"] = _b(1010, 370, 204, 74, "ENGLISH" if Words.lang == "ru" else "РУССКИЙ", "gold", {"size": 24})
 	var known: bool = back_to != "pause" and main.account.here()
-	L["how"] = _b(76, 508, 258 if known else 530, 74, Words.t("КАК ИГРАТЬ"), "grey", {"ic": "book", "size": 20 if known else 24})
+	L["how"] = _b(660, 456, 554, 74, Words.t("КАК ИГРАТЬ"), "grey", {"ic": "book", "size": 24})
+	L["gfx"] = _b(340, 456, 274, 74, Words.t(main.Quality.label(int(main.meta.s.set.gfx))), "violet", {"size": 26})
 	if known:
-		L["account"] = _b(348, 508, 258, 74, Words.t("АККАУНТ"), "violet", {"ic": "skins", "size": 22})
+		L["account"] = _b(76, 542, 538, 74, Words.t("АККАУНТ"), "violet", {"ic": "skins", "size": 24})
 	if back_to == "pause":
-		L["to_pause"] = _b(660, 508, 554, 74, Words.t("НАЗАД"), "red", {"ic": "back", "size": 26})
+		L["to_pause"] = _b(660, 542, 554, 74, Words.t("НАЗАД"), "red", {"ic": "back", "size": 26})
 	else:
-		L["wipe"] = _b(660, 508, 554, 74, Words.t("СБРОСИТЬ ВСЁ"), "grey", {"ic": "trash", "size": 24})
+		L["wipe"] = _b(660, 542, 554, 74, Words.t("СБРОСИТЬ ВСЁ"), "grey", {"ic": "trash", "size": 24})
 
 
 # ---------------------------------------------------------------- actions
@@ -399,19 +469,32 @@ func act() -> void:
 
 
 func _a_map() -> void:
+	var back_gift: Dictionary = main.arena.comeback()
+	if not back_gift.is_empty() and main.tutorial_done:
+		var words: String = Words.t("С возвращением, охотник!\n\nМы придержали для тебя: %d монет, %d кр. и ускоритель на %d боя.") % [back_gift.coins, back_gift.gems, back_gift.boost]
+		ask = {"text": words, "ok": Words.t("ЗАБРАТЬ"), "only": true, "yes": func() -> void:
+			main.meta.s.away = 0
+			say(main.grant(back_gift))
+			main._write_save()}
+		return
 	for i in range(main.meta.d.chapters.size()):
 		if ui.consume("place_%d" % i):
-			if main.chapter_sel == i and chapter_open(chapter()):
-				main.mode = "missions"
+			var again: bool = main.chapter_sel == i
 			main.chapter_sel = i
-			main.card_sel = _first_card()
+			if again and chapter_open(spot()):
+				open_place(false)
 			return
+	if ui.consume("act"):
+		_turn_act(3 - int(spot().act))
+		return
+	if ui.consume("modes"):
+		open_place(true)
+		return
 	if ui.consume("duo"):
 		_go("coop")
 		return
 	if ui.consume("enter"):
-		main.card_sel = _first_card()
-		main.mode = "missions"
+		open_place(false)
 
 
 ## The card a player most likely wants: the first mission not won yet.
@@ -431,6 +514,7 @@ func _a_place() -> void:
 				_begin(list[i])
 				return
 			main.card_sel = i
+			show.centre_card(i, list.size())
 	if ui.consume("start") and main.card_sel < list.size() and list[main.card_sel].open:
 		_begin(list[main.card_sel])
 
@@ -529,9 +613,19 @@ func _a_skills() -> void:
 
 
 func _a_goals() -> void:
-	for i in range(3):
+	for i in range(4):
 		if ui.consume("gtab%d" % i):
 			goal_tab = i
+		if ui.consume("pact%d" % i):
+			var p: Dictionary = main.arena.take_pact(i)
+			if not p.is_empty():
+				main.meta.s.pass_xp += 150
+				say(main.grant(p))
+	if ui.consume("chest"):
+		var box: Dictionary = main.arena.take_chest()
+		if not box.is_empty():
+			main.sfx.play("win")
+			say(main.grant(box))
 	for i in range(3):
 		if ui.consume("task%d" % i):
 			var t: Dictionary = main.meta.take_task(i)
@@ -742,6 +836,12 @@ func _a_settings() -> void:
 			main._write_save()
 			if r[0] == "vibro":
 				main.buzz(80)
+	if ui.consume("gfx"):                         # auto, then from the best to the lightest
+		st.gfx = (int(st.gfx) + 1) % (main.Quality.data().levels.size() + 1)
+		st.gfx_auto = 0
+		main.apply_settings()
+		main._write_save()
+		say(Words.t("Игра сама подберёт картинку под твой телефон") if int(st.gfx) == 0 else Words.t("Чем ниже качество, тем плавнее игра"))
 	if ui.consume("full"):
 		ui.go_full()
 	if ui.consume("lang"):
@@ -861,10 +961,14 @@ func _d_title() -> void:
 # ---------------------------------------------------------------- the world map
 func _d_map() -> void:
 	var list: Array = main.meta.d.chapters
-	var day_at: String = main.trial().chapter if main.won("metro_platform") else ""
 	var L := layout()
+	if int(spot().act) == 2:                         # the second act: the same map under the snow
+		ui.draw_rect(ui.whole(), Color(0.55, 0.7, 1.0, 0.16))
+		_snow()
 	for i in range(list.size()):
 		var c: Dictionary = list[i]
+		if int(c.act) != int(spot().act):
+			continue
 		var open := chapter_open(c)
 		var on: bool = main.chapter_sel == i
 		var n := "place_%d" % i
@@ -884,34 +988,35 @@ func _d_map() -> void:
 		var mid := r.get_center()
 		var st := chapter_stars(c)
 		if not open:
-			ui._text(c.name, Vector2(mid.x - 14, mid.y + 8), 21, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER)
+			ui._fit(c.name, Vector2(mid.x - 14, mid.y + 8), 21, r.size.x - 74, Color(1, 1, 1, 0.75))
 			ui._lock(Vector2(r.end.x - 24, mid.y), 14)
 		elif st[1] > 0:
-			ui._text(c.name, Vector2(mid.x, mid.y - 2), 21, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+			ui._fit(c.name, Vector2(mid.x, mid.y - 2), 21, r.size.x - 34, Color.WHITE)
 			ui._star(Vector2(mid.x - 32, mid.y + 17), 10, true)
 			ui._text("%d/%d" % st, Vector2(mid.x - 14, mid.y + 24), 19, GOLD)
-		else:
-			ui._text(c.name, Vector2(mid.x, mid.y - 2), 21, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-			ui._text({"base": Words.t("особые бои"), "drain": Words.t("волны без конца")}.get(c.id, ""), Vector2(mid.x, mid.y + 21), 16, Color(col, 0.95), HORIZONTAL_ALIGNMENT_CENTER)
 		ui._pop()
-		if c.id == day_at and open:                  # today's trial shines over its place
-			var at := Vector2(mid.x, r.position.y - 24 - 5.0 * beat)
-			var done: bool = int(main.meta.s.daily_day) >= main.day
-			ui._plate(Rect2(at.x - 112, at.y - 19, 224, 38), Color(0.3, 1.0, 0.5) if not done else Color(0.5, 0.5, 0.55), not done)
-			ui._icon("done" if done else "calendar", at + Vector2(-90, 0), 14)
-			ui._text(Words.t("ЕЖЕДНЕВНАЯ"), at + Vector2(14, 7), 19, Color(0.7, 1.0, 0.75) if not done else DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	# what is chosen
-	var c := chapter()
+	var c := spot()
 	ui._frame("slot", Rect2(820, 604, 440, 106))
 	ui._fit(c.name, Vector2(934, 651), 26, 190, Color.WHITE)
 	if not chapter_open(c):
 		ui._fit(Words.t("Пройди предыдущую локацию"), Vector2(1044, 686), 20, 400, Color(1.0, 0.6, 0.6))
-	elif c.has("missions"):
+	else:
 		var st := chapter_stars(c)
 		ui._text("%d / %d" % st, Vector2(952, 686), 23, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		ui._star(Vector2(890, 678), 13, true)
-	else:
-		ui._text(Words.t("Режимы: %d") % c.modes.size(), Vector2(934, 686), 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## Snow over the map of the second act.
+func _snow() -> void:
+	var full: Rect2 = ui.whole()
+	for i in range(int(70 * float(main.quality.now().air))):
+		var a := fposmod(sin(i * 12.99) * 43758.5, 1.0)
+		var b := fposmod(sin(i * 78.23) * 12345.7, 1.0)
+		var size := 2.0 + 4.0 * b
+		var y := fposmod(a * full.size.y + ui._t * (30.0 + 50.0 * b), full.size.y)
+		var x := fposmod(b * 7.0 * full.size.x + ui._t * 22.0 + 26.0 * sin(ui._t * 0.8 + a * 9.0), full.size.x)
+		ui.Living.spot(ui, full.position + Vector2(x, y), size, Color(1, 1, 1, 0.35 + 0.4 * a))
 
 
 func _d_place() -> void:
@@ -926,7 +1031,7 @@ func _d_place() -> void:
 		var k: Dictionary = list[i]
 		var r: Rect2 = L[n].rect
 		var on: bool = main.card_sel == i
-		var come: float = ui._enter(0.05 * i)
+		var come: float = ui._enter(0.05 * clampf((r.position.x + ui._ox) / CARD_STEP, 0.0, 6.0))
 		if come < 0.01:
 			continue
 		ui._push(r.get_center(), come * ui._btn_scale(n) * (1.0 + (0.012 * sin(ui._t * 3.6) if on else 0.0)))
@@ -944,13 +1049,25 @@ func _d_place() -> void:
 			ui._pill(th, Color(0.0, 0.03, 0.04, 0.35), 18.0)
 			ui._icon(k.icon, th.get_center(), 52)
 		ui._fit(k.name, Vector2(r.get_center().x, r.position.y + 48), 25, r.size.x - 34, Color(0.6, 1.0, 0.7) if k.get("daily", false) else (Color.WHITE if k.open else Color(1, 1, 1, 0.55)))
-		ui._fit(k.sub, Vector2(r.get_center().x, r.end.y - 24), 17, r.size.x - 34, DIM)
+		var wide: float = minf(ui.font.get_string_size(k.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, r.size.x - 74.0)
+		ui._icon(k.icon, Vector2(r.get_center().x - wide * 0.5 - 10.0, r.end.y - 30), 13, Color.WHITE if k.open else Color(1, 1, 1, 0.5))
+		ui._fit(k.sub, Vector2(r.get_center().x + 12.0, r.end.y - 24), 18, r.size.x - 74, Color(1.0, 0.8, 0.45) if k.get("boss", false) else DIM)
 		if on and k.open:
 			ui._glint(th, 1.0)
 		ui._pop()
+	var far: float = show.reach()
+	if far > 0.0:                                    # there is more to the sides: arrows and a thin bar say so
+		var beat := 5.0 * sin(ui._t * 5.0)
+		if show.scroll > 40.0:
+			ui._arrow(Vector2(30.0 - ui._ox - beat, 292), 24, -1.0)
+		if show.scroll < far - 40.0:
+			ui._arrow(Vector2(1250.0 + ui._ox + beat, 292), 24, 1.0)
+		var part: float = clampf(1240.0 / (1240.0 + far), 0.1, 1.0)
+		ui._pill(Rect2(440, 466, 400, 8), Color(0.05, 0.02, 0.12, 0.8))
+		ui._pill(Rect2(440 + 400.0 * (1.0 - part) * clampf(show.scroll / far, 0.0, 1.0), 466, 400.0 * part, 8), GOLD)
 	if main.card_sel < list.size():
 		var k: Dictionary = list[main.card_sel]
-		ui._para(k.about if k.open else Words.t("Сначала пройди предыдущую миссию."), Rect2(180, 484, 920, 60), 23, Color.WHITE, true)
+		ui._para(k.about if k.open else Words.t("Сначала пройди предыдущую миссию."), Rect2(180, 488, 920, 60), 23, Color.WHITE, true)
 	var got := chapter_stars(c)
 	if got[1] > 0:
 		ui._star(Vector2(585, 594), 18, true)
@@ -1103,7 +1220,7 @@ func _d_gallery() -> void:
 	var t: Texture2D = show.art(a.id)
 	var come := minf(1.0, (ui._t - gallery_t) * 3.2)
 	come = 1.0 - pow(1.0 - come, 3.0)
-	var wide := Rect2(-ui._ox, 0, 1280 + ui._ox * 2, 720)
+	var wide: Rect2 = ui.whole()
 	ui._crop(t, wide, 0.5, 1.0, 0.3)
 	ui._veil(0.72)
 	var glow: Color = show.glow_of(a.id)
@@ -1302,6 +1419,31 @@ func _d_goals() -> void:
 			elif not meta.feat_done(f):
 				_reward({"gems": f.gems}, r.position + Vector2(526, 72), 26)
 		ui._text("%d / %d" % [goal_page + 1, (list.size() + 5) / 6], Vector2(640, 620), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	elif goal_tab == 3:
+		var pacts: Array = meta.s.pacts
+		for i in range(pacts.size()):
+			var p: Dictionary = pacts[i]
+			var pd: Dictionary = main.arena.d.pacts[p.i]
+			var r := Rect2(60, 158 + i * 100, 1160, 96)
+			ui._frame("slot", r)
+			ui._icon(pd.icon, r.position + Vector2(62, 48), 30)
+			ui._text(String(pd.text) % int(pd.n), r.position + Vector2(112, 40), 25, Color.WHITE)
+			ui._gauge(Rect2(r.position.x + 108, r.position.y + 48, 420, 38), float(p.n) / float(pd.n), Color(0.6, 0.35, 0.95))
+			ui._text("%d / %d" % [int(p.n), int(pd.n)], Vector2(r.position.x + 318, r.position.y + 73), 17, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+			_reward(pd, r.position + Vector2(770, 58), 28)
+			if p.got:
+				ui._icon("done", r.position + Vector2(1040, 48), 30)
+		var box := Rect2(280, 560, 940, 90)
+		ui._frame("slot_on" if main.arena.chest_ready() else "slot", box)
+		ui._icon("gift", box.position + Vector2(56, 45), 30 + (3.0 * sin(ui._t * 4.0) if main.arena.chest_ready() else 0.0))
+		ui._text(Words.t("Сундук недели"), box.position + Vector2(100, 40), 23, Color.WHITE)
+		ui._text(Words.t("Уже открыт. Новый в понедельник") if meta.s.pact_chest else Words.t("За все четыре контракта"), box.position + Vector2(100, 66), 17, DIM)
+		var inside: Dictionary = main.arena.d.chest
+		for q in range(3):
+			var what: String = ["coins", "gems", "plans"][q]
+			_reward({what: inside[what]}, box.position + Vector2(410 + q * 110, 54), 24)
+		if not main.arena.chest_ready():
+			ui._text(Words.t("Новые контракты через %d дн.") % main.arena.event_left(main.day), Vector2(1060, 612), 19, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		var here: int = meta.gift_index(main.day)
 		var ready: bool = meta.gift_ready(main.day)
@@ -1591,13 +1733,15 @@ func _d_settings() -> void:
 	ui._frame("panel", Rect2(24, 94, 1232, 546))
 	for i in range(ROWS.size()):
 		var x := 60.0 + (i % 2) * 600.0
-		var y := 122.0 + (i / 2) * 92.0
+		var y := 112.0 + (i / 2) * 86.0
 		ui._icon(ROWS[i][2], Vector2(x + 26, y + 37), 23)
 		ui._text(Words.t(ROWS[i][1]), Vector2(x + 62, y + 46), 24, Color.WHITE)
 		if i < 2:
 			var v := int(round(float(main.meta.s.set[ROWS[i][0]]) * 5.0))
 			for k in range(5):
 				ui._pill(Rect2(x + 354 + k * 24, y + 52 - k * 7, 18, 10 + k * 7), GOLD if k < v else Color(0.09, 0.05, 0.19))
+	ui._icon("aim", Vector2(86, 493), 23)
+	ui._text(Words.t("Графика"), Vector2(122, 502), 24, Color.WHITE)
 	if back_to == "pause":
 		_buttons()
 
@@ -1614,7 +1758,7 @@ func _line_time() -> float:
 
 func _d_scene() -> void:
 	var ln := _line()
-	var full := Rect2(-ui._ox, 0, 1280 + ui._ox * 2, 720)
+	var full: Rect2 = ui.whole()
 	var who := String(ln.get("who", ""))
 	var t: float = main.scene_t
 	var pic: Texture2D = ui._maybe(FACE_DIR + String(ln.get("pic", "none")) + ".webp")

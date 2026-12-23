@@ -17,6 +17,7 @@ var main: Node3D
 var light := Node2D.new()     # additive, above
 var ground := Node2D.new()    # below the characters; the game puts it on its own layer
 var bits: Array = []
+var most := 260                # particles at once; src/quality.gd lowers it on slow phones
 var marks: Array = []
 var clock := 0.0
 var _mist: Texture2D = load("res://assets/fx/mist.webp")
@@ -54,7 +55,7 @@ func follow(cam_x: float, cam_y: float, high: float) -> void:
 
 
 func _bit(k: String, x: float, y: float, v: Vector2, life: float, more := {}) -> void:
-	if bits.size() >= MAX_BITS:
+	if bits.size() >= mini(MAX_BITS, most):
 		bits.pop_front()
 	var b := {"k": k, "p": Vector2(x, y), "v": v, "t": 0.0, "life": life, "g": 14.0, "r": _rng.randf() * TAU, "vr": 0.0, "s": 1.0, "c": Color.WHITE, "tex": null}
 	b.merge(more, true)
@@ -383,6 +384,24 @@ func _draw_stage() -> void:
 		var jolt := Vector2(-6.0 * hit * absf(sin(clock * 50.0)), 0)
 		var worn: float = main.camp.hp / main.camp.hpmax
 		ground.draw_texture_rect(t, Rect2(at(main.camp.x + 0.5, 0.0) + Vector2(-w, -h * 0.985) + jolt, Vector2(w, h)), false, Color.WHITE.lerp(Color(1.0, 0.45, 0.4), hit * 0.6).darkened(0.35 * (1.0 - worn)))
+	for r in main.stage.relics:                  # a thing to collect: a ring that fills while one stands in it
+		var c: Dictionary = main.tuning.collect
+		var p := at(r.x, 0.0)
+		var u: float = r.t / float(c.time)
+		ground.draw_set_transform(p, 0.0, Vector2(1.0, 0.26))
+		ground.draw_circle(Vector2.ZERO, float(c.reach) * U, Color(0.2, 0.9, 1.0, 0.16 + 0.06 * sin(clock * 4.0)))
+		ground.draw_arc(Vector2.ZERO, float(c.reach) * U, 0.0, TAU, 48, Color(0.5, 1.0, 1.0, 0.8), 6.0)
+		if u > 0.0:
+			ground.draw_arc(Vector2.ZERO, float(c.reach) * U * 0.86, -PI * 0.5, -PI * 0.5 + TAU * u, 48, Color(1.0, 0.85, 0.3), 12.0)
+		ground.draw_set_transform(Vector2.ZERO)
+	for e in main.enemies:                       # champions and the marked one stand in a pool of their light
+		var g: Color = main.stage.glow(e)
+		if g.a > 0.0:
+			var size: float = 1.5 if e.get("marked", false) else 1.0
+			ground.draw_texture_rect(Living.puff(), Rect2(at(e.x, 1.3) - Vector2(1.5, 2.1) * U * size, Vector2(3.0, 4.2) * U * size), false, Color(g, 0.55 + 0.15 * sin(clock * 5.0 + e.seed)))
+			ground.draw_set_transform(at(e.x, 0.0), 0.0, Vector2(1.0, 0.25))
+			ground.draw_arc(Vector2.ZERO, 0.75 * U * size, 0.0, TAU, 40, Color(g, 0.9), 7.0)
+			ground.draw_set_transform(Vector2.ZERO)
 	if main.goal == "reach":
 		var t := HeroCast.picture(STAGE + "plane.png")
 		var x: float = main.finish_x()
@@ -470,6 +489,9 @@ func _draw_ground() -> void:
 
 
 func _draw() -> void:
+	for b in main.bullets:                           # the body of the flame: solid, so it stays orange before any light
+		if b.gun == "flamer":
+			_flame(b)
 	if main == null:
 		return
 	for l in main.loot:
@@ -531,6 +553,13 @@ func _draw_light() -> void:
 		_dot(light, at(l.x, 0.4), 70.0 + 10.0 * sin(clock * 4.0), Color(c, 0.35))
 		var glow := Color(c, 0.16 + 0.06 * sin(clock * 4.0))
 		light.draw_polygon(PackedVector2Array([at(l.x - 0.3, 0.1), at(l.x + 0.3, 0.1), at(l.x + 0.16, 2.4), at(l.x - 0.16, 2.4)]), PackedColorArray([glow, glow, Color(c, 0.0), Color(c, 0.0)]))
+	for r in main.stage.relics:
+		var p := at(r.x, 1.1 + 0.12 * sin(clock * 3.0))
+		var c := Color(0.35, 0.95, 1.0)
+		light.draw_polygon(PackedVector2Array([at(r.x - 0.5, 0.0), at(r.x + 0.5, 0.0), at(r.x + 0.3, 6.0), at(r.x - 0.3, 6.0)]), PackedColorArray([Color(c, 0.4), Color(c, 0.4), Color(c, 0.0), Color(c, 0.0)]))
+		_dot(light, p, 120.0, Color(c, 0.6))
+		var t := HeroCast.picture(PROPS + "gem.png")
+		light.draw_texture_rect(t, Rect2(p - Vector2(44, 44), Vector2(88, 88)), false)
 	for n in main.nades:
 		if fmod(n.t, 0.2) < 0.1:
 			_dot(light, at(n.x, n.y + 0.3), 26.0, Color(1.0, 0.2, 0.1, 0.9) if n.get("kind", "") != "cryo" else Color(0.3, 0.8, 1.0, 0.9))
@@ -543,9 +572,11 @@ func _draw_light() -> void:
 			var far := clampf(absf(b.x - b.x0) / 4.4, 0.0, 1.0)
 			var r := U * (0.16 + 0.62 * far)
 			var hot := Color(1.0, 0.85, 0.45).lerp(Color(1.0, 0.22, 0.05), far)
-			_fog_at(p + Vector2(0, 14.0 * far * sin(clock * 20.0 + b.x0 * 7.0 + b.age * 9.0) - 16.0 * far), r, Color(hot, 0.95 * (1.0 - far * far * 0.8)), int(b.x0 * 40.0) % 4, b.age * 7.0 + b.off * 9.0)
-			if far < 0.5:
-				_dot(light, p, r * 0.55, Color(1.0, 0.95, 0.7, 0.55 * (1.0 - far * 2.0)))
+			var up := Vector2(0, 14.0 * far * sin(clock * 20.0 + b.off * 7.0 + b.age * 9.0) - 16.0 * far)
+			for i in range(2):                       # two tongues turning against each other, white hot at the nozzle
+				_fog_at(p + up - Vector2(dir * i * r * 0.5, 0), r * 1.15, Color(hot, 1.0 - far * far * 0.7), (int(b.off * 97.0) + i) & 3, (b.age * 7.0 + b.off * 9.0) * (1.0 - i * 2.0))
+			_dot(light, p + up * 0.5, r * 0.95, Color(1.0, 0.42, 0.08, 0.7 * (1.0 - far * 0.6)))
+			_dot(light, p, r * 0.5, Color(1.0, 0.95, 0.7, 0.95 * (1.0 - far)))
 			continue
 		var style := Shots.style(b.look)
 		if style.has("shape") and b.look != "plasma":   # the body itself is in src/shots.gd
@@ -645,6 +676,25 @@ func _draw_light() -> void:
 
 
 ## One of the four wisps of assets/fx/mist.webp in light.
+func _flame(b: Dictionary) -> void:
+	var dir := signf(b.v)
+	for i in range(5):                               # the gaps between two shots are filled
+		var x: float = b.x - dir * i * 0.2
+		if (x - b.x0) * dir < 0.05:
+			return
+		var far := clampf(absf(x - b.x0) / 4.4, 0.0, 1.0)
+		var r := U * (0.10 + 0.46 * far)
+		var p := at(x, b.y) + Vector2(0, 0.45 * r * sin(clock * 19.0 + x * 5.0 + b.off * 9.0) - 14.0 * far)
+		var a := 1.0 - pow(far, 4.0)
+		_dot(self, p, r * 1.5, Color(0.86, 0.16, 0.03, 0.85 * a), 0.8)
+		_dot(self, p, r * 1.05, Color(1.0, 0.5, 0.06, a), 0.8)
+		_dot(self, p, r * 0.6, Color(1.0, 0.93, 0.55, a * (1.0 - far * 0.7)), 0.8)
+		if far > 0.25 and i == 0:                    # painted tongues ride on it
+			draw_set_transform(p + Vector2(0, -r * 0.4), sin(clock * 14.0 + b.off * 20.0) * 0.6 + dir * 1.1)
+			draw_texture_rect(Shots.bit(2), Rect2(-r * 1.1, -r * 1.1, r * 2.2, r * 2.2), false, Color(1, 1, 1, a))
+			draw_set_transform(Vector2.ZERO)
+
+
 func _fog_at(p: Vector2, r: float, c: Color, n: int, turn: float) -> void:
 	light.draw_set_transform(p, turn)
 	light.draw_texture_rect_region(_mist, Rect2(-r, -r, r * 2.0, r * 2.0), Rect2(n % 2 * 128 + 1, n / 2 * 128 + 1, 126, 126), c)

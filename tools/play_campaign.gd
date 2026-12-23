@@ -1,0 +1,202 @@
+## A bot plays stages of the campaign as fast as the machine can, to measure how long they last and how hard they are.
+## godot --headless --path . -s tools/play_campaign.gd -- <from> <to> <step> [skill 0..1] [tries]
+## godot --headless --path . -s tools/play_campaign.gd -- career [skill] : from nothing to the last stage, buying upgrades
+## with the coins it earns and trying a lost stage again; prints a line a chapter and the length of the whole story.
+## Prints one line a stage: index id won time kills coins hp-left. The upgrades grow with the stage the way a player who
+## spends what he earns would have them: see power().
+extends SceneTree
+
+var g: Node3D
+var think := 0.0
+var skill := 0.6
+
+
+func _initialize() -> void:
+	g = load("res://src/main.gd").new()
+	root.add_child(g)
+	await process_frame
+	g.set_process(false)
+	g.ui.set_process(false)
+	g.fxl.set_process(false)
+	var a := OS.get_cmdline_user_args()
+	if a[0] == "career":
+		skill = float(a[1]) if a.size() > 1 else 0.6
+		await _career(a.size() > 2)
+		quit()
+		return
+	skill = float(a[3]) if a.size() > 3 else 0.6
+	var tries := int(a[4]) if a.size() > 4 else 3
+	for i in range(int(a[0]), int(a[1]), int(a[2])):
+		var sum := [0.0, 0.0, 0.0, 0.0, 0.0]
+		for k in range(tries):
+			await process_frame
+			var r := _play(i, k)
+			for q in range(5):
+				sum[q] += r[q] / tries
+		print("STAGE %d %s win=%.2f time=%.0f kills=%.0f coins=%.0f hp=%.2f" % [i, g.tuning.missions[i].id, sum[0], sum[1], sum[2], sum[3], sum[4]])
+	quit()
+
+
+## Upgrades of a player at stage i.
+func power(i: int) -> void:
+	g.upgrades.clear()
+	g.meta.s.skills.clear()
+	g.owned.minigun = i > 45
+	g.owned.plasma = i > 30
+	var lv := float(i) / 239.0 * float(g.tuning.armory.max_level)
+	g.loadout = ["rifle" if i <= 30 else "plasma", "shotgun" if i <= 45 else "minigun", "katana"]
+	for id in g.loadout + ["armor"]:
+		g.upgrades[id] = int(lv)
+		if id != "armor":
+			g.upgrades[id + "/mag"] = int(lv * 0.6)
+			g.upgrades[id + "/rate"] = int(lv * 0.5)
+	for b in g.meta.d.skills.branches:              # skills come with levels
+		for n in range(4):
+			g.meta.s.skills[b.nodes[n]] = int(float(g.meta.d.skills.nodes[b.nodes[n]].max) * clampf(float(i) / 150.0 * 1.6 - n * 0.2, 0.0, 1.0))
+	g.meta.s.skills.wind = 0
+
+
+const MENU := 40.0        # s between two fights: results, upgrades, the choice of weapons
+const LINE := 5.0         # s to read a line of a scene
+var purse := 0.0
+var spent := 0
+
+## The whole campaign in one go.
+func _career(loud: bool) -> void:
+	g.owned.clear()
+	g.upgrades.clear()
+	g.meta.s.skills.clear()
+	g.total_xp = 0
+	g.loadout = ["rifle", "shotgun", "katana"]
+	var hours := 0.0
+	var fights := 0.0
+	var list: Array = g.tuning.missions
+	var tries_ch := 0
+	var time_ch := 0.0
+	for i in range(list.size()):
+		var story: Dictionary = g.meta.story
+		for sid in [list[i].id, story.after.get(list[i].id, "")]:
+			if story.scenes.has(sid):
+				hours += story.scenes[sid].lines.size() * LINE
+		var k := 0
+		while k < 40:
+			await process_frame                     # frees the fallen of the last fight
+			var r := _run(i, k)
+			k += 1
+			hours += r[1] + MENU
+			fights += r[1]
+			time_ch += r[1]
+			purse += r[3] if r[0] > 0.0 else r[3] * float(g.tuning.death_coin_frac)
+			g.total_xp += int(r[2] * float(g.tuning.xp.per_kill) + (float(g.tuning.xp.win_bonus) + 2.0 * float(g.tuning.xp.per_star) if r[0] > 0.0 else 0.0))
+			_shopping()
+			if loud:
+				print("  %d %s try %d win=%d time=%.0f hp=%.2f purse=%.0f" % [i, list[i].id, k, r[0], r[1], r[4], purse])
+			if r[0] > 0.0:
+				break
+		tries_ch += k
+		if k >= 40:
+			print("STUCK at ", list[i].id)
+			break
+		if i % 20 == 19:
+			print("CHAPTER %-10s fights=%.2f avg=%.0fs total=%.1fh spent=%d level=%d gun=%d armor=%d" % [list[i].id, tries_ch / 20.0, time_ch / tries_ch, hours / 3600.0, spent, g.level(), g.upgrade_level(g.loadout[0]), g.upgrade_level("armor")])
+			tries_ch = 0
+			time_ch = 0.0
+	print("WHOLE %.1f h, fights alone %.1f h" % [hours / 3600.0, fights / 3600.0])
+
+
+## Buys the cheapest useful thing again and again, new weapons first; spends the points of new levels.
+func _shopping() -> void:
+	for w in ["plasma", "minigun"]:
+		if not g.owned.get(w, false) and purse >= float(g.tuning[w].cost) and spent > 3000:
+			purse -= float(g.tuning[w].cost)
+			spent += int(g.tuning[w].cost)
+			g.owned[w] = true
+			g.loadout[0 if w == "plasma" else 1] = w
+	while true:
+		var best := ""
+		var cost := 1e9
+		for id in [g.loadout[0], "armor", g.loadout[1], g.loadout[0] + "/rate", g.loadout[1] + "/rate", "armor/mag", g.loadout[0] + "/mag"]:
+			if g.upgrade_level(id) < int(g.tuning.armory.max_level) and g.upgrade_cost(id) < cost:
+				best = id
+				cost = g.upgrade_cost(id)
+		if best == "" or purse < cost:
+			break
+		purse -= cost
+		spent += int(cost)
+		g.upgrades[best] = g.upgrade_level(best) + 1
+	for id in ["hp", "dmg", "speed", "heal", "reload", "dash", "regen", "ammo", "crit", "combo", "rage"]:
+		while g.meta.learn(id, g.level()):
+			pass
+
+
+func _play(i: int, k: int) -> Array:
+	power(i)
+	return _run(i, k)
+
+
+func _run(i: int, k: int) -> Array:
+	g.mode = "loadout"
+	g._set_mission(i)
+	g.seed_run = 1000 + i * 7 + k
+	seed(g.seed_run)
+	g._start_run()
+	var t := 0.0
+	var dt := 1.0 / 30.0
+	while g.mode in ["play", "perk"] and t < 900.0:
+		t += dt
+		think -= dt
+		if think <= 0.0:
+			think = lerpf(0.35, 0.1, skill)
+			_decide()
+		g.step(dt)
+		g.fxl.bits.clear()
+		g.fxl.marks.clear()
+	return [float(g.result.get("win", false)), g.play_time, float(g.kills), float(g.coins), maxf(0.0, g.hp / g.hp_max)]
+
+
+func _decide() -> void:
+	var d: Dictionary = g.ui._down
+	d.left = false
+	d.right = false
+	d.fire = false
+	var near: Dictionary = {}
+	var gap := 99.0
+	var crowd := 0
+	for e in g.enemies:
+		var x := absf(e.x - g.hero_x)
+		if x < 2.2:
+			crowd += 1
+		if x < gap:
+			gap = x
+			near = e
+	var goal := 0.0
+	if g.goal == "reach" and gap > 3.0:
+		goal = 1.0
+	elif g.goal == "collect" and not g.stage.relics.is_empty():
+		var to: float = g.stage.relics[0].x - g.hero_x
+		goal = signf(to) if absf(to) > 0.5 else 0.0
+	elif not g.loot.is_empty() and g.hp < g.hp_max * 0.7:
+		goal = signf(g.loot[0].x - g.hero_x)
+	if near.is_empty():
+		if goal != 0.0:
+			d["right" if goal > 0.0 else "left"] = true
+		elif g.camp.is_empty() and absf(g.hero_x - g.lane * 0.5) > 2.0:
+			d["right" if g.hero_x < g.lane * 0.5 else "left"] = true
+		return
+	var side := signf(near.x - g.hero_x)
+	g.sel = g.loadout[1] if gap < 3.5 and int(g.ammo.get(g.loadout[1], 0)) > 0 else g.loadout[0]
+	if int(g.ammo.get(g.sel, 0)) == 0:
+		g.sel = "katana"
+	if g.sel == "katana" and gap > 2.4:
+		d["right" if side > 0.0 else "left"] = true
+	elif goal != 0.0 and gap > 1.6:
+		d["right" if goal > 0.0 else "left"] = true
+	elif gap < 1.7 and near.kind != "spitter":        # step back and turn to shoot
+		if g.dash_cd <= 0.0 and randf() < skill:
+			d["right" if side > 0.0 else "left"] = true
+			g.ui._edges["dash"] = true
+		elif g.sel != "katana" and randf() < 0.5:
+			d["left" if side > 0.0 else "right"] = true
+	d.fire = true
+	if g.rage >= 1.0:
+		g.ui._edges["rage"] = true

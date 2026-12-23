@@ -24,6 +24,7 @@ var screens: RefCounted
 var scroll := 0.0
 var speed := 0.0
 var held := false
+var aim := -1.0                 # where the row slides to by itself, below 0 nowhere
 # the showroom
 var id := ""                    # a key of tuning.skins, a weapon or a hero of meta.json
 var back := "pass"
@@ -45,6 +46,8 @@ var _solid: SubViewport         # the stand on which weapons turn
 func grabs(p: Vector2) -> String:
 	if main.mode == "pass" and p.x > FROM_X - 10.0 and p.y > 84.0 and p.y < 632.0:
 		return "scroll"
+	if main.mode == "missions" and p.y > 116.0 and p.y < 478.0 and reach() > 0.0:
+		return "scroll"
 	if main.mode == "preview" and p.y > 90.0 and p.y < 560.0 and p.x < 900.0:
 		return "spin"
 	return ""
@@ -55,6 +58,7 @@ func drag(what: String, by: Vector2, dt: float) -> void:
 		scroll -= by.x
 		speed = lerpf(speed, -by.x / maxf(dt, 0.004), 0.4)
 		held = true
+		aim = -1.0
 	else:
 		yaw += by.x * 0.011
 		yaw_v = lerpf(yaw_v, by.x * 0.011 / maxf(dt, 0.004), 0.4)
@@ -69,7 +73,27 @@ func let_go() -> void:
 
 ## How far the ribbon can go.
 func reach() -> float:
+	if main.mode == "missions":
+		return _spare(screens.chapter().get("missions", screens.chapter().get("modes", [])).size())
 	return maxf(0.0, main.meta.d["pass"].tiers.size() * STEP + 30.0 - (1280.0 + ui._ox - FROM_X))
+
+
+func _spare(n: int) -> float:
+	return maxf(0.0, n * screens.CARD_STEP - 12.0 - (1232.0 + ui._ox * 2.0))
+
+
+## Where the first of n cards of a location stands now.
+func cards_from(n: int) -> float:
+	return 24.0 - ui._ox - scroll if _spare(n) > 0.0 else 640.0 - (n * screens.CARD_STEP - 12.0) * 0.5
+
+
+## Slides card i to the middle, at once or smoothly.
+func centre_card(i: int, n: int, at_once := false) -> void:
+	aim = clampf((i + 0.5) * screens.CARD_STEP - 640.0 - ui._ox + 18.0, 0.0, _spare(n))
+	speed = 0.0
+	if at_once:
+		scroll = aim
+		aim = -1.0
 
 
 ## Opens the ribbon at the level the player has now.
@@ -80,6 +104,10 @@ func open_pass() -> void:
 
 func tick(dt: float) -> void:
 	if not held:
+		if aim >= 0.0:
+			scroll = lerpf(scroll, aim, minf(1.0, dt * 9.0))
+			if absf(scroll - aim) < 0.5:
+				aim = -1.0
 		scroll += speed * dt
 		speed *= exp(-dt * 3.6)
 		var end := clampf(scroll, 0.0, reach())

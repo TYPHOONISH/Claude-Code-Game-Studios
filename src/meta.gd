@@ -11,6 +11,7 @@ const STORY := "res://assets/data/story.json"
 var d: Dictionary = {}          # meta.json
 var story: Dictionary = {}      # story.json
 var s: Dictionary = {}          # the saved state, see fresh()
+var arena: RefCounted            # counts for the contracts of the week (src/arena.gd), null in tests of this file alone
 
 
 func _init() -> void:
@@ -29,6 +30,7 @@ func fresh() -> Dictionary:
 	return {"stats": {}, "seen": {}, "study": {}, "skills": {}, "set": (d.settings as Dictionary).duplicate(),
 		"gift_day": 0, "gift_n": 0, "task_day": 0, "tasks": [], "feats": {}, "scenes": {}, "heroes": {"vesper": true}, "hero": "vesper",
 		"pass_xp": 0, "pass_free": {}, "pass_gold": {}, "gold": false, "vip": false, "vip_day": 0, "daily_day": 0, "chest_day": 0, "bought": {},
+		"tower": 0, "week_no": 0, "event_pts": 0, "pacts": [], "pact_chest": false, "seen_day": 0, "away": 0,
 		"season": 0, "plans": 0, "boost": 0, "sale_week": 0, "won_day": {}}
 
 
@@ -66,6 +68,8 @@ func stat(what: String) -> int:
 ## Counts `n` more of something, for the statistics and for today's tasks.
 func add(what: String, n := 1) -> void:
 	s.stats[what] = stat(what) + n
+	if arena != null:
+		arena.count(what, n, false)
 	for t in s.tasks:
 		var td: Dictionary = d.tasks[t.i]
 		if td.what == what and not td.get("best", false):
@@ -75,6 +79,8 @@ func add(what: String, n := 1) -> void:
 ## Notes a new best value.
 func best(what: String, n: int) -> void:
 	s.stats[what] = maxi(stat(what), n)
+	if arena != null:
+		arena.count(what, n, true)
 	for t in s.tasks:
 		var td: Dictionary = d.tasks[t.i]
 		if td.what == what and td.get("best", false):

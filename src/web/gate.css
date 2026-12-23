@@ -28,6 +28,7 @@
 #gate .say:empty{display:none}
 #gate .note{text-align:center;font:12px/1.35 system-ui,sans-serif;color:#b6a7d6}
 #gate .back{grid-column:1/-1}
+#gate .note a{color:#ffc53d}
 #gate .row{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
 #gate .who{text-align:center;margin-bottom:8px;overflow-wrap:anywhere}
 #gate .who b{display:block;font-size:25px;font-weight:400;color:#ffc53d}

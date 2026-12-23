@@ -29,6 +29,10 @@ const ask = async (what, body = {}, token = "", head = {}) => {
 	ok((await ask("me", {}, b.token)).save.includes("coins=5"), "another phone sees the save");
 	ok((await ask("save", { save: "x".repeat(200001), rev: 1 }, a.token)).status === 400 && (await ask("save", { save: "x".repeat(300000), rev: 1 }, a.token)).status === 413, "a huge save is refused");
 	ok((await ask("me", {}, a.token, { Origin: "https://evil.example" })).status === 403, "another page is refused");
+	const itch = "https://html-classic.itch.zone", pre = await fetch(at + "/api/me", { method: "OPTIONS", headers: { Origin: itch, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type" } });
+	ok(pre.status === 204 && pre.headers.get("Access-Control-Allow-Origin") === itch && /Authorization/.test(pre.headers.get("Access-Control-Allow-Headers")), "the page on itch.io may ask");
+	ok((await ask("me", {}, a.token, { Origin: itch })).nick === nick, "and gets an answer");
+	for (const o of ["https://itch.zone.evil.example", "http://html.itch.zone", "https://evilitch.zone"]) ok((await ask("me", {}, a.token, { Origin: o })).status === 403, "not itch.io: " + o);
 	ok((await ask("pass", { pass: "wrong", fresh: "new-pass-1" }, a.token)).status === 403, "a new password needs the old one");
 	ok((await ask("pass", { pass, fresh: "new-pass-1" }, a.token)).status === 200, "new password");
 	ok((await ask("me", {}, b.token)).status === 401 && (await ask("me", {}, a.token)).status === 200, "the other phones are signed out");

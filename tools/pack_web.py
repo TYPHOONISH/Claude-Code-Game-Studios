@@ -114,17 +114,20 @@ open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(page)
 # the door with the nick and the password (src/web), one file with its pictures inside: it is up before the game is loaded
 from PIL import Image
 import io
+import shutil
 def web(path, **how):
     b = io.BytesIO()
     Image.open(os.path.join(root, "assets", "ui", path)).save(b, "WEBP", **how)
     return "data:image/webp;base64," + b64(b.getvalue())
+SITE = json.load(open(os.path.join(root, "assets", "data", "meta.json"), encoding="utf-8"))["coop"]["site"]
 css = open(os.path.join(root, "src", "web", "gate.css"), encoding="utf-8").read()
 for name, data in (("TITLE", web("title.jpg", quality=80)), ("PANEL", web("frames_art/panel.png", quality=88)),
                    ("GOLD", web("frames_art/gold.png", quality=88)), ("GREY", web("frames_art/grey.png", quality=88)),
                    ("FONT", "data:font/ttf;base64," + b64(open(os.path.join(root, "assets", "fonts", "RussoOne-Regular.ttf"), "rb").read()))):
     css = css.replace("%" + name + "%", data)
 gate = "(function(){var s=document.createElement('style');s.textContent=%s;document.head.appendChild(s)})();\n" % json.dumps(css, ensure_ascii=False)
-open(os.path.join(out, "gate.js"), "w", encoding="utf-8").write(gate + open(os.path.join(root, "src", "web", "gate.js"), encoding="utf-8").read())
+open(os.path.join(out, "gate.js"), "w", encoding="utf-8").write(gate + open(os.path.join(root, "src", "web", "gate.js"), encoding="utf-8").read().replace("%SITE%", SITE))
+shutil.copy(os.path.join(root, "src", "web", "privacy.html"), out)
 # the picture on the phone's home screen, drawn for it (design/art/sources/app_icon.webp)
 face = Image.open(os.path.join(root, "design", "art", "sources", "app_icon.webp")).convert("RGB")
 for name, px in (("index.apple-touch-icon.png", 180), ("index.icon.png", 192), ("app_512.png", 512)):

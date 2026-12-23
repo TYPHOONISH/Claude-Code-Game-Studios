@@ -5,6 +5,7 @@
   root.id = 'gate';
   document.body.appendChild(root);
   const ask = window.fetch.bind(window);
+  const home = /\.workers\.dev$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? '' : 'https://%SITE%/';     // elsewhere (itch.io) the server is asked by its full name
   const box = {
     get(k) { try { return JSON.parse(localStorage.getItem('vesperrot.' + k)); } catch (e) { return null; } },
     set(k, v) { try { v === null ? localStorage.removeItem('vesperrot.' + k) : localStorage.setItem('vesperrot.' + k, JSON.stringify(v)); } catch (e) {} },
@@ -24,7 +25,7 @@
   async function api(what, body, token, keep) {
     const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000);
     try {
-      const r = await ask('api/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') }, body: JSON.stringify(body || {}), signal: stop.signal, keepalive: !!keep });
+      const r = await ask(home + 'api/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') }, body: JSON.stringify(body || {}), signal: stop.signal, keepalive: !!keep });
       return { status: r.status, ...(await r.json()) };
     } catch (e) { return { status: 0, error: 'net' }; } finally { clearTimeout(t); }
   }
@@ -63,7 +64,7 @@
   const field = (name, kind, hint, auto, more) => `<label class="${more || ''}"><input name="${name}" type="${kind}" placeholder="${hint}" aria-label="${hint}" autocomplete="${auto}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="${name === 'nick' ? 16 : 128}" required>${kind === 'password' ? '<button type="button" class="eye">показать</button>' : ''}</label>`;
   const VIEWS = {
     join: () => `<form>${field('nick', 'text', 'Ник', 'nickname')}${field('mail', 'email', 'Почта', 'email')}${field('pass', 'password', 'Пароль, от 8 символов', 'new-password', 'wide withe')}
-      <div class="say" role="alert"></div><button class="go">СОЗДАТЬ АККАУНТ</button><div class="note">Данные хранятся на сервере игры, пароль — в зашифрованном виде</div></form>`,
+      <div class="say" role="alert"></div><button class="go">СОЗДАТЬ АККАУНТ</button><div class="note">Регистрируясь, ты соглашаешься с <a href="${home}privacy.html" target="_blank" rel="noopener">политикой конфиденциальности</a></div></form>`,
     in: () => `<form>${field('who', 'text', 'Почта или ник', 'username', 'wide')}${field('pass', 'password', 'Пароль', 'current-password', 'wide withe')}
       <div class="say" role="alert"></div><button class="go">ВОЙТИ</button></form>`,
     me: () => `<div class="who"><b></b><small></small></div><div class="row"><button class="alt" data-do="fresh">СМЕНИТЬ ПАРОЛЬ</button><button class="alt" data-do="out">ВЫЙТИ</button>
@@ -164,7 +165,7 @@
       return;
     }
     open(box.get('owner') ? 'in' : 'join');
-    const seen = await ask('api/ping').then((r) => r.json()).then((r) => r.game === 'vesperrot', () => false);
+    const seen = await ask(home + 'api/ping').then((r) => r.json()).then((r) => r.game === 'vesperrot', () => false);
     if (!seen && !acc) { guest = true; offerGuest(); }
   }
   window.__gate = {

@@ -14,13 +14,29 @@ function home(origin, host) {
 
 const say = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
+/** Pages that may ask: our own site and the game's page on itch.io, which serves games from itch.zone. */
+const ITCH = /^https:\/\/([a-z0-9-]+\.)*itch\.zone$/;
+const welcome = (origin, host) => home(origin, host) || ITCH.test(origin);
+
+/** The same answer, readable for the page on itch.io. No cookies are used, the token travels in a header. */
+function open(origin, answer) {
+	if (!ITCH.test(origin || "")) return answer;
+	const h = new Headers(answer.headers);
+	h.set("Access-Control-Allow-Origin", origin);
+	h.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+	h.set("Access-Control-Max-Age", "86400");
+	h.set("Vary", "Origin");
+	return new Response(answer.body, { status: answer.status, headers: h });
+}
+
 /** The requests about accounts: POST /api/<what> with a JSON body, answered in JSON; the errors are short words. */
 async function api(request, env, url) {
 	const what = url.pathname.slice(5);
+	if (request.method === "OPTIONS") return new Response(null, { status: 204 });
 	if (what === "ping") return say(200, { game: "vesperrot" });
 	if (request.method !== "POST" || !ASKS.includes(what)) return say(404, { error: "what" });
 	const origin = request.headers.get("Origin");
-	if (origin && !home(origin, url.host)) return say(403, { error: "page" });
+	if (origin && !welcome(origin, url.host)) return say(403, { error: "page" });
 	if (Number(request.headers.get("Content-Length") || 0) > BODY_MAX) return say(413, { error: "big" });
 	const text = await request.text();
 	if (text.length > BODY_MAX) return say(413, { error: "big" });
@@ -45,10 +61,10 @@ export default {
 			const code = url.searchParams.get("code") || "";
 			if (request.headers.get("Upgrade") !== "websocket" || !CODE.test(code)) return new Response("room?", { status: 400 });
 			const origin = request.headers.get("Origin");
-			if (origin && !home(origin, url.host)) return new Response("wrong page", { status: 403 });
+			if (origin && !welcome(origin, url.host)) return new Response("wrong page", { status: 403 });
 			return env.ROOM.get(env.ROOM.idFromName(code)).fetch(request);
 		}
-		if (url.pathname.startsWith("/api/")) return api(request, env, url);
+		if (url.pathname.startsWith("/api/")) return open(request.headers.get("Origin"), await api(request, env, url));
 		return env.ASSETS.fetch(request);
 	},
 };

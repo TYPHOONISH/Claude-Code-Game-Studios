@@ -1,4 +1,5 @@
 {
+ "admin": {"coins": 1000000, "gems": 1000000},
  "_note": "Everything around the fight: modes, modifiers, skills, weapon axes, goals and rewards. Read by src/meta.gd. Numbers follow design/gdd/vesperrot-next-systems.md.",
  "bosses": {
   "places": [

@@ -42,7 +42,7 @@
   const keep = () => box.set('account', acc);
   function handOver(a, fresh) {         // the server's answer goes to the game, which decides whose progress is newer
     const owner = box.get('owner');
-    gift = { id: a.id, nick: a.nick, save: a.save, owner: !owner ? 'nobody' : owner === a.id ? 'mine' : 'other', dirty: !!(acc && acc.dirty) || box.get('unsent') === a.id, same: !fresh && !!acc && acc.seen === a.rev };
+    gift = { id: a.id, nick: a.nick, admin: !!a.admin, save: a.save, owner: !owner ? 'nobody' : owner === a.id ? 'mine' : 'other', dirty: !!(acc && acc.dirty) || box.get('unsent') === a.id, same: !fresh && !!acc && acc.seen === a.rev };
     acc = { ...(acc || {}), id: a.id, nick: a.nick, mail: a.mail, rev: a.rev };
     if (a.token) { acc.token = a.token; acc.dirty = false; }
     keep(); box.set('unsent', null);

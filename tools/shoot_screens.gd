@@ -271,8 +271,12 @@ func _show(s: String) -> void:
 	elif s.begins_with("shop"):
 		g.mode = "shop"
 		g.ui.screens.shop_tab = num
+	elif s == "soon":                                # a player presses the golden pass
+		g.mode = "pass"
+		g.ui.screens._pay({"id": "pass", "name": "", "usd": 4.99})
 	elif s == "ask":
 		g.mode = "shop"
+		g.admin = true
 		g.ui.screens._pay({"id": "vip", "name": Words.t("VIP на 30 дней"), "usd": 2.99})
 	elif s == "win_mode":
 		g.game_mode = "bosses"

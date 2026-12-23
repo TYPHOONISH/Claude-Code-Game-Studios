@@ -836,8 +836,12 @@ func buy_skin(id: String, price: float) -> void:
 	_pay({"id": "skin", "name": main.tuning.skins[id].name, "usd": price, "give": {"skin": id}})
 
 
-## Real money. This build has no payment service, so the goods are handed out as a test and the player is told so.
+## Real money. There is no payment service yet, so nobody gets these goods for nothing; only the owner of the game
+## (main.admin, decided by the server) takes them as a test.
 func _pay(g: Dictionary) -> void:
+	if not main.admin:
+		say(Words.t("Оплата скоро появится"), false)
+		return
 	ask = {"text": Words.t("«%s»  %s\nЭто тестовая версия: деньги не списываются.\nНастоящая оплата появится вместе с выходом в магазине приложений.") % [g.name, usd(g.usd)], "ok": Words.t("ПОЛУЧИТЬ"),
 		"yes": func() -> void:
 			match String(g.id):

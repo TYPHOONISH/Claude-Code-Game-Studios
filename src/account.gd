@@ -72,6 +72,7 @@ func _process(dt: float) -> void:
 ## Puts what the server sent to work.
 func settle(g: Dictionary) -> void:
 	nick = String(g.get("nick", ""))
+	main.admin = g.has("id") and bool(g.get("admin", false))
 	if not g.has("id"):                                       # a guest, or no connection: the phone's own progress
 		return
 	var text := String(g.get("save", ""))
@@ -79,6 +80,7 @@ func settle(g: Dictionary) -> void:
 	match pick(String(g.owner), bool(g.dirty), bool(g.same), there >= 0, main.total_xp, there):
 		"server": main.load_text(text)
 		"fresh": main.wipe()
+	main.crown()
 	if here():
 		JavaScriptBridge.eval("window.__gate.own()", true)
 	changed(main.save_text())

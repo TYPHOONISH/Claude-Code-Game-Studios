@@ -14,6 +14,12 @@ const ask = async (what, body = {}, token = "", head = {}) => {
 	const t = Date.now(), a = await ask("join", { nick, mail, pass });
 	console.log("join", a.status, Date.now() - t, "ms");
 	ok(a.status === 200 && a.token.length === 64 && a.nick === nick && a.mail === mail.toLowerCase() && a.save === "" && a.rev === 0, "join");
+	ok(a.admin === false, "a player is not the owner");
+	if (process.argv[3]) {                                // the mail in ADMINS of a server run for the test
+		const o = await ask("join", { nick: "О " + tag, mail: process.argv[3].toUpperCase(), pass });
+		ok(o.admin === true && (await ask("me", {}, o.token)).admin === true, "the owner is known by the mail");
+		ok((await ask("forget", { pass }, o.token)).status === 200, "forget the owner of the test");
+	}
 	ok(!("hash" in a) && !("salt" in a), "no hash leaves the server");
 	ok((await ask("join", { nick: nick.toUpperCase(), mail: "x" + mail, pass })).error === "nick_taken", "a nick is one, whatever the case");
 	ok((await ask("join", { nick: "Б " + tag, mail: mail.toUpperCase(), pass })).error === "mail_taken", "a mail is one");

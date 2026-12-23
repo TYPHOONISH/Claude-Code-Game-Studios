@@ -73,6 +73,7 @@ var bark_t := 0.0          # seconds until the hero may speak again
 var low_hp_said := false
 var gems := 0              # blue crystals found this run
 var total_gems := 0        # saved wallet
+var admin := false         # the owner of the game is signed in; only the server can say so
 var boosted := false       # this run was paid double by a booster
 var total_xp := 0          # saved player experience; the level is derived from it
 var combo := 0
@@ -288,6 +289,15 @@ func _new_day() -> void:
 	arena.new_day(day)
 	for r in meta.new_season(day):
 		grant(r)
+	crown()
+
+
+## The owner of the game has the golden pass of every season and a full purse at each start.
+func crown() -> void:
+	if admin:
+		meta.s.gold = true
+		total_coins = maxi(total_coins, int(meta.d.admin.coins))
+		total_gems = maxi(total_gems, int(meta.d.admin.gems))
 
 
 ## Forgets everything and starts from the first day.

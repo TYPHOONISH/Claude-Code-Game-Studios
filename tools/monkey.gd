@@ -28,6 +28,7 @@ func _initialize() -> void:
 		g.total_coins = 900000
 		g.meta.s.gems = 9000
 		g.total_xp = 300000
+		g.admin = wealth == "all"
 		if wealth in ["all", "fight"]:
 			for h in g.meta.d.heroes:
 				g.meta.s.heroes[h.id] = true

@@ -12,6 +12,11 @@ The room passes messages on and stores nothing. Live at https://vesperrot.romabr
 
 ## Accounts
 
+The owner of the game is known by the secret `ADMINS` (a mail, or several with commas): `npx wrangler secret put ADMINS`.
+They get the golden pass of every season and a million of coins and crystals at each start (`main.gd` `crown()`).
+Whoever uploads the worker through the API has to pass `{"type": "inherit", "name": "ADMINS"}` in the bindings, or it is lost.
+Its check: run the server with `--var ADMINS:boss@example.com`, then `node …/accounts.js <address> boss@example.com`.
+
 One Durable Object `Players` holds a small SQLite database: nick, mail, a salted PBKDF2 hash of the password
 (300 000 rounds, the password itself is never stored), the text of the save and its number `rev`.
 Signed-in phones are kept as a hash of their token. The address of a visitor is kept as a hash for an hour, to count attempts.

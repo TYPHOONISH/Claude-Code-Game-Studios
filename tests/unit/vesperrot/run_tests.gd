@@ -518,11 +518,13 @@ func _test_economy(g: Node3D) -> void:
 	check(not g.armory_act("rifle_gold") and g.total_coins == 99999, "coins do not buy a skin")
 	for good in g.meta.d.shop.items:
 		check(not (good.get("give", {}).has("gems") and good.has("cost")), good.id + ": crystals are never sold for game money")
+	g.admin = true
 	scr.ask = {}
 	scr.buy_skin("rifle_gold", 2.99)
 	check(not g.is_owned("rifle_gold") and "$2.99" in scr.ask.text, "a skin asks for its price in dollars")
 	scr.ask.yes.call()
 	scr.ask = {}
+	g.admin = false
 	check(g.is_owned("rifle_gold") and g.total_gems == 99999, "and is given after the consent, crystals untouched")
 	var m: RefCounted = g.meta
 	var keep: int = g.day
@@ -1064,11 +1066,18 @@ func _test_menus(g: Node3D) -> void:
 	g.total_coins = 0
 	g.total_gems = 0
 	for good in g.meta.d.shop.items:
+		if good.has("usd"):
+			g.ui.screens._buy(good)
+			check(g.ui.screens.ask.is_empty(), good.id + " is not given for nothing")
+	check(g.total_gems == 0 and not g.meta.s.gold, "real-money goods stay in the shop")
+	g.admin = true
+	for good in g.meta.d.shop.items:
 		g.ui.screens._buy(good)
 		if good.has("usd"):
 			check(not g.ui.screens.ask.is_empty(), good.id + " asks first")
 			g.ui.screens.ask.yes.call()
 			g.ui.screens.ask = {}
+	g.admin = false
 	check(g.meta.vip(g.day) and g.meta.s.gold and g.total_gems > 1000, "the test purchases are handed out")
 	g.wipe()
 	check(g.total_gems == 0 and not g.meta.s.vip and g.mode == "title", "a wiped game is new")
@@ -1100,8 +1109,18 @@ func _test_account(g: Node3D) -> void:
 	a.settle({"id": "x", "nick": "Рома", "owner": "nobody", "dirty": false, "same": false, "save": text})
 	check(g.total_coins == 777 and g.total_xp == 1234 and g.is_owned("hero_frost") and g.meta.s.gold and int(g.stars_best.metro_platform) == 2, "the progress comes back from the server")
 	check(a.nick == "Рома", "the nick is known")
+	g.meta.s.gold = false
+	g.ui.screens._pay({"id": "pass", "name": "x", "usd": 4.99})
+	check(g.ui.screens.ask.is_empty() and not g.meta.s.gold, "the golden pass is not given for nothing")
+	a.settle({"id": "x", "nick": "Рома", "admin": true, "owner": "mine", "dirty": false, "same": true, "save": text})
+	check(g.admin and g.meta.s.gold and g.total_coins == 1000000 and g.total_gems == 1000000, "the owner has the pass and a full purse")
+	g.total_coins = 2000000
+	g.day += int(g.meta.d["pass"].days)
+	g._new_day()
+	check(g.meta.s.gold and g.total_coins == 2000000, "and the pass of the next season too")
+	g.day -= int(g.meta.d["pass"].days)
 	a.settle({"id": "y", "nick": "Аня", "owner": "other", "dirty": false, "same": false, "save": ""})
-	check(g.total_coins == 0 and not g.meta.s.gold, "another player begins from the first day")
+	check(not g.admin and g.total_coins == 0 and not g.meta.s.gold, "another player begins from the first day")
 	check(not g.load_text('[wallet]\ncoins=Object(Node,"x":1)'), "a save with an object in it is refused")
 	a.nick = ""
 	g.wipe()

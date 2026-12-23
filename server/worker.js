@@ -176,7 +176,10 @@ export class Players extends DurableObject {
 		return token;
 	}
 
-	card(p) { return { id: p.id, nick: p.nick, mail: p.mail, save: p.save, rev: p.rev }; }
+	/** The owner of the game: their mail stands in the secret ADMINS (several with commas), never in the code. */
+	admin(p) { return String(this.env.ADMINS || "").toLowerCase().split(",").map((m) => m.trim()).includes(p.mail); }
+
+	card(p) { return { id: p.id, nick: p.nick, mail: p.mail, save: p.save, rev: p.rev, admin: this.admin(p) }; }
 
 	/** [status, answer] for a request of the page. */
 	async ask(what, body, token, ip) {

@@ -531,6 +531,14 @@ func _test_menus(g: Node3D) -> void:
 		check(not L.is_empty(), m + " has buttons")
 		for n in L:
 			check(n == "scene" or Rect2(0, 0, 1280, 720).encloses(L[n].rect), "%s: %s is on the screen" % [m, n])
+	for item in g.ui.screens.MENUS:                      # every menu opens from the map and leads back to it
+		g.mode = "map"
+		g.ui._edges["go_" + item[0]] = true
+		g.ui.screens.act()
+		check(g.mode == item[0], item[0] + " opens from the map")
+		g.ui._edges["back"] = true
+		g.ui.screens.act()
+		check(g.mode == "map", item[0] + " leads back to the map")
 	g.ui.screens.ask = {}
 	g.total_coins = 0
 	g.total_gems = 0

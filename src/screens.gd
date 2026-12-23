@@ -5,14 +5,15 @@ extends RefCounted
 
 const GOLD := Color(1.0, 0.82, 0.23)
 const DIM := Color(1, 1, 1, 0.72)
-const TABS := [["title", "ГЛАВНАЯ", "home"], ["map", "КАРТА", "map"], ["armory", "АРСЕНАЛ", "arms"], ["heroes", "ГЕРОИ", "skins"], ["skills", "НАВЫКИ", "skills"],
-	["goals", "ЗАДАНИЯ", "done"], ["bestiary", "БЕСТИАРИЙ", "book"], ["pass", "ПРОПУСК", "badge"], ["shop", "МАГАЗИН", "coins"]]
+## The menus of the world map: rewards on the left edge of the screen, the squad on the right one.
+const MENUS := [["shop", "МАГАЗИН", "coins"], ["pass", "ПРОПУСК", "badge"], ["goals", "ЗАДАНИЯ", "done"], ["diary", "СЮЖЕТ", "scroll"],
+	["armory", "АРСЕНАЛ", "arms"], ["heroes", "ГЕРОИ", "skins"], ["skills", "НАВЫКИ", "skills"], ["bestiary", "БЕСТИАРИЙ", "book"]]
 const FACE_DIR := "res://assets/ui/story/"
 const HEADS := "res://assets/ui/heads/"
 
 var ui: Control
 var main: Node3D
-var back_to := "title"          # where the settings and the diary return
+var back_to := "map"            # where the menus return: title, map or pause
 var item := "pistol"            # shown on the weapon screen
 var hero_sel := "vesper"
 var node_sel := "hp"
@@ -110,11 +111,10 @@ func layout() -> Dictionary:
 		"pass": _l_pass(L)
 		"shop": _l_shop(L)
 		"settings": _l_settings(L)
-	if m != "settings" or back_to != "pause":
-		for i in range(TABS.size()):
-			L["tab_" + TABS[i][0]] = {"rect": Rect2(10 + i * 140, 652, 140, 66), "label": TABS[i][1], "tab": TABS[i][0], "icon": TABS[i][2], "col": Color.WHITE}
-		if m != "settings":
-			L["gear"] = _b(968, 12, 74, 62, "", "grey", {"icon": "gear"})
+	if m == "map":
+		L["gear"] = _b(968, 12, 74, 62, "", "grey", {"icon": "gear"})
+	elif m != "title" and not (m == "settings" and back_to == "pause"):
+		L["back"] = _b(34, 644, 230, 70, "НАЗАД", "grey", {"ic": "back", "size": 26})
 	return L
 
 
@@ -123,10 +123,6 @@ func _l_title(L: Dictionary) -> void:
 	L["play"] = {"rect": Rect2(467, 329, 421, 107), "label": "", "hidden": true, "col": Color.WHITE}
 	L["go_armory"] = {"rect": Rect2(478, 452, 406, 88), "label": "", "hidden": true, "col": Color.WHITE}
 	L["go_settings"] = {"rect": Rect2(478, 559, 406, 88), "label": "", "hidden": true, "col": Color.WHITE}
-	L["go_shop"] = _b(1044, 136, 224, 70, "МАГАЗИН", "gold", {"ic": "coins", "size": 25, "dot": "shop"})
-	L["go_pass"] = _b(1044, 212, 224, 70, "ПРОПУСК", "violet", {"ic": "badge", "size": 25, "dot": "pass"})
-	L["go_goals"] = _b(1044, 288, 224, 70, "ЗАДАНИЯ", "grey", {"ic": "done", "size": 25, "dot": "goals"})
-	L["go_diary"] = _b(1044, 364, 224, 70, "СЮЖЕТ", "grey", {"ic": "scroll", "size": 25})
 
 
 func _l_map(L: Dictionary) -> void:
@@ -135,12 +131,12 @@ func _l_map(L: Dictionary) -> void:
 		var at := Vector2(list[i].at[0], list[i].at[1])
 		var w: float = 250.0 if list[i].id in ["cemetery", "city", "lab", "base"] else 190.0
 		L["place_%d" % i] = {"rect": Rect2(at.x - w * 0.5, at.y - 32, w, 64), "label": "", "col": Color.WHITE, "chapter": i}
-	L["go_shop"] = _b(1088, 130, 184, 62, "МАГАЗИН", "gold", {"ic": "coins", "size": 21, "dot": "shop"})
-	L["go_armory"] = _b(1088, 198, 184, 62, "АРСЕНАЛ", "grey", {"ic": "arms", "size": 21})
-	L["go_heroes"] = _b(1088, 266, 184, 62, "ГЕРОИ", "grey", {"ic": "skins", "size": 21})
-	L["go_diary"] = _b(1088, 334, 184, 62, "СЮЖЕТ", "grey", {"ic": "scroll", "size": 21})
+	for i in range(MENUS.size()):
+		var x: float = 1160.0 + ui._ox * 0.8 if i >= 4 else 8.0 - ui._ox * 0.8
+		L["go_" + MENUS[i][0]] = {"rect": Rect2(x, 92 + (i % 4) * 124, 112, 116), "label": "", "col": Color.WHITE, "menu": MENUS[i]}
+	L["go_title"] = _b(24, 634, 230, 74, "ГЛАВНАЯ", "grey", {"ic": "home", "size": 25})
 	if chapter_open(chapter()):
-		L["enter"] = _b(1062, 556, 198, 78, "ИГРАТЬ", "gold", {"ic": "play", "size": 28})
+		L["enter"] = _b(1040, 618, 214, 84, "ИГРАТЬ", "gold", {"ic": "play", "size": 30})
 
 
 func _l_place(L: Dictionary) -> void:
@@ -149,7 +145,6 @@ func _l_place(L: Dictionary) -> void:
 	var x := 640.0 - (w * list.size() + 12.0 * (list.size() - 1)) * 0.5
 	for i in range(list.size()):
 		L["card_%d" % i] = {"rect": Rect2(x + i * (w + 12.0), 134, w, 330), "label": "", "col": Color.WHITE, "card": list[i]}
-	L["to_map"] = _b(40, 548, 240, 84, "КАРТА", "grey", {"ic": "back"})
 	if main.card_sel < list.size() and list[main.card_sel].open:
 		L["start"] = _b(960, 548, 280, 84, "НАЧАТЬ", "gold", {"ic": "play"})
 
@@ -163,7 +158,6 @@ func _l_armory(L: Dictionary) -> void:
 
 
 func _l_weapon(L: Dictionary) -> void:
-	L["to_armory"] = _b(40, 566, 220, 74, "НАЗАД", "grey", {"ic": "back", "size": 26})
 	if not main.is_owned(item):
 		L["buy"] = _b(700, 380, 400, 90, "КУПИТЬ: %d" % int(main.tuning[item].cost), "gold", {"ic": "coin", "off": main.total_coins < int(main.tuning[item].cost)})
 		return
@@ -280,8 +274,8 @@ func _l_settings(L: Dictionary) -> void:
 
 # ---------------------------------------------------------------- actions
 func _go(to: String) -> void:
-	if to == "settings" or to == "diary":
-		back_to = main.mode if main.mode in ["title", "map"] else "title"
+	if main.mode in ["title", "map"]:
+		back_to = main.mode
 	main.mode = to
 	note_t = 0.0
 
@@ -295,12 +289,16 @@ func act() -> void:
 		elif ui.consume("no"):
 			ask = {}
 		return
-	for t in TABS:
-		if ui.consume("tab_" + t[0]) or ui.consume("go_" + t[0]):
+	for t in MENUS:
+		if ui.consume("go_" + t[0]):
 			_go(t[0])
 			return
-	if ui.consume("go_diary"):
-		_go("diary")
+	if ui.consume("go_title"):
+		main.mode = "title"
+		return
+	if ui.consume("back"):
+		main.mode = "armory" if main.mode == "weapon" else ("map" if main.mode == "missions" or back_to != "title" else "title")
+		note_t = 0.0
 		return
 	if ui.consume("gear") or ui.consume("go_settings"):
 		_go("settings")
@@ -364,8 +362,6 @@ func _a_place() -> void:
 				_begin(list[i])
 				return
 			main.card_sel = i
-	if ui.consume("to_map"):
-		main.mode = "map"
 	if ui.consume("start") and main.card_sel < list.size() and list[main.card_sel].open:
 		_begin(list[main.card_sel])
 
@@ -396,8 +392,6 @@ func _a_armory() -> void:
 
 
 func _a_weapon() -> void:
-	if ui.consume("to_armory"):
-		main.mode = "armory"
 	if ui.consume("buy"):
 		if main.armory_act(item):
 			say("Куплено!")
@@ -682,29 +676,26 @@ func _dot(c: Vector2) -> void:
 	ui._text("!", c + Vector2(0, 7), 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-## The bar of tabs, the wallet and the ordinary buttons.
+## The wallet, the ordinary buttons and the menus of the map.
 func _chrome() -> void:
 	var m: String = main.mode
 	if m != "settings" or back_to != "pause":
 		ui._top_bar(14.0, 610.0)
-		ui.draw_rect(Rect2(-900, 650, 3080, 470), Color(0.02, 0.05, 0.07, 0.93))
-		ui.draw_rect(Rect2(-900, 648, 3080, 3), Color(0.35, 0.45, 0.5, 0.8))
 	if ask.is_empty():
 		_buttons()
-	var here: String = {"missions": "map", "weapon": "armory", "diary": back_to, "settings": back_to}.get(m, m)
-	for i in range(TABS.size()):
-		if m == "settings" and back_to == "pause":
-			break
-		var r := Rect2(10 + i * 140, 652, 140, 66)
-		var on: bool = TABS[i][0] == here
-		if on:
-			ui.draw_rect(r, Color(1.0, 0.72, 0.15, 0.16))
-			ui.draw_rect(Rect2(r.position, Vector2(r.size.x, 4)), GOLD)
-		var push: float = ui._press_k.get("tab_" + TABS[i][0], 0.0)
-		ui._icon(TABS[i][2], r.position + Vector2(70, 23), (19.0 if not on else 22.0) * (1.0 - 0.15 * push))
-		ui._text(TABS[i][1], r.position + Vector2(70, 60), 17, GOLD if on else Color(1, 1, 1, 0.82), HORIZONTAL_ALIGNMENT_CENTER)
-		if dots().get(TABS[i][0], false):
-			_dot(r.position + Vector2(100, 14))
+	if m != "map":
+		return
+	var L := layout()
+	for n in L:
+		if L[n].has("menu"):
+			var r: Rect2 = L[n].rect
+			ui._push(r.get_center(), 1.0 - 0.08 * float(ui._press_k.get(n, 0.0)))
+			ui._frame("slot", r)
+			ui._icon(L[n].menu[2], r.position + Vector2(56, 50), 31)
+			ui._fit(L[n].menu[1], r.position + Vector2(56, 99), 17, 92, Color.WHITE)
+			ui._pop()
+			if dots().get(L[n].menu[0], false):
+				_dot(r.position + Vector2(100, 12))
 
 
 func _title(s: String) -> void:
@@ -713,7 +704,7 @@ func _title(s: String) -> void:
 
 
 func _d_title() -> void:
-	ui._text("v1.1", Vector2(1262, 638), 18, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_RIGHT)
+	ui._text("v1.1", Vector2(1262, 704), 18, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_RIGHT)
 	var L := layout()
 	for n in ["play", "go_armory", "go_settings"]:
 		if not L.has(n):
@@ -772,16 +763,16 @@ func _d_map() -> void:
 			ui._text("ЕЖЕДНЕВНАЯ", at + Vector2(14, 7), 19, Color(0.7, 1.0, 0.75) if not done else DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	# what is chosen
 	var c := chapter()
-	ui._frame("slot", Rect2(850, 544, 422, 102))
-	ui._fit(c.name, Vector2(962, 588), 26, 180, Color.WHITE)
+	ui._frame("slot", Rect2(820, 606, 448, 106))
+	ui._fit(c.name, Vector2(934, 651), 26, 190, Color.WHITE)
 	if not chapter_open(c):
-		ui._fit("Пройди предыдущую локацию", Vector2(1061, 622), 19, 380, Color(1.0, 0.6, 0.6))
+		ui._fit("Пройди предыдущую локацию", Vector2(1044, 686), 20, 400, Color(1.0, 0.6, 0.6))
 	elif c.has("missions"):
 		var st := chapter_stars(c)
-		ui._text("%d / %d" % st, Vector2(980, 622), 23, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		ui._star(Vector2(918, 614), 13, true)
+		ui._text("%d / %d" % st, Vector2(952, 686), 23, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._star(Vector2(890, 678), 13, true)
 	else:
-		ui._text("Режимы: %d" % c.modes.size(), Vector2(962, 622), 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._text("Режимы: %d" % c.modes.size(), Vector2(934, 686), 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _d_place() -> void:

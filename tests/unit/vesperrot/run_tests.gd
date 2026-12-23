@@ -148,7 +148,7 @@ func _test_spawn_off_screen(g: Node3D) -> void:
 	for place in [0.8, 3.0, 8.0, 12.0, 16.0, 21.0, 23.2]:
 		for cam_at in [g.cam_half_w() - g.CAM_OVER, 12.0, g.WORLD_W - g.cam_half_w() + g.CAM_OVER]:
 			g.hero_x = place
-			for kind in ["walker", "suitcase", "coffin", "bride", "granny", "boss"]:
+			for kind in ["walker", "hound", "coffin", "bride", "granny", "boss"]:
 				for i in range(4):
 					g.cam.position.x = cam_at
 					g._spawn(kind)
@@ -211,7 +211,7 @@ func _test_monsters(g: Node3D) -> void:
 		check(g.tuning.rogue.locals.has(m.place), m.place + " has monsters of its own")
 
 
-const KINDS := ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "suitcase", "coffin", "bride", "granny"]
+const KINDS := ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "hound", "coffin", "bride", "granny"]
 
 
 ## Every enemy kind has all its poses; walking turns through the gait, a blow shows wind-up and hit, then rest.
@@ -642,7 +642,7 @@ func _test_story(g: Node3D) -> void:
 		for c in g.meta.d.chapters:
 			homes += 1 if c.get("missions", []).has(m.id) else 0
 		check(homes == 1, m.id + " is on the map once")
-	check(st.beasts.size() == 14, "fourteen beasts")
+	check(st.beasts.size() == 17, "seventeen beasts")
 	for b in st.beasts:
 		check(g.tuning.has(b.id) and g.ITEM_NAMES.has(b.weak) and ResourceLoader.exists("res://assets/ui/heads/%s.png" % b.id), "beast " + b.id)
 	for id in g.meta.d.skills.nodes:

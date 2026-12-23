@@ -350,7 +350,7 @@ func _my_state() -> Array:
 func _crowd() -> Array:
 	var list: Array = []
 	for e in main.enemies:
-		list.append([e.id, snappedf(e.x, 0.01), snappedf(e.hp / e.hpmax, 0.001), e.face, int(e.moving), snappedf(e.cd, 0.05), ["", "arm", "legs"].find(e.node.torn), int(e.phase2), int(e.feed)])
+		list.append([e.id, snappedf(e.x, 0.01), snappedf(e.hp / e.hpmax, 0.001), e.face, int(e.moving), snappedf(e.cd, 0.05), ["", "arm", "legs"].find(e.node.torn), int(e.phase2), int(e.feed), main.elements.mask(e)])
 	return [main.wave, main.STEP_NAMES.find(main.phase), snappedf(main.phase_t, 0.05), main.queue.size(), snappedf(main.play_time, 0.1), list]
 
 
@@ -404,7 +404,7 @@ func _event(ev: Array) -> void:
 		"slash":
 			_mate_slash()
 		"nade" when n >= 3 and mate.has("node"):
-			main.nades.append({"x": float(ev[1]), "y": 1.4, "vx": float(ev[2]), "vy": 4.5, "t": float(main.tuning.grenade.fuse), "fake": true})
+			main.nades.append({"x": float(ev[1]), "y": 1.4, "vx": float(ev[2]), "vy": 4.5, "t": float(main.tuning.grenade.fuse), "fake": true, "kind": "cryo" if n > 3 and str(ev[3]) == "cryo" else "grenade"})
 		"hit" when n >= 5 and host:
 			var e := _enemy(ev[1])
 			if not e.is_empty() and e.hp > 0.0:
@@ -418,7 +418,7 @@ func _event(ev: Array) -> void:
 				var e: Dictionary = main._put_enemy(str(ev[2]), float(ev[3]), clampf(float(ev[4]), 0.5, 9.0), Color.from_string(str(ev[5]), Color.WHITE), maxf(1.0, float(ev[6])))
 				e.id = int(ev[1])
 				e.nx = e.x
-				if e.kind == "boss":
+				if main.is_boss(e.kind):
 					main.buzz(80)
 		"at" when n >= 3 and not host:
 			var e := _enemy(ev[1])
@@ -430,6 +430,9 @@ func _event(ev: Array) -> void:
 			var e := _enemy(ev[1])
 			if not e.is_empty():
 				e.atk = 0.4
+				if main.tuning[e.kind].has("leap") and absf(prey(e.x)[0] - e.x) > float(main.tuning[e.kind].reach):
+					e.hop = float(main.tuning[e.kind].leap_time)
+					main.sfx.play("bark")
 		"wind" when n >= 2 and not host:
 			var e := _enemy(ev[1])
 			var d: Dictionary = main.tuning.get(e.get("kind", ""), {})
@@ -437,8 +440,15 @@ func _event(ev: Array) -> void:
 				e.slam = float(d.windup)
 				e.tele = {"x": e.x, "r": float(d.slam_radius)}
 		"spit" when n >= 5 and not host:
-			main.sfx.play("spit")
-			main.spits.append({"x": float(ev[1]), "v": float(ev[2]), "dmg": float(ev[3]), "life": 3.0, "web": float(ev[4])})
+			main.spit_at(float(ev[1]), clampf(float(ev[2]), -30.0, 30.0), clampf(float(ev[3]), 0.0, 200.0), float(ev[4]), str(ev[5]) if n > 5 else "")
+		"blink" when n >= 3 and not host:
+			var e := _enemy(ev[1])
+			if not e.is_empty():
+				main.elements.blink(e, float(ev[2]))
+				e.nx = e.x
+		"rain" when n >= 3 and not host:
+			if ev[1] is Array:
+				main.elements.rain(ev[1], clampf(float(ev[2]), 0.0, 200.0))
 		"scream" when n >= 2 and not host:
 			var e := _enemy(ev[1])
 			if not e.is_empty() and main.tuning[e.kind].has("near"):
@@ -498,6 +508,7 @@ func _follow_crowd(w: Array) -> void:
 		e.moving = bool(int(r[4]))
 		e.feed = r.size() > 8 and bool(int(r[8]))
 		e.cd = float(r[5])
+		main.elements.show(e, int(r[9]) if r.size() > 9 else 0)
 		var torn: String = ["", "arm", "legs"][clampi(int(r[6]), 0, 2)]
 		if torn != "" and e.node.torn != torn and main.adult():
 			e.node.torn = torn
@@ -668,12 +679,16 @@ func _mate_shot(id: String) -> void:
 	g.solve()
 	g.fired()
 	var mz := Vector2(mate.x + mate.face * g.muzzle.x, g.muzzle.y)
-	main.fxl.flash(mz.x, mz.y, float(mate.face), id)
+	var look: String = mate.art if String(mate.art).get_slice("_", 0) == id else id
+	main.fxl.flash(mz.x, mz.y, float(mate.face), id, look)
 	main.sfx.play({"pistol": "shot"}.get(id, id), 0.94, -5.0)
+	if p.has("chain"):
+		main.elements.chain(mz.x, mz.y, float(mate.face), id, look, true)
+		return
 	var n := int(p.get("pellets", 1))
 	for i in range(n):
 		main.bullets.append({"x": mate.x + mate.face * 0.2, "x0": mz.x, "y": mz.y, "off": (randf() - 0.5) * 0.9 if n > 1 else 0.0, "v": mate.face * float(p.bullet_speed) * (randf_range(0.88, 1.12) if n > 1 else 1.0),
-			"life": (float(p.range) + 0.7) / float(p.bullet_speed), "age": 0.0, "gun": id, "dmg": 0.0, "pierce": int(p.get("pierce", 1)), "hit": [], "fake": true})
+			"life": (float(p.range) + 0.7) / float(p.bullet_speed), "age": 0.0, "gun": id, "dmg": 0.0, "pierce": int(p.get("pierce", 1)), "hit": [], "fake": true, "look": look})
 
 
 func _mate_slash() -> void:
@@ -682,4 +697,4 @@ func _mate_slash() -> void:
 	mate.slash = main.SLASH_TIME
 	mate.node.blade_up = not mate.node.blade_up
 	main.sfx.play("slash", 0.95, -5.0)
-	main._arc_fx(mate.x, mate.face, mate.node.blade_up)
+	main._arc_fx(mate.x, mate.face, mate.node.blade_up, str(mate.art))

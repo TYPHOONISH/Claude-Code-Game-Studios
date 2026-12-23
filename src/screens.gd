@@ -18,6 +18,9 @@ var main: Node3D
 var back_to := "map"            # where the menus return: title, map or pause
 var item := "pistol"            # shown on the weapon screen
 var hero_sel := "vesper"
+var gallery := -1               # the picture shown over the whole screen, -1 = none
+var gallery_t := 0.0
+var gallery_way := 1
 var node_sel := "hp"
 var goal_tab := 0
 var skins_open := false          # the weapon shows its skins instead of its upgrades
@@ -169,7 +172,7 @@ func _l_place(L: Dictionary) -> void:
 
 func _l_armory(L: Dictionary) -> void:
 	for k in range(main.ARMORY.size()):
-		L["up_" + main.ARMORY[k]] = {"rect": Rect2(34 + (k % 4) * 304, 100 + (k / 4) * 268, 296, 256), "label": "", "col": Color.WHITE}
+		L["up_" + main.ARMORY[k]] = {"rect": Rect2(22 + (k % 6) * 207, 100 + (k / 6) * 268, 201, 256), "label": "", "col": Color.WHITE}
 
 
 ## The skins made for a weapon, bought or not.
@@ -204,19 +207,25 @@ func axes() -> Array:
 
 
 func _l_heroes(L: Dictionary) -> void:
+	if gallery >= 0:                                 # the picture alone, as big as the phone allows
+		L["art_all"] = {"rect": Rect2(-ui._ox, 0, 1280 + ui._ox * 2, 720), "label": "", "hidden": true, "col": Color.WHITE}
+		L["art_prev"] = _b(150, 312, 88, 96, "", "grey", {"arrow": -1.0})
+		L["art_next"] = _b(1042, 312, 88, 96, "", "grey", {"arrow": 1.0})
+		return
 	var list: Array = main.meta.d.heroes
+	L["art"] = {"rect": Rect2(28, 92, 364, 546), "label": "", "col": Color.WHITE}
 	for i in range(list.size()):
-		L["hero_" + list[i].id] = {"rect": Rect2(645 - list.size() * 123 + i * 246, 92, 236, 246), "label": "", "col": Color.WHITE, "hero": list[i]}
+		L["hero_" + list[i].id] = {"rect": Rect2(406 + i * 171, 92, 166, 200), "label": "", "col": Color.WHITE, "hero": list[i]}
 	var h: Dictionary = main.meta.hero(hero_sel)
 	var has: bool = main.meta.s.heroes.get(h.id, false)
 	if not main.meta.drawn(h):
 		pass
 	elif has:
 		if main.meta.s.hero != h.id:
-			L["pick_hero"] = _b(980, 380, 260, 84, Words.t("ВЫБРАТЬ"), "gold")
+			L["pick_hero"] = _b(1016, 396, 222, 78, Words.t("ВЫБРАТЬ"), "gold")
 	var sewn := dresses(h.id)
 	for i in range(sewn.size()):
-		L["dress_" + sewn[i]] = {"rect": Rect2(642 - sewn.size() * 100 + i * 200, 504, 192, 134), "label": "", "col": Color.WHITE, "skin": sewn[i]}
+		L["dress_" + sewn[i]] = {"rect": Rect2(832 - minf(200.0, 856.0 / sewn.size()) * sewn.size() * 0.5 + i * minf(200.0, 856.0 / sewn.size()), 504, minf(200.0, 856.0 / sewn.size()) - 6.0, 134), "label": "", "col": Color.WHITE, "skin": sewn[i]}
 
 
 ## The costumes made for a hero.
@@ -255,7 +264,7 @@ func _l_goals(L: Dictionary) -> void:
 
 func _l_bestiary(L: Dictionary) -> void:
 	for i in range(main.meta.story.beasts.size()):
-		L["beast%d" % i] = {"rect": Rect2(22 + (i % 5) * 108, 96 + (i / 5) * 184, 104, 176), "label": "", "col": Color.WHITE, "beast": i}
+		L["beast%d" % i] = {"rect": Rect2(18 + (i % 6) * 91, 96 + (i / 6) * 184, 88, 176), "label": "", "col": Color.WHITE, "beast": i}
 
 
 func _l_diary(L: Dictionary) -> void:
@@ -340,6 +349,9 @@ func act() -> void:
 		main.mode = "title"
 		return
 	if ui.consume("back"):
+		if main.mode == "heroes" and gallery >= 0:
+			gallery = -1
+			return
 		if main.mode == "coop":
 			main.coop.leave()
 			main.coop.note = ""
@@ -442,7 +454,7 @@ func _a_armory() -> void:
 
 func _a_weapon() -> void:
 	if ui.consume("look3d"):
-		show.look(item, "weapon", main.ARMORY.filter(func(k: String) -> bool: return not k in ["grenade", "armor"]))
+		show.look(item, "weapon", main.ARMORY.filter(func(k: String) -> bool: return not k in ["grenade", "cryo", "armor"]))
 		return
 	if ui.consume("wtab"):
 		skins_open = not skins_open
@@ -470,6 +482,19 @@ func _a_weapon() -> void:
 
 
 func _a_heroes() -> void:
+	if gallery >= 0:
+		for way in [-1, 1]:
+			if ui.consume("art_prev" if way < 0 else "art_next"):
+				gallery = posmod(gallery + way, arts().size())
+				gallery_way = way
+				gallery_t = ui._t
+		if ui.consume("art_all"):
+			gallery = -1
+		return
+	if ui.consume("art"):
+		gallery = maxi(0, arts().map(func(a: Dictionary) -> String: return a.id).find(hero_sel))
+		gallery_t = ui._t
+		return
 	for h in main.meta.d.heroes:
 		if ui.consume("hero_" + h.id):
 			hero_sel = h.id
@@ -755,7 +780,7 @@ func draw() -> void:
 		"shop": _d_shop()
 		"settings": _d_settings()
 		"coop": _d_coop()
-	if m != "scene":
+	if m != "scene" and not (m == "heroes" and gallery >= 0):
 		_chrome()
 	if note_t > 0.0 and note != "":
 		var a := clampf(note_t * 3.0, 0.0, 1.0)
@@ -971,20 +996,20 @@ func _d_armory() -> void:
 		var zoom: float = come * ui._btn_scale(n)
 		ui._push(r.get_center(), zoom)
 		ui._frame("slot", r)
-		ui._pic(main.skin.get(id, id), r.position + Vector2(r.size.x * 0.5, 76), Vector2(230, 94), Color.WHITE if have else Color(0.55, 0.64, 0.66), k * 1.3)
+		ui._pic(main.skin.get(id, id), r.position + Vector2(r.size.x * 0.5, 76), Vector2(168, 94), Color.WHITE if have else Color(0.55, 0.64, 0.66), k * 1.3)
 		ui._push(r.get_center(), zoom)
 		if not have:
 			ui._lock(r.position + Vector2(r.size.x - 34, 34), 13)
-		ui._text(Words.t("Броня") if id == "armor" else Words.t(main.ITEM_NAMES[id]), Vector2(mid, r.position.y + 158), 27, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._fit(Words.t("Броня") if id == "armor" else Words.t(main.ITEM_NAMES[id]), Vector2(mid, r.position.y + 158), 26, r.size.x - 30, Color.WHITE)
 		if not have:
 			_price(str(int(main.tuning[id].cost)), "coin", Vector2(mid, r.position.y + 212), 25, GOLD if main.total_coins >= int(main.tuning[id].cost) else Color(1, 1, 1, 0.5))
 		else:
 			item = id if main.mode == "armory" else item
 			for q in range(3):                   # the three upgrades at a glance
 				var y := r.position.y + 178 + q * 21
-				ui._icon(axes()[q].icon, Vector2(mid - 82, y + 6), 10)
+				ui._icon(axes()[q].icon, Vector2(mid - 70, y + 6), 9)
 				for z in range(5):
-					ui._pill(Rect2(mid - 62 + z * 30, y, 26, 11), GOLD if z < main.upgrade_level(id + axes()[q].id) else Color(0.09, 0.05, 0.19))
+					ui._pill(Rect2(mid - 54 + z * 27, y, 23, 11), GOLD if z < main.upgrade_level(id + axes()[q].id) else Color(0.09, 0.05, 0.19))
 		ui._pop()
 
 
@@ -1060,9 +1085,72 @@ func _portrait(face: String, r: Rect2, col := Color.WHITE) -> void:
 	ui.draw_texture_rect(t, Rect2(r.position.x + (r.size.x - sz.x) * 0.5, r.end.y - sz.y, sz.x, sz.y), false, col)
 
 
+## Every painted picture of the heroes and their costumes, heroes first.
+func arts() -> Array:
+	var out: Array = []
+	for h in main.meta.d.heroes:
+		out.append({"id": h.id, "name": h.name, "line": h.about, "open": bool(main.meta.s.heroes.get(h.id, false))})
+		for id in dresses(h.id):
+			if show.art(id) != null:
+				out.append({"id": id, "name": "%s · %s" % [h.name, main.tuning.skins[id].name], "line": main.tuning.skins[id].get("about", ""), "open": true})
+	return out
+
+
+## The gallery: one picture over the whole height, its own blurred light behind, sparks before it.
+func _d_gallery() -> void:
+	var list := arts()
+	var a: Dictionary = list[gallery % list.size()]
+	var t: Texture2D = show.art(a.id)
+	var come := minf(1.0, (ui._t - gallery_t) * 3.2)
+	come = 1.0 - pow(1.0 - come, 3.0)
+	var wide := Rect2(-ui._ox, 0, 1280 + ui._ox * 2, 720)
+	ui._crop(t, wide, 0.5, 1.0, 0.3)
+	ui._veil(0.72)
+	var glow: Color = show.glow_of(a.id)
+	for i in range(3):
+		var g := 420.0 + i * 130.0 + 24.0 * sin(ui._t * 0.9 + i)
+		ui.draw_texture_rect(ui.Living.soft_dot(), Rect2(Vector2(640 - g, 360 - g), Vector2(g, g) * 2.0), false, Color(glow, 0.16 * come))
+	var h := 700.0 * (1.0 + 0.012 * sin(ui._t * 0.8))
+	var w := h * t.get_width() / t.get_height()
+	var at := Vector2(640 + (1.0 - come) * 160.0 * gallery_way + 5.0 * sin(ui._t * 0.55), 360 + 4.0 * sin(ui._t * 0.7))
+	ui._push(at, 1.0)
+	ui.draw_rect(Rect2(at - Vector2(w, h) * 0.5 - Vector2(5, 5), Vector2(w + 10, h + 10)), Color(0.02, 0.01, 0.05, 0.9))
+	ui.draw_texture_rect(t, Rect2(at - Vector2(w, h) * 0.5, Vector2(w, h)), false, (Color.WHITE if a.open else Color(0.42, 0.42, 0.55)) * Color(1, 1, 1, come))
+	ui._pop()
+	for i in range(26):                              # sparks that rise past the hero
+		var u := fmod(ui._t * (0.05 + 0.012 * (i % 5)) + i * 0.377, 1.0)
+		var p := Vector2(300 + fmod(i * 97.3, 680.0) + 22.0 * sin(ui._t * 0.9 + i * 1.7), 740 - u * 780.0)
+		var r := 5.0 + 3.0 * (i % 4)
+		ui.draw_texture_rect(ui.Living.soft_dot(), Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(glow.lightened(0.5), 0.75 * sin(u * PI)))
+	ui._pill(Rect2(300, 604, 680, 96), Color(0.05, 0.02, 0.12, 0.8), 22.0)
+	ui._fit(a.name, Vector2(640, 646), 34, 640, GOLD)
+	ui._para(a.line if a.open else Words.t("Откроется по сюжету"), Rect2(320, 652, 640, 44), 19, Color.WHITE, true)
+	ui._text("%d / %d" % [gallery % list.size() + 1, list.size()], Vector2(1086, 440), 22, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	_buttons(["art_prev", "art_next", "back"])
+
+
 func _d_heroes() -> void:
+	if gallery >= 0:
+		_d_gallery()
+		return
 	_title(Words.t("ГЕРОИ"))
 	var L := layout()
+	if L.has("art") and show.art(hero_sel) != null:
+		var ar: Rect2 = L["art"].rect
+		var known: bool = main.meta.s.heroes.get(hero_sel, false)
+		ui._push(ar.get_center(), maxf(0.01, ui._enter(0.0)) * ui._btn_scale("art"))
+		ui._frame("slot", ar)
+		var worn: String = main.skin.get("hero" if hero_sel == "vesper" else hero_sel, "")
+		var look: String = worn if worn != "" and show.art(worn) != null else hero_sel
+		ui._crop(show.art(look), ar.grow(-11), 0.5 + 0.12 * sin(ui._t * 0.4), 20.0, 0.12 + 0.08 * sin(ui._t * 0.31))
+		if not known:
+			ui._pill(ar.grow(-11), Color(0.03, 0.01, 0.08, 0.55), 20.0)
+			ui._lock(ar.get_center(), 40)
+		ui._glint(ar.grow(-11), 0.7)
+		ui._pill(Rect2(ar.position.x + 82, ar.end.y - 66, 200, 44), Color(0.05, 0.02, 0.12, 0.8), 18.0)
+		ui._icon("aim", Vector2(ar.position.x + 112, ar.end.y - 44), 14)
+		ui._text(Words.t("ВЕСЬ АРТ"), Vector2(ar.position.x + 194, ar.end.y - 37), 20, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._pop()
 	var k := 0
 	for h in main.meta.d.heroes:
 		var n: String = "hero_" + h.id
@@ -1074,28 +1162,28 @@ func _d_heroes() -> void:
 		ui._push(r.get_center(), maxf(0.01, ui._enter(0.04 * k)) * ui._btn_scale(n))
 		k += 1
 		ui._frame("slot_on" if hero_sel == h.id else "slot", r)
-		_portrait(h.face, Rect2(r.position + Vector2(20, 18), Vector2(r.size.x - 40, 166)), Color.WHITE if has and ready else Color(0.25, 0.32, 0.36))
-		ui._pill(Rect2(r.position.x + 14, r.position.y + 184, r.size.x - 28, 46), Color(0.05, 0.02, 0.12, 0.75))
-		ui._fit(h.name, Vector2(r.get_center().x, r.position.y + 215), 24, r.size.x - 40, Color.WHITE)
+		_portrait(h.face, Rect2(r.position + Vector2(16, 18), Vector2(r.size.x - 32, 134)), Color.WHITE if has and ready else Color(0.25, 0.32, 0.36))
+		ui._pill(Rect2(r.position.x + 12, r.position.y + 148, r.size.x - 24, 40), Color(0.05, 0.02, 0.12, 0.75))
+		ui._fit(h.name, Vector2(r.get_center().x, r.position.y + 175), 22, r.size.x - 40, Color.WHITE)
 		if main.meta.s.hero == h.id:
 			ui._icon("done", r.position + Vector2(r.size.x - 34, 34), 20)
 		elif not has or not ready:
 			ui._lock(r.position + Vector2(r.size.x - 34, 34), 15)
 		ui._pop()
 	var h: Dictionary = main.meta.hero(hero_sel)
-	ui._frame("slot", Rect2(30, 346, 1220, 150))
-	ui._text(h.name, Vector2(66, 396), 30, GOLD)
-	ui._text(h.role, Vector2(82 + ui.font.get_string_size(h.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, 396), 21, DIM)
-	ui._para(h.about, Rect2(66, 404, 880, 34), 21, Color.WHITE)
-	ui._text(h.perk, Vector2(66, 466), 21, Color(0.5, 0.95, 0.9))
+	ui._frame("slot", Rect2(404, 300, 856, 196))
+	ui._text(h.name, Vector2(436, 350), 30, GOLD)
+	ui._text(h.role, Vector2(452 + ui.font.get_string_size(h.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, 350), 21, DIM)
+	ui._para(h.about, Rect2(436, 360, 560, 62), 21, Color.WHITE)
+	ui._para(h.perk, Rect2(436, 428, 560, 56), 21, Color(0.5, 0.95, 0.9))
 	if not main.meta.drawn(h):
-		ui._text(Words.t("СКОРО"), Vector2(1110, 434), 34, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._text(Words.t("СКОРО"), Vector2(1126, 440), 34, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	elif main.meta.s.hero == h.id:
-		ui._text(Words.t("В БОЮ"), Vector2(1110, 434), 34, Color(0.5, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
+		ui._text(Words.t("В БОЮ"), Vector2(1126, 440), 34, Color(0.5, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
 	elif h.has("after") and not main.meta.s.heroes.get(h.id, false):
-		ui._para(Words.t("Придёт в отряд после миссии «%s»") % main.tuning.missions[main.mission_index(h.after)].name, Rect2(960, 380, 280, 90), 22, DIM, true)
+		ui._para(Words.t("Придёт в отряд после миссии «%s»") % main.tuning.missions[main.mission_index(h.after)].name, Rect2(1006, 372, 240, 110), 20, DIM, true)
 	if dresses(h.id).is_empty():
-		ui._text(Words.t("Наряды для этого героя появятся позже"), Vector2(640, 578), 22, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._text(Words.t("Наряды для этого героя появятся позже"), Vector2(832, 578), 22, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	for n in L:
 		if not L[n].has("skin"):
 			continue
@@ -1106,8 +1194,8 @@ func _d_heroes() -> void:
 		ui._push(r.get_center(), ui._btn_scale(n))
 		ui._frame("slot_on" if main.skin.get(main.slot_of(id), "") == id else "slot", r)
 		ui._dye_face(id, Vector2(r.get_center().x, r.position.y + 46), 30)
-		ui._fit(sd.name, Vector2(r.get_center().x, r.position.y + 96), 21, 170, Color.WHITE)
-		_price(st[0], "", Vector2(r.get_center().x, r.position.y + 119), 21 if st[0].begins_with("$") else 17, GOLD if st[2] else Color(1, 1, 1, 0.55))
+		ui._fit(sd.name, Vector2(r.get_center().x, r.position.y + 96), 21, r.size.x - 18, Color.WHITE)
+		_price(st[0], "", Vector2(r.get_center().x, r.position.y + 119), 21 if st[0].begins_with("$") else (17 if r.size.x > 160.0 else 13), GOLD if st[2] else Color(1, 1, 1, 0.55))
 		ui._pop()
 
 
@@ -1244,10 +1332,10 @@ func _d_bestiary() -> void:
 		ui._push(r.get_center(), maxf(0.01, ui._enter(0.02 * i)) * ui._btn_scale(n))
 		ui._frame("slot_on" if beast == i else "slot", r)
 		var head: Texture2D = ui._bg_tex(HEADS + id + ".png")
-		ui.draw_texture_rect(head, Rect2(r.position + Vector2(8, 20), Vector2(88, 88)), false, Color.WHITE if rank > 0 else Color(0.05, 0.03, 0.11))
-		ui._fit(list[i].name if rank > 0 else "?", Vector2(r.get_center().x, r.position.y + 132), 17, 86, Color.WHITE)
+		ui.draw_texture_rect(head, Rect2(r.position + Vector2(5, 26), Vector2(78, 78)), false, Color.WHITE if rank > 0 else Color(0.05, 0.03, 0.11))
+		ui._fit(list[i].name if rank > 0 else "?", Vector2(r.get_center().x, r.position.y + 130), 17, 74, Color.WHITE)
 		for q in range(3):
-			ui._star(r.position + Vector2(30 + q * 22, 150), 8, q < rank)
+			ui._star(r.position + Vector2(22 + q * 22, 150), 8, q < rank)
 		ui._pop()
 		if rank - 1 > int(meta.s.study.get(id, 0)):
 			_dot(r.position + Vector2(r.size.x - 14, 14))
@@ -1562,7 +1650,7 @@ func _d_scene() -> void:
 	if who != "":
 		var name: String = main.meta.story.names[who]
 		var w: float = ui.font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 70.0
-		ui._frame({"hero": "grey", "boss": "red", "lisa": "gold", "mefody": "violet"}.get(who, "grey"), Rect2(130, 482, w, 62))
+		ui._frame({"hero": "grey", "boss": "red", "third": "red", "lisa": "gold", "mefody": "violet"}.get(who, "grey"), Rect2(130, 482, w, 62))
 		ui._text(name, Vector2(130 + w * 0.5, 521), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	ui._para(said, Rect2(140, 554, 1000, 130), 29, Color.WHITE, who == "")
 	if t > _line_time():

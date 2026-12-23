@@ -46,7 +46,7 @@ var _at := Vector2.ZERO          # its corner on the screen
 var _sx := 0.0                   # shift of the corner parts of the HUD on wide phones
 var tap_sound := false          # set on any button press; main plays a click
 
-const ITEM_SUB := {"pistol": "без патронов-лимита", "rifle": "быстрая очередь", "shotgun": "залп вблизи", "katana": "удар вблизи", "grenade": "взрыв по площади", "minigun": "шквал огня", "plasma": "пробивает врагов"}
+const ITEM_SUB := {"pistol": "без патронов-лимита", "rifle": "быстрая очередь", "shotgun": "залп вблизи", "katana": "удар вблизи", "grenade": "взрыв по площади", "minigun": "шквал огня", "plasma": "пробивает врагов", "flamer": "жжёт толпу вблизи", "tesla": "молния прыгает по врагам", "cryo": "замораживает всех рядом"}
 const SLOT_W := 170.0
 const SLOT_H := 76.0
 
@@ -79,9 +79,7 @@ func _layout() -> Dictionary:
 		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": Words.t("НАЗАД"), "col": Color(0.55, 0.55, 0.65)}
 		var i := 0
 		for id in main.ITEM_NAMES:
-			var rx: float = 168.0 + i * 236.0 if i < 4 else 286.0 + (i - 4) * 236.0
-			var ry := 195.0 if i < 4 else 365.0
-			L["pick_" + id] = {"rect": Rect2(rx, ry, 220, 150), "label": Words.t(main.ITEM_NAMES[id]), "col": Color(0.55, 0.55, 0.65), "item": id}
+			L["pick_" + id] = {"rect": Rect2(50.0 + (i % 5) * 238.0, 195.0 + (i / 5) * 170.0, 228, 150), "label": Words.t(main.ITEM_NAMES[id]), "col": Color(0.55, 0.55, 0.65), "item": id}
 			i += 1
 		L["go"] = {"rect": Rect2(440, 590, 400, 90), "label": Words.t("В БОЙ"), "col": Color(0.88, 0.14, 0.18)}
 		if main.game_mode == "campaign" and main.won("metro_train"):
@@ -426,8 +424,8 @@ func _glint(r: Rect2, after := 0.0, every := 3.2) -> void:
 func _pic(id: String, c: Vector2, box: Vector2, col := Color.WHITE, seed_t := 0.0) -> void:
 	var tex: Texture2D = null
 	var turned := true
-	if id == "grenade":
-		tex = _bg_tex("res://assets/sprites/props/grenade.png")
+	if id in main.THROWN:
+		tex = _bg_tex("res://assets/sprites/%s.png" % ("weapons/cryo" if id == "cryo" else "props/grenade"))
 		turned = false
 	elif id == "armor":
 		_shield(c, box.y * 0.5)
@@ -570,10 +568,11 @@ func _draw_screen() -> void:
 	_text(wlabel, Vector2(640, 76), 22, Color(1.0, 0.6, 0.69), HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_wards()
 	for e in main.enemies:
-		if e.kind == "boss":
+		if main.is_boss(e.kind):
 			_gauge(Rect2(330, 88, 620, 48), clampf(e.hp / e.hpmax, 0.0, 1.0), Color(0.78, 0.1, 0.55))
-			_face("boss", Vector2(330, 112), 34.0)
-			_text(main.tuning.missions[main.cur_mission].get("boss_name", Words.t("ОТРОСТОК")) if main.game_mode == "campaign" else Words.t("ОТРОСТОК"), Vector2(640, 119), 20, Color(1.0, 0.75, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_face(e.kind, Vector2(330, 112), 34.0)
+			var called: String = Words.t("ТРЕТЬЯ") if e.kind == "third" else Words.t("ОТРОСТОК")
+			_text(main.tuning.missions[main.cur_mission].get("boss_name", called) if main.game_mode == "campaign" else called, Vector2(640, 119), 20, Color(1.0, 0.75, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# banners
 	if main.mode == "play" and main.phase == "banner":
 		var boss_next: bool
@@ -696,8 +695,8 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 			if item in main.GUNS:
 				var a: int = main.ammo.get(item, -1)
 				sub = "∞" if a < 0 else str(a)
-			elif item == "grenade":
-				sub = "x%d" % main.grenades
+			elif item in main.THROWN:
+				sub = "x%d" % main.thrown_left(item)
 			elif item == "katana":
 				sub = ""
 	var ready: bool = n in MAIN_BUTTONS and (n != "go" or main.loadout.size() > 0)

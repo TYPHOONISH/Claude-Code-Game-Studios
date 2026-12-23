@@ -17,7 +17,7 @@ OUT = os.path.join(ROOT, "assets/sprites/cast/")
 LOWER = {"legs": 8, "stand": 6}
 UPPER = 6
 UP = 290              # every upper body is scaled so that it stands this many px over its buckle
-STRAY = 18            # a buckle found further than this from the hunter's is some other bright thing
+STRAY = 18            # a buckle found further than this from the hunter's is some other bright thing (standing legs are drawn anew, there it may move)
 LOW = 262             # and the standing legs so many below it; the run cycle keeps the scale of its own sheet
 
 
@@ -91,6 +91,8 @@ def buckle(p, low):
     lab, n = ndimage.label(ndimage.binary_dilation(grey & band, iterations=1))
     best = None
     for i, s in enumerate(ndimage.find_objects(lab)):
+        if not low and s[0].start > 34:                        # the white hem of a coat, not the belt
+            continue
         bh, bw = s[0].stop - s[0].start, s[1].stop - s[1].start
         area = (lab[s] == i + 1).sum()
         if bw < 9 or bh < 9 or not 0.6 < bw / bh < 1.7:
@@ -198,7 +200,7 @@ def build(look, fixes):
             was = [fixes["hunter"].get(n, {}).get("at", {}).get(str(i)) or buckle(f, not lower) for i, f in enumerate(figures(base, LOWER.get(n, UPPER)))]
             there = [(w[0] + o[0] - m[0], w[1] + o[1] - m[1]) for w, o, m in zip(was, old, mine)]
             for i, (q, t) in enumerate(zip(pts, there)):
-                if str(i) not in fix.get("at", {}) and (not q or np.hypot(q[0] - t[0], q[1] - t[1]) > STRAY):
+                if str(i) not in fix.get("at", {}) and (not q or np.hypot((q[0] - t[0]) * (0.15 if lower else 1), q[1] - t[1]) > STRAY):
                     print("  %s_%s %d: buckle %s, taken from the hunter %s" % (look, n, i, q and tuple(round(v) for v in q), tuple(round(v) for v in t)))
                     pts[i] = t
         tall = [f.shape[0] - q[1] if lower else q[1] for f, q in zip(figs, pts) if q]

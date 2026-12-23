@@ -5,7 +5,10 @@
    "platform",
    "cemetery",
    "street",
-   "pumpkins"
+   "pumpkins",
+   "base",
+   "sewer",
+   "roof"
   ],
   "gems": 5,
   "waves": [
@@ -42,7 +45,10 @@
    "train",
    "cemetery",
    "street",
-   "pumpkins"
+   "pumpkins",
+   "sewer",
+   "base",
+   "roof"
   ]
  },
  "daily": {
@@ -54,7 +60,10 @@
    "train",
    "cemetery",
    "street",
-   "pumpkins"
+   "pumpkins",
+   "sewer",
+   "base",
+   "roof"
   ]
  },
  "mods": {
@@ -315,6 +324,29 @@
     "text": "+%d%%",
     "step": 40
    }
+  ],
+  "cryo": [
+   {
+    "id": "",
+    "name": "Урон",
+    "icon": "damage",
+    "text": "+%d%%",
+    "step": 20
+   },
+   {
+    "id": "/mag",
+    "name": "Время заморозки",
+    "icon": "hourglass",
+    "text": "+%d%%",
+    "step": 12
+   },
+   {
+    "id": "/rate",
+    "name": "Радиус взрыва",
+    "icon": "flame",
+    "text": "+%d%%",
+    "step": 8
+   }
   ]
  },
  "gifts": [
@@ -423,6 +455,33 @@
    "icon": "crit",
    "coins": 90,
    "gems": 2
+  },
+  {
+   "what": "by_flamer",
+   "n": 25,
+   "text": "Сожги %d врагов огнемётом",
+   "icon": "flame",
+   "coins": 100,
+   "gems": 2,
+   "item": "flamer"
+  },
+  {
+   "what": "by_tesla",
+   "n": 25,
+   "text": "Ударь током насмерть %d врагов",
+   "icon": "rate",
+   "coins": 100,
+   "gems": 2,
+   "item": "tesla"
+  },
+  {
+   "what": "combos",
+   "n": 6,
+   "text": "Сделай %d связок стихий",
+   "icon": "combo",
+   "coins": 110,
+   "gems": 3,
+   "item": "cryo"
   }
  ],
  "feats": [
@@ -519,9 +578,9 @@
   {
    "id": "stars2",
    "what": "stars",
-   "n": 36,
+   "n": 54,
    "name": "Безупречный",
-   "text": "Собрать все 36 звёзд",
+   "text": "Собрать все 54 звезды",
    "icon": "star",
    "gems": 30
   },
@@ -555,7 +614,7 @@
   {
    "id": "book",
    "what": "met",
-   "n": 11,
+   "n": 17,
    "name": "Натуралист",
    "text": "Открыть весь бестиарий",
    "icon": "book",
@@ -585,6 +644,24 @@
    "n": 1,
    "name": "Рассвет",
    "text": "Дойти до конца истории",
+   "icon": "scroll",
+   "gems": 30
+  },
+  {
+   "id": "alchemy",
+   "what": "combos",
+   "n": 50,
+   "name": "Алхимик",
+   "text": "50 связок льда, огня и клинка",
+   "icon": "flame",
+   "gems": 12
+  },
+  {
+   "id": "dawn2",
+   "what": "story2",
+   "n": 1,
+   "name": "Чай на крыше",
+   "text": "Одолеть Третью",
    "icon": "scroll",
    "gems": 30
   }
@@ -683,6 +760,26 @@
    ]
   },
   {
+   "id": "drain",
+   "name": "СТОКИ",
+   "icon": "endless",
+   "at": [
+    212,
+    470
+   ],
+   "color": "#3dff6a",
+   "after": "metro_platform",
+   "modes": [
+    "escort",
+    "rogue"
+   ],
+   "missions": [
+    "sewer_gate",
+    "sewer_flood",
+    "sewer_nest"
+   ]
+  },
+  {
    "id": "base",
    "name": "ВОЕННАЯ БАЗА",
    "icon": "king",
@@ -697,21 +794,11 @@
     "defend",
     "bosses",
     "timed"
-   ]
-  },
-  {
-   "id": "drain",
-   "name": "СТОКИ",
-   "icon": "endless",
-   "at": [
-    212,
-    470
    ],
-   "color": "#3dff6a",
-   "after": "metro_platform",
-   "modes": [
-    "escort",
-    "rogue"
+   "missions": [
+    "base_yard",
+    "base_alarm",
+    "roof_third"
    ]
   }
  ],
@@ -720,14 +807,14 @@
    "name": "Рогалик",
    "sub": "Волны без конца",
    "icon": "endless",
-   "place": "platform",
+   "place": "sewer",
    "about": "После каждой волны выбираешь одно улучшение из трёх. Сколько протянешь?"
   },
   "bosses": {
    "name": "Охота на боссов",
    "sub": "Шесть схваток",
    "icon": "king",
-   "place": "street",
+   "place": "base",
    "after": "purge",
    "about": "Одни громилы подряд, между схватками улучшения. Награда: кристаллы."
   },
@@ -1301,19 +1388,20 @@
   "places": [
    "street",
    "cemetery",
-   "pumpkins"
+   "pumpkins",
+   "base"
   ],
   "crowd": [
    [
     "walker",
     "runner",
-    "suitcase"
+    "hound"
    ],
    [
     "walker",
     "runner",
     "sieve",
-    "suitcase"
+    "hound"
    ],
    [
     "runner",
@@ -1328,7 +1416,8 @@
     "screamer",
     "gasman",
     "guard",
-    "bride"
+    "bride",
+    "soldier"
    ]
   ]
  },
@@ -1351,19 +1440,20 @@
   "places": [
    "cemetery",
    "street",
-   "pumpkins"
+   "pumpkins",
+   "base"
   ],
   "crowd": [
    [
     "walker",
     "runner",
-    "suitcase"
+    "hound"
    ],
    [
     "walker",
     "runner",
     "sieve",
-    "suitcase"
+    "hound"
    ],
    [
     "runner",
@@ -1378,7 +1468,8 @@
     "screamer",
     "gasman",
     "guard",
-    "bride"
+    "bride",
+    "soldier"
    ]
   ]
  },
@@ -1390,7 +1481,8 @@
   "places": [
    "street",
    "pumpkins",
-   "cemetery"
+   "cemetery",
+   "base"
   ]
  },
  "coop": {

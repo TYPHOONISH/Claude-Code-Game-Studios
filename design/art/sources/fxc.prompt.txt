@@ -1,0 +1,6 @@
+The attached picture shows only the drawing style of my game; do not copy its content.
+A sprite sheet of small effect pictures for a stylised cartoon mobile game: strict grid of 4 columns and 4 rows, one single object centred in every cell with a wide empty margin around it, nothing touches or crosses the cell borders. Background: one completely flat pure green #00FF00 everywhere, no gradients, no shadows, no grid lines, no text. Style: thick dark ink outline, flat cel shading, bright saturated colours, glossy highlights, crisp edges. No green in the objects except where asked, and then dark olive green.
+Row 1: snowflake of ice; sharp ice shard; curling orange flame; golden dragon scale spark shaped like a four-point star.
+Row 2: water splash crown; round shiny soap bubble with cyan rim; pink heart; pink cat paw print.
+Row 3: dark olive leaf with red edge; small red mushroom with white dots; yellow lightning bolt; black ink blot with pink shine.
+Row 4: purple crystal cluster; violet swirling smoke puff; small blue shark fin cutting a wave; single teal tentacle curled into a spiral.

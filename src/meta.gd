@@ -88,7 +88,7 @@ func killed(kind: String, weapon: String, headless: bool) -> void:
 	add("by_" + weapon)
 	if headless:
 		add("heads")
-	if kind == "boss":
+	if kind in ["boss", "third"]:
 		add("bosses")
 	best("met", s.seen.size())
 
@@ -147,14 +147,14 @@ func learn(id: String, level: int) -> bool:
 
 # ---------------------------------------------------------------- days: gifts, tasks, chest, trial
 ## Starts a new day: three tasks picked by the date.
-func new_day(day: int) -> void:
+func new_day(day: int, has := Callable()) -> void:
 	if int(s.task_day) == day:
 		return
 	s.task_day = day
 	s.tasks = []
 	var r := RandomNumberGenerator.new()
 	r.seed = day * 7919
-	var ids := range(d.tasks.size())
+	var ids := range(d.tasks.size()).filter(func(i: int) -> bool: return not d.tasks[i].has("item") or has.is_valid() and has.call(d.tasks[i].item))   # nothing for a weapon the player has not got
 	for k in range(int(d.tasks_a_day)):
 		var i: int = ids.pop_at(r.randi() % ids.size())
 		s.tasks.append({"i": i, "n": 0, "got": false})

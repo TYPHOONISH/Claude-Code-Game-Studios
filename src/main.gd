@@ -20,6 +20,8 @@ const LivingPicture := preload("res://src/living_picture.gd")
 const Place3D := preload("res://src/world_3d.gd")
 const STEP_NAMES := ["banner", "fight", "gap"]
 const Meta := preload("res://src/meta.gd")
+const Shots := preload("res://src/shots.gd")
+const Elements := preload("res://src/elements.gd")
 const Coop := preload("res://src/coop.gd")
 const Account := preload("res://src/account.gd")
 const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "preview", "shop", "settings", "scene", "coop"]
@@ -78,7 +80,7 @@ var total_coins := 0        # saved wallet
 var stars_best := {}        # mission id -> best star count (saved)
 var upgrades := {}          # item id or "armor" -> level (saved)
 const MENU_PIC := Vector2(1560, 720)          # size of the pictures of the title and the map
-const ARMORY := ["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor"]
+const ARMORY := ["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "flamer", "tesla", "cryo", "armor"]
 var chapter_sel := 0       # location chosen on the world map
 var card_sel := 0          # card chosen inside the location
 var game_mode := "campaign" # campaign | rogue | bosses | timed | daily
@@ -136,14 +138,18 @@ var loadout: Array = []     # up to loadout_max items: pistol rifle shotgun kata
 var sel := "pistol"         # the gun the fire button uses
 var ammo := {}
 var grenades := 0
+var cryos := 0               # frost grenades left
+var shots: Shots            # the 3D bodies of dressed rounds, shards, trails of swords
+var elements: Elements      # fire, frost, lightning, the tricks of the new monsters, barrels
 var slash_cd := 0.0
 var slash_fx := 0.0
 var slash_node: MeshInstance3D
 var nades: Array = []       # {x, y, vx, vy, t}
 var fx: Array = []          # {node, t, life}
-const GUNS := ["pistol", "rifle", "shotgun", "minigun", "plasma"]
-const HELD := ["pistol", "rifle", "shotgun", "minigun", "plasma", "katana"]   # items the fire button uses once selected
-const ITEM_NAMES := {"pistol": "Пистолет", "rifle": "Автомат", "shotgun": "Дробовик", "katana": "Катана", "grenade": "Граната", "minigun": "Миниган", "plasma": "Плазмаган"}
+const GUNS := ["pistol", "rifle", "shotgun", "minigun", "plasma", "flamer", "tesla"]
+const HELD := ["pistol", "rifle", "shotgun", "minigun", "plasma", "flamer", "tesla", "katana"]   # items the fire button uses once selected
+const ITEM_NAMES := {"pistol": "Пистолет", "rifle": "Автомат", "shotgun": "Дробовик", "katana": "Катана", "grenade": "Граната", "minigun": "Миниган", "plasma": "Плазмаган", "flamer": "Огнемёт", "tesla": "Тесла", "cryo": "Криограната"}
+const THROWN := ["grenade", "cryo"]
 const BASE_OWNED := ["pistol", "rifle", "shotgun", "katana", "grenade"]
 var owned := {}             # bought items and skins (saved)
 var skin := {}              # item -> equipped skin id (saved)
@@ -174,6 +180,10 @@ func _ready() -> void:
 	add_child(coop)
 	outline_mat = ShaderMaterial.new()
 	outline_mat.shader = OUTLINE_SHADER
+	shots = Shots.new()
+	add_child(shots)
+	elements = Elements.new()
+	elements.main = self
 	_build_world()
 	var script: Script = load("res://src/ui_layer.gd")
 	ui = Control.new()
@@ -256,7 +266,7 @@ func _read(cf: ConfigFile) -> void:
 
 ## Today's tasks, and the season: rewards left in the old one are handed out.
 func _new_day() -> void:
-	meta.new_day(day)
+	meta.new_day(day, is_owned)
 	for r in meta.new_season(day):
 		grant(r)
 
@@ -645,6 +655,8 @@ func scene_next(skip := false) -> void:
 		meta.s.scenes[scene_id] = true
 		if scene_id == "end":
 			meta.best("story", 1)
+		if scene_id == "dawn":
+			meta.best("story2", 1)
 		for h in meta.d.heroes:                      # whoever joins the hero is met in a scene
 			if scene_id == "meet_" + h.id:
 				meta.s.heroes[h.id] = true
@@ -922,13 +934,22 @@ func _place_pictures() -> void:
 func _run_kinds() -> Array:
 	var kinds := {}
 	if rogue or cur_waves.is_empty():             # endless waves are made up as they come
-		for k in ["walker", "sieve", "runner", "spitter", "krasnukh", "hooded", "boss", "guard", "screamer", "gasman"] + tuning.rogue.locals.get(bg, []):
+		for k in ["walker", "sieve", "runner", "spitter", "krasnukh", "hooded", "boss"] + tuning.rogue.locals.get(bg, []):
 			kinds[k] = true
 	else:
 		for w in cur_waves:
 			kinds.merge(w)
+	if goal == "reach":
+		for step in trip().crowd:
+			for k in step:
+				kinds[k] = true
 	if game_mode == "escort":
 		kinds["survivor"] = true
+	if kinds.has("third"):
+		kinds["hound"] = true
+	for k in kinds.keys():
+		if tuning[k].has("hatch") if tuning.has(k) else false:
+			kinds[tuning[k].hatch] = true
 	return kinds.keys()
 
 
@@ -975,6 +996,8 @@ func _start_run() -> void:
 	limbs.clear()
 	spits.clear()
 	blasts.clear()
+	shots.clear()
+	elements.clear()
 	web_t = 0.0
 	loot.clear()
 	shake = 0.0
@@ -996,6 +1019,7 @@ func _start_run() -> void:
 			sel = g
 			break
 	grenades = int(tuning.grenade.start) + int(_axis("grenade", 1)) if loadout.has("grenade") else 0
+	cryos = int(tuning.cryo.start) if loadout.has("cryo") else 0
 	slash_cd = 0.0
 	if ui != null:
 		ui.consume("tap")
@@ -1018,6 +1042,7 @@ func _start_run() -> void:
 	hero_face = 1
 	coop.begin()
 	left_edge = -CAM_OVER
+	elements.place_barrels()
 	lift_t = -1.0
 	trip_t = 2.5
 	trip_next = 18.0
@@ -1050,14 +1075,24 @@ func _start_run() -> void:
 	cam.position.x = cam_goal()                  # no run starts with the picture sliding in
 
 
+## The masters of the last waves: one at a time, with a bar of their own.
+func is_boss(kind: String) -> bool:
+	return tuning[kind].get("boss", false)
+
+
+## The giants: they hardly budge, fall heavily and drop more.
+func is_big(kind: String) -> bool:
+	return is_boss(kind) or tuning[kind].get("big", false)
+
+
 func _wave_queue(n: int) -> Array:
 	var q: Array = []
 	var def: Dictionary = wave_def(n)
 	for kind in def:
 		var many := int(def[kind])
-		if kind != "boss":
+		if not is_boss(kind):
 			many = int(ceil(many * mod_v("count", 1.0)))
-		if game_mode == "coop" and kind != "boss":
+		if game_mode == "coop" and not is_boss(kind):
 			many = int(ceil(many * float(meta.d.coop.count)))
 		for i in many:
 			q.append(kind)
@@ -1067,9 +1102,9 @@ func _wave_queue(n: int) -> Array:
 			var t = q[i]
 			q[i] = q[j]
 			q[j] = t
-		if q.has("boss"):
-			q.erase("boss")
-			q.push_front("boss")
+		for k in q.filter(is_boss):
+			q.erase(k)
+			q.push_front(k)
 	return q
 
 
@@ -1146,7 +1181,7 @@ func _spawn(kind: String) -> void:
 	elif game_mode == "coop":
 		hmul = float(meta.d.coop.hp) + 0.08 * mini(coop.level - 1, 15)
 	var h: float = float(d.height)
-	if kind == "boss":
+	if is_boss(kind):
 		if game_mode == "campaign":
 			hmul *= float(tuning.missions[cur_mission].get("boss_hp", 1.0))
 		elif game_mode == "bosses":
@@ -1156,7 +1191,11 @@ func _spawn(kind: String) -> void:
 		elif game_mode == "coop":
 			hmul *= float(meta.d.coop.boss_hp)
 		buzz(80)
-		_bark("boss", true)
+		if kind == "boss":
+			_bark("boss", true)
+		else:
+			sfx.play("void")
+			_floater(x, 5.0, Words.t(d.name), Color(0.9, 0.55, 1.0))
 	elif kind == "walker":                       # no two of the crowd look quite the same
 		h *= rng.randf_range(0.93, 1.07)
 		tone = Color.from_hsv(rng.randf_range(0.0, 1.0), rng.randf_range(0.0, 0.14), rng.randf_range(0.88, 1.0))
@@ -1173,7 +1212,8 @@ func _put_enemy(kind: String, x: float, h: float, tone: Color, life: float) -> D
 	_add_shadow(rig, float(tuning[kind].get("height", 2.4)) * 0.55)
 	add_child(rig)
 	enemies.append({"node": rig, "px": x, "z": -0.05 - rng.randf() * 0.3, "atk": 0.0, "moving": false, "x": x, "hp": life, "hpmax": life, "cd": 1.0 + rng.randf(),
-		"face": 1, "flash": 0.0, "tone": tone, "lit": 0.0, "slam": 0.0, "tele": null, "phase2": false, "spot": 0.0, "feed": false, "kind": kind, "seed": rng.randf() * 10.0})
+		"face": 1, "flash": 0.0, "tone": tone, "lit": 0.0, "slam": 0.0, "tele": null, "phase2": false, "spot": 0.0, "feed": false, "kind": kind, "seed": rng.randf() * 10.0,
+		"burn": 0.0, "ice": 0.0, "zap": 0.0, "lick": 0.0, "look": "", "coat_t": 0.0, "hop": 0.0, "bit": false, "turn": 0, "volley": 0, "volley_t": 0.0})
 	return enemies.back()
 
 
@@ -1270,6 +1310,7 @@ func _physics_process(dt: float) -> void:
 	_bullets_update(dt)
 	_nades_update(dt)
 	_fx_update(dt)
+	elements.tick(dt)
 	_enemies_update(dt)
 	_friend_update(dt)
 	_blasts_update(dt)
@@ -1481,6 +1522,7 @@ func _shoot(id: String) -> void:
 	fire_cd = gun_rate(id)
 	idle_t = 0.0
 	clip[id] = int(clip[id]) - 1
+	var look: String = skin.get(id, id)
 	coop.tell(["shot", id])
 	if ammo[id] > 0:
 		ammo[id] -= 1
@@ -1490,8 +1532,9 @@ func _shoot(id: String) -> void:
 	gun.solve()                                  # the barrel is level before the first round leaves it
 	gun.fired()
 	var mz := Vector2(hero_x + hero_face * gun.muzzle.x, gun.muzzle.y)
-	fxl.flash(mz.x, mz.y, float(hero_face), id)
-	bg_pic.flare(mz.x, mz.y, Color(0.95, 0.35, 1.0) if id == "plasma" else Color(1.0, 0.75, 0.35), 8.5, 3.4 if id == "shotgun" else 1.9)
+	fxl.flash(mz.x, mz.y, float(hero_face), id, look)
+	bg_pic.flare(mz.x, mz.y, Color(Shots.style(look).get("glow", "#ffbf59")), 8.5, 3.4 if id == "shotgun" else 1.9)
+	_shot_sound(look, 0.0)
 	if id == "shotgun":
 		shake = maxf(shake, 0.3)
 		bg_pic.startle()
@@ -1500,13 +1543,23 @@ func _shoot(id: String) -> void:
 		if id == "minigun":
 			shake = maxf(shake, 0.14)
 		fxl.brass(hero_x + hero_face * gun.eject.x, gun.eject.y, float(hero_face), gun.g.case)
+	if p.has("chain"):
+		elements.chain(mz.x, mz.y, float(hero_face), id, look)
+		return
 	var n := int(p.get("pellets", 1))
 	for i in range(n):
 		var v := float(p.bullet_speed) * (1.0 + (rng.randf() - 0.5) * 0.25 if n > 1 else 1.0)
 		# the round is counted from the hero's chest, so a zombie inside the barrel's length is hit too
-		bullets.append({"x": hero_x + hero_face * 0.2, "x0": mz.x, "y": mz.y, "off": (rng.randf() - 0.5) * 0.9 if n > 1 else 0.0,
+		bullets.append({"x": hero_x + hero_face * 0.2, "x0": mz.x, "y": mz.y, "off": (rng.randf() - 0.5) * (0.9 if n > 1 else float(p.get("spray", 0.0))), "look": look,
 			"v": hero_face * v, "life": (float(p.range) + 0.7) / float(p.bullet_speed), "age": 0.0, "gun": id, "dmg": float(p.dmg) * dmg_mult(id),
 			"pierce": int(p.get("pierce", 1)), "hit": []})
+
+
+## The voice of a dressed weapon over its shot (assets/data/shots.json).
+func _shot_sound(look: String, db: float) -> void:
+	var s: Array = Shots.style(look).get("sound", [])
+	if not s.is_empty():
+		sfx.play(s[0], s[1], db - 3.0)
 
 
 ## Rounds the magazine of `id` could take now.
@@ -1583,7 +1636,7 @@ func _gun_events() -> void:
 
 ## Slot i of the bottom row: a gun is selected, the katana swings, the grenade is thrown.
 func use_slot(i: int) -> void:
-	if mode != "play" or i >= loadout.size():
+	if mode != "play" or i < 0 or i >= loadout.size():
 		return
 	var item: String = loadout[i]
 	if item in HELD:
@@ -1594,12 +1647,20 @@ func use_slot(i: int) -> void:
 			case_t = -1.0
 			sfx.play({"shotgun": "pump", "katana": "slash", "minigun": "spin"}.get(item, "rack"))
 		sel = item
-	elif item == "grenade" and grenades > 0:
-		grenades -= 1
+	elif item in THROWN and thrown_left(item) > 0:
+		if item == "cryo":
+			cryos -= 1
+		else:
+			grenades -= 1
 		sfx.play("nade_throw")
 		nades.append({"x": hero_x + hero_face * 0.6, "y": 1.4, "vx": hero_face * float(tuning.grenade.throw_speed),
-			"vy": 4.5, "t": float(tuning.grenade.fuse)})
-		coop.tell(["nade", snappedf(hero_x + hero_face * 0.6, 0.01), hero_face * float(tuning.grenade.throw_speed)])
+			"vy": 4.5, "t": float(tuning.grenade.fuse), "kind": item})
+		coop.tell(["nade", snappedf(hero_x + hero_face * 0.6, 0.01), hero_face * float(tuning.grenade.throw_speed), item])
+
+
+## How many of this throwable are left.
+func thrown_left(item: String) -> int:
+	return cryos if item == "cryo" else grenades
 
 
 func _slash() -> void:
@@ -1614,16 +1675,31 @@ func _slash() -> void:
 	if not target.is_empty() and absf(target.x - hero_x) < far + 1.0:
 		hero_face = 1 if target.x >= hero_x else -1
 	shake = maxf(shake, 0.25)
+	var look: String = skin.get("katana", "katana")
+	_shot_sound(look, -2.0)
+	elements.knock(hero_x - float(k.behind) * hero_face, hero_x + far * hero_face, float(k.dmg))
 	for e in enemies.duplicate():                # a broken coffin adds an enemy while we count
 		var dx: float = (e.x - hero_x) * hero_face
 		if e.hp > 0.0 and dx > -float(k.behind) and dx < far:
+			_paint_hit(e, look)
 			_damage(e, float(k.dmg) * dmg_mult("katana"), "katana", "katana")
-			fxl.hit(e.x, HIT_Y, -float(hero_face), Color(1.0, 0.85, 0.85))
-	_arc_fx(hero_x, hero_face, gun.blade_up)
+			fxl.strike(e.x, HIT_Y, -float(hero_face), look)
+	_arc_fx(hero_x, hero_face, gun.blade_up, look)
 
 
 ## The white trail of a cut made at x.
-func _arc_fx(x: float, face: int, up: bool) -> void:
+func _arc_fx(x: float, face: int, up: bool, look := "") -> void:
+	var s := Shots.style(look)
+	if s.has("arc"):
+		var a := Shots.arc(s, float(tuning.katana.arc), up)
+		a.position = Vector3(x + face * 0.3, 1.4, 0.4)
+		a.scale.x = float(face)
+		a.sorting_offset = 25.0
+		a.visible = false
+		add_child(a)
+		fx.append({"node": a, "t": -0.1, "life": 0.34, "arc": true})
+		fxl.sweep(x, 1.4, float(face), float(tuning.katana.arc), s)
+		return
 	var m := MeshInstance3D.new()
 	m.mesh = _slash_arc(float(tuning.katana.arc), up)
 	var mm := StandardMaterial3D.new()
@@ -1678,7 +1754,10 @@ func _nades_update(dt: float) -> void:
 			g.vx *= 0.9
 			g.vy = 0.0
 		if g.t <= 0.0:
-			_explode(g.x, g.get("fake", false))
+			if g.get("kind", "grenade") == "cryo":
+				_freeze(g.x, g.get("fake", false))
+			else:
+				_explode(g.x, g.get("fake", false))
 		else:
 			keep.append(g)
 	nades = keep
@@ -1694,9 +1773,31 @@ func _explode(x: float, fake := false) -> void:
 	for e in enemies.duplicate():
 		if not fake and e.hp > 0.0 and absf(e.x - x) < wide:
 			_damage(e, float(gd.dmg) * dmg_mult("grenade"), "grenade", "grenade")
+	elements.knock(x - wide, x + wide, 999.0)
 	fxl.boom(x, wide)
 	bg_pic.flare(x, 1.0, Color(1.0, 0.6, 0.2), 14.0, 6.0, 4.0)
 	bg_pic.startle()
+
+
+## The frost grenade: little harm, but whoever stands near turns to ice.
+func _freeze(x: float, fake := false) -> void:
+	var cd: Dictionary = tuning.cryo
+	var wide := float(cd.radius) * (1.0 + _axis("cryo", 2) / 100.0)
+	sfx.play("ice", 0.8)
+	sfx.play("void", 1.6, -4.0)
+	shake = maxf(shake, 0.5)
+	for e in enemies.duplicate():
+		if not fake and e.hp > 0.0 and absf(e.x - x) < wide:
+			_damage(e, float(cd.dmg) * dmg_mult("cryo"), "cryo", "cryo")
+	fxl.frost(x, wide)
+	shots.burst(x, 0.5, Shots.style("cryo"), 12, 0.6, 0.3, 1.2)
+	bg_pic.flare(x, 1.0, Color(0.4, 0.8, 1.0), 12.0, 5.0, 3.0)
+
+
+## The material of a dressed weapon clings to whoever it hits.
+func _paint_hit(e: Dictionary, look: String) -> void:
+	e.look = look if Shots.style(look).has("coat") else ""
+	e.coat_t = 0.4
 
 
 func _blood(x: float, y: float, n: int) -> void:
@@ -1764,7 +1865,7 @@ func _sound_scene() -> void:
 	var place: String = Place3D.places()[bg].sound
 	var want := {place: 0.0}
 	if mode == "play" or mode == "pause":
-		var boss := enemies.any(func(e: Dictionary) -> bool: return e.kind == "boss")
+		var boss := enemies.any(func(e: Dictionary) -> bool: return is_boss(e.kind))
 		want["mus_boss" if boss else "mus_fight"] = 0.0 if mode == "play" else -12.0
 	sfx.scene(want)
 
@@ -1776,8 +1877,8 @@ func _voices(dt: float) -> void:
 		return
 	voice_t = rng.randf_range(1.6, 3.8)
 	var e: Dictionary = enemies[rng.randi() % enemies.size()]
-	var big: bool = e.kind in ["boss", "krasnukh", "hooded"]
-	sfx.play("big" if big else "growl", 1.25 if e.kind == "runner" else 1.0, -clampf(absf(e.x - hero_x) - 3.0, 0.0, 8.0))
+	var big: bool = is_big(e.kind) or e.kind == "hooded"
+	sfx.play("bark" if e.kind == "hound" else "big" if big else "growl", 1.25 if e.kind == "runner" else 1.0, -clampf(absf(e.x - hero_x) - 3.0, 0.0, 8.0))
 
 
 func _pause_update() -> void:
@@ -1843,7 +1944,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_H:
 				use_slot(loadout.find("katana"))
 			KEY_L:
-				use_slot(loadout.find("grenade"))
+				use_slot(maxi(loadout.find("grenade"), loadout.find("cryo")))
 			KEY_ENTER:
 				match mode:
 					"title": ui._edges["play"] = true
@@ -1899,17 +2000,20 @@ func _win() -> void:
 
 func _bullets_update(dt: float) -> void:
 	for b in bullets:
+		if not b.get("fake", false):
+			elements.knock(b.x, b.x + b.v * dt, b.dmg)
 		b.x += b.v * dt
 		b.life -= dt
 		b.age += dt
 		b.y = lerpf(b.y, HIT_Y + float(b.get("off", 0.0)), 1.0 - exp(-dt * 7.0))
 		for e in enemies.duplicate():
 			if e.hp > 0.0 and not b.hit.has(e) and absf(b.x - e.x) < float(tuning[e.kind].get("hit", 0.6)):
+				_paint_hit(e, b.look)
 				if not b.get("fake", false):
-					_damage(e, b.dmg, "shotgun" if b.gun == "shotgun" else "bullet", b.gun)
+					_damage(e, b.dmg, {"shotgun": "shotgun", "flamer": "fire"}.get(b.gun, "bullet"), b.gun)
 				b.hit.append(e)
 				b.pierce -= 1
-				fxl.hit(e.x - signf(b.v) * 0.3, b.y, signf(b.v), Color(1.0, 0.8, 0.4) if b.gun != "plasma" else Color(0.95, 0.4, 1.0))
+				fxl.strike(e.x - signf(b.v) * 0.3, b.y, signf(b.v), b.look)
 				if b.pierce <= 0:
 					b.life = 0.0
 					break
@@ -1926,8 +2030,12 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 	var theirs: bool = coop.landing              # already counted on the phone of the one who hit
 	if not theirs:
 		d *= meta.hunt_mult(e.kind, weapon)
+	if not coop.guest():
+		d = elements.strike(e, how, weapon, d)
+		if e.hp <= 0.0:                          # the steam it let out was too much for it
+			return
 	var kd: Dictionary = tuning[e.kind]
-	if not theirs and kd.has("shield") and not e.get("crawl", false) and how in ["bullet", "shotgun"] and signf(hero_x - e.x) == float(e.face):
+	if not theirs and kd.has("shield") and not e.get("crawl", false) and how in ["bullet", "shotgun"] and weapon != "tesla" and signf(hero_x - e.x) == float(e.face):
 		d *= float(kd.shield)                    # rounds from the front ring on the shield
 		fxl.clang(e.x + e.face * 0.6, HIT_Y, float(e.face))
 		sfx.play("shell", 1.5)
@@ -1939,10 +2047,12 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 		e.hp = maxf(0.5, e.hp - d)
 	else:
 		e.hp -= d
-	e.flash = 0.08
-	var push := 0.04 if e.kind in ["boss", "krasnukh"] else 0.15      # the giants hardly budge
-	e.x = clampf(e.x + float(sign(e.x - (coop.mate.x if theirs else hero_x))) * push, minf(e.x, left_edge), maxf(e.x, lane + CAM_OVER))
-	_blood(e.x, 1.2 if e.kind != "boss" else 2.2, 5 if e.hp > 0.0 else 14)
+	var soft := how in ["burn", "fire"]          # flames gnaw, they do not strike
+	if not soft or e.hp <= 0.0:
+		e.flash = 0.08
+		var push := 0.04 if is_big(e.kind) else 0.15      # the giants hardly budge
+		e.x = clampf(e.x + float(sign(e.x - (coop.mate.x if theirs else hero_x))) * push, minf(e.x, left_edge), maxf(e.x, lane + CAM_OVER))
+		_blood(e.x, 1.2 if not is_boss(e.kind) else 2.2, 5 if e.hp > 0.0 else 14)
 	# quick hits add up in one number instead of piling up
 	var num: Dictionary = e.get("num", {})
 	var hot := Color(1.0, 0.5, 1.0) if lucky else (Color(1.0, 0.9, 0.3) if e.hp > 0.0 else Color(1.0, 0.4, 0.3))
@@ -1954,22 +2064,23 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 		num.node.text = str(int(round(num.sum)))
 		num.node.modulate = hot
 	else:
-		num = _floater(e.x, 2.2 if e.kind != "boss" else 4.2, str(int(round(d))), hot)
+		num = _floater(e.x, 2.2 if not is_boss(e.kind) else 4.2, str(int(round(d))), hot)
 		num.sum = d
 		e.num = num
-	if e.kind == "boss" and not coop.guest() and not e.phase2 and e.hp > 0.0 and e.hp < e.hpmax * 0.5:
+	if is_boss(e.kind) and not coop.guest() and not e.phase2 and e.hp > 0.0 and e.hp < e.hpmax * 0.5:
 		e.phase2 = true                          # the progenitor enrages and calls its brood
-		e.tone = Color(1.0, 0.3, 0.3)
+		e.tone = Color(1.0, 0.3, 0.3) if e.kind == "boss" else Color(1.0, 0.62, 0.95)
 		e.node.set_tint(e.tone)
 		shake = 1.0
 		sfx.play("roar", 1.1)
 		for k in range(3):
-			_spawn("walker" if k < 2 else "runner")
+			_spawn("hound" if e.kind != "boss" else "walker" if k < 2 else "runner")
 		_floater(e.x, 5.0, Words.t("ЯРОСТЬ!"), Color(1.0, 0.3, 0.5))
 	if e.hp > 0.0:
-		if not coop.guest():
+		if not coop.guest() and not soft:
 			_maim(e, how)
-		sfx.play("hit")
+		if not soft:
+			sfx.play("hit")
 	else:
 		_killed(e, how, weapon)
 
@@ -1978,19 +2089,20 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 func _killed(e: Dictionary, how: String, weapon: String) -> void:
 	var kd: Dictionary = tuning[e.kind]
 	coop.tell(["die", e.id, how, weapon])
-	_dismember(e, how)
-	sfx.play("gore")
-	if e.kind == "boss":
+	if not _farewell(e, weapon):
+		_dismember(e, how)
+		sfx.play("gore")
+	if is_boss(e.kind):
 		sfx.play("roar", 0.75)
 	else:
-		sfx.play("zdie", {"runner": 1.2, "krasnukh": 0.72, "hooded": 0.78}.get(e.kind, 1.0))
-	sfx.later(0.5, "fall", 0.8 if e.kind in ["boss", "krasnukh", "hooded"] else 1.0)
-	shake = maxf(shake, 0.35 if e.kind != "boss" else 1.0)
+		sfx.play("zdie", {"runner": 1.2, "krasnukh": 0.72, "hooded": 0.78, "diver": 0.7, "hound": 1.45}.get(e.kind, 1.0))
+	sfx.later(0.5, "fall", 0.8 if is_big(e.kind) or e.kind == "hooded" else 1.0)
+	shake = maxf(shake, 0.35 if not is_boss(e.kind) else 1.0)
 	kills += 1
 	combo += 1
 	meta.killed(e.kind, weapon if weapon != "" else "other", e.node.headless)
 	if rage_t <= 0.0:
-		rage = minf(1.0, rage + float(meta.d.rage.per_big if e.kind in ["boss", "krasnukh"] else meta.d.rage.per_kill) * float(meta.hero().get("rage", 1.0)) * (1.0 + meta.skill("rage") / 100.0))
+		rage = minf(1.0, rage + float(meta.d.rage.per_big if is_big(e.kind) else meta.d.rage.per_kill) * float(meta.hero().get("rage", 1.0)) * (1.0 + meta.skill("rage") / 100.0))
 	combo_t = float(tuning.combo_window) + int(perks.get("combo", 0)) + meta.skill("combo") / 10.0
 	best_combo = maxi(best_combo, combo)
 	if combo == int(tuning.barks.combo_at):
@@ -2001,10 +2113,36 @@ func _killed(e: Dictionary, how: String, weapon: String) -> void:
 		blasts.append({"x": e.x, "t": 0.16, "r": float(kd.blast), "dmg": float(kd.blast_dmg)})
 	if tuning[e.kind].has("hatch") and not coop.guest():
 		_hatch(e)
-	fxl.gore(e.x, 5 if e.kind == "boss" or e.kind == "krasnukh" else 2)
+	fxl.gore(e.x, 5 if is_big(e.kind) else 2)
 	var pay := int(round(int(tuning.coin_value) * (1 + mini(combo / 5, int(tuning.get("combo_cap", 4)) - 1)) * int(tuning[e.kind].get("coin_mult", 1)) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
 	coins += pay
 	fxl.reward("coin", e.x, clampi(pay / 2, 1, 8))
+
+
+## Elements and dressed weapons have endings of their own: ice bursts, flames leave ashes, the abyss swallows. False when
+## the enemy simply falls.
+func _farewell(e: Dictionary, weapon: String) -> bool:
+	var look: String = weapon if weapon in ["flamer", "cryo", "tesla"] else e.look if e.coat_t > 0.0 else ""
+	var s := Shots.style(look)
+	var end: String = s.get("end", "")
+	if end == "" or is_boss(e.kind) and end == "shatter":
+		return false
+	var tall: float = elements.tall(e)
+	var rig: EnemyCast = e.node
+	rig.end = end
+	match end:
+		"shatter":
+			rig.burst = true
+			shots.burst(e.x, tall * 0.5, s, 15, 0.5, tall * 0.4, 1.0)
+			sfx.play("ice", 0.9)
+		"splash": sfx.play("splash", 0.8)
+		"zap": sfx.play("zap", 0.8)
+		"void": sfx.play("void")
+		"hearts", "bloom": sfx.play("pop", 0.8)
+		"ash": sfx.play("fire", 0.8)
+	fxl.shower(e.x, tall * 0.5, s, 12)
+	fxl.cloud(e.x, tall * 0.45, s, 5, 1.1)
+	return true
 
 
 ## The last blow: a blade takes the head, a blast leaves only pieces, a bullet does one or the other or just fells it.
@@ -2032,7 +2170,7 @@ func adult() -> bool:
 func _maim(e: Dictionary, how: String) -> void:
 	var gr: Dictionary = tuning.gore
 	var rig: EnemyCast = e.node
-	if not rig.can_tear() or e.kind == "boss":
+	if not rig.can_tear() or is_boss(e.kind):
 		return
 	var f: float = e.hp / e.hpmax
 	var dir := signf(e.x - hero_x) if e.x != hero_x else 1.0
@@ -2053,7 +2191,7 @@ func _tear(e: Dictionary, part: String, dir: float, force: float) -> void:
 		limbs.pop_front().node.queue_free()
 	var at: Vector3 = limb.get_meta("at")
 	var pos := Vector3(e.x + at.x * rig.scale.x, at.y, float(e.z) + 0.1)
-	var big: float = 1.25 if e.kind == "boss" or e.kind == "krasnukh" else 1.0
+	var big: float = 1.25 if is_big(e.kind) else 1.0
 	limb.position = pos
 	limb.scale.x = rig.scale.x
 	add_child(limb)
@@ -2140,22 +2278,36 @@ func _hatch(e: Dictionary) -> void:
 
 
 ## A glob of acid the Плевун spits toward the hero, or the web of the Бабка.
-func _spit(e: Dictionary, speed: float, dmg: float) -> void:
-	sfx.play("spit")
-	coop.tell(["spit", snappedf(e.x, 0.01), float(e.face) * speed, dmg, float(tuning[e.kind].get("web", 0.0))])
-	spits.append({"x": e.x, "v": float(e.face) * speed, "dmg": dmg, "life": 3.0, "web": float(tuning[e.kind].get("web", 0.0))})
+## `look`: "" acid or web, "round" the bullet of the soldier, "shard" the crystal of the Third.
+func _spit(e: Dictionary, speed: float, dmg: float, look := "") -> void:
+	var x: float = e.x + e.face * float(tuning[e.kind].get("barrel", 0.0))
+	coop.tell(["spit", snappedf(x, 0.01), float(e.face) * speed, dmg, float(tuning[e.kind].get("web", 0.0)), look])
+	spit_at(x, float(e.face) * speed, dmg, float(tuning[e.kind].get("web", 0.0)), look)
+
+
+## Something flies at the hero from x.
+func spit_at(x: float, v: float, dmg: float, web: float, look: String) -> void:
+	var y := 1.72 if look == "round" else 1.5
+	match look:
+		"round":
+			sfx.play("rifle", 0.86, -5.0)
+			fxl.flash(x, y, signf(v), "rifle")
+		"shard": sfx.play("ice", 1.2, -3.0)
+		_: sfx.play("spit")
+	spits.append({"x": x, "x0": x, "y": y, "age": 0.0, "v": v, "dmg": dmg, "life": 3.0, "web": web, "look": look})
 
 
 func _spits_update(dt: float) -> void:
 	var keep: Array = []
 	for sp in spits:
 		sp.x += sp.v * dt
+		sp.age += dt
 		sp.life -= dt
 		if coop.active() and not coop.mate.down and not coop.mate.dash and absf(sp.x - coop.mate.x) < 0.4:
 			sp.life = 0.0                        # his phone counts what it did to him
 		elif absf(sp.x - hero_x) < 0.45 and inv <= 0.0 and dash_t <= 0.0 and not coop.down:
 			_hurt(sp.dmg)
-			fxl.hit(hero_x, 1.5, signf(sp.v), Color(0.45, 0.85, 1.0) if sp.web == 0.0 else Color(0.95, 0.95, 1.0))
+			fxl.hit(hero_x, 1.5, signf(sp.v), {"round": Color(1.0, 0.8, 0.4), "shard": Color(0.85, 0.5, 1.0)}.get(sp.look, Color(0.45, 0.85, 1.0) if sp.web == 0.0 else Color(0.95, 0.95, 1.0)))
 			if sp.web > 0.0:
 				web_t = sp.web
 				_floater(hero_x, 3.2, Words.t("ПАУТИНА!"), Color(0.95, 0.95, 1.0))
@@ -2182,12 +2334,29 @@ func _enemies_update(dt: float) -> void:
 		e.rush = maxf(0.0, float(e.get("rush", 0.0)) - dt)
 		var pace := float(d.speed) * mod_v("speed", 1.0) * (float(tuning.screamer.hurry) if e.rush > 0.0 else 1.0) * (float(tuning.gore.crawl) if e.get("crawl", false) else 1.0)
 		e.flash = maxf(0.0, e.flash - dt)
+		if elements.held(e):                     # frozen or in a cramp
+			e.moving = false
+			continue
+		pace *= elements.pace(e)
 		e.cd = maxf(0.0, e.cd - dt)
+		if e.volley > 0 and not d.has("rain_dmg"):   # the rest of a soldier's burst
+			e.volley_t -= dt
+			if e.volley_t <= 0.0:
+				e.volley -= 1
+				e.volley_t = float(d.burst_gap)
+				e.atk = 0.4
+				_spit(e, float(d.spit_speed), float(d.dmg), d.look)
 		if e.spot != 0.0:                        # it is busy with the one who lies
 			continue
 		var prey := prey_of(e)
 		var dx: float = prey[0] - e.x
-		e.face = 1 if dx >= 0.0 else -1
+		if e.hop <= 0.0:
+			e.face = 1 if dx >= 0.0 else -1
+		if d.has("rain_dmg"):
+			elements.queen(e, d, dx, dt)
+			continue
+		if elements.leap(e, d, dx, dt):
+			continue
 		var rng_d: float = float(d.get("range", 0.0))
 		if rng_d > 0.0:                          # ranged: come into range, back off when crowded, spit
 			var seen := in_view(e.x)             # it neither shoots from outside the picture nor hides there
@@ -2204,7 +2373,9 @@ func _enemies_update(dt: float) -> void:
 				if d.has("hurry"):
 					_scream(e, d)
 				else:
-					_spit(e, float(d.spit_speed), float(d.dmg))
+					_spit(e, float(d.spit_speed), float(d.dmg), d.get("look", ""))
+					e.volley = int(d.get("burst", 1)) - 1
+					e.volley_t = float(d.get("burst_gap", 0.0))
 			continue
 		if d.has("slam_radius"):                 # Краснух: stops, rises, and slams the ground in an area
 			if e.slam > 0.0:
@@ -2277,11 +2448,13 @@ func _animate_enemy(e: Dictionary, dt: float) -> void:
 	e.lit = e.flash
 	rig.set_wounds(clampf(1.0 - e.hp / e.hpmax, 0.0, 1.0))
 	rig.set_flash(clampf(e.flash / 0.08, 0.0, 1.0) * 0.42)
+	var coat := elements.coat(e)
+	rig.set_coat(coat[0], coat[1])
 	var fwd: float = (e.x - e.px) * float(e.face) if e.moving else 0.0
 	e.px = e.x
 	rig.feed = e.feed
 	var tugs: int = rig.tugs
-	rig.animate(dt, e.moving, fwd, wind)
+	rig.animate(dt if e.ice <= 0.0 else dt * 0.0 if not is_boss(e.kind) else dt * 0.5, e.moving, fwd, wind if e.hop <= 0.0 else 0.0)
 	if rig.tugs != tugs:
 		_blood(e.x + e.face * 0.75, 0.45, 5)
 		sfx.play("gore", rng_fx.randf_range(1.15, 1.35), -9.0)
@@ -2320,13 +2493,19 @@ func _sync_nodes(dt: float) -> void:
 	if not aura.is_empty() and mode == "play" and hero.visible and rng_fx.randf() < dt * float(aura.rate):
 		fxl.aura(hero_x - hero_face * 0.12, 2.35, aura, -hero_face if moving else 0)
 	for e in enemies:
-		e.node.position = Vector3(e.x, 0.0, e.z)
+		var jump: float = sin(clampf(e.hop / float(tuning[e.kind].leap_time), 0.0, 1.0) * PI) * 0.75 if e.hop > 0.0 else 0.0
+		e.node.position = Vector3(e.x + (rng_fx.randf_range(-0.05, 0.05) if e.zap > 0.0 else 0.0), jump, e.z)
 		_animate_enemy(e, dt)
+	shots.show_rounds(bullets + spits, elements.falls)
 	for f in fx:
 		var k: float = f.t / f.life
 		if f.has("arc"):
 			f.node.visible = k >= 0.0
 			f.node.rotation.z = -0.25 * k * f.node.scale.x
+			if f.node.material_override is ShaderMaterial:
+				f.node.material_override.set_shader_parameter("gone", clampf(k, 0.0, 1.0))
+				f.node.material_override.set_shader_parameter("run", k * 0.7)
+				continue
 			(f.node.material_override as StandardMaterial3D).albedo_color.a = 1.0 - k * k
 	if goal == "reach" and mode == "play":
 		left_edge = maxf(left_edge, cam.position.x - cam_half_w())
@@ -2530,7 +2709,7 @@ func _blasts_update(dt: float) -> void:
 ## Chance of a medkit or ammo crate when a zombie dies (tuning.loot).
 func _drop_loot(e: Dictionary) -> void:
 	var lt: Dictionary = tuning.loot
-	var chance := float(lt.drop) * (4.0 if e.kind == "boss" or e.kind == "krasnukh" else 1.0) * mod_v("drop", 1.0)
+	var chance := float(lt.drop) * (4.0 if is_big(e.kind) else 1.0) * mod_v("drop", 1.0)
 	if randf() > chance:
 		return
 	var kind := "medkit" if randf() < float(lt.medkit_share) else "ammo"
@@ -2555,6 +2734,7 @@ func _loot_update(dt: float) -> void:
 					if int(ammo[g]) >= 0:
 						ammo[g] = int(ammo[g]) + int(ceil(gun_ammo(g) * float(lt.ammo_frac)))
 				grenades += 1 if loadout.has("grenade") else 0
+				cryos += 1 if loadout.has("cryo") else 0
 				_floater(l.x, 2.2, Words.t("ПАТРОНЫ"), Color(1.0, 0.85, 0.3))
 			sfx.play("heal" if l.kind == "medkit" else "ammo")
 			fxl.sparkle(l.x, 0.6, Color(1.0, 0.5, 0.5) if l.kind == "medkit" else Color(1.0, 0.85, 0.4))

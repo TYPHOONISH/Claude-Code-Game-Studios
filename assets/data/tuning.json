@@ -118,7 +118,9 @@
   "attack_cd": 1.5,
   "hit": 1.5,
   "height": 4.7,
-  "coin_mult": 10
+  "coin_mult": 10,
+  "boss": true,
+  "name": "ОТРОСТОК"
  },
  "stars": {
   "hp_frac": 0.4,
@@ -135,25 +137,25 @@
    "waves": [
     {
      "walker": 3,
-     "suitcase": 1
+     "hound": 1
     },
     {
      "walker": 3,
      "sieve": 1,
      "runner": 4,
-     "suitcase": 2
+     "hound": 2
     },
     {
      "walker": 2,
      "sieve": 2,
      "runner": 3,
      "hooded": 1,
-     "suitcase": 2,
+     "hound": 2,
      "granny": 1
     },
     {
      "boss": 1,
-     "suitcase": 1
+     "hound": 1
     }
    ],
    "brief": "Станция «Северная». Свет мигает, мертвецы пришли первыми.",
@@ -167,13 +169,13 @@
    "waves": [
     {
      "walker": 4,
-     "suitcase": 2
+     "hound": 2
     },
     {
      "walker": 3,
      "sieve": 2,
      "runner": 3,
-     "suitcase": 3,
+     "hound": 3,
      "gasman": 1
     },
     {
@@ -182,7 +184,7 @@
      "spitter": 2,
      "krasnukh": 1,
      "runner": 3,
-     "suitcase": 3,
+     "hound": 3,
      "granny": 1,
      "gasman": 1,
      "screamer": 1
@@ -194,7 +196,7 @@
      "spitter": 2,
      "krasnukh": 1,
      "hooded": 2,
-     "suitcase": 2,
+     "hound": 2,
      "gasman": 1
     }
    ],
@@ -278,7 +280,7 @@
     {
      "walker": 5,
      "runner": 3,
-     "suitcase": 2,
+     "hound": 2,
      "guard": 1
     },
     {
@@ -293,7 +295,7 @@
      "hooded": 2,
      "spitter": 2,
      "runner": 3,
-     "suitcase": 2,
+     "hound": 2,
      "bride": 2,
      "gasman": 2,
      "screamer": 1
@@ -387,7 +389,7 @@
     },
     {
      "runner": 8,
-     "suitcase": 3,
+     "hound": 3,
      "bride": 2,
      "gasman": 2
     },
@@ -450,6 +452,157 @@
    ],
    "brief": "Последняя дверь. За ней тот, с кого всё началось.",
    "win": "Спи. Теперь по-настоящему."
+  },
+  {
+   "id": "sewer_gate",
+   "name": "Коллектор",
+   "sub": "По следу под городом",
+   "place": "sewer",
+   "waves": [
+    {
+     "walker": 5,
+     "hound": 3
+    },
+    {
+     "runner": 5,
+     "spitter": 2,
+     "gasman": 2,
+     "hound": 2
+    },
+    {
+     "walker": 5,
+     "diver": 1,
+     "hound": 3,
+     "granny": 1
+    },
+    {
+     "diver": 1,
+     "sieve": 3,
+     "runner": 5,
+     "gasman": 2,
+     "screamer": 1
+    }
+   ],
+   "brief": "Под городом кто-то ходит в свинцовых сапогах.",
+   "win": "Сухо. Не в сапогах, а по существу."
+  },
+  {
+   "id": "sewer_flood",
+   "name": "Потоп",
+   "sub": "Продержись 100 секунд",
+   "goal": "survive",
+   "target": 100,
+   "place": "sewer",
+   "brief": "Держись 100 секунд, пока сходит вода.",
+   "win": "Вода ушла. Настроение осталось."
+  },
+  {
+   "id": "sewer_nest",
+   "name": "Гнездо",
+   "sub": "Коконы открываются",
+   "place": "sewer",
+   "waves": [
+    {
+     "runner": 7,
+     "spitter": 3,
+     "hound": 3
+    },
+    {
+     "diver": 1,
+     "hooded": 3,
+     "hound": 4
+    },
+    {
+     "krasnukh": 2,
+     "granny": 2,
+     "gasman": 3,
+     "runner": 5
+    },
+    {
+     "diver": 3,
+     "hound": 5,
+     "screamer": 1,
+     "walker": 5
+    }
+   ],
+   "brief": "Третья выращивает армию. Коконы уже тёплые.",
+   "win": "Гнездо закрыто на санитарный день."
+  },
+  {
+   "id": "base_yard",
+   "name": "Плац",
+   "sub": "Рота не сдаётся",
+   "place": "base",
+   "waves": [
+    {
+     "soldier": 3,
+     "walker": 5,
+     "hound": 3
+    },
+    {
+     "soldier": 4,
+     "guard": 2,
+     "hound": 4
+    },
+    {
+     "krasnukh": 2,
+     "soldier": 4,
+     "gasman": 2,
+     "runner": 5
+    },
+    {
+     "soldier": 5,
+     "guard": 3,
+     "hound": 4,
+     "boss": 1
+    }
+   ],
+   "brief": "Солдаты стреляют. Рядом бочки. Подумай об этом.",
+   "win": "Рота, вольно. Теперь насовсем."
+  },
+  {
+   "id": "base_alarm",
+   "name": "Тревога",
+   "sub": "Убей 80 заражённых",
+   "goal": "kills",
+   "target": 80,
+   "place": "base",
+   "brief": "Убей 80 заражённых, пока воет сирена.",
+   "win": "Восемьдесят. Сирена охрипла первой."
+  },
+  {
+   "id": "roof_third",
+   "name": "Крыша",
+   "sub": "Третья ждёт",
+   "place": "roof",
+   "boss_name": "ТРЕТЬЯ",
+   "boss_hp": 1.7,
+   "waves": [
+    {
+     "soldier": 3,
+     "runner": 6,
+     "hound": 3
+    },
+    {
+     "bride": 3,
+     "guard": 3,
+     "screamer": 2,
+     "hound": 4
+    },
+    {
+     "krasnukh": 2,
+     "soldier": 4,
+     "diver": 1,
+     "gasman": 2
+    },
+    {
+     "third": 1,
+     "walker": 4,
+     "hound": 3
+    }
+   ],
+   "brief": "Выше только луна. И она.",
+   "win": "Спокойной ночи, сестра."
   }
  ],
  "armory": {
@@ -480,12 +633,12 @@
   "locals_from": 2,
   "locals": {
    "platform": [
-    "suitcase",
+    "hound",
     "granny",
     "gasman"
    ],
    "train": [
-    "suitcase",
+    "hound",
     "screamer",
     "gasman"
    ],
@@ -502,7 +655,7 @@
     "screamer"
    ],
    "street": [
-    "suitcase",
+    "hound",
     "bride",
     "guard",
     "screamer"
@@ -510,6 +663,24 @@
    "pumpkins": [
     "coffin",
     "granny",
+    "bride",
+    "screamer"
+   ],
+   "sewer": [
+    "hound",
+    "diver",
+    "gasman",
+    "granny"
+   ],
+   "base": [
+    "soldier",
+    "hound",
+    "guard",
+    "gasman"
+   ],
+   "roof": [
+    "hound",
+    "soldier",
     "bride",
     "screamer"
    ]
@@ -822,7 +993,8 @@
   "slam_radius": 2.7,
   "windup": 0.75,
   "coin_mult": 4,
-  "name": "Мясник"
+  "name": "Мясник",
+  "big": true
  },
  "loot": {
   "drop": 0.12,
@@ -842,16 +1014,19 @@
   "coin_mult": 2,
   "name": "Могильщик"
  },
- "suitcase": {
-  "hp": 34,
-  "speed": 1.7,
-  "dmg": 9,
+ "hound": {
+  "hp": 30,
+  "speed": 2.0,
+  "dmg": 8,
   "reach": 1.1,
-  "attack_cd": 1.0,
-  "hit": 0.75,
-  "height": 2.4,
+  "attack_cd": 1.5,
+  "hit": 0.9,
+  "height": 1.85,
   "coin_mult": 2,
-  "name": "Чемодан"
+  "leap": 3.4,
+  "leap_time": 0.44,
+  "leap_speed": 6.4,
+  "name": "Пёс"
  },
  "coffin": {
   "hp": 110,
@@ -896,7 +1071,9 @@
   "big_kinds": {
    "hooded": 0,
    "krasnukh": 0,
-   "boss": 1
+   "boss": 1,
+   "third": 3,
+   "diver": 0
   }
  },
  "xp": {
@@ -972,5 +1149,110 @@
   "blast_dmg": 70,
   "coin_mult": 2,
   "name": "Баллон"
+ },
+ "diver": {
+  "hp": 360,
+  "speed": 0.5,
+  "dmg": 30,
+  "reach": 2.3,
+  "attack_cd": 3.0,
+  "hit": 1.1,
+  "height": 3.6,
+  "slam_radius": 3.0,
+  "windup": 0.85,
+  "coin_mult": 4,
+  "big": true,
+  "wet": true,
+  "name": "Водолаз"
+ },
+ "soldier": {
+  "hp": 80,
+  "speed": 1.0,
+  "dmg": 7,
+  "reach": 0.0,
+  "attack_cd": 2.8,
+  "hit": 0.7,
+  "height": 2.95,
+  "range": 7.2,
+  "spit_speed": 12.0,
+  "burst": 3,
+  "burst_gap": 0.17,
+  "barrel": 1.0,
+  "look": "round",
+  "coin_mult": 2,
+  "name": "Солдат"
+ },
+ "third": {
+  "hp": 640,
+  "speed": 1.0,
+  "dmg": 13,
+  "reach": 0.0,
+  "attack_cd": 2.4,
+  "hit": 1.2,
+  "height": 4.3,
+  "range": 9.0,
+  "spit_speed": 8.0,
+  "look": "shard",
+  "barrel": 0.9,
+  "rain_dmg": 16,
+  "coin_mult": 14,
+  "boss": true,
+  "name": "ТРЕТЬЯ"
+ },
+ "flamer": {
+  "mag": 80,
+  "reload": 1.9,
+  "dmg": 4,
+  "rate": 0.07,
+  "bullet_speed": 9.0,
+  "range": 4.4,
+  "ammo": 240,
+  "cost": 2200,
+  "pierce": 9,
+  "spray": 0.5
+ },
+ "tesla": {
+  "mag": 16,
+  "reload": 1.6,
+  "dmg": 20,
+  "rate": 0.3,
+  "bullet_speed": 20.0,
+  "range": 7.5,
+  "ammo": 64,
+  "cost": 3000,
+  "chain": 3,
+  "leap": 3.2,
+  "fade": 0.75
+ },
+ "cryo": {
+  "dmg": 20,
+  "radius": 2.6,
+  "start": 2,
+  "freeze": 2.6,
+  "cost": 1200
+ },
+ "status": {
+  "burn_dps": 8,
+  "burn_time": 2.5,
+  "stun": 0.45,
+  "wet": 1.6,
+  "shatter": 45,
+  "steam": 35,
+  "steam_radius": 2.4,
+  "boss_resist": 0.4,
+  "boss_pace": 0.5
+ },
+ "barrels": {
+  "count": {
+   "base": 3,
+   "sewer": 1,
+   "roof": 2,
+   "street": 1,
+   "train": 1
+  },
+  "hp": 34,
+  "fuse": 0.45,
+  "radius": 2.7,
+  "dmg": 110
  }
 }

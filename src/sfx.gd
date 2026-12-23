@@ -1,6 +1,7 @@
 extends Node
 ## All sound: recorded effects with variants, voices of the undead, places and music.
-## Files are assets/audio/*.ogg, cut by tools/make_sounds.py from CC0 recordings (assets/audio/CREDITS.md).
+## Files are assets/audio/*.ogg, cut by tools/make_sounds.py from CC0 recordings (assets/audio/CREDITS.md);
+## the sounds of ice, fire and lightning are made by tools/make_fx_sounds.py.
 ## play("hit") picks one of hit1, hit2, hit3. Web audio unlocks on the first tap.
 
 const DIR := "res://assets/audio/"
@@ -10,10 +11,11 @@ const FILES := ["ammo", "bats", "big1", "big2", "boom1", "boom2", "brass1", "bra
 	"heal", "hit1", "hit2", "hit3", "hull", "hurt1", "hurt2", "hurt3", "hurt4", "level", "lose", "mag_drop", "mag_in", "mag_out",
 	"minigun1", "minigun2", "nade_throw", "pistol_in", "pistol_out", "plasma1", "plasma2", "pump", "rack", "rifle1", "rifle2", "rifle3",
 	"roar", "shell1", "shell2", "shot1", "shot2", "shotgun1", "shotgun2", "slam", "slash1", "slash2", "slash3", "spin", "spit", "splash",
-	"step1", "step2", "step3", "step4", "thunder", "train", "wave", "win", "zdie1", "zdie2", "zdie3", "zdie4"]
+	"step1", "step2", "step3", "step4", "thunder", "train", "wave", "win", "zdie1", "zdie2", "zdie3", "zdie4",
+	"bark1", "bark2", "fire1", "fire2", "flamer1", "flamer2", "ice1", "ice2", "ice3", "pop1", "pop2", "steam", "tesla1", "tesla2", "void1", "zap1", "zap2"]
 const LOOPS := ["amb_metro", "amb_night", "amb_street", "mus_menu", "mus_fight", "mus_boss"]
 ## Shortest pause between two sounds of one kind, s: a crowd must not turn into noise.
-const GAP := {"hit": 0.05, "gore": 0.09, "zdie": 0.3, "brass": 0.07, "coin": 0.05, "gem": 0.08, "hurt": 0.3, "fall": 0.12, "boom": 0.08, "splash": 0.1}
+const GAP := {"hit": 0.05, "gore": 0.09, "zdie": 0.3, "brass": 0.07, "coin": 0.05, "gem": 0.08, "hurt": 0.3, "fall": 0.12, "boom": 0.08, "splash": 0.1, "ice": 0.07, "fire": 0.12, "pop": 0.06, "zap": 0.09, "void": 0.15, "flamer": 0.09, "steam": 0.2, "bark": 0.6}
 const FADE_DB := 50.0          # how fast a loop fades in or out, dB per s
 const SILENT := -45.0
 const MASTER_DB := -6.0        # room for a crowd: many sounds at once must not clip

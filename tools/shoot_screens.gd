@@ -4,7 +4,7 @@ extends SceneTree
 const Words := preload("res://src/words.gd")
 const SCREENS := ["title", "map", "place0", "place2", "place4", "armory", "weapon", "wskins", "wskins_locked", "hero_pass", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop0", "shop1", "shop2", "settings", "ask",
 	"scene_intro", "scene_metro_platform", "scene_lab_heart", "loadout", "howto", "perk", "win", "over", "win_mode", "pause", "radio", "bg0", "bg1", "bg4", "bg6", "bg8", "bg10", "bg0r", "bg4r", "bg10r",
-	"pass_end", "pass_mid", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "duo_lisa", "duo_mefody", "duo_grom", "duo_yuki", "duo_grom+grom_bear", "duo_yuki+yuki_kitsune", "scene_meet_grom", "scene_meet_yuki", "heroes_grom"]
+	"pass_end", "pass_mid", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "duo_lisa", "duo_mefody", "duo_grom", "duo_yuki", "duo_grom+grom_bear", "duo_yuki+yuki_kitsune", "scene_meet_grom", "scene_meet_yuki", "heroes_grom", "gallery", "gallery2", "scene_roof_third", "place_sewer", "place_base", "bg12", "bg15", "bg17"]
 var g: Node3D
 var i := -1
 var t := 9.0
@@ -44,7 +44,7 @@ func _show(s: String) -> void:
 	g.total_gems = 25
 	g.total_xp = 900
 	g.stars_best = {"metro_platform": 3, "metro_train": 2, "siege": 2, "purge": 1, "cemetery": 3}
-	m.s.seen = {"walker": 130, "runner": 40, "sieve": 12, "hooded": 3, "suitcase": 26, "boss": 1}
+	m.s.seen = {"walker": 130, "runner": 40, "sieve": 12, "hooded": 3, "hound": 26, "boss": 1}
 	m.s.skills = {"hp": 2, "heal": 1, "dmg": 1}
 	m.s.pass_xp = 6000
 	m.s.plans = 2
@@ -68,6 +68,18 @@ func _show(s: String) -> void:
 		g.mode = "heroes"
 		return
 	g.ui.screens.hero_sel = "vesper"
+	g.ui.screens.gallery = -1
+	if s.begins_with("gallery"):
+		g.mode = "heroes"
+		g.ui.screens.gallery = 0 if s == "gallery" else 9
+		g.ui.screens.gallery_t = g.ui._t - 1.0
+		return
+	if s in ["place_sewer", "place_base"]:
+		for id in m.d.chapters.map(func(c: Dictionary) -> Array: return c.get("missions", [])).reduce(func(a: Array, b: Array) -> Array: return a + b, []):
+			g.stars_best[id] = 2
+		g.mode = "missions"
+		g.chapter_sel = 4 if s == "place_sewer" else 5
+		return
 	if s == "pass_mid":
 		g.mode = "pass"
 		g.ui.screens.show.scroll = 330.0

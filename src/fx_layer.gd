@@ -8,9 +8,10 @@ const Words := preload("res://src/words.gd")
 const PROPS := "res://assets/sprites/props/"
 const STAGE := "res://assets/sprites/stage/"
 const U := 100.0
-const MAX_BITS := 280
+const MAX_BITS := 320
 const Living := preload("res://src/living_picture.gd")
 const HeroCast := preload("res://src/hero_cast.gd")
+const Shots := preload("res://src/shots.gd")
 
 var main: Node3D
 var light := Node2D.new()     # additive, above
@@ -18,6 +19,7 @@ var ground := Node2D.new()    # below the characters; the game puts it on its ow
 var bits: Array = []
 var marks: Array = []
 var clock := 0.0
+var _mist: Texture2D = load("res://assets/fx/mist.webp")
 var adult := false             # blood and gore are shown only in the 18+ mode
 var _rng := RandomNumberGenerator.new()
 
@@ -117,8 +119,16 @@ func brass(x: float, y: float, dir: float, kind: String) -> void:
 		toss(PROPS + kind + ".png", x, y, Vector2(-dir * rnd(1.6, 3.2), rnd(0.6, 1.8)), 0.42, 2.2)
 
 
-func flash(x: float, y: float, dir: float, gun: String) -> void:
-	var c := Color(1.0, 0.72, 0.25) if gun != "plasma" else Color(0.95, 0.3, 1.0)
+func flash(x: float, y: float, dir: float, gun: String, look := "") -> void:
+	var style := Shots.style(look)
+	var c := Color(style.get("glow", "#ffb840"))
+	if gun == "flamer":                          # a pilot light, no bang
+		_bit("pop", x, y, Vector2.ZERO, 0.08, {"g": 0.0, "s": 0.3, "c": c})
+		return
+	if not style.is_empty():
+		cloud(x + dir * 0.2, y, style, 1 if gun in ["minigun", "rifle"] else 3, 0.45, dir * 1.5)
+		if gun not in ["minigun", "rifle"] or _rng.randf() < 0.3:
+			shower(x, y, style, 2, dir)
 	_bit("flash", x, y, Vector2(dir, 0), 0.07, {"g": 0.0, "s": {"shotgun": 1.7, "minigun": 1.1, "pistol": 0.8}.get(gun, 1.15) * rnd(0.85, 1.15), "c": c})
 	_bit("beam", x, y, Vector2(dir, 0), 0.06, {"g": 0.0, "s": {"shotgun": 1.5, "minigun": 1.2, "pistol": 0.7}.get(gun, 1.0), "c": c})
 	for i in range(10 if gun == "shotgun" else 4):
@@ -130,6 +140,80 @@ func hit(x: float, y: float, dir: float, c: Color) -> void:
 	_bit("pop", x, y, Vector2.ZERO, 0.1, {"g": 0.0, "s": 0.4, "c": c})
 	for i in range(3):
 		_bit("spark", x, y, Vector2(-dir * rnd(1, 5), rnd(-1, 4)), 0.18, {"c": c})
+
+
+## A round of the skin `look` lands.
+func strike(x: float, y: float, dir: float, look: String) -> void:
+	var style := Shots.style(look)
+	if look == "flamer":
+		if _rng.randf() < 0.3:
+			lick(x, y)
+		return
+	hit(x, y, dir, Color(style.get("glow", "#ffcc66")))
+	if style.is_empty():
+		return
+	shower(x, y, style, 3, -dir)
+	cloud(x, y, style, 1, 0.55)
+
+
+## Little painted pictures of a style thrown about: snowflakes, hearts, bubbles...
+func shower(x: float, y: float, style: Dictionary, n: int, dir := 0.0) -> void:
+	var list: Array = style.get("bits", [])
+	for i in range(n if not list.is_empty() else 0):
+		var hover := _rng.randf() < 0.35
+		_bit("pic", x + rnd(-0.25, 0.25), y + rnd(-0.3, 0.3), Vector2(rnd(-3.4, 3.4) + dir * rnd(1.0, 5.0), rnd(0.2, 5.2) * (0.4 if hover else 1.0)), rnd(0.45, 0.95),
+			{"g": 0.6 if hover else 11.0, "s": rnd(0.24, 0.46), "vr": rnd(-7, 7), "tex": Shots.bit(int(list[_rng.randi() % list.size()]))})
+
+
+## Puffs of glowing fog in the two colours of a style.
+func cloud(x: float, y: float, style: Dictionary, n: int, size: float, push := 0.0) -> void:
+	var m: Array = style.get("mist", [])
+	for i in range(n if m.size() == 2 else 0):
+		_fog(x + rnd(-0.3, 0.3) * size, y + rnd(-0.3, 0.3) * size, Color(String(m[i % 2])), size * rnd(0.7, 1.2), rnd(0.4, 0.75), push)
+
+
+func _fog(x: float, y: float, c: Color, size: float, life: float, push := 0.0) -> void:
+	_bit("fog", x, y, Vector2(rnd(-0.4, 0.4) + push, rnd(0.0, 0.7)), life, {"g": 0.0, "s": size, "vr": rnd(-1.5, 1.5), "c": c, "n": _rng.randi() % 4})
+
+
+## A tongue of flame that climbs off something burning.
+func lick(x: float, y: float) -> void:
+	_bit("flame", x, y, Vector2(rnd(-0.3, 0.3), rnd(1.0, 2.2)), rnd(0.3, 0.55), {"g": 0.0, "s": rnd(0.25, 0.5), "vr": rnd(-3, 3), "n": _rng.randi() % 4})
+
+
+## Hot steam rolls out to both sides.
+func steam(x: float, radius: float) -> void:
+	_bit("ring", x, 0.9, Vector2.ZERO, 0.4, {"g": 0.0, "s": radius, "c": Color(1.0, 0.95, 0.85)})
+	for i in range(16):
+		_bit("smoke", x + rnd(-0.4, 0.4), rnd(0.3, 1.6), Vector2(rnd(-1.0, 1.0) * radius * 1.6, rnd(0.3, 1.8)), rnd(0.6, 1.1), {"g": 0.0, "s": rnd(0.35, 0.6), "c": Color(0.95, 0.97, 1.0, 0.5)})
+
+
+## The frost grenade opens: a cold ring, snow, rime on the floor.
+func frost(x: float, radius: float) -> void:
+	var st := Shots.style("cryo")
+	_bit("pop", x, 0.8, Vector2.ZERO, 0.18, {"g": 0.0, "s": radius * 1.3, "c": Color(0.6, 0.9, 1.0)})
+	_bit("ring", x, 0.7, Vector2.ZERO, 0.45, {"g": 0.0, "s": radius * 1.2, "c": Color(0.5, 0.85, 1.0)})
+	for i in range(9):
+		cloud(x + rnd(-0.8, 0.8) * radius, rnd(0.3, 1.5), st, 1, 1.3)
+	shower(x, 0.8, st, 14)
+	marks.append({"k": "rime", "p": Vector2(x, 0.0), "s": radius, "t": 0.0, "life": 7.0})
+
+
+## A lightning bolt between two points; it flickers and goes.
+func bolt(from: Vector2, to: Vector2, look: String) -> void:
+	_bit("bolt", from.x, from.y, Vector2.ZERO, 0.16, {"g": 0.0, "to": to, "c": Color(Shots.style(look).get("glow", "#8ac8ff"))})
+	for i in range(3):
+		_bit("spark", to.x, to.y, Vector2(rnd(-5, 5), rnd(-1, 6)), rnd(0.12, 0.28), {"c": Color(0.75, 0.9, 1.0)})
+
+
+## What a dressed sword leaves along its cut.
+func sweep(x: float, y: float, face: float, radius: float, style: Dictionary) -> void:
+	for i in range(7):
+		var a := lerpf(1.9, -0.3, i / 6.0)
+		var p := Vector2(x + cos(a) * face * radius * 0.92, maxf(0.3, y + sin(a) * radius * 0.92))
+		cloud(p.x, p.y, style, 1, 0.7)
+		if i % 2 == 0:
+			shower(p.x, p.y, style, 1, face)
 
 
 func boom(x: float, radius: float) -> void:
@@ -197,6 +281,7 @@ func _process(dt: float) -> void:
 	if main == null or main.mode == "pause":
 		return
 	clock += dt
+	_trails(dt)
 	var keep: Array = []
 	for b in bits:
 		b.t += dt
@@ -246,6 +331,36 @@ func _process(dt: float) -> void:
 	queue_redraw()
 	light.queue_redraw()
 	ground.queue_redraw()
+
+
+## Fog and little pictures that dressed rounds leave behind, flames on whoever burns, cold breath of the frozen.
+func _trails(dt: float) -> void:
+	for b in main.bullets:
+		var s := Shots.style(b.look)
+		if s.is_empty() or b.gun == "flamer" or (b.x - b.x0) * b.v < 0.0:
+			continue
+		b.trail = float(b.get("trail", 0.0)) - dt
+		if b.trail > 0.0:
+			continue
+		b.trail = 0.05 if b.gun in ["pistol", "plasma"] else 0.1
+		var m: Array = s.mist
+		_fog(b.x - signf(b.v) * 0.3, b.y, Color(String(m[_rng.randi() % 2])), 0.4 + float(s.get("wide", 0.2)) * 0.6, 0.4)
+		if _rng.randf() < 0.22:
+			shower(b.x, b.y, s, 1, -signf(b.v) * 0.3)
+	for p in main.spits:
+		if p.look == "shard" and _rng.randf() < dt * 22.0:
+			cloud(p.x, p.y, Shots.style("shard"), 1, 0.5)
+	for e in main.enemies:
+		var tall: float = main.elements.tall(e)
+		if e.burn > 0.0 and _rng.randf() < dt * 16.0:
+			lick(e.x + rnd(-0.4, 0.4), rnd(0.15, 0.8) * tall)
+		if e.ice > 0.0 and _rng.randf() < dt * 6.0:
+			cloud(e.x, rnd(0.2, 0.9) * tall, Shots.style("cryo"), 1, 0.6)
+		if e.zap > 0.0 and _rng.randf() < dt * 14.0:
+			var a := Vector2(e.x + rnd(-0.5, 0.5), rnd(0.2, 0.9) * tall)
+			bolt(a, a + Vector2(rnd(-0.7, 0.7), rnd(-0.7, 0.7)), "tesla")
+		if e.kind == "third" and _rng.randf() < dt * 9.0:
+			cloud(e.x + rnd(-0.7, 0.7), rnd(0.1, 2.6), Shots.style("shard"), 1, 0.7)
 
 
 func _dot(on: Node2D, p: Vector2, r: float, c: Color, flat := 1.0) -> void:
@@ -308,7 +423,12 @@ func _draw_ground() -> void:
 	for m in marks:
 		var p := at(m.p.x, m.p.y)
 		var a: float = clampf((m.life - m.t) / 1.5, 0.0, 1.0)
-		if m.k == "scorch":
+		if m.k == "rime":
+			ground.draw_texture_rect(Living.puff(), Rect2(p - Vector2(m.s * U, m.s * U * 0.2), Vector2(m.s * U * 2.0, m.s * U * 0.4)), false, Color(0.7, 0.92, 1.0, 0.6 * a))
+			for i in range(9):
+				var q := p + Vector2((i - 4) * m.s * 21.0, 7.0 * sin(i * 2.4))
+				ground.draw_colored_polygon(PackedVector2Array([q + Vector2(-7, 3), q + Vector2(sin(i * 5.0) * 7.0, -13.0 - 7.0 * absf(sin(i * 1.7))), q + Vector2(8, 3)]), Color(0.78, 0.95, 1.0, 0.75 * a))
+		elif m.k == "scorch":
 			ground.draw_texture_rect(Living.puff(), Rect2(p - Vector2(m.s * U, m.s * U * 0.22), Vector2(m.s * U * 2.0, m.s * U * 0.44)), false, Color(0.02, 0.01, 0.03, 0.75 * a))
 		elif m.k == "pool":                          # spreads slowly under the body
 			var grow: float = 0.25 + 0.75 * minf(1.0, m.t * 0.7)
@@ -323,6 +443,21 @@ func _draw_ground() -> void:
 			Living.spot(ground, Vector2.ZERO, 9.0 * m.s * grow, Color(m.c, 0.85 * a))
 			Living.spot(ground, Vector2(9.0 * m.s, 5.0), 4.0 * m.s * grow, Color(m.c, 0.85 * a))
 			ground.draw_set_transform(Vector2.ZERO)
+	for f in main.elements.falls:                # where a crystal will come down
+		var u: float = 1.0 - f.t / f.full
+		ground.draw_set_transform(at(f.x, 0.02), 0.0, Vector2(1.0, 0.2))
+		Living.spot(ground, Vector2.ZERO, f.r * U, Color(0.75, 0.2, 1.0, 0.18 + 0.3 * u))
+		ground.draw_arc(Vector2.ZERO, f.r * U * (1.6 - 0.6 * u), 0.0, TAU, 40, Color(0.9, 0.5, 1.0, 0.9), 6.0)
+		ground.draw_set_transform(Vector2.ZERO)
+	for q in main.elements.barrels:
+		var t := HeroCast.picture(PROPS + "barrel.png")
+		var h := 1.35 * U
+		var w := h * t.get_width() / t.get_height()
+		var swell: float = 1.0 + (0.08 * absf(sin(clock * 40.0)) if q.fuse >= 0.0 else 0.0)
+		ground.draw_texture_rect(Living.puff(), Rect2(at(q.x, 0.0) + Vector2(-w * 0.75, -14), Vector2(w * 1.5, 30)), false, Color(0, 0, 0, 0.6))
+		ground.draw_set_transform(at(q.x, -0.02) + Vector2(3.0 * q.hit * sin(clock * 60.0), 0), 0.0, Vector2(swell, swell))
+		ground.draw_texture_rect(t, Rect2(Vector2(-w * 0.5, -h), Vector2(w, h)), false, Color.WHITE.lerp(Color(1.6, 1.2, 1.0), maxf(q.hit * 0.6, 0.7 if q.fuse >= 0.0 and fmod(clock, 0.12) < 0.06 else 0.0)))
+		ground.draw_set_transform(Vector2.ZERO)
 	for e in main.enemies:
 		if e.tele != null:
 			var p := at(e.tele.x, 0.02)
@@ -346,7 +481,8 @@ func _draw() -> void:
 			var sq := 1.0 + 0.06 * sin(l.t * 5.0)
 			_spr(tex, at(l.x, 0.42 + 0.08 * sin(l.t * 3.0)), 0.06 * sin(l.t * 2.0), Vector2(grow * sq, grow / sq) * 0.95)
 	for n in main.nades:
-		_spr(HeroCast.picture(PROPS + "grenade.png"), at(n.x, n.y + 0.08), n.t * 13.0, Vector2.ONE * 0.62)
+		var t := HeroCast.picture(PROPS + ("cryo.png" if n.get("kind", "") == "cryo" else "grenade.png"))
+		_spr(t, at(n.x, n.y + 0.08), n.t * 13.0, Vector2.ONE * 0.62)
 	for b in bits:
 		var p := at(b.p.x, b.p.y)
 		var u: float = b.t / b.life
@@ -370,6 +506,11 @@ func _draw() -> void:
 					draw_colored_polygon(PackedVector2Array([p - ax * r * 1.3, p + w, p + ax * r * 1.3, p - w]), c)
 			"smoke":
 				draw_texture_rect(Living.puff(), Rect2(p - Vector2.ONE * b.s * U * (0.6 + u), Vector2.ONE * b.s * U * (1.2 + 2.0 * u)), false, Color(b.c, b.c.a * (1.0 - u)))
+			"pic":
+				var a := minf(1.0, (1.0 - u) * 3.0)
+				draw_set_transform(p, b.r, Vector2.ONE * minf(1.0, b.t * 14.0 + 0.3))
+				draw_texture_rect(b.tex, Rect2(Vector2.ONE * b.s * -0.5 * U, Vector2.ONE * b.s * U), false, Color(1, 1, 1, a))
+				draw_set_transform(Vector2.ZERO)
 			"sprite", "reward":
 				var fade := Color(1, 1, 1, clampf((b.life - b.t) * 3.0, 0.0, 1.0) if b.k == "sprite" else 1.0)
 				var sx: float = cos(clock * 9.0 + b.r) if b.k == "reward" and b.coin else 1.0
@@ -392,11 +533,28 @@ func _draw_light() -> void:
 		light.draw_polygon(PackedVector2Array([at(l.x - 0.3, 0.1), at(l.x + 0.3, 0.1), at(l.x + 0.16, 2.4), at(l.x - 0.16, 2.4)]), PackedColorArray([glow, glow, Color(c, 0.0), Color(c, 0.0)]))
 	for n in main.nades:
 		if fmod(n.t, 0.2) < 0.1:
-			_dot(light, at(n.x, n.y + 0.3), 26.0, Color(1.0, 0.2, 0.1, 0.9))
+			_dot(light, at(n.x, n.y + 0.3), 26.0, Color(1.0, 0.2, 0.1, 0.9) if n.get("kind", "") != "cryo" else Color(0.3, 0.8, 1.0, 0.9))
 	for b in main.bullets:
 		var p := at(b.x, b.y)
 		var dir := signf(b.v)
 		if (b.x - b.x0) * dir < 0.05:                # still inside the barrel
+			continue
+		if b.gun == "flamer":                        # the flame widens on its way
+			var far := clampf(absf(b.x - b.x0) / 4.4, 0.0, 1.0)
+			var r := U * (0.16 + 0.62 * far)
+			var hot := Color(1.0, 0.85, 0.45).lerp(Color(1.0, 0.22, 0.05), far)
+			_fog_at(p + Vector2(0, 14.0 * far * sin(clock * 20.0 + b.x0 * 7.0 + b.age * 9.0) - 16.0 * far), r, Color(hot, 0.95 * (1.0 - far * far * 0.8)), int(b.x0 * 40.0) % 4, b.age * 7.0 + b.off * 9.0)
+			if far < 0.5:
+				_dot(light, p, r * 0.55, Color(1.0, 0.95, 0.7, 0.55 * (1.0 - far * 2.0)))
+			continue
+		var style := Shots.style(b.look)
+		if style.has("shape") and b.look != "plasma":   # the body itself is in src/shots.gd
+			var c := Color(style.glow)
+			for i in range(3):
+				_dot(light, p - Vector2(dir * i * 24.0, 0), (46.0 if style.get("halo", false) else 32.0) * (1.0 - i * 0.24), Color(c, 0.42 - i * 0.12))
+			if style.get("halo", false):
+				for i in range(2):
+					light.draw_arc(p, 34.0 + i * 9.0, clock * (14.0 - i * 25.0), clock * (14.0 - i * 25.0) + 2.6, 16, Color(c.lerp(Color(1.0, 0.4, 0.9), i), 0.85), 3.0)
 			continue
 		if b.gun == "plasma":
 			var r := 26.0 + 5.0 * sin(clock * 40.0 + b.y * 9.0)
@@ -414,7 +572,16 @@ func _draw_light() -> void:
 	if main.web_t > 0.0:
 		_web(at(main.hero_x, 1.1), 95.0, minf(1.0, main.web_t * 3.0), 0.0)
 	for s in main.spits:
-		var p := at(s.x, 1.5 + 0.06 * sin(clock * 12.0))
+		var p := at(s.x, s.y + 0.06 * sin(clock * 12.0))
+		if s.look == "round":
+			var back := p - Vector2(signf(s.v) * 80.0, 0)
+			light.draw_polygon(PackedVector2Array([p + Vector2(0, -4), back, p + Vector2(0, 4)]), PackedColorArray([Color(1.0, 0.35, 0.2, 0.95), Color(1.0, 0.2, 0.1, 0.0), Color(1.0, 0.35, 0.2, 0.95)]))
+			_dot(light, p, 20.0, Color(1.0, 0.35, 0.2, 0.8))
+			_dot(light, p, 8.0, Color(1.0, 0.95, 0.85))
+			continue
+		if s.look == "shard":
+			_dot(light, p, 44.0, Color(0.8, 0.35, 1.0, 0.5))
+			continue
 		if s.web > 0.0:
 			light.draw_line(p, p - Vector2(signf(s.v) * 90.0, 6.0 * sin(clock * 20.0)), Color(0.9, 0.92, 1.0, 0.5), 3.0)
 			_web(p, 30.0, 1.0, clock * 9.0)
@@ -426,6 +593,23 @@ func _draw_light() -> void:
 		var p := at(b.p.x, b.p.y)
 		var u: float = b.t / b.life
 		match b.k:
+			"fog":
+				_fog_at(p, b.s * U * (0.55 + 0.75 * u), Color(b.c, 0.62 * minf(1.0, u * 8.0) * (1.0 - u)), b.n, b.r)
+			"flame":
+				_fog_at(p, b.s * U * (1.0 - 0.55 * u), Color(Color(1.0, 0.75, 0.25).lerp(Color(1.0, 0.15, 0.03), u), 1.0 - u * 0.7), b.n, b.r)
+				_dot(light, p, b.s * U * 0.4 * (1.0 - u), Color(1.0, 0.85, 0.5, 0.6))
+			"bolt":
+				var q := at(b.to.x, b.to.y)
+				var line := PackedVector2Array([p])
+				var side := (q - p).orthogonal().normalized()
+				var many := clampi(int(p.distance_to(q) / 26.0), 3, 16)
+				for i in range(1, many):
+					line.append(p.lerp(q, float(i) / many) + side * rnd(-17.0, 17.0))
+				line.append(q)
+				light.draw_polyline(line, Color(b.c, 0.4 * (1.0 - u)), 16.0)
+				light.draw_polyline(line, Color(b.c, 1.0 - u), 6.0)
+				light.draw_polyline(line, Color(1, 1, 1, 1.0 - u), 2.5)
+				_dot(light, q, 44.0, Color(b.c, 0.7 * (1.0 - u)))
 			"flash":
 				var d: float = b.v.x
 				_dot(light, p, 62.0 * b.s, Color(b.c, 0.8 * (1.0 - u)))
@@ -458,6 +642,13 @@ func _draw_light() -> void:
 				light.draw_line(p + Vector2(0, -r), p + Vector2(0, r), b.c, 2.0)
 			"reward":
 				_dot(light, p, 32.0, Color(1.0, 0.75, 0.2, 0.4) if b.coin else Color(0.3, 0.7, 1.0, 0.6))
+
+
+## One of the four wisps of assets/fx/mist.webp in light.
+func _fog_at(p: Vector2, r: float, c: Color, n: int, turn: float) -> void:
+	light.draw_set_transform(p, turn)
+	light.draw_texture_rect_region(_mist, Rect2(-r, -r, r * 2.0, r * 2.0), Rect2(n % 2 * 128 + 1, n / 2 * 128 + 1, 126, 126), c)
+	light.draw_set_transform(Vector2.ZERO)
 
 
 ## A spider web: spokes and three sagging rings.

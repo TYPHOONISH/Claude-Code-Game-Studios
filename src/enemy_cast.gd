@@ -27,6 +27,8 @@ uniform float flash = 0.0;
 uniform float wounds = 0.0;         // 0..1: blood soaks through as the hits add up
 uniform float gone = 0.0;           // 0..1: crumbles away
 uniform float grain = 0.0;
+uniform sampler2D coat : source_color, filter_linear_mipmap, repeat_enable;   // ice, lava, sea... over the body
+uniform float coated = 0.0;
 varying vec2 at;
 float rnd(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float noise(vec2 p) {
@@ -45,6 +47,10 @@ void fragment() {
 	float lum = max(c.r, max(c.g, c.b));
 	float spot = step(1.0 - wounds * 0.42, noise(at * 4.5)) * smoothstep(0.12, 0.2, lum);
 	vec3 col = mix(c.rgb * tint.rgb, vec3(0.5, 0.02, 0.07) * (0.45 + lum * 0.7), spot * 0.85);
+	if (coated > 0.0) {
+		float edge = smoothstep(1.02 - coated * 1.1, 1.18 - coated * 1.1, noise(at * 2.6) * 0.75 + 0.2);
+		col = mix(col, texture(coat, at * 0.42).rgb * (0.4 + 0.95 * lum) + vec3(0.12) * smoothstep(0.45, 0.8, lum), edge * smoothstep(0.05, 0.16, lum) * 0.88);
+	}
 	ALBEDO = mix(col, vec3(1.0, 0.92, 0.88), flash);
 	ALPHA = c.a * tint.a * step(gone, noise(at * 14.0) * 0.98 + 0.015);
 }
@@ -69,6 +75,8 @@ var torn := ""                # what it has lost and lives on without: "arm" or 
 var feed := false             # on its knees over the fallen
 var tugs := 0                 # how often it has torn at him
 var burst := false            # nothing left but the pieces
+var end := ""                 # a death of its own: ash, void... (assets/data/shots.json)
+var _coat := ""
 var _mi: MeshInstance3D
 var _mat: ShaderMaterial
 var _snap := 0.0
@@ -141,6 +149,16 @@ func set_tint(c: Color) -> void:
 
 func set_flash(w: float) -> void:
 	_mat.set_shader_parameter("flash", w)
+
+
+## Covers it with a painted material of assets/fx: "ice", "lava"...; `w` 0..1 how much of it.
+func set_coat(tex: String, w: float) -> void:
+	if tex == "":
+		w = 0.0
+	elif tex != _coat:
+		_coat = tex
+		_mat.set_shader_parameter("coat", load("res://assets/fx/%s.webp" % tex))
+	_mat.set_shader_parameter("coated", w)
 
 
 ## How battered it looks, 0 whole .. 1 nearly dead.
@@ -247,6 +265,20 @@ func animate_death(dt: float, k: float) -> void:
 	_mi.visible = not burst
 	if burst:
 		return
+	if end == "void":                              # sucked into a point
+		var u := clampf(k / 0.42, 0.0, 1.0)
+		_show(_mi, "act", THROWN, Vector2(0.0, 1.1 * u), u * u * 7.0, 1.0)
+		_mi.scale = _mi.scale * maxf(0.01, 1.0 - u * u)
+		_mi.visible = u < 1.0
+		return
+	if end == "ash":                               # chars and falls to dust on its feet
+		set_coat("lava", maxf(0.0, 0.8 - k * 2.6))
+		set_tint(Color.WHITE.lerp(Color(0.1, 0.08, 0.1), clampf(k * 7.0, 0.0, 1.0)))
+		_show(_mi, "act", HURT, Vector2.ZERO, 0.05 * sin(k * 40.0) * (1.0 - k), 1.0 - 0.25 * k)
+		_mat.set_shader_parameter("gone", clampf((k - 0.12) / 0.5, 0.0, 1.0))
+		return
+	if end != "":
+		_mat.set_shader_parameter("coated", 0.85)
 	_snap = maxf(0.0, _snap - dt * 7.0)
 	var lands := 0.5 if headless else LAND
 	if k < lands:

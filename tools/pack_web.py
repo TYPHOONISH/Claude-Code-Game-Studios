@@ -35,26 +35,36 @@ patch = '''<meta name="claude:search" content="Vesperrot is a side-view run-and-
 <style>
 html,body{position:fixed;inset:0;width:100%;height:100%;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #canvas{position:absolute;left:0;top:0;touch-action:none}
-body.turned #canvas{transform-origin:0 0;transform:translateX(100vw) rotate(90deg);transform:translateX(100dvw) rotate(90deg)}
+body.turned #canvas{transform-origin:0 0;left:100% !important;transform:rotate(90deg)}
+#view{position:fixed;inset:0;visibility:hidden;pointer-events:none}
 #inset{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 </style>
-<div id="inset"></div>
+<div id="view"></div><div id="inset"></div>
 <script>
 // The game fills the whole view. A phone held upright gets the picture turned by a quarter, so it always
 // plays in landscape; index.js reads __turned for the canvas size and for the touches (see the patch below).
 (function () {
   const phone = matchMedia('(pointer: coarse)').matches;
+  // iPhones report an old innerWidth while they start and turn, and at times send no resize at all: the size is
+  // measured on a real box, and every frame, so the picture can never stay lying on its side
+  const box = document.getElementById('view');
   const turn = () => {
-    window.__turned = phone && innerHeight > innerWidth;
+    const w = box.clientWidth || innerWidth, h = box.clientHeight || innerHeight, at = document.activeElement;
+    if (window.__view && at && at.tagName === 'INPUT') return;      // the keyboard squeezes the view, the phone has not moved
+    if (window.__view && window.__view.w === w && window.__view.h === h) return;
+    window.__view = { w, h };
+    window.__turned = phone && h > w;
     document.body.classList.toggle('turned', window.__turned);
   };
   turn();
-  addEventListener('resize', turn);
+  for (const e of ['resize', 'orientationchange', 'pageshow', 'focus']) addEventListener(e, turn);
+  const watch = () => { turn(); requestAnimationFrame(watch); };
+  watch();
   // the parts under the phone's bars, as fractions of the game's height: left, top, right, bottom of the game
   window.__insets = () => {
     const c = getComputedStyle(document.getElementById('inset'));
     const [t, r, b, l] = ['Top', 'Right', 'Bottom', 'Left'].map(n => parseFloat(c['padding' + n]) || 0);
-    const h = window.__turned ? innerWidth : innerHeight;
+    const h = window.__turned ? window.__view.w : window.__view.h;
     return (window.__turned ? [t, r, b, l] : [l, t, r, b]).map(v => (v / h).toFixed(4)).join(',');
   };
   const lock = () => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} };
@@ -140,7 +150,7 @@ json.dump({"name": "Vesperrot", "short_name": "Vesperrot", "start_url": "./", "d
 engine = open(os.path.join(out, "index.js"), encoding="utf-8").read()
 for old, new in (
     ("width=Math.floor(window.innerWidth*scale);height=Math.floor(window.innerHeight*scale)",
-     "const tw=window.__turned;width=Math.floor((tw?window.innerHeight:window.innerWidth)*scale);height=Math.floor((tw?window.innerWidth:window.innerHeight)*scale)"),
+     "const tw=window.__turned,vw=window.__view;width=Math.floor((tw?vw.h:vw.w)*scale);height=Math.floor((tw?vw.w:vw.h)*scale)"),
     ("computePosition:function(evt,rect){const canvas=GodotConfig.canvas;",
      "computePosition:function(evt,rect){const canvas=GodotConfig.canvas;if(window.__turned){return[(evt.clientY-rect.y)*canvas.width/rect.height,(rect.right-evt.clientX)*canvas.height/rect.width]}")):
     if engine.count(old) != 1:

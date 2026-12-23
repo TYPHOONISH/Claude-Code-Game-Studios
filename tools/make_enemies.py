@@ -21,7 +21,10 @@ CAST = {
     "spitter": {"kind": "spitter", "px": 300, "stride": 1.0, "strike_time": 0.5, "breath": 2.6, "bob": 0.03, "rock": 0.045},
     "butcher": {"kind": "krasnukh", "px": 370, "stride": 1.05, "strike_time": 0.8, "breath": 1.6, "bob": 0.05, "rock": 0.025},
     "boss": {"kind": "boss", "px": 430, "stride": 1.15, "strike_time": 0.7, "breath": 1.5, "bob": 0.04, "rock": 0.015},
-    "suitcase": {"kind": "suitcase", "px": 260, "stride": 1.3, "strike_time": 0.45, "breath": 3.2, "bob": 0.08, "rock": 0.05},
+    "hound": {"kind": "hound", "px": 210, "stride": 2.1, "strike_time": 0.5, "breath": 3.6, "bob": 0.06, "rock": 0.03},
+    "diver": {"kind": "diver", "px": 380, "stride": 1.15, "strike_time": 0.8, "breath": 1.6, "bob": 0.03, "rock": 0.02},
+    "soldier": {"kind": "soldier", "px": 320, "stride": 1.3, "strike_time": 0.4, "breath": 2.2, "bob": 0.03, "rock": 0.02},
+    "third": {"kind": "third", "px": 440, "stride": 1.6, "strike_time": 0.7, "breath": 1.8, "bob": 0.0, "rock": 0.0, "float": 0.1},
     "coffin": {"kind": "coffin", "px": 350, "stride": 1.3, "strike_time": 0.6, "breath": 1.8, "bob": 0.06, "rock": 0.05},
     "bride": {"kind": "bride", "px": 370, "stride": 2.0, "strike_time": 0.6, "breath": 2.0, "bob": 0.0, "rock": 0.02, "float": 0.28},
     "granny": {"kind": "granny", "px": 260, "stride": 1.2, "strike_time": 0.5, "breath": 2.4, "bob": 0.03, "rock": 0.015},
@@ -30,7 +33,7 @@ CAST = {
     "gasman": {"kind": "gasman", "px": 320, "stride": 1.4, "strike_time": 0.45, "breath": 2.8, "bob": 0.04, "rock": 0.03},
     "survivor": {"kind": "survivor", "px": 300, "stride": 2.3, "strike_time": 0.4, "breath": 3.0, "bob": 0.05, "rock": 0.0},
 }
-PARTS = (("walker", "runner", "builder"), ("digger", "butcher"), ("boss", "bride"), ("guard", "screamer", "gasman"), ("digger", "coffin"), ("spitter", "suitcase"), ("bride", "granny"))
+PARTS = (("walker", "runner", "builder"), ("digger", "butcher"), ("boss", "bride"), ("guard", "screamer", "gasman"), ("digger", "coffin"), ("spitter", "suitcase"), ("hound", "soldier"), ("diver", "third"), ("bride", "granny"))
 FIXES = os.path.join(SRC, "enemy_fixes.json")
 SIZES = os.path.join(SRC, "enemy_sizes.json")
 
@@ -54,6 +57,23 @@ def cut(path):
     e = near & ~hard
     f[e] = f[e] * 0.45 + 6
     return np.dstack([f, al * 255]).clip(0, 255).astype(np.uint8)
+
+
+def cut_green(path):
+    """A picture with green things in it on the green ground: only the ground's own flat colour goes, joined to the edge or a clean hole."""
+    a = np.asarray(Image.open(path).convert("RGB")).astype(float)
+    dist = np.abs(a - np.array([0, 255, 0])).max(2)
+    lab, n = ndimage.label(dist < 70)
+    ids = range(1, n + 1)
+    size, wild = ndimage.sum(dist < 70, lab, ids), ndimage.maximum(ndimage.uniform_filter(dist, 9), lab, ids)
+    rim = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])))
+    calm = ndimage.mean(dist, lab, ids)
+    hard = np.isin(lab, [i for i in ids if i in rim or (size[i - 1] > 60 and calm[i - 1] < 16)])
+    near = ndimage.binary_dilation(hard, iterations=3) & ~hard
+    al = np.where(near, np.clip(dist / 200, 0, 1), 1.0)
+    al[hard] = 0
+    a[near] = a[near] * 0.25 + 6                       # the rim of the figure is its black line
+    return np.dstack([a, al * 255]).clip(0, 255).astype(np.uint8)
 
 
 def no_floor(a):

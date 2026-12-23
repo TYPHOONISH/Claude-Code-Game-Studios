@@ -26,13 +26,51 @@ open(os.path.join(out, "data_pck.js"), "w").write('window.__GD_PCK=["%s"];' % wh
 open(os.path.join(out, "data_pck2.js"), "w").write('window.__GD_PCK.push("%s");' % whole[half:])
 os.remove(os.path.join(out, "index.wasm")); os.remove(os.path.join(out, "index.pck"))
 page = open(os.path.join(out, "index.html"), encoding="utf-8").read()
-patch = '''<meta name="claude:search" content="Vesperrot is a side-view run-and-gun zombie shooter built with Godot. Move left and right along one lane, auto-aim and shoot waves of mutants, keep a combo going. Playable on a phone with touch buttons or with a keyboard. 3D characters with thick black outlines under a red moon.">
+patch = '''<meta name="claude:search" content="Vesperrot is a side-view run-and-gun zombie shooter built with Godot. Move left and right along one lane, auto-aim and shoot waves of mutants, keep a combo going. Playable on a phone with touch buttons or with a keyboard. Cartoon characters with thick black outlines, a world map with story missions, cutscenes, a bestiary, heroes, skills and a shop.">
 <style>
-body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
-#rot{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99;background:#12000a;color:#fff;font:600 24px sans-serif;align-items:center;justify-content:center;text-align:center;flex-direction:column;padding:24px}
-@media (orientation:portrait){#rot{display:flex}}
+html,body{position:fixed;inset:0;width:100%;height:100%;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#canvas{position:absolute;left:0;top:0;touch-action:none}
+body.turned #canvas{transform-origin:0 0;transform:translateX(100vw) rotate(90deg);transform:translateX(100dvw) rotate(90deg)}
+#inset{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 </style>
-<div id="rot"><div style="font-size:64px;margin-bottom:16px">&#8635;</div>Поверни телефон горизонтально<div style="font-size:16px;opacity:.6;margin-top:12px">Vesperrot играется в ландшафте</div></div>
+<div id="inset"></div>
+<script>
+// The game fills the whole view. A phone held upright gets the picture turned by a quarter, so it always
+// plays in landscape; index.js reads __turned for the canvas size and for the touches (see the patch below).
+(function () {
+  const phone = matchMedia('(pointer: coarse)').matches;
+  const turn = () => {
+    window.__turned = phone && innerHeight > innerWidth;
+    document.body.classList.toggle('turned', window.__turned);
+  };
+  turn();
+  addEventListener('resize', turn);
+  // the parts under the phone's bars, as fractions of the game's height: left, top, right, bottom of the game
+  window.__insets = () => {
+    const c = getComputedStyle(document.getElementById('inset'));
+    const [t, r, b, l] = ['Top', 'Right', 'Bottom', 'Left'].map(n => parseFloat(c['padding' + n]) || 0);
+    const h = window.__turned ? innerWidth : innerHeight;
+    return (window.__turned ? [t, r, b, l] : [l, t, r, b]).map(v => (v / h).toFixed(4)).join(',');
+  };
+  const lock = () => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} };
+  const on = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const go = () => {
+    const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!f) return 'no';
+    try {
+      const p = f.call(el, { navigationUI: 'hide' });
+      if (p) p.then(lock, () => {}); else lock();
+    } catch (e) { return 'no'; }
+    return 'yes';
+  };
+  window.__full = () => {
+    if (on()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return 'off'; }
+    return go();
+  };
+  let asked = false;                                  // the first touch on a phone asks by itself, once
+  addEventListener('touchend', () => { if (!asked && phone) { asked = true; if (!on()) go(); } }, true);
+})();
+</script>
 <script src="data_wasm.js"></script>
 <script src="data_pck.js"></script>
 <script src="data_pck2.js"></script>
@@ -56,6 +94,21 @@ body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 </script>
 '''
 page = page.replace('<script src="index.js"></script>', patch + '<script src="index.js"></script>', 1)
+page = page.replace("user-scalable=no, initial-scale=1.0", "user-scalable=no, initial-scale=1.0, viewport-fit=cover", 1)
+page = page.replace("<title>", """<meta name="mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+		<title>""", 1)
 open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(page)
+engine = open(os.path.join(out, "index.js"), encoding="utf-8").read()
+for old, new in (
+    ("width=Math.floor(window.innerWidth*scale);height=Math.floor(window.innerHeight*scale)",
+     "const tw=window.__turned;width=Math.floor((tw?window.innerHeight:window.innerWidth)*scale);height=Math.floor((tw?window.innerWidth:window.innerHeight)*scale)"),
+    ("computePosition:function(evt,rect){const canvas=GodotConfig.canvas;",
+     "computePosition:function(evt,rect){const canvas=GodotConfig.canvas;if(window.__turned){return[(evt.clientY-rect.y)*canvas.width/rect.height,(rect.right-evt.clientX)*canvas.height/rect.width]}")):
+    if engine.count(old) != 1:
+        sys.exit("index.js has changed, the full-screen patch does not fit: " + old[:60])
+    engine = engine.replace(old, new)
+open(os.path.join(out, "index.js"), "w", encoding="utf-8").write(engine)
 for f in sorted(os.listdir(out)):
     print("%9d  %s" % (os.path.getsize(os.path.join(out, f)), f))

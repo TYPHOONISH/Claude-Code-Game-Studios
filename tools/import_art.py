@@ -167,6 +167,73 @@ def icons():
                 save(fit(g[r][c], 96, 96), SPR + "props/gib_%s.png" % n)
 
 
+def icons3():
+    g = grid("icons3", 5, 4)
+    names = [["music", "vibro", "blood", "book", "scroll"], ["king", "hourglass", "target", "rage", "skills"],
+             ["regen", "wings", "crit", "magnet", "chart"], ["trash", "done", "hard", "horde", "lantern"]]
+    for r in range(4):
+        for c in range(5):
+            save(fit(g[r][c], 128, 128), SPR + "icons/%s.png" % names[r][c])
+
+
+STUB = """[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[params]
+
+compress/mode=1
+compress/lossy_quality=0.85
+mipmaps/generate=true
+process/fix_alpha_border=true
+detect_3d/compress_to=0
+"""
+
+
+def lossy(im, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    im.save(path, quality=90, method=6)
+    if not os.path.exists(path + ".import"):
+        open(path + ".import", "w").write(STUB)
+
+
+def story():
+    """Full-screen pictures of the story, and the two people who talk to the hero."""
+    for f in sorted(os.listdir(SRC)):
+        if f.startswith("story_") and f.endswith(".webp"):
+            im = Image.open(SRC + f).convert("RGB")
+            k = max(1280 / im.width, 720 / im.height)
+            im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+            x, y = (im.width - 1280) // 2, im.height - 720
+            lossy(im.crop((x, y, x + 1280, y + 720)), "assets/ui/story/%s.webp" % f[6:-5])
+    a = key("people", "m")
+    for n, half in (("lisa", a[:, :a.shape[1] // 2]), ("mefody", a[:, a.shape[1] // 2:])):
+        im = trim(Image.fromarray(half))
+        lossy(size(im, 460 * im.width / im.height, 460), "assets/ui/story/%s.webp" % n)
+    im = Image.open("assets/sprites/cast/hunter/pistol.png")          # the hero talks with the pistol lowered
+    r = json.load(open("assets/data/cast_hunter.json"))["sheets"]["pistol"][0]["rect"]
+    lossy(im.crop((r[0], r[1], r[0] + r[2], r[1] + r[3])), "assets/ui/story/hero.webp")
+
+
+def heads():
+    """Bestiary tiles: the upper body of every enemy."""
+    cast = json.load(open("assets/data/cast_enemies.json"))
+    for k, c in cast.items():
+        r = c["act"][0]["rect"]
+        im = Image.open("assets/sprites/cast/enemies/%s_act.png" % k).crop((r[0], r[1], r[0] + r[2], r[1] + r[3]))
+        al = np.asarray(im.getchannel("A")) > 60
+        top = int(im.height * {"suitcase": 0.62, "coffin": 0.7, "granny": 0.62}.get(k, 0.42))
+        xs = np.nonzero(al[:top].any(0))[0]
+        x = (xs.min() + xs.max()) // 2
+        if k in ("walker", "runner", "sieve", "spitter", "hooded", "krasnukh", "boss", "bride", "granny"):       # the head, not the shoulders
+            xs = np.nonzero(al[:max(8, top // 2)].any(0))[0]
+            x = int(xs.mean())
+        box = Image.new("RGBA", (top, top))
+        box.alpha_composite(im.crop((max(0, x - top // 2), 0, min(im.width, x + top // 2), top)), (max(0, top // 2 - x), 0))
+        save(size(box, 128, 128), "assets/ui/heads/%s.png" % k)
+
+
 def blades():
     """The great katanas, standing tip down for the shop."""
     rows = sorted((p for p in pieces_at(key("katanas")) if p[0].width > 900), key=lambda p: p[2])
@@ -200,6 +267,9 @@ def title():
 if __name__ == "__main__":
     guns()
     icons()
+    icons3()
+    story()
+    heads()
     blades()
     frames()
     title()

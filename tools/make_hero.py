@@ -79,6 +79,55 @@ def buckle(p, low):
     return best and best[1:]
 
 
+def longer(p, q, blade, long, wide):
+    """Stretches the steel from its root towards the tip, under the hands and the body; returns the picture and the moved joint.
+    Holes that the key ate into a glowing blade are closed first."""
+    bx, by, tx, ty = blade
+    n = np.hypot(tx - bx, ty - by)
+    ux, uy = (tx - bx) / n, (ty - by) / n
+    pad = int(n * long) + 40
+    p = np.pad(p, ((pad, pad), (pad, pad), (0, 0)))
+    bx, by = bx + pad, by + pad
+    yy, xx = np.mgrid[:p.shape[0], :p.shape[1]]
+    t = (xx - bx) * ux + (yy - by) * uy
+    s = -(xx - bx) * uy + (yy - by) * ux
+    zone = (t > 0) & (np.abs(s) < np.minimum(20 + 0.3 * t, 46)) & (t < n + 30)
+    solid = zone & (p[..., 3] > 60)
+    lab, k = ndimage.label(solid)
+    solid = lab == 1 + np.argmax(ndimage.sum(solid, lab, range(1, k + 1)))
+    shut = ndimage.binary_fill_holes(ndimage.binary_closing(solid, ndimage.generate_binary_structure(2, 1), iterations=16)) & zone
+    holes = shut & (p[..., 3] < 200)
+    core = ndimage.binary_erosion(shut, iterations=5)
+    eaten = holes & core
+    if eaten.sum() > 150:                                     # the lost glow is painted back from what is left around it
+        near = ndimage.binary_dilation(eaten, iterations=2)
+        p[..., :3] = np.where(near[..., None], cv2.inpaint(p[..., :3].copy(), near.astype(np.uint8), 9, cv2.INPAINT_TELEA), p[..., :3])
+        p[..., 3] = np.where(near, 255, p[..., 3])
+    steel = ndimage.binary_dilation(shut, iterations=2) & zone
+    layer = p.copy()
+    layer[~steel, 3] = 0
+    rest = p.copy()
+    rest[steel, 3] = 0
+    # output (t, s) -> input (t / long, s / wide), turned back into pixels; the root slides a little under the guard
+    m = np.zeros((2, 3), np.float32)
+    T = np.array([[ux, uy], [-uy, ux]])                       # px -> (t, s)
+    M = np.linalg.inv(T) @ np.diag([1 / long, 1 / wide]) @ T
+    root = np.array([bx, by])
+    out0 = root - np.array([ux, uy]) * 5
+    m[:, :2], m[:, 2] = M, root - M @ out0
+    f = layer.astype(np.float32)
+    f[..., :3] *= f[..., 3:] / 255
+    f = cv2.warpAffine(f, m, (p.shape[1], p.shape[0]), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP).clip(0, 255)
+    top = rest.astype(np.float32)
+    ta = top[..., 3:] / 255
+    a = top[..., 3:] + f[..., 3:] * (1 - ta)
+    rgb = (top[..., :3] * ta + f[..., :3] * (1 - ta)) / np.maximum(a / 255, 1e-3)
+    out = np.dstack([rgb, a]).clip(0, 255).astype(np.uint8)
+    ys, xs = np.nonzero(out[..., 3] > 8)
+    x0, y0 = xs.min(), ys.min()
+    return out[y0:ys.max() + 1, x0:xs.max() + 1], (q[0] + pad - x0, q[1] + pad - y0)
+
+
 def build(look, fixes):
     os.makedirs(OUT + look, exist_ok=True)
     out = {"_note": "written by tools/make_hero.py; px of the pictures; at = the belt buckle inside the cell; tall = head to sole", "tall": UP + LOW, "sheets": {}}
@@ -91,6 +140,8 @@ def build(look, fixes):
         tall = [f.shape[0] - q[1] if lower else q[1] for f, q in zip(figs, pts) if q]
         k = (LOW / max(tall) if lower else UP / np.median(tall)) * fix.get("scale", 1.0)
         assert all(pts), "%s: no buckle in %s" % (n, [i for i, q in enumerate(pts) if not q])
+        if "blade" in fix:
+            figs, pts = zip(*[longer(f, q, b, fixes["blade_long"], fixes["blade_wide"]) for f, q, b in zip(figs, pts, fix["blade"])])
         cells = []
         for f, q in zip(figs, pts):
             im = Image.fromarray(f)
@@ -127,7 +178,8 @@ def faces():
     a = np.asarray(im).astype(float) / 255
     yy, xx = np.mgrid[:192, :192]
     glow = np.clip(1 - np.hypot(xx - 96, yy - 90) / 130, 0, 1)[..., None]
-    for name, back in (("hero", "#8c2338"), ("hero_neon", "#5a2ad0"), ("hero_toxic", "#3f8a1c"), ("hero_gold", "#b07a18")):
+    for name, back in (("hero", "#8c2338"), ("hero_neon", "#5a2ad0"), ("hero_toxic", "#3f8a1c"), ("hero_gold", "#b07a18"),
+                       ("hero_frost", "#1f5f9e"), ("hero_blood", "#3a1016"), ("hero_night", "#1c1f52")):
         c = a[..., :3].copy()
         if name in skins:                                    # the same dye as in src/hero_cast.gd
             step = lambda lo, hi, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - lo) / (hi - lo), 0, 1))

@@ -1,5 +1,5 @@
 {
- "_note": "what tools/make_hero.py cannot see for itself: at = joint of a figure in px of the sheet, scale = correction, pink = the sheet holds glowing pink things",
+ "_note": "what tools/make_hero.py cannot see for itself: at = joint of a figure in px of the sheet, scale = correction, pink = the sheet holds glowing pink things, blade = where the steel begins and its tip, for every figure in px of its own cut-out: the blade is drawn blade_long times longer and blade_wide wider",
  "hunter": {
   "plasma": {
    "pink": true,
@@ -33,8 +33,128 @@
    }
   },
   "katana_abyss": {
-   "pink": true
-  }
+   "pink": true,
+   "blade": [
+    [
+     220,
+     247,
+     358,
+     84
+    ],
+    [
+     76,
+     116,
+     11,
+     6
+    ],
+    [
+     328,
+     245,
+     556,
+     232
+    ],
+    [
+     227,
+     339,
+     415,
+     379
+    ],
+    [
+     180,
+     330,
+     5,
+     360
+    ],
+    [
+     357,
+     132,
+     451,
+     8
+    ]
+   ]
+  },
+  "katana": {
+   "blade": [
+    [
+     207,
+     255,
+     358,
+     84
+    ],
+    [
+     83,
+     120,
+     11,
+     6
+    ],
+    [
+     317,
+     245,
+     556,
+     232
+    ],
+    [
+     213,
+     337,
+     415,
+     379
+    ],
+    [
+     176,
+     319,
+     5,
+     360
+    ],
+    [
+     346,
+     137,
+     451,
+     8
+    ]
+   ]
+  },
+  "katana_wave": {
+   "blade": [
+    [
+     220,
+     256,
+     358,
+     84
+    ],
+    [
+     76,
+     115,
+     11,
+     6
+    ],
+    [
+     314,
+     249,
+     556,
+     232
+    ],
+    [
+     218,
+     342,
+     415,
+     379
+    ],
+    [
+     201,
+     313,
+     5,
+     360
+    ],
+    [
+     357,
+     139,
+     451,
+     8
+    ]
+   ]
+  },
+  "blade_long": 1.55,
+  "blade_wide": 1.22
  },
  "toy": {
   "rifle": {

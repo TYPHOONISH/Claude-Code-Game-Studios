@@ -1,0 +1,278 @@
+## Everything the player keeps between fights: statistics, skills, daily tasks, gifts, achievements, heroes,
+## the season pass, the bestiary and settings. Pure state and rules: no nodes, no clock of its own
+## (the caller passes the day), so every rule can be tested. Numbers: assets/data/meta.json.
+extends RefCounted
+
+const PATH := "res://assets/data/meta.json"
+const STORY := "res://assets/data/story.json"
+
+var d: Dictionary = {}          # meta.json
+var story: Dictionary = {}      # story.json
+var s: Dictionary = {}          # the saved state, see fresh()
+
+
+func _init() -> void:
+	d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	story = JSON.parse_string(FileAccess.get_file_as_string(STORY))
+	s = fresh()
+
+
+## The state of a new player.
+func fresh() -> Dictionary:
+	return {"stats": {}, "seen": {}, "study": {}, "skills": {}, "set": (d.settings as Dictionary).duplicate(),
+		"gift_day": 0, "gift_n": 0, "task_day": 0, "tasks": [], "feats": {}, "scenes": {}, "heroes": {"vesper": true}, "hero": "vesper",
+		"pass_xp": 0, "pass_free": {}, "pass_gold": {}, "gold": false, "vip": false, "daily_day": 0, "chest_day": 0, "bought": {}}
+
+
+## Takes a saved state; keys a newer version added keep their first values.
+func restore(saved: Dictionary) -> void:
+	s = fresh()
+	for k in saved:
+		if s.has(k) and typeof(saved[k]) == typeof(s[k]):
+			if k == "set":
+				(s.set as Dictionary).merge(saved.set, true)
+			else:
+				s[k] = saved[k]
+
+
+## Days since 1970 by the player's own calendar.
+static func today() -> int:
+	var now := Time.get_date_dict_from_system()
+	return int(Time.get_unix_time_from_datetime_dict({"year": now.year, "month": now.month, "day": now.day, "hour": 0, "minute": 0, "second": 0}) / 86400)
+
+
+# ---------------------------------------------------------------- counting
+func stat(what: String) -> int:
+	return int(s.stats.get(what, 0))
+
+
+## Counts `n` more of something, for the statistics and for today's tasks.
+func add(what: String, n := 1) -> void:
+	s.stats[what] = stat(what) + n
+	for t in s.tasks:
+		var td: Dictionary = d.tasks[t.i]
+		if td.what == what and not td.get("best", false):
+			t.n = mini(int(t.n) + n, int(td.n))
+
+
+## Notes a new best value.
+func best(what: String, n: int) -> void:
+	s.stats[what] = maxi(stat(what), n)
+	for t in s.tasks:
+		var td: Dictionary = d.tasks[t.i]
+		if td.what == what and td.get("best", false):
+			t.n = mini(maxi(int(t.n), n), int(td.n))
+
+
+## One enemy fell to `weapon`.
+func killed(kind: String, weapon: String, headless: bool) -> void:
+	s.seen[kind] = int(s.seen.get(kind, 0)) + 1
+	add("kills")
+	add("by_" + weapon)
+	if headless:
+		add("heads")
+	if kind == "boss":
+		add("bosses")
+	best("met", s.seen.size())
+
+
+# ---------------------------------------------------------------- bestiary
+## 0 unknown, 1 seen, 2 studied, 3 conquered.
+func study_rank(kind: String) -> int:
+	var r := 0
+	for n in d.study.steps:
+		r += 1 if int(s.seen.get(kind, 0)) >= int(n) else 0
+	return r
+
+
+## How much harder `weapon` hits `kind`: what the hero has learned about it, and its weak spot.
+func hunt_mult(kind: String, weapon: String) -> float:
+	var r := study_rank(kind)
+	var m := 1.0 + (float(d.study.bonus[r - 1]) if r > 0 else 0.0)
+	for b in story.beasts:
+		if b.id == kind and b.weak == weapon and r >= 2:
+			m *= float(d.weak_mult)
+	return m
+
+
+# ---------------------------------------------------------------- skills
+func rank(id: String) -> int:
+	return int(s.skills.get(id, 0))
+
+
+## What a skill adds now, in its own units.
+func skill(id: String) -> float:
+	return rank(id) * float(d.skills.nodes[id].step)
+
+
+func points_left(level: int) -> int:
+	var used := 0
+	for id in s.skills:
+		used += int(s.skills[id])
+	return level - 1 - used
+
+
+## A skill opens when the one above it in the branch has a rank.
+func skill_open(id: String) -> bool:
+	for b in d.skills.branches:
+		var i: int = b.nodes.find(id)
+		if i >= 0:
+			return i == 0 or rank(b.nodes[i - 1]) > 0
+	return false
+
+
+func learn(id: String, level: int) -> bool:
+	if points_left(level) <= 0 or not skill_open(id) or rank(id) >= int(d.skills.nodes[id].max):
+		return false
+	s.skills[id] = rank(id) + 1
+	return true
+
+
+# ---------------------------------------------------------------- days: gifts, tasks, chest, trial
+## Starts a new day: three tasks picked by the date.
+func new_day(day: int) -> void:
+	if int(s.task_day) == day:
+		return
+	s.task_day = day
+	s.tasks = []
+	var r := RandomNumberGenerator.new()
+	r.seed = day * 7919
+	var ids := range(d.tasks.size())
+	for k in range(int(d.tasks_a_day)):
+		var i: int = ids.pop_at(r.randi() % ids.size())
+		s.tasks.append({"i": i, "n": 0, "got": false})
+
+
+func gift_ready(day: int) -> bool:
+	return day > int(s.gift_day)
+
+
+## The place of the next gift in the week, 0..6; a long absence starts the week again.
+func gift_index(day: int) -> int:
+	if int(s.gift_day) > 0 and day - int(s.gift_day) > 1 + int(d.gift_grace):
+		return 0
+	return int(s.gift_n) % d.gifts.size()
+
+
+func take_gift(day: int) -> Dictionary:
+	if not gift_ready(day):
+		return {}
+	var i := gift_index(day)
+	s.gift_n = i + 1 if i == 0 else int(s.gift_n) + 1
+	s.gift_day = day
+	best("streak", int(s.gift_n))
+	return d.gifts[i]
+
+
+func task_done(i: int) -> bool:
+	return i < s.tasks.size() and int(s.tasks[i].n) >= int(d.tasks[s.tasks[i].i].n)
+
+
+func take_task(i: int) -> Dictionary:
+	if not task_done(i) or s.tasks[i].got:
+		return {}
+	s.tasks[i].got = true
+	return d.tasks[s.tasks[i].i]
+
+
+func feat_done(f: Dictionary) -> bool:
+	return stat(f.what) >= int(f.n)
+
+
+func take_feat(i: int) -> Dictionary:
+	var f: Dictionary = d.feats[i]
+	if not feat_done(f) or s.feats.get(f.id, false):
+		return {}
+	s.feats[f.id] = true
+	return f
+
+
+## Today's trial: {place, mod, chapter}. The same for everyone on that date.
+func trial(day: int, places: Dictionary) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = day * 104729
+	var list: Array = d.daily.places
+	var place: String = list[r.randi() % list.size()]
+	var mods: Array = d.mods.keys()
+	return {"place": place, "mod": mods[r.randi() % mods.size()], "chapter": places.get(place, "metro")}
+
+
+# ---------------------------------------------------------------- season pass
+func tier() -> int:
+	return mini(int(s.pass_xp) / int(d["pass"].tier_xp), d["pass"].tiers.size())
+
+
+## Takes every reward of the pass that is open and not taken yet; returns the list.
+func take_pass() -> Array:
+	var out: Array = []
+	for i in range(tier()):
+		var t: Dictionary = d["pass"].tiers[i]
+		if not s.pass_free.get(i, false):
+			s.pass_free[i] = true
+			out.append(t.free)
+		if s.gold and not s.pass_gold.get(i, false):
+			s.pass_gold[i] = true
+			out.append(t.gold)
+	return out
+
+
+func pass_waiting() -> bool:
+	for i in range(tier()):
+		if not s.pass_free.get(i, false) or (s.gold and not s.pass_gold.get(i, false)):
+			return true
+	return false
+
+
+# ---------------------------------------------------------------- heroes and dots
+func hero(id := "") -> Dictionary:
+	for h in d.heroes:
+		if h.id == (id if id != "" else s.hero):
+			return h
+	return d.heroes[0]
+
+
+## A hero can be played once his pictures are in the game.
+static func drawn(h: Dictionary) -> bool:
+	return FileAccess.file_exists("res://assets/data/cast_%s.json" % h.look)
+
+
+## The multiplier the chosen hero brings: hp, speed, dash, katana, gun, ammo.
+func hero_mul(key: String) -> float:
+	return float(hero().mul.get(key, 1.0))
+
+
+## Screens that want a red dot.
+func dots(day: int, level: int) -> Dictionary:
+	var out := {}
+	if points_left(level) > 0:
+		out.skills = true
+	if gift_ready(day):
+		out.goals = true
+	for i in range(s.tasks.size()):
+		if task_done(i) and not s.tasks[i].got:
+			out.goals = true
+	for f in d.feats:
+		if feat_done(f) and not s.feats.get(f.id, false):
+			out.goals = true
+	for k in s.seen:
+		if study_rank(k) - 1 > int(s.study.get(k, 0)):
+			out.bestiary = true
+	if pass_waiting():
+		out["pass"] = true
+	if int(s.chest_day) < day:
+		out.shop = true
+	return out
+
+
+## Crystals for new study ranks of `kind`.
+func take_study(kind: String) -> int:
+	var sum := 0
+	for r in range(int(s.study.get(kind, 0)) + 1, study_rank(kind)):
+		sum += int(d.study.gems[r])
+	s.study[kind] = maxi(int(s.study.get(kind, 0)), study_rank(kind) - 1)
+	return sum
+
+
+# ---------------------------------------------------------------- story
+func scene_new(id: String) -> bool:
+	return story.scenes.has(id) and not s.scenes.get(id, false)

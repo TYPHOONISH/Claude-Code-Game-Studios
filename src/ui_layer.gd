@@ -24,6 +24,13 @@ var _coin_pop := 0.0
 var _was_coins := 0
 var _bang := 0.0                 # the ammo counter jumps with every shot
 var _was_clip := 0
+var screens: RefCounted          # the menus (src/screens.gd)
+var font: FontFile
+var _insets := Vector4.ZERO      # px of the view hidden by the phone's own bars: left, top, right, bottom
+var _insets_t := 0.0
+var _k := 1.0                    # scale of the 1280x720 space
+var _at := Vector2.ZERO          # its corner on the screen
+var _sx := 0.0                   # shift of the corner parts of the HUD on wide phones
 var tap_sound := false          # set on any button press; main plays a click
 
 const ITEM_SUB := {"pistol": "без патронов-лимита", "rifle": "быстрая очередь", "shotgun": "залп вблизи", "katana": "удар вблизи", "grenade": "взрыв по площади", "minigun": "шквал огня", "plasma": "пробивает врагов"}
@@ -35,46 +42,25 @@ const SLOT_H := 76.0
 const ICONS := "res://assets/sprites/icons/"
 const FACES := "res://assets/ui/avatars/"
 const FRAMES := "res://assets/ui/frames/"
-const MAIN_BUTTONS := ["go", "play", "retry", "ok", "resume", "mstart"]
-const BUTTON_ICONS := {"back": "back", "retry": "retry", "menu": "map", "quit": "home", "go": "arms", "resume": "play", "mstart": "play", "tab0": "arms", "tab1": "skins", "rogue": "flame"}
+const MAIN_BUTTONS := ["go", "retry", "ok", "resume", "next"]
+const BUTTON_ICONS := {"back": "back", "retry": "retry", "menu": "map", "quit": "home", "go": "arms", "resume": "play"}
 
 func _layout() -> Dictionary:
 	var L := {}
 	if main == null:
 		return L
-	if main.mode == "title":
-		# the menu picture has the buttons painted on it; these are invisible hit areas over them
-		L["play"] = {"rect": Rect2(467, 329, 421, 107), "label": "", "col": Color.WHITE, "hidden": true}
-		L["armory"] = {"rect": Rect2(478, 452, 406, 88), "label": "", "col": Color.WHITE, "hidden": true}
-		L["mute"] = {"rect": Rect2(478, 559, 406, 92), "label": "", "col": Color.WHITE, "hidden": true}
-		L["rogue"] = {"rect": Rect2(1010, 20, 250, 60), "label": "РОГАЛИК", "col": Color(0.1, 0.62, 0.62)}
-		return L
-	if main.mode == "armory":
-		L["tab0"] = {"rect": Rect2(310, 112, 320, 60), "label": "ОРУЖИЕ", "col": Color(1.0, 0.82, 0.23), "tab": 0}
-		L["tab1"] = {"rect": Rect2(650, 112, 320, 60), "label": "СКИНЫ", "col": Color(1.0, 0.82, 0.23), "tab": 1}
-		var ids: Array = main.ARMORY_TABS[main.armory_tab]
-		for k in range(ids.size()):
-			L["up_" + ids[k]] = {"rect": Rect2(30 + (k % 5) * 244, 184 + (k / 5) * 206, 232, 196), "label": "", "col": Color(1.0, 0.82, 0.23)}
-		L["back"] = {"rect": Rect2(40, 610, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
-		return L
-	if main.mode == "missions":
-		var first: int = main.mission_page * main.MISSIONS_PER_PAGE
-		for k in range(main.MISSIONS_PER_PAGE):
-			var i := first + k
-			if i < main.tuning.missions.size():
-				L["mission_%d" % i] = {"rect": Rect2(34 + k * 303, 170, 290, 340), "label": "", "col": Color(0.88, 0.14, 0.18)}
-		L["back"] = {"rect": Rect2(40, 590, 260, 90), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
-		L["mprev"] = {"rect": Rect2(470, 600, 90, 70), "label": "", "arrow": -1.0, "col": Color(0.55, 0.55, 0.65)}
-		L["mnext"] = {"rect": Rect2(720, 600, 90, 70), "label": "", "arrow": 1.0, "col": Color(0.55, 0.55, 0.65)}
-		L["mstart"] = {"rect": Rect2(940, 590, 300, 90), "label": "НАЧАТЬ", "col": Color(1.0, 0.72, 0.1)}
-		return L
+	if main.mode in main.MENUS:
+		return screens.layout()
 	if main.mode == "perk":
 		for i in range(main.perk_choices.size()):
 			L["perk_%d" % i] = {"rect": Rect2(110 + i * 370, 230, 340, 260), "label": "", "col": Color(0.1, 0.62, 0.62)}
 		return L
 	if main.mode == "over" or main.mode == "win":
-		L["retry"] = {"rect": Rect2(300, 594, 320, 92), "label": "ЕЩЁ РАЗ", "col": Color(0.88, 0.14, 0.18)}
-		L["menu"] = {"rect": Rect2(660, 594, 320, 92), "label": "МЕНЮ" if main.rogue else "МИССИИ", "col": Color(0.55, 0.55, 0.65)}
+		var next: bool = main.mode == "win" and main.game_mode == "campaign"
+		if next:
+			L["next"] = {"rect": Rect2(830, 594, 320, 92), "label": "ДАЛЬШЕ", "kind": "gold", "ic": "play", "col": Color.WHITE}
+		L["retry"] = {"rect": Rect2(130 if next else 300, 594, 320, 92), "label": "ЕЩЁ РАЗ", "kind": "grey" if next else "red", "col": Color.WHITE}
+		L["menu"] = {"rect": Rect2(480 if next else 660, 594, 320, 92), "label": "МИССИИ", "col": Color.WHITE}
 		return L
 	if main.mode == "loadout":
 		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
@@ -84,28 +70,33 @@ func _layout() -> Dictionary:
 			var ry := 195.0 if i < 4 else 365.0
 			L["pick_" + id] = {"rect": Rect2(rx, ry, 220, 150), "label": main.ITEM_NAMES[id], "col": Color(0.55, 0.55, 0.65), "item": id}
 			i += 1
-		L["go"] = {"rect": Rect2(440, 540, 400, 90), "label": "В БОЙ", "col": Color(0.88, 0.14, 0.18)}
+		L["go"] = {"rect": Rect2(440, 590, 400, 90), "label": "В БОЙ", "col": Color(0.88, 0.14, 0.18)}
+		if main.game_mode == "campaign" and main.won("metro_train"):
+			L["mod"] = {"rect": Rect2(880, 596, 360, 80), "label": "УСЛОВИЕ: " + (String(main.meta.d.mods[main.mod].name).to_upper() if main.mod != "" else "НЕТ"), "kind": "violet" if main.mod != "" else "grey", "size": 23, "col": Color.WHITE}
 		return L
 	if main.mode == "howto":
 		L["ok"] = {"rect": Rect2(440, 590, 400, 90), "label": "ПОНЯТНО", "col": Color(0.88, 0.14, 0.18)}
 		return L
 	if main.mode == "pause":
 		L["resume"] = {"rect": Rect2(440, 250, 400, 90), "label": "ПРОДОЛЖИТЬ", "col": Color(0.88, 0.14, 0.18)}
-		L["mute"] = {"rect": Rect2(440, 360, 400, 80), "label": main.sound_label(), "col": Color(1.0, 0.82, 0.23)}
-		L["quit"] = {"rect": Rect2(440, 460, 400, 80), "label": "В МЕНЮ (без награды)", "col": Color(0.55, 0.55, 0.65)}
+		L["settings"] = {"rect": Rect2(440, 360, 400, 80), "label": "НАСТРОЙКИ", "ic": "gear", "col": Color.WHITE}
+		L["quit"] = {"rect": Rect2(440, 460, 400, 80), "label": "УЙТИ БЕЗ НАГРАДЫ", "col": Color(0.55, 0.55, 0.65)}
 		return L
 	if main.mode != "play":
 		return L
-	L["pause"] = {"rect": Rect2(384, 8, 76, 60), "label": "", "icon": "pause", "col": Color(0.55, 0.55, 0.65)}
-	L["left"] = {"c": Vector2(105 - _ox * 0.85, 585), "r": 72, "label": "", "arrow": -1.0, "col": Color(0.55, 0.55, 0.65)}
-	L["right"] = {"c": Vector2(275 - _ox * 0.85, 585), "r": 72, "label": "", "arrow": 1.0, "col": Color(0.55, 0.55, 0.65)}
-	L["dash"] = {"c": Vector2(990 + _ox * 0.85, 480), "r": 52, "label": "РЫВОК", "icon": "dash", "col": Color(0.18, 0.88, 0.91)}
+	var side := _ox * 0.85
+	var big := 1.18 if main.meta.s.set.big else 1.0
+	L["pause"] = {"rect": Rect2(384 - side, 8, 76, 60), "label": "", "icon": "pause", "col": Color.WHITE}
+	L["left"] = {"c": Vector2(105 - side, 585), "r": 72 * big, "label": "", "arrow": -1.0, "col": Color(0.55, 0.55, 0.65)}
+	L["right"] = {"c": Vector2(275 * (1.04 if big > 1.0 else 1.0) - side, 585), "r": 72 * big, "label": "", "arrow": 1.0, "col": Color(0.55, 0.55, 0.65)}
+	L["dash"] = {"c": Vector2(990 + side, 480), "r": 52 * big, "label": "РЫВОК", "icon": "dash", "col": Color(0.18, 0.88, 0.91)}
+	L["rage"] = {"c": Vector2(990 + side, 614), "r": 48 * big, "label": "ЯРОСТЬ", "icon": "rage", "col": Color(1.0, 0.42, 0.1)}
 	var has_gun := false
 	for it in main.loadout:
 		if it in main.HELD:
 			has_gun = true
 	if has_gun:
-		L["fire"] = {"c": Vector2(1150 + _ox * 0.85, 570), "r": 90, "label": "ОГОНЬ", "icon": "rate", "col": Color(0.88, 0.14, 0.18), "hold": true}
+		L["fire"] = {"c": Vector2(1150 + side, 570), "r": 90 * big, "label": "ОГОНЬ", "icon": "rate", "col": Color(0.88, 0.14, 0.18), "hold": true}
 	var n: int = main.loadout.size()
 	var total := n * SLOT_W + (n - 1) * 10.0
 	for i in range(n):
@@ -116,6 +107,11 @@ func _layout() -> Dictionary:
 
 
 func _ready() -> void:
+	screens = load("res://src/screens.gd").new()
+	screens.ui = self
+	screens.main = main
+	font = load("res://assets/fonts/RussoOne-Regular.ttf")
+	font.fallbacks = [ThemeDB.fallback_font]
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -147,7 +143,7 @@ func _button_at(p: Vector2) -> String:
 
 
 func _press(id: int, p: Vector2) -> void:
-	var b := _button_at(p - Vector2(_ox, 0.0))
+	var b := _button_at((p - _at) / _k)
 	_pointers[id] = b
 	if b != "":
 		tap_sound = true
@@ -176,12 +172,18 @@ func _input(event: InputEvent) -> void:
 		else:
 			_release(event.index)
 	elif event is InputEventScreenDrag:
-		var b := _button_at(event.position - Vector2(_ox, 0.0))
+		if main.mode != "play":                    # in a menu a finger that slides presses nothing new
+			return
+		var b := _button_at((event.position - _at) / _k)
 		var old: String = _pointers.get(event.index, "")
+		if b == "" and old in ["left", "right", "fire"]:
+			var o: Dictionary = _layout().get(old, {})
+			if not o.is_empty() and ((event.position - _at) / _k).distance_to(o.c) < o.r * 2.0:
+				return                                 # a thumb that slips off the edge still holds the button
 		if b != old:                               # a finger sliding from one button to another
 			_release(event.index)
 			_press(event.index, event.position)
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	elif event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_press(-1, event.position)
 		else:
@@ -197,6 +199,14 @@ func _process(dt: float) -> void:
 	if main.mode != _scr:
 		_scr = main.mode
 		_scr_t = 0.0
+		_edges.clear()                             # a press belongs to the screen it was made on
+		_down.clear()
+		_pointers.clear()
+	_insets_t -= dt
+	if _insets_t < 0.0:
+		_insets_t = 0.7
+		_read_insets()
+	_fit_view()
 	for n in _down:
 		_press_k[n] = move_toward(float(_press_k.get(n, 0.0)), 1.0 if _down[n] else 0.0, dt * (16.0 if _down[n] else 7.0))
 	var f := clampf(main.hp / main.hp_max, 0.0, 1.0)
@@ -220,14 +230,48 @@ func _process(dt: float) -> void:
 	_bang = maxf(0.0, _bang - dt * 9.0)
 
 
+## Asks the page (tools/pack_web.py) how much of the view the phone's own bars cover.
+func _read_insets() -> void:
+	if not OS.has_feature("web"):
+		return
+	var got: Variant = JavaScriptBridge.eval("window.__insets ? window.__insets() : '0,0,0,0'", true)
+	var q := String(got).split(",")
+	if q.size() == 4:
+		_insets = Vector4(float(q[0]), float(q[1]), float(q[2]), float(q[3])) * get_viewport_rect().size.y
+
+
+## Lays the 1280x720 space into the part of the view nothing covers.
+func _fit_view() -> void:
+	var vs := get_viewport_rect().size
+	var free := Rect2(_insets.x, _insets.y, vs.x - _insets.x - _insets.z, vs.y - _insets.y - _insets.w)
+	_k = minf(free.size.x / 1280.0, free.size.y / 720.0)
+	_ox = maxf(0.0, (free.size.x / _k - 1280.0) * 0.5)
+	_at = free.position + Vector2(_ox * _k, (free.size.y - 720.0 * _k) * 0.5)
+
+
+func _base() -> Transform2D:
+	return Transform2D(0.0, Vector2(_k, _k), 0.0, _at + Vector2(_sx * _k, 0.0))
+
+
+## Fills the phone's screen, where the browser allows it.
+func go_full() -> void:
+	if OS.has_feature("web"):
+		var got := String(JavaScriptBridge.eval("window.__full ? window.__full() : 'no'", true))
+		if got == "no":
+			screens.say("Открой ссылку в браузере и добавь на экран «Домой»")
+	else:
+		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
 ## Everything drawn next is scaled by `k` (and turned by `rot`) around c; _pop() ends it.
 func _push(c: Vector2, k: float, rot := 0.0) -> void:
 	k = maxf(k, 0.001)
-	draw_set_transform_matrix(Transform2D(0.0, Vector2(_ox, 0.0) + c) * Transform2D(rot, Vector2(k, k), 0.0, Vector2.ZERO) * Transform2D(0.0, -c))
+	draw_set_transform_matrix(_base() * Transform2D(0.0, c) * Transform2D(rot, Vector2(k, k), 0.0, Vector2.ZERO) * Transform2D(0.0, -c))
 
 
 func _pop() -> void:
-	draw_set_transform(Vector2(_ox, 0.0), 0.0, Vector2.ONE)
+	draw_set_transform_matrix(_base())
 
 
 ## 0 -> 1 with a small overshoot, starting `after` seconds into the current screen.
@@ -253,7 +297,7 @@ func _frame(kind: String, rc: Rect2, tint := Color.WHITE) -> void:
 
 ## Darkens the whole screen behind a window.
 func _veil(a: float) -> void:
-	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.0, 0.025, 0.035, a))
+	draw_rect(Rect2(-900, -400, 3080, 1520), Color(0.0, 0.025, 0.035, a))
 
 
 ## A bar inside a metal frame; `lag` is the pale part that follows behind.
@@ -309,7 +353,7 @@ func _pic(id: String, c: Vector2, box: Vector2, col := Color.WHITE, seed_t := 0.
 	var fit := Vector2(sz.y, sz.x) if turned else sz
 	var k := minf(box.x / fit.x, box.y / fit.y)
 	var sway := 0.05 * sin(_t * 1.7 + seed_t)
-	draw_set_transform_matrix(Transform2D(0.0, Vector2(_ox, 0.0) + c + Vector2(0, 2.5 * sin(_t * 2.1 + seed_t))) * Transform2D((-PI / 2.0 if turned else 0.0) + sway, Vector2(k, k), 0.0, Vector2.ZERO))
+	draw_set_transform_matrix(_base() * Transform2D(0.0, c + Vector2(0, 2.5 * sin(_t * 2.1 + seed_t))) * Transform2D((-PI / 2.0 if turned else 0.0) + sway, Vector2(k, k), 0.0, Vector2.ZERO))
 	draw_texture(tex, -sz * 0.5, col)
 	_pop()
 
@@ -332,8 +376,8 @@ func _icon(id: String, c: Vector2, r: float, col := Color.WHITE) -> void:
 	draw_texture_rect(_bg_tex(ICONS + id + ".png"), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
 
 
-func _arrow(c: Vector2, r: float, side: float) -> void:
-	draw_texture_rect(_bg_tex(ICONS + "play.png"), Rect2(c - Vector2(r, r), Vector2(r * 2.0 * side, r * 2.0)), false)
+func _arrow(c: Vector2, r: float, side: float, a := 1.0) -> void:
+	draw_texture_rect(_bg_tex(ICONS + "play.png"), Rect2(c - Vector2(r, r), Vector2(r * 2.0 * side, r * 2.0)), false, Color(1, 1, 1, a))
 
 
 func _shield(c: Vector2, r: float) -> void:
@@ -348,7 +392,7 @@ func _spinning_coin(c: Vector2, r: float) -> void:
 
 func _text(s: String, pos: Vector2, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, _unused := -1.0) -> void:
 	# centered and right-aligned text: pos.x is the middle (or the right edge); draw in a wide box around it
-	var f := ThemeDB.fallback_font
+	var f := font
 	var x := pos.x
 	var w := -1.0
 	if align == HORIZONTAL_ALIGNMENT_CENTER:
@@ -368,24 +412,24 @@ func _draw() -> void:
 	_draw_screen()
 	_pop()
 	if _scr_t < 0.22 and main.mode != "pause" and main.mode != "perk":
-		draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.0, 0.025, 0.035, 1.0 - _scr_t / 0.22))
+		_veil(1.0 - _scr_t / 0.22)
 
 
 func _draw_screen() -> void:
-	_ox = maxf(0.0, (get_viewport_rect().size.x - 1280.0) * 0.5)
-	draw_set_transform(Vector2(_ox, 0.0), 0.0, Vector2.ONE)
-	if main.mode == "title":
-		_draw_title()
-		return
-	if main.mode == "missions":
-		_draw_missions()
+	_sx = 0.0
+	_fit_view()
+	draw_set_transform_matrix(_base())
+	if main.mode in main.MENUS:
+		screens.draw()
 		return
 	if main.mode == "howto":
 		_draw_howto()
 		return
-	if main.mode == "armory":
-		_draw_armory()
+	if main.mode == "loadout":
+		_draw_loadout()
 		return
+	_sx = -_ox * 0.85
+	_pop()
 	# health bar: round hero portrait + slanted bar (arcade HUD layout)
 	var frac := clampf(main.hp / main.hp_max, 0.0, 1.0)
 	var hp_bar := Rect2(62, 8, 312, 60)
@@ -393,8 +437,7 @@ func _draw_screen() -> void:
 	if frac > 0.3:
 		_glint(Rect2(77, 21, 282.0 * frac, 34), 0.0, 4.5)
 	var jig := Vector2(sin(_t * 70.0), cos(_t * 57.0)) * 5.0 * _hurt
-	var worn: String = main.skin.get("hero", "")
-	_face(worn if worn != "" else "hero", Vector2(50, 50) + jig, 39.0, Color.WHITE.lerp(Color(1.0, 0.35, 0.35), _hurt))
+	_face(my_face(), Vector2(50, 50) + jig, 39.0, Color.WHITE.lerp(Color(1.0, 0.35, 0.35), _hurt))
 	_text("HP %d" % ceili(maxf(main.hp, 0.0)), Vector2(100, 46), 22, Color.WHITE)
 	_spinning_coin(Vector2(36, 104), 15.0)
 	_push(Vector2(60, 104), 1.0 + 0.35 * _coin_pop)
@@ -405,19 +448,6 @@ func _draw_screen() -> void:
 	_text("%d" % main.gems, Vector2(56, 198), 24, Color(0.45, 0.8, 1.0))
 	var kl := "%d/%d" % [main.kills, main.goal_target] if main.goal == "kills" and not main.rogue else "%d" % main.kills
 	_text(kl, Vector2(66, 156), 26, Color.WHITE)
-	_draw_weapon_slot()
-	var secs := int(main.play_time)
-	_text("%d:%02d" % [secs / 60, secs % 60], Vector2(640, 44), 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	var wlabel := ""
-	if main.rogue:
-		wlabel = "Волна %d (рекорд %d)" % [main.wave, main.rogue_best]
-	elif main.goal == "survive":
-		wlabel = "Продержись: ещё %d с" % maxi(0, int(ceil(main.goal_target - main.play_time)))
-	elif main.goal == "kills":
-		wlabel = "Убито %d/%d" % [main.kills, main.goal_target]
-	else:
-		wlabel = "Волна %d/%d" % [maxi(1, mini(main.wave, main.cur_waves.size())), main.cur_waves.size()]
-	_text(wlabel, Vector2(640, 76), 22, Color(1.0, 0.6, 0.69), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	if main.combo > 1:
 		var heat := clampf(main.combo / 20.0, 0.0, 1.0)
 		var cc := Color(0.95, 0.12, 0.16).lerp(Color(1.0, 0.75, 0.15), heat)
@@ -426,18 +456,37 @@ func _draw_screen() -> void:
 		_text("КОМБО", Vector2(24, 298), 30, cc)
 		_pop()
 		draw_rect(Rect2(24, 306, 120.0 * clampf(main.combo_t / main.tuning.combo_window, 0.0, 1.0), 6), cc)
+	_sx = _ox * 0.85
+	_pop()
+	_draw_weapon_slot()
+	_sx = 0.0
+	_pop()
+	var secs := int(main.play_time)
+	_text("%d:%02d" % [secs / 60, secs % 60], Vector2(640, 44), 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	var wlabel := ""
+	if main.rogue:
+		wlabel = "Волна %d (рекорд %d)" % [main.wave, main.rogue_best]
+	elif main.game_mode == "timed":
+		wlabel = "Осталось %d с · убито %d" % [maxi(0, int(ceil(main.goal_target - main.play_time))), main.kills]
+	elif main.goal == "survive":
+		wlabel = "Продержись: ещё %d с" % maxi(0, int(ceil(main.goal_target - main.play_time)))
+	elif main.goal == "kills":
+		wlabel = "Убито %d/%d" % [main.kills, main.goal_target]
+	else:
+		wlabel = "%s %d/%d" % ["Схватка" if main.game_mode == "bosses" else "Волна", maxi(1, mini(main.wave, main.cur_waves.size())), main.cur_waves.size()]
+	_text(wlabel, Vector2(640, 76), 22, Color(1.0, 0.6, 0.69), HORIZONTAL_ALIGNMENT_CENTER)
 	for e in main.enemies:
 		if e.kind == "boss":
 			_gauge(Rect2(330, 88, 620, 48), clampf(e.hp / e.hpmax, 0.0, 1.0), Color(0.78, 0.1, 0.55))
 			_face("boss", Vector2(330, 112), 34.0)
-			_text("ПРАРОДИТЕЛЬ", Vector2(640, 119), 20, Color(1.0, 0.75, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text(main.tuning.missions[main.cur_mission].get("boss_name", "ОТРОСТОК") if main.game_mode == "campaign" else "ОТРОСТОК", Vector2(640, 119), 20, Color(1.0, 0.75, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# banners
 	if main.mode == "play" and main.phase == "banner":
 		var boss_next: bool
 		if main.endless():
 			boss_next = (main.wave + 1) % int(main.tuning.rogue.boss_every) == 0
 		else:
-			boss_next = main.wave + 1 == main.cur_waves.size() and main.cur_waves[main.cur_waves.size() - 1].has("boss")
+			boss_next = main.wave < main.cur_waves.size() and main.cur_waves[main.wave].has("boss")
 		_banner("БОСС" if boss_next else "ВОЛНА %d" % (main.wave + 1), Color(1.0, 0.29, 0.42), 76, 2.2 - main.phase_t, main.phase_t)
 		if main.wave == 0:
 			_text("Держи комбо. Не теряй здоровье.", Vector2(640, 320), 28, Color(1, 1, 1, clampf((1.9 - main.phase_t) * 3.0, 0.0, 1.0) * clampf(main.phase_t * 4.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
@@ -447,52 +496,46 @@ func _draw_screen() -> void:
 		_draw_results()
 	if main.mode == "play":
 		_draw_danger(frac)
+		_draw_radio()
 	if main.mode == "perk":
 		_draw_perks()
 		return
 	if main.mode == "pause":
 		_veil(0.7)
-		_frame("panel", Rect2(380, 96, 520, 480))
+		_frame("panel", Rect2(380, 96, 520, 490))
 		_text("ПАУЗА", Vector2(640, 212), 70, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# buttons
 	var L := _layout()
 	for n in L:
-		if main.mode == "loadout":
-			break
 		var b: Dictionary = L[n]
 		var on: bool = _down.get(n, false)
 		if b.has("rect"):
 			_draw_rect_button(n, b, on)
 			continue
-		_push(b.c, _btn_scale(n))
-		var lit := 0.55 if on else 0.3
-		draw_texture_rect(_bg_tex(FRAMES + "ring.png"), Rect2(b.c - Vector2.ONE * b.r * 1.06, Vector2.ONE * b.r * 2.12), false, Color(1, 1, 1, 0.92))
-		Living.spot(self, b.c, b.r * 0.79, Color(b.col.r, b.col.g, b.col.b, lit if n != "fire" else lit + 0.3))
+		var near: float = (main.cam.unproject_position(Vector3(main.hero_x, 1.3, 0.0)) - _at).x / _k
+		var fade := lerpf(0.34, 1.0, clampf((absf(near - b.c.x) - b.r - 30.0) / 70.0, 0.0, 1.0))   # never hides the hero
+		_push(b.c, _btn_scale(n) * (1.0 + 0.05 * sin(_t * 9.0) if n == "rage" and main.rage >= 1.0 else 1.0))
+		var lit := (0.55 if on else 0.3) * fade
+		draw_texture_rect(_bg_tex(FRAMES + "ring.png"), Rect2(b.c - Vector2.ONE * b.r * 1.06, Vector2.ONE * b.r * 2.12), false, Color(1, 1, 1, 0.92 * fade))
+		Living.spot(self, b.c, b.r * 0.79, Color(b.col.r, b.col.g, b.col.b, lit if n != "fire" else lit + 0.3 * fade))
 		if b.has("arrow"):
-			_arrow(b.c, b.r * 0.42, b.arrow)
+			_arrow(b.c, b.r * 0.42, b.arrow, fade)
 		elif b.has("icon"):
-			_icon(b.icon, b.c + Vector2(0, -b.r * 0.16), b.r * 0.56)
-			_text(b.label, b.c + Vector2(0, b.r * 0.68), int(b.r * 0.3), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_icon(b.icon, b.c + Vector2(0, -b.r * 0.16), b.r * 0.56, Color(1, 1, 1, fade) if n != "rage" or main.rage >= 1.0 or main.rage_t > 0.0 else Color(0.5, 0.55, 0.6, fade))
+			_text(b.label, b.c + Vector2(0, b.r * 0.68), int(b.r * 0.3), Color(1, 1, 1, fade), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		else:
 			_text(b.label, b.c + Vector2(0, 10), int(b.r * 0.42), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if n == "dash" and main.dash_cd > 0.0:       # the ring fills up again
 			Living.spot(self, b.c, b.r, Color(0.02, 0.05, 0.08, 0.55))
-			draw_arc(b.c, b.r - 5, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - main.dash_cd / float(main.tuning.hero.dash_cd)), 40, Color(0.6, 1.0, 1.0), 7.0)
+			draw_arc(b.c, b.r - 5, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - clampf(main.dash_cd / main.dash_cd_full(), 0.0, 1.0)), 40, Color(0.6, 1.0, 1.0), 7.0)
+		if n == "rage":
+			var full: float = main.rage_t / float(main.meta.d.rage.time) if main.rage_t > 0.0 else main.rage
+			if full > 0.01:
+				draw_arc(b.c, b.r - 5, -PI * 0.5, -PI * 0.5 + TAU * full, 40, Color(1.0, 0.55, 0.12) if main.rage < 1.0 else Color(1.0, 0.9, 0.3), 7.0)
 		if n == "fire" and main.reload_t > 0.0:
 			var u: float = 1.0 - main.reload_t / main.reload_d
 			draw_arc(b.c, b.r - 8, -PI * 0.5, -PI * 0.5 + TAU * u, 48, Color(1.0, 0.82, 0.23), 10.0)
 		_pop()
-	if main.mode == "loadout":
-		_veil(0.82)
-		_text("СНАРЯЖЕНИЕ", Vector2(640, 110), 64, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text("Выбери до %d предметов (%d/%d)" % [main.tuning.loadout_max, main.loadout.size(), main.tuning.loadout_max], Vector2(640, 170), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		var order := 0
-		for n in L:
-			var b: Dictionary = L[n]
-			if _enter(order * 0.04) > 0.01:
-				_draw_rect_button(n, b, _down.get(n, false), _enter(order * 0.04))
-			order += 1
-		return
 	if not touch_seen and main.mode == "play":
 		if not DisplayServer.is_touchscreen_available():
 			_text("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты", Vector2(640, 104), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
@@ -522,18 +565,14 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 	var kind := "grey"
 	if item != "":
 		kind = "slot_on" if chosen else "slot"
-	elif n == "mstart":
-		kind = "gold"
+	elif b.has("kind"):
+		kind = b.kind
 	elif n in MAIN_BUTTONS:
 		kind = "red"
-	elif n in ["rogue"]:
-		kind = "violet"
-	elif n == "mute":
-		kind = "violet"
-	_frame(kind, r, Color.WHITE.darkened(0.45 if n in MAIN_BUTTONS and not ready else (0.18 if on else 0.0)))
-	if ready:
+	_frame(kind, r, Color.WHITE.darkened(0.5 if b.get("off", false) else 0.45 if n in MAIN_BUTTONS and not ready else (0.18 if on else 0.0)))
+	if ready or kind == "gold" and not b.get("off", false) and r.size.x > 150.0:
 		_glint(r.grow(-14.0))
-	var big := 34 if main.mode != "play" else 24
+	var big: int = b.get("size", 32)
 	var mid := r.get_center().x
 	if item != "" and main.mode == "loadout":
 		var open: bool = main.is_owned(item)
@@ -550,15 +589,16 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 	elif b.has("icon"):
 		_icon(b.icon, r.get_center(), r.size.y * 0.34)
 	else:
-		var ic: String = BUTTON_ICONS.get(n, ("mute" if main.muted else "sound") if n == "mute" else "")
-		if big * 0.62 * String(b.label).length() > r.size.x - 120.0:
-			big = 24
+		var ic: String = b.get("ic", BUTTON_ICONS.get(n, ""))
+		var room := r.size.x - 34.0 - (minf(r.size.y * 0.3, 26.0) * 2.0 + 6.0 if ic != "" else 0.0)
+		while big > 13 and font.get_string_size(b.label, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > room:
+			big -= 1
 		if ic != "":                                 # the icon and the words are centred together
-			var wide: float = ThemeDB.fallback_font.get_string_size(b.label, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+			var wide: float = font.get_string_size(b.label, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 			var ir := minf(r.size.y * 0.3, 26.0)
 			_icon(ic, Vector2(mid - wide * 0.5 - 6.0, r.get_center().y), ir)
 			mid += ir + 2.0
-		_text(b.label, Vector2(mid, r.position.y + r.size.y * 0.5 + big * 0.35), big, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(b.label, Vector2(mid, r.position.y + r.size.y * 0.5 + big * 0.35), big, Color(1, 1, 1, 0.5) if b.get("off", false) else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_pop()
 
 
@@ -597,75 +637,6 @@ func _star(c: Vector2, r: float, on: bool) -> void:
 	_icon("star", c, r * 1.15, Color.WHITE if on else Color(0.1, 0.16, 0.18, 0.9))
 
 
-func _draw_title() -> void:
-	_top_bar(14.0, 350.0)
-	_text("v1.0", Vector2(1258, 696), 22, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
-	_text(main.sound_label(), Vector2(681, 690), 22, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	var L := _layout()
-	for n in L:
-		var r: Rect2 = L[n].rect
-		if not L[n].get("hidden", false):
-			_draw_rect_button(n, L[n], _down.get(n, false))
-			continue
-		var push: float = _press_k.get(n, 0.0)        # painted buttons: glow, glint, darken under the finger
-		if n == "play":
-			var g := 0.5 + 0.5 * sin(_t * 3.0)
-			for i in range(3):
-				draw_rect(r.grow(2.0 + i * 5.0), Color(1.0, 0.75, 0.25, (0.5 - i * 0.15) * g), false, 5.0)
-		_glint(r.grow(-8.0), {"play": 0.0, "armory": 2.4, "mute": 1.8}[n], 3.6)
-		if push > 0.0:
-			draw_rect(r.grow(-6.0), Color(0.0, 0.05, 0.06, 0.4 * push))
-
-
-func _draw_missions() -> void:
-	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.0, 0.04, 0.06, 0.45))
-	_frame("panel", Rect2(330, 38, 620, 124))
-	_text("ВЫБОР МИССИИ", Vector2(640, 118), 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_top_bar(14.0)
-	var pages: int = (main.tuning.missions.size() + main.MISSIONS_PER_PAGE - 1) / main.MISSIONS_PER_PAGE
-	_text("%d / %d" % [main.mission_page + 1, pages], Vector2(640, 648), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	var sm: Dictionary = main.tuning.missions[main.mission_sel]
-	if main.mission_unlocked(main.mission_sel):
-		_text(sm.brief, Vector2(640, 556), 24, Color(1, 1, 1, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	var L := _layout()
-	for n in L:
-		var b: Dictionary = L[n]
-		if not n.begins_with("mission_"):
-			if n == "mstart" and not main.mission_unlocked(main.mission_sel):
-				continue
-			_draw_rect_button(n, b, _down.get(n, false))
-			continue
-		var i := int(n.substr(8))
-		var m: Dictionary = main.tuning.missions[i]
-		var open: bool = main.mission_unlocked(i)
-		var chosen: bool = main.mission_sel == i
-		var r: Rect2 = b.rect
-		var come := _enter(0.05 * (i % main.MISSIONS_PER_PAGE))
-		if come < 0.01:
-			continue
-		_push(r.get_center(), come * _btn_scale(n) * (1.0 + (0.012 * sin(_t * 3.6) if chosen else 0.0)))
-		_frame("slot_on" if chosen else "slot", r)
-		# the picture: a slice of this mission's own place
-		var tex: Texture2D = _bg_tex("res://assets/world/thumb_%s.webp" % m.place)
-		var th := Rect2(r.position + Vector2(17, 74), Vector2(r.size.x - 34, r.size.y - 126))
-		var sh: float = tex.get_height() * 0.92
-		var sw: float = sh * th.size.x / th.size.y
-		draw_texture_rect_region(tex, th, Rect2((tex.get_width() - sw) * (0.32 + 0.3 * sin(_t * 0.16 + i * 1.3)), tex.get_height() * 0.04, sw, sh))
-		if not open:
-			draw_rect(th, Color(0.0, 0.03, 0.04, 0.55))
-			_lock(th.get_center(), 34)
-		else:
-			var got: int = int(main.stars_best.get(m.id, 0))
-			draw_rect(Rect2(th.position.x, th.end.y - 34, th.size.x, 34), Color(0, 0, 0, 0.5))
-			for k in range(3):
-				_star(Vector2(th.get_center().x - 44 + k * 44, th.end.y - 17), 13, k < got)
-		_text("%d. %s" % [i + 1, m.name], Vector2(r.get_center().x, r.position.y + 54), 26, Color.WHITE if open else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text(m.sub, Vector2(r.get_center().x, r.end.y - 25), 16, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		if chosen and open:
-			_glint(th, 1.0)
-		_pop()
-
-
 var _bg_cache := {}
 
 
@@ -673,6 +644,126 @@ func _bg_tex(path: String) -> Texture2D:
 	if not _bg_cache.has(path):
 		_bg_cache[path] = load(path)
 	return _bg_cache[path]
+
+
+## A picture that may not exist (yet): null then.
+func _maybe(path: String) -> Texture2D:
+	if not _bg_cache.has(path) and not ResourceLoader.exists(path):
+		_bg_cache[path] = null
+	return _bg_tex(path)
+
+
+## One centred line that shrinks until it fits into `room` px.
+func _fit(s: String, c: Vector2, size: int, room: float, col: Color) -> void:
+	while size > 11 and font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+		size -= 1
+	_text(s, c, size, col, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## Text wrapped into a box, in the plain font that reads better in long lines.
+func _para(s: String, rc: Rect2, size: int, col: Color, middle := false) -> void:
+	var f := ThemeDB.fallback_font
+	var al := HORIZONTAL_ALIGNMENT_CENTER if middle else HORIZONTAL_ALIGNMENT_LEFT
+	while size > 13 and f.get_multiline_string_size(s, al, rc.size.x, size).y > rc.size.y:
+		size -= 1
+	var p := rc.position + Vector2(0, f.get_ascent(size))
+	draw_multiline_string_outline(f, p, s, al, rc.size.x, size, -1, 5, Color(0.02, 0.03, 0.04))
+	draw_multiline_string(f, p, s, al, rc.size.x, size, -1, col)
+
+
+## A dark plate with cut corners and a glowing edge: the names on the world map.
+func _plate(r: Rect2, col: Color, on: bool) -> void:
+	var c := 12.0
+	var a := r.position
+	var b := r.end
+	var pts := PackedVector2Array([a + Vector2(c, 0), Vector2(b.x, a.y), Vector2(b.x, b.y - c), Vector2(b.x - c, b.y), Vector2(a.x, b.y), Vector2(a.x, a.y + c)])
+	draw_colored_polygon(pts, Color(0.02, 0.03, 0.05, 0.96))
+	pts.append(pts[0])
+	if on:
+		draw_polyline(pts, Color(col, 0.3 + 0.15 * sin(_t * 4.0)), 13.0)
+	draw_polyline(pts, col, 4.0)
+
+
+## The outline of a flat ring lying on the ground.
+func _oval(c: Vector2, half: Vector2, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in range(29):
+		pts.append(c + Vector2.from_angle(i * TAU / 28.0) * half)
+	draw_polyline(pts, col, 3.0)
+
+
+## The portrait of the hero in one of his outfits.
+func _dye_face(id: String, c: Vector2, r: float) -> void:
+	_face(id if _maybe(FACES + id + ".png") != null else "hero", c, r)
+
+
+## The portrait shown in the fight: the chosen hero in what he wears.
+func my_face() -> String:
+	var h: Dictionary = main.meta.hero()
+	var id: String = main.skin.get("hero", "hero") if h.look == "hunter" else h.id
+	return id if _maybe(FACES + id + ".png") != null else "hero"
+
+
+## A part of a picture that fills `rc`.
+func _crop(t: Texture2D, rc: Rect2, at := 0.5) -> void:
+	var k := maxf(rc.size.x / t.get_width(), rc.size.y / t.get_height())
+	var sz := rc.size / k
+	draw_texture_rect_region(t, rc, Rect2(Vector2((t.get_width() - sz.x) * at, (t.get_height() - sz.y) * 0.5), sz))
+
+
+## The slowly panning picture of a place.
+func _thumb(place: String, rc: Rect2, i := 0) -> void:
+	_crop(_bg_tex("res://assets/world/thumb_%s.webp" % place), rc, 0.5 + 0.3 * sin(_t * 0.16 + i * 1.3))
+
+
+var _cast := {}
+
+## An enemy walking on the spot, `h` px tall, feet at `foot`; face -1 looks left.
+func _walker(kind: String, foot: Vector2, h: float, face := 1.0, col := Color.WHITE) -> void:
+	if _cast.is_empty():
+		_cast = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/cast_enemies.json"))
+	var d: Dictionary = _cast[kind]
+	var f: Dictionary = d.walk[int(_t * 9.0) % d.walk.size()]
+	var k: float = h / float(d.tall)
+	var src := Rect2(f.rect[0], f.rect[1], f.rect[2], f.rect[3])
+	draw_set_transform_matrix(_base() * Transform2D(0.0, foot) * Transform2D(0.0, Vector2(k * face, k), 0.0, Vector2.ZERO))
+	draw_texture_rect_region(_bg_tex("res://assets/sprites/cast/enemies/%s_walk.png" % kind), Rect2(-Vector2(f.at[0], f.at[1]), src.size), src, col)
+	_pop()
+
+
+func _draw_loadout() -> void:
+	_veil(0.82)
+	_text("СНАРЯЖЕНИЕ", Vector2(640, 100), 56, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER)
+	_text("Выбери до %d предметов (%d/%d)" % [main.tuning.loadout_max, main.loadout.size(), main.tuning.loadout_max], Vector2(640, 156), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	var L := _layout()
+	var order := 0
+	for n in L:
+		if _enter(order * 0.04) > 0.01:
+			_draw_rect_button(n, L[n], _down.get(n, false), _enter(order * 0.04))
+		order += 1
+	if main.mod != "":
+		var m: Dictionary = main.meta.d.mods[main.mod]
+		_fit("%s · награда +%d%%" % [m.about, int(float(m.reward) * 100.0)], Vector2(640, 556), 22, 1100, Color(0.85, 0.7, 1.0))
+
+
+## A friend on the radio: a face and a line under the clock.
+func _draw_radio() -> void:
+	if main.radio_t <= 0.0 or main.radio.size() < 2:
+		return
+	var a := clampf(main.radio_t * 3.0, 0.0, 1.0) * clampf((5.0 - main.radio_t) * 5.0, 0.0, 1.0)
+	var who: String = main.radio[0]
+	var f := ThemeDB.fallback_font
+	var w := minf(600.0, f.get_string_size(main.radio[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x + 20.0)
+	var r := Rect2(640 - w * 0.5 - 40, 146, w + 100, 78)
+	draw_rect(r, Color(0.0, 0.03, 0.05, 0.72 * a))
+	draw_rect(Rect2(r.position, Vector2(4, r.size.y)), Color(0.95, 0.2, 0.25, a))
+	var face := {"boss": "boss"}.get(who, who) as String
+	if _maybe(FACES + face + ".png") != null:
+		_face(face, r.position + Vector2(44, 39), 30.0, Color(1, 1, 1, a))
+	else:
+		_icon("sound", r.position + Vector2(44, 39), 24, Color(1, 1, 1, a))
+	_text(main.meta.story.names[who], r.position + Vector2(86, 27), 17, Color(1.0, 0.82, 0.23, a))
+	_para(main.radio[1], Rect2(r.position + Vector2(86, 32), Vector2(r.size.x - 96, 44)), 21, Color(1, 1, 1, a))
 
 
 ## A padlock icon centred at c.
@@ -684,9 +775,12 @@ func _draw_results() -> void:
 	if main.result.get("rogue", false):
 		_veil(0.6)
 		_frame("panel", Rect2(230, 50, 820, 526))
-		_text("ТЫ ПАЛ", Vector2(640, 150), 76, Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text("Дошёл до волны %d" % main.result.wave, Vector2(640, 250), 48, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text("Рекорд: волна %d" % main.rogue_best, Vector2(640, 310), 32, Color(0.5, 0.9, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		var win_m: bool = main.result.win
+		_fit(main.result.head, Vector2(640, 150), 70, 720, Color(1.0, 0.82, 0.23) if win_m else Color(1.0, 0.29, 0.29))
+		_fit(main.result.line, Vector2(640, 246), 42, 740, Color.WHITE)
+		_fit(main.result.rec, Vector2(640, 306), 28, 740, Color(0.5, 0.9, 0.88))
+		if win_m:
+			_confetti()
 		_text("Убито %d · лучшее комбо x%d" % [main.kills, main.best_combo], Vector2(640, 380), 28, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text("+%d монет" % int(float(main.result.gain) * clampf((_scr_t - 0.5) / 0.9, 0.0, 1.0)), Vector2(640, 440), 34, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if int(main.result.get("gems", 0)) > 0:
@@ -712,7 +806,7 @@ func _draw_results() -> void:
 		_pop()
 		_text(rows[k][0], Vector2(480, 236 + k * 62), 32, Color.WHITE if rows[k][1] else Color(1, 1, 1, 0.45))
 	_text("Убито %d · лучшее комбо x%d · %d:%02d" % [main.kills, main.best_combo, int(main.play_time) / 60, int(main.play_time) % 60], Vector2(640, 424), 25, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_text("+%d монет" % int(float(main.result.get("gain", 0)) * clampf((_scr_t - 1.2) / 0.9, 0.0, 1.0)) + ("" if win else " (за поражение — четверть)"), Vector2(640, 468), 32, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text("+%d монет" % int(float(main.result.get("gain", 0)) * clampf((_scr_t - 1.2) / 0.9, 0.0, 1.0)) + ("" if win else " (за поражение четверть)"), Vector2(640, 468), 32, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	if int(main.result.get("gems", 0)) > 0:
 		_text(main.gems_text(int(main.result.gems)), Vector2(640, 500), 25, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_draw_xp_result(Vector2(640, 532))
@@ -728,86 +822,8 @@ func _confetti() -> void:
 		draw_rect(Rect2(x - w, y, w * 2.0, 8.0), Color.from_hsv(fposmod(0.92 + 0.27 * h, 1.0), 0.75, 1.0, clampf(_scr_t * 2.0, 0.0, 0.85)))
 
 
-func _draw_armory() -> void:
-	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.0, 0.04, 0.05, 0.88))
-	_text("ОРУЖЕЙНАЯ", Vector2(640, 90), 56, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_text("Монеты: %d" % main.total_coins, Vector2(1250, 60), 28, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
-	_gem(Vector2(1004, 50), 13)
-	_text("%d" % main.total_gems, Vector2(1030, 60), 28, Color(0.45, 0.8, 1.0))
-	var L := _layout()
-	var mx: int = int(main.tuning.armory.max_level)
-	var card := 0
-	for n in L:
-		var b: Dictionary = L[n]
-		if n.begins_with("tab"):
-			var on_tab: bool = main.armory_tab == int(b.tab)
-			_frame("gold" if on_tab else "grey", b.rect)
-			_icon(BUTTON_ICONS[n], b.rect.position + Vector2(58, 30), 21)
-			_text(b.label, Vector2(b.rect.position.x + b.rect.size.x * 0.5, b.rect.position.y + 40), 27, Color.WHITE if on_tab else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-			continue
-		if not n.begins_with("up_"):
-			_draw_rect_button(n, b, _down.get(n, false))
-			continue
-		var id: String = n.substr(3)
-		var r: Rect2 = b.rect
-		var mid := r.position.x + r.size.x * 0.5
-		var is_skin: bool = main.tuning.skins.has(id)
-		var have: bool = main.is_owned(id)
-		var lv: int = main.upgrade_level(id)
-		var nm := ""
-		var sub := ""
-		var act := ""
-		var can := false
-		if is_skin:
-			var sd: Dictionary = main.tuning.skins[id]
-			nm = sd.name
-			sub = "Скин героя" if sd.item == "hero" else "Скин: " + main.ITEM_NAMES[sd.item].to_lower()
-			if have:
-				var worn: bool = main.skin.get(sd.item, "") == id
-				act = "Снять" if worn else "Надеть"
-				can = true
-			else:
-				if sd.has("gems"):
-					act = "Купить: %d кр." % int(sd.gems)
-					can = main.total_gems >= int(sd.gems)
-				else:
-					act = "Купить: %d" % int(sd.cost)
-					can = main.total_coins >= int(sd.cost)
-		elif not have:
-			nm = main.ITEM_NAMES[id]
-			sub = "Закрыто"
-			var c: int = int(main.tuning[id].cost)
-			act = "Купить: %d" % c
-			can = main.total_coins >= c
-		else:
-			nm = "Броня" if id == "armor" else main.ITEM_NAMES[id]
-			sub = "Здоровье +%d" % int(main.tuning.armory.hp_per_level * lv) if id == "armor" else "Урон +%d%%" % int(main.tuning.armory.dmg_per_level * lv * 100.0)
-			can = lv < mx and main.total_coins >= main.upgrade_cost(id)
-			act = ("Улучшить: %d" % main.upgrade_cost(id)) if lv < mx else "МАКС"
-		var come := _enter(0.02 * card)
-		card += 1
-		if come < 0.01:
-			continue
-		var zoom := come * _btn_scale(n)
-		_push(r.get_center(), zoom)
-		_frame("slot_on" if can else "slot", r)
-		if can:
-			_glint(r.grow(-15.0), card * 0.35, 4.0)
-		_pic(id, r.position + Vector2(r.size.x * 0.5, 50), Vector2(184, 62), Color.WHITE if have else Color(0.55, 0.64, 0.66), card * 1.3)
-		_push(r.get_center(), zoom)
-		if not have:
-			_lock(r.position + Vector2(r.size.x - 34, 34), 13)
-		_text(nm, Vector2(mid, r.position.y + 106), 25, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text(sub, Vector2(mid, r.position.y + 128), 16, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		if have and not is_skin:
-			for k in range(mx):
-				draw_rect(Rect2(mid - mx * 18 + k * 36 + 4, r.position.y + 137, 28, 9), Color(1.0, 0.82, 0.23) if k < lv else Color(0.2, 0.18, 0.22))
-		_text(act, Vector2(mid, r.position.y + 174), 21, Color(1.0, 0.82, 0.23) if can else Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_pop()
-
-
 func _draw_perks() -> void:
-	draw_rect(Rect2(-_ox - 2, 0, 1280.0 + _ox * 2.0 + 4, 720), Color(0.05, 0.0, 0.08, 0.8))
+	_veil(0.84)
 	_text("ВОЛНА %d ПРОЙДЕНА" % main.wave, Vector2(640, 110), 56, Color(0.5, 0.9, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_text("Выбери улучшение", Vector2(640, 170), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var L := _layout()
@@ -833,18 +849,19 @@ func _draw_perks() -> void:
 
 func _draw_howto() -> void:
 	_veil(0.8)
-	_frame("panel", Rect2(20, 26, 1240, 546))
+	_frame("panel", Rect2(20, 26, 1240, 554))
 	_text("КАК ИГРАТЬ", Vector2(640, 124), 56, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var lines := [
 		["< >", "Бегай влево и вправо. Вверх и вниз нельзя."],
 		["ОГОНЬ", "Герой сам целится. Держи кнопку: стреляет или бьёт катаной."],
 		["Слоты", "Смена оружия внизу. Ещё тап: перезарядка. Граната летит сразу."],
 		["РЫВОК", "Короткая неуязвимость. Спасает от ударов и плевков."],
+		["ЯРОСТЬ", "Копится за убийства. Шесть секунд бешеного урона и скорости."],
 		["Звёзды", "Победа, HP не ниже 40% и комбо x8. Монеты идут в оружейную."],
 	]
 	for k in range(lines.size()):
-		_text(lines[k][0], Vector2(300, 215 + k * 68), 32, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
-		_text(lines[k][1], Vector2(330, 215 + k * 68), 26, Color.WHITE)
+		_text(lines[k][0], Vector2(300, 198 + k * 62), 30, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+		_text(lines[k][1], Vector2(330, 198 + k * 62), 24, Color.WHITE)
 	var L := _layout()
 	for n in L:
 		_draw_rect_button(n, L[n], _down.get(n, false))
@@ -885,7 +902,7 @@ func _draw_weapon_slot() -> void:
 	var k := 16.0 / tex.get_height()
 	for i in range(n):
 		var at := Vector2(1252.0 - i * 13.5, 130.0)
-		draw_set_transform(at + Vector2(_ox, -4.0 * _bang if i == lit else 0.0), -PI * 0.5, Vector2(k, k))
+		draw_set_transform_matrix(_base() * Transform2D(-PI * 0.5, Vector2(k, k), 0.0, at + Vector2(0.0, -4.0 * _bang if i == lit else 0.0)))
 		draw_texture(tex, -tex.get_size() * 0.5, Color.WHITE if i < lit else Color(0.0, 0.0, 0.0, 0.4))
 	_pop()
 	if u >= 0.0:

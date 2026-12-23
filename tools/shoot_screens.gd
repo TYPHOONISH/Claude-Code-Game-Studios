@@ -1,11 +1,13 @@
 ## Photographs every screen and every location of the real game, at 1280x720 or a wide phone size:
-## xvfb-run godot --path . --resolution 1560x720 -s tools/shoot_screens.gd -- <output folder>
+## xvfb-run godot --path . --resolution 1560x720 -s tools/shoot_screens.gd -- <output folder> [screen ...]
 extends SceneTree
-const SCREENS := ["title", "missions", "loadout", "armory0", "armory1", "bg0", "bg1", "bg4", "bg6", "bg8", "bg0r", "bg1r", "bg4r", "bg6r", "bg8r", "perk", "win", "over", "howto"]
+const SCREENS := ["title", "map", "place0", "place2", "place4", "armory0", "armory1", "weapon", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop", "settings", "ask",
+	"scene_intro", "scene_metro_platform", "scene_lab_heart", "loadout", "howto", "perk", "win", "over", "win_mode", "pause", "radio", "bg0", "bg1", "bg4", "bg6", "bg8", "bg10", "bg0r", "bg4r", "bg10r"]
 var g: Node3D
 var i := -1
 var t := 9.0
 var dir := ""
+var skip := false
 
 func _initialize() -> void:
 	dir = OS.get_cmdline_user_args()[0]
@@ -14,30 +16,78 @@ func _initialize() -> void:
 
 func _process(dt: float) -> bool:
 	t += dt
-	if t < 1.6:
+	if t < 1.5:
 		return false
-	if i >= 0:
+	if i >= 0 and not skip:
 		root.get_texture().get_image().save_jpg("%s/%s.jpg" % [dir, SCREENS[i]], 0.9)
 	i += 1
 	t = 0.0
 	if i >= SCREENS.size():
 		return true
 	var s: String = SCREENS[i]
+	var only := OS.get_cmdline_user_args().slice(1)
+	if not only.is_empty() and not s in only:
+		t = 9.0
+		skip = true
+		return false
+	skip = false
+	_show(s)
+	return false
+
+
+## Puts the game into the state that the picture needs: a player some way into the story.
+func _show(s: String) -> void:
+	var m: RefCounted = g.meta
 	g.total_coins = 640
 	g.total_gems = 25
-	g.stars_best = {"metro_platform": 3, "metro_train": 2}
-	g.rogue = false
-	if s.begins_with("bg"):
-		g._set_mission(int(s.substr(2, 1)))
+	g.total_xp = 900
+	g.stars_best = {"metro_platform": 3, "metro_train": 2, "siege": 2, "purge": 1, "cemetery": 3}
+	m.s.seen = {"walker": 130, "runner": 40, "sieve": 12, "hooded": 3, "suitcase": 26, "boss": 1}
+	m.s.skills = {"hp": 2, "heal": 1, "dmg": 1}
+	m.s.pass_xp = 900
+	m.s.heroes = {"vesper": true, "lisa": true}
+	m.s.stats = {"kills": 212, "combo": 23, "stars": 11, "met": 6, "wins": 5}
+	for id in m.story.order.slice(0, 6):
+		m.s.scenes[id] = true
+	g.ui.screens.ask = {}
+	g.ui.screens.note_t = 0.0
+	g.radio_t = 0.0
+	g.result = {"win": s.begins_with("win"), "stars": 2, "gain": 84, "gems": 2, "xp": 120, "level_up": 1, "hp_ok": true, "combo_ok": false}
+	var num := int(s.right(1)) if s.right(1).is_valid_int() else 0
+	if s.begins_with("bg") or s == "radio" or s == "pause":
+		g._set_mission(int(s.trim_prefix("bg").trim_suffix("r")) if s != "pause" else 0)
 		g._start_run()
-		g.hero_x = 21.5 if s.ends_with("r") else 6.0
+		g.hero_x = g.WORLD_W + 9.0 if s.ends_with("r") else 5.0
+		if s == "radio":
+			g.radio = ["lisa", "Слева, слева! Ой, и справа тоже!"]
+			g.radio_t = 5.0
+			g.hero_x = -9.0
+			g.rage = 1.0
+		if s == "pause":
+			g.mode = "pause"
+	elif s.begins_with("place"):
+		g.chapter_sel = num
+		g.card_sel = 1
+		g.mode = "missions"
 	elif s.begins_with("armory"):
-		g.armory_tab = int(s.substr(6))
+		g.armory_tab = num
 		g.mode = "armory"
+	elif s.begins_with("goals"):
+		g.ui.screens.goal_tab = num
+		g.mode = "goals"
+	elif s.begins_with("scene_"):
+		g.play_scene(s.substr(6), func() -> void: g.mode = "map")
+		g.scene_i = 1 if s != "scene_intro" else 0
+		g.scene_t = 9.0
+	elif s == "ask":
+		g.mode = "shop"
+		g.ui.screens._pay({"id": "vip", "name": "Привилегия VIP"})
+	elif s == "win_mode":
+		g.game_mode = "bosses"
+		g.result.merge({"rogue": true, "head": "КОРОЛИ ПАЛИ", "line": "Схваток выиграно: 6 из 6", "rec": "Рекорд: 6"})
+		g.mode = "win"
 	else:
 		g.mode = s
+		g.ui.screens.item = "rifle"
 		if s == "perk":
 			g.perk_choices = ["dmg", "speed", "heal"]
-		if s == "win" or s == "over":
-			g.result = {"win": s == "win", "stars": 2, "gain": 84, "gems": 2, "xp": 120, "level_up": 1, "hp_ok": true, "combo_ok": false}
-	return false

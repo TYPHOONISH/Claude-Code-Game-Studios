@@ -21,6 +21,7 @@ uniform vec4 part;                  // uv rect of this pose
 uniform float sway = 0.0;           // the coat tails lag behind the body
 uniform vec3 cloth = vec3(0.0);     // colour skins: the teal of the coat becomes this
 uniform float dyed = 0.0;
+uniform vec4 accent = vec4(0.0);    // weapon skins: the bright red parts become this
 void vertex() {
 	float low = UV.y * UV.y;
 	VERTEX.x += sway * low;
@@ -30,7 +31,9 @@ void fragment() {
 	vec4 c = texture(sheet, UV);
 	float top = max(c.r, max(c.g, c.b));
 	float teal = smoothstep(0.012, 0.05, min(c.g, c.b) - c.r) * (1.0 - smoothstep(0.3, 0.5, top)) * dyed;
-	ALBEDO = mix(c.rgb, cloth * top * 1.7, teal);
+	vec3 col = mix(c.rgb, cloth * top * 1.7, teal);
+	float red = smoothstep(0.10, 0.26, c.r - max(c.g, c.b)) * (1.0 - smoothstep(0.10, 0.2, c.g - c.b)) * accent.a;
+	ALBEDO = mix(col, accent.rgb * c.r * 1.25 + vec3(min(c.g, c.b)) * 0.7, red);
 	ALPHA = c.a;
 }
 """
@@ -160,6 +163,11 @@ func hold_blade(art: String) -> void:
 		return
 	blade = art
 	_snap = 1.0
+
+
+## A weapon skin that only changes the colour of the bright parts.
+func set_accent(c: Color) -> void:
+	(_up.material_override as ShaderMaterial).set_shader_parameter("accent", Vector4(c.r, c.g, c.b, c.a))
 
 
 ## A shot went off: recoil, and the pump goes back.

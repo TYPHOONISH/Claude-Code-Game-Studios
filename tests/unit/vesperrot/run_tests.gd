@@ -28,6 +28,11 @@ func _initialize() -> void:
 	_test_rigs(game)
 	_test_monsters(game)
 	_test_spawn_off_screen(game)
+	_test_edges(game)
+	_test_meta(game)
+	_test_story(game)
+	_test_modes(game)
+	_test_menus(game)
 	_test_reload(game)
 	_test_hands(game)
 	_test_dismember(game)
@@ -277,7 +282,7 @@ func _test_hands(g: Node3D) -> void:
 	var c: Node3D = g.gun
 	var arts: Array = ["pistol", "rifle", "shotgun", "minigun", "plasma", "katana"]
 	for sk in g.tuning.skins:
-		if g.tuning.skins[sk].item != "hero":
+		if g.tuning.skins[sk].item != "hero" and not g.tuning.skins[sk].has("accent"):
 			arts.append(sk)
 	for art in arts:
 		check(c.sheets.has(art) and c.sheets[art].size() == 6, art + " has six poses of its own")
@@ -345,7 +350,7 @@ func _test_dismember(g: Node3D) -> void:
 	b.hp = 1000.0
 	for i in range(900):
 		g._damage(b, 1.0)
-	check(b.x >= -1.5 and b.x <= g.WORLD_W + 1.5, "fire cannot push the boss out of the place")
+	check(b.x >= -g.CAM_OVER and b.x <= g.WORLD_W + g.CAM_OVER, "fire cannot push the boss out of the place")
 	g._start_run()
 	check(g.enemies.is_empty() and g.limbs.is_empty(), "a new run starts clean")
 
@@ -384,14 +389,11 @@ func _test_sounds(g: Node3D) -> void:
 		check(g.sfx.has(k), "sound " + k)
 	for pair in [[1, "+1 кристалл"], [3, "+3 кристалла"], [5, "+5 кристаллов"], [12, "+12 кристаллов"], [22, "+22 кристалла"]]:
 		check(g.gems_text(pair[0]) == pair[1], pair[1])
-	g.muted = false
-	g.music_on = true
-	g.cycle_sound()
-	check(not g.muted and not g.music_on, "second state: no music")
-	g.cycle_sound()
-	check(g.muted and g.sfx.muted, "third state: silence")
-	g.cycle_sound()
-	check(not g.muted and g.music_on, "back to full sound")
+	g.meta.s.set.music = 0.0
+	g.apply_settings()
+	check(g.sfx.music_vol == 0.0 and g.sfx.sound_vol > 0.0, "music can be off with the sounds on")
+	g.meta.s.set.music = 0.8
+	g.apply_settings()
 
 
 ## Winning pays once, even when the goal and the last wave are reached in the same frame.
@@ -410,3 +412,134 @@ func _test_single_payout(g: Node3D) -> void:
 	g._physics_process(1.0 / 60.0)
 	check(g.mode == "win", "the mission is won")
 	check(g.total_coins - before == 50, "coins are paid once, got %d" % (g.total_coins - before))
+
+
+## The hero can walk until he touches the edge of the picture, on both sides.
+func _test_edges(g: Node3D) -> void:
+	_arm(g, "pistol")
+	for side in [-1.0, 1.0]:
+		g.hero_x = side * 100.0
+		g.moving = false
+		g._hero_update(1.0 / 60.0)
+		g.cam.position.x = g.cam_goal()
+		var gap: float = g.cam_half_w() - absf(g.hero_x - g.cam.position.x)
+		check(absf(gap - g.EDGE) < 0.05, "side %d: the hero stands %.2f from the edge of the picture" % [int(side), gap])
+	g.hero_x = 12.0
+	g.cam.position.x = g.cam_goal()
+
+
+## Skills, tasks, gifts, study, pass: assets/data/meta.json.
+func _test_meta(g: Node3D) -> void:
+	var m: RefCounted = g.Meta.new()
+	check(m.points_left(1) == 0 and m.points_left(4) == 3, "a skill point per level")
+	check(not m.learn("heal", 9), "the second skill waits for the first")
+	check(m.learn("hp", 2) and not m.learn("hp", 2), "a point is spent once")
+	m.new_day(100)
+	var first: Array = m.s.tasks.duplicate(true)
+	check(first.size() == 3, "three tasks a day")
+	m.new_day(100)
+	check(m.s.tasks == first, "the same day keeps its tasks")
+	var td: Dictionary = m.d.tasks[m.s.tasks[0].i]
+	if td.get("best", false):
+		m.best(td.what, int(td.n))
+	else:
+		m.add(td.what, int(td.n))
+	check(m.task_done(0) and not m.take_task(0).is_empty() and m.take_task(0).is_empty(), "a task pays once")
+	check(not m.take_gift(100).is_empty() and m.take_gift(100).is_empty(), "one gift a day")
+	check(m.gift_index(101) == 1, "tomorrow brings the second gift")
+	check(m.gift_index(130) == 0, "a long absence starts the week again")
+	for i in range(25):
+		m.killed("walker", "pistol", false)
+	check(m.study_rank("walker") == 2 and m.hunt_mult("walker", "pistol") > 1.0, "study makes the hunt easier")
+	check(m.take_study("walker") > 0 and m.take_study("walker") == 0, "study pays once")
+	m.s.pass_xp = int(m.d["pass"].tier_xp) * 2
+	check(m.take_pass().size() == 2 and m.take_pass().is_empty(), "the free track pays once")
+	m.s.gold = true
+	check(m.take_pass().size() == 2, "the golden track opens what is behind")
+	for t in m.d["pass"].tiers:
+		for way in ["free", "gold"]:
+			check(not t[way].has("skin") or g.tuning.skins.has(t[way].skin), "the pass gives a real reward")
+	var copy: RefCounted = g.Meta.new()
+	copy.restore(m.s)
+	check(copy.s.pass_xp == m.s.pass_xp and copy.rank("hp") == 1, "the state survives a save")
+	copy.restore({"skills": 5})
+	check(copy.s.skills is Dictionary, "a broken save does no harm")
+	check(m.trial(5, {}) == m.trial(5, {}), "the trial is the same all day")
+
+
+## Every scene, beast, chapter and icon the data names exists.
+func _test_story(g: Node3D) -> void:
+	var st: Dictionary = g.meta.story
+	for id in st.order:
+		check(st.scenes.has(id) and st.scenes[id].lines.size() > 0, "scene " + id)
+	for id in st.scenes:
+		check(st.order.has(id), id + " is in the diary")
+		for l in st.scenes[id].lines:
+			check(not l.has("who") or st.names.has(l.who), id + " has known speakers")
+	for m in g.tuning.missions:
+		check(st.scenes.has(m.id), m.id + " has a scene")
+		var homes := 0
+		for c in g.meta.d.chapters:
+			homes += 1 if c.get("missions", []).has(m.id) else 0
+		check(homes == 1, m.id + " is on the map once")
+	check(st.beasts.size() == 11, "eleven beasts")
+	for b in st.beasts:
+		check(g.tuning.has(b.id) and g.ITEM_NAMES.has(b.weak) and ResourceLoader.exists("res://assets/ui/heads/%s.png" % b.id), "beast " + b.id)
+	for id in g.meta.d.skills.nodes:
+		check(ResourceLoader.exists("res://assets/sprites/icons/%s.png" % g.meta.d.skills.nodes[id].icon), "icon of " + id)
+	g.play_scene("intro", func() -> void: g.mode = "map")
+	for i in range(st.scenes.intro.lines.size()):
+		check(g.mode == "scene", "the scene goes on")
+		g.scene_next()
+	check(g.mode == "map" and not g.meta.scene_new("intro"), "a scene ends once and is remembered")
+
+
+## The side modes start, end and pay.
+func _test_modes(g: Node3D) -> void:
+	g.loadout = ["pistol"]
+	for id in ["rogue", "bosses", "timed", "daily"]:
+		g._set_mode(id)
+		g._start_run()
+		check(g.mode == "play" and g.game_mode == id, id + " starts")
+		check(g.endless() == (id in ["rogue", "timed", "daily"]) or not g.cur_waves.is_empty(), id + " has enemies to send")
+		g.coins = 100
+		g.wave = 1
+		var before: int = g.total_coins
+		g._finish(id != "rogue")
+		check(g.total_coins > before and g.result.has("head"), id + " pays")
+	g._set_mission(0)
+	g._start_run()
+	g.rage = 1.0
+	var plain: float = g.dmg_mult("pistol")
+	check(g.go_wild() and g.dmg_mult("pistol") > plain and not g.go_wild(), "rage hits harder and is spent")
+	g.rage_t = 0.0
+	g.hp = 0.0
+	g._physics_process(1.0 / 60.0)
+	check(g.mode == "play" and g.fall_t > 0.0, "the hero falls before the results")
+	for i in range(120):
+		g._physics_process(1.0 / 60.0)
+	check(g.mode == "over", "then the run is over")
+
+
+## Every menu can be laid out, and every button lies on the screen.
+func _test_menus(g: Node3D) -> void:
+	for m in g.MENUS:
+		g.scene_id = "intro"
+		g.scene_i = 0
+		g.mode = m
+		var L: Dictionary = g.ui._layout()
+		check(not L.is_empty(), m + " has buttons")
+		for n in L:
+			check(n == "scene" or Rect2(0, 0, 1280, 720).encloses(L[n].rect), "%s: %s is on the screen" % [m, n])
+	g.ui.screens.ask = {}
+	g.total_coins = 0
+	g.total_gems = 0
+	for good in g.meta.d.shop.items:
+		g.ui.screens._buy(good)
+		if good.has("rub"):
+			check(not g.ui.screens.ask.is_empty(), good.id + " asks first")
+			g.ui.screens.ask.yes.call()
+			g.ui.screens.ask = {}
+	check(g.meta.s.vip and g.meta.s.gold and g.total_gems > 1000, "the test purchases are handed out")
+	g.wipe()
+	check(g.total_gems == 0 and not g.meta.s.vip and g.mode == "title", "a wiped game is new")

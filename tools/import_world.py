@@ -75,12 +75,12 @@ def job(name, *args):
 if __name__ == "__main__":
     from multiprocessing import Pool
     os.makedirs(OUT, exist_ok=True)
-    jobs = [("plain", p + "_wall", 0.86) for p in ("platform", "train", "street")]
+    jobs = [("plain", p + "_wall", 0.86) for p in ("platform", "train", "street", "lab")]
     jobs += [("plain", p + "_sky", 0.8) for p in ("street", "cemetery", "pumpkins")]
-    jobs += [("floor", p, w) for p, w in (("platform", 0.5), ("street", 0.55), ("cemetery", 0.36), ("pumpkins", 0.32))]
+    jobs += [("floor", p, w) for p, w in (("platform", 0.5), ("lab", 0.46), ("street", 0.55), ("cemetery", 0.36), ("pumpkins", 0.32))]
     jobs += [("mid", p) for p in ("cemetery", "pumpkins")]
     jobs += [("props", "platform", (860, 260, 430, 270, 240)), ("props", "train", (860, 300, 340, 300, 330)),
              ("props", "street", (860, 270, 190, 360, 330)), ("props", "cemetery", (700, 330, 560, 560, 520)),
-             ("props", "pumpkins", (700, 300, 480, 280, 340))]
+             ("props", "lab", (860, 260, 620, 270, 380)), ("props", "pumpkins", (700, 300, 480, 280, 340))]
     with Pool(4) as pool:
         pool.starmap(job, jobs, 1)

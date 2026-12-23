@@ -20,6 +20,8 @@ const MASTER_DB := -6.0        # room for a crowd: many sounds at once must not 
 
 var muted := false: set = _set_muted
 var music_on := true
+var music_vol := 1.0           # 0..1, the settings screen
+var sound_vol := 1.0
 var _streams := {}             # kind -> its variants
 var _last := {}                # kind -> [time, variant]
 var _players: Array[AudioStreamPlayer] = []
@@ -68,7 +70,7 @@ func has(kind: String) -> bool:
 
 ## Plays one variant of `kind`; never the same variant twice in a row.
 func play(kind: String, pitch := 1.0, db := 0.0) -> void:
-	if muted or not _streams.has(kind):
+	if muted or sound_vol <= 0.01 or not _streams.has(kind):
 		return
 	var last: Array = _last.get(kind, [-9.0, -1])
 	if _clock - last[0] < float(GAP.get(kind, 0.0)):
@@ -88,7 +90,7 @@ func play(kind: String, pitch := 1.0, db := 0.0) -> void:
 	_born[v] = _clock
 	var p := _players[v]
 	p.stream = list[i]
-	p.volume_db = db + _rng.randf_range(-1.0, 0.5)
+	p.volume_db = db + linear_to_db(sound_vol) + _rng.randf_range(-1.0, 0.5)
 	p.pitch_scale = pitch * _rng.randf_range(0.96, 1.04)
 	p.play()
 
@@ -128,7 +130,9 @@ func _process(dt: float) -> void:
 	for l in _loops:
 		var p: AudioStreamPlayer = _loops[l]
 		var on: bool = _want.has(l) and not muted and (music_on or not l.begins_with("mus_"))
-		p.volume_db = move_toward(p.volume_db, float(_want[l]) if on else SILENT, dt * FADE_DB)
+		var vol := music_vol if l.begins_with("mus_") else sound_vol
+		on = on and vol > 0.01
+		p.volume_db = move_toward(p.volume_db, float(_want[l]) + linear_to_db(vol) if on else SILENT, dt * FADE_DB)
 		if on and not p.playing:
 			p.play()
 		elif not on and p.playing and p.volume_db <= SILENT:

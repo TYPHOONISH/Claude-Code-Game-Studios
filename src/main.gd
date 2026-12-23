@@ -8,7 +8,8 @@ const OUTLINE_SHADER := preload("res://assets/shaders/outline.gdshader")
 const WORLD_W := 24.0                 # world units; one unit is 80 px of the browser prototype
 const CAM_SIZE := 7.2                 # visible height in world units (hero ~1/3 of the screen)
 const CAM_Y := 2.3
-const CAM_OVER := 2.8                 # the camera looks past both ends so the hero never stands under the buttons
+const CAM_OVER := 2.8                 # the place goes on past the lane; the hero may walk up to the very edge of the picture
+const EDGE := 0.65                    # how near the hero's middle comes to that edge
 const HIT_Y := 1.6                    # rounds sink from the muzzle to the chest of the zombies
 const EnemyCast := preload("res://src/enemy_cast.gd")
 const HeroCast := preload("res://src/hero_cast.gd")
@@ -16,6 +17,8 @@ const FxLayer := preload("res://src/fx_layer.gd")
 const LivingPicture := preload("res://src/living_picture.gd")
 const Place3D := preload("res://src/world_3d.gd")
 const STEP_NAMES := ["banner", "fight", "gap"]
+const Meta := preload("res://src/meta.gd")
+const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "shop", "settings", "scene"]
 
 var tuning: Dictionary = {}
 var rng := RandomNumberGenerator.new()
@@ -60,13 +63,28 @@ var stars_best := {}        # mission id -> best star count (saved)
 var upgrades := {}          # item id or "armor" -> level (saved)
 const ARMORY_TABS := [
 	["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor"],
-	["rifle_kraken", "rifle_kitty", "shotgun_bolt", "plasma_abyss", "katana_wave", "katana_abyss", "minigun_octo", "hero_neon", "hero_toxic", "hero_gold"],
+	["rifle_kraken", "rifle_kitty", "shotgun_bolt", "plasma_abyss", "katana_wave", "katana_abyss", "minigun_octo", "pistol_ice", "rifle_gold", "katana_blood"],
 ]
 const ARMORY_IDS := ["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "armor", "katana_wave", "minigun_octo", "hero_neon", "hero_toxic", "hero_gold"]
 var armory_tab := 0
-var mission_sel := 0       # mission highlighted on the select screen
-var mission_page := 0      # page of four on the select screen
-const MISSIONS_PER_PAGE := 4
+var chapter_sel := 0       # location chosen on the world map
+var card_sel := 0          # card chosen inside the location
+var game_mode := "campaign" # campaign | rogue | bosses | timed | daily
+var mod := ""              # condition of this run (assets/data/meta.json, mods)
+var meta: Meta             # everything kept between fights
+var day := 0               # today, days since 1970
+var rage := 0.0            # 0..1, filled by kills
+var rage_t := 0.0          # s of rage left
+var calm_t := 0.0          # s since the hero was last hurt
+var risen := false         # the second wind was used this run
+var fall_t := 0.0          # s left of the hero's fall before the results
+var radio: Array = []      # [who, text] heard now
+var radio_t := 0.0
+var scene_id := ""         # cutscene on the screen
+var scene_i := 0
+var scene_t := 0.0
+var scene_then := Callable()
+var seed_run := 0          # tests fix the dice with this
 var rogue := false          # endless mode: generated waves, a perk after each wave
 var rogue_best := 0         # best wave reached (saved)
 var perks := {}             # perk id -> times taken (this run)
@@ -133,7 +151,8 @@ var sfx: Node
 
 func _ready() -> void:
 	tuning = _load_tuning()
-	rng.seed = 1
+	meta = Meta.new()
+	day = Meta.today()
 	outline_mat = ShaderMaterial.new()
 	outline_mat.shader = OUTLINE_SHADER
 	_build_world()
@@ -160,8 +179,9 @@ func _ready() -> void:
 	add_child(sfx)
 	loadout = (tuning.loadout_default as Array).duplicate()
 	_load_save()
-	if skin.has("hero"):
-		_apply_hero_skin()
+	meta.new_day(day)
+	apply_settings()
+	_apply_hero_skin()
 	_set_mission(0)
 	_start_run()
 	sfx.hush()                                   # the run staged behind the title stays silent
@@ -184,8 +204,40 @@ func _load_save() -> void:
 	muted = cf.get_value("settings", "muted", false)
 	tutorial_done = cf.get_value("settings", "tutorial_done", false)
 	music_on = cf.get_value("settings", "music", true)
-	sfx.muted = muted
-	sfx.music_on = music_on
+	meta.restore(cf.get_value("meta", "state", {}))
+	if muted or not music_on:                    # the old sound button became two volumes
+		meta.s.set.music = 0.0
+		meta.s.set.sound = 0.0 if muted else meta.s.set.sound
+		muted = false
+		music_on = true
+
+
+## Forgets everything and starts from the first day.
+func wipe() -> void:
+	total_coins = 0
+	total_gems = 0
+	total_xp = 0
+	stars_best = {}
+	upgrades = {}
+	rogue_best = 0
+	owned = {}
+	skin = {}
+	tutorial_done = false
+	loadout = (tuning.loadout_default as Array).duplicate()
+	meta.restore({})
+	meta.new_day(day)
+	chapter_sel = 0
+	card_sel = 0
+	apply_settings()
+	_apply_hero_skin()
+	_write_save()
+	mode = "title"
+
+
+## Puts the settings to work.
+func apply_settings() -> void:
+	sfx.music_vol = float(meta.s.set.music)
+	sfx.sound_vol = float(meta.s.set.sound)
 
 
 func _write_save() -> void:
@@ -201,7 +253,30 @@ func _write_save() -> void:
 	cf.set_value("settings", "muted", muted)
 	cf.set_value("settings", "music", music_on)
 	cf.set_value("settings", "tutorial_done", tutorial_done)
+	cf.set_value("meta", "state", meta.s)
 	cf.save(SAVE_PATH)
+
+
+## Pays out a reward {coins, gems, skin, hero}; returns it in words.
+func grant(what: Dictionary) -> String:
+	var said: Array = []
+	if what.has("coins"):
+		total_coins += int(what.coins)
+		said.append("+%d монет" % int(what.coins))
+	if what.has("gems"):
+		total_gems += int(what.gems)
+		said.append(gems_text(int(what.gems)))
+	if what.has("skin"):
+		owned[what.skin] = true
+		said.append("Скин «%s»" % tuning.skins[what.skin].name)
+	if what.has("hero"):
+		meta.s.heroes[what.hero] = true
+	_write_save()
+	return ", ".join(said)
+
+
+func level() -> int:
+	return level_info(total_xp).level
 
 
 func is_owned(id: String) -> bool:
@@ -210,7 +285,14 @@ func is_owned(id: String) -> bool:
 
 ## The art id of an item: its equipped skin, or the item itself.
 func art_for(item: String) -> String:
-	return skin.get(item, item)
+	var sk: String = skin.get(item, item)
+	return item if tuning.skins.get(sk, {}).has("accent") else sk
+
+
+## The colour an equipped skin gives to the bright parts of an item; transparent = as drawn.
+func accent_for(item: String) -> Color:
+	var sk: Dictionary = tuning.skins.get(skin.get(item, ""), {})
+	return Color(sk.accent) if sk.has("accent") else Color(0, 0, 0, 0)
 
 
 ## Armory card action: unlock a locked item or skin, equip an owned skin, otherwise upgrade.
@@ -219,6 +301,8 @@ func armory_act(id: String) -> bool:
 		var it: String = tuning.skins[id].item
 		if not is_owned(id):
 			var sk: Dictionary = tuning.skins[id]
+			if sk.has("pass"):                   # only the season pass gives these
+				return false
 			if sk.has("gems"):
 				if total_gems < int(sk.gems):
 					return false
@@ -253,7 +337,42 @@ func upgrade_level(id: String) -> int:
 
 ## Damage multiplier of an item from its armory level.
 func dmg_mult(id: String) -> float:
-	return (1.0 + float(tuning.armory.dmg_per_level) * upgrade_level(id)) * (1.0 + 0.25 * int(perks.get("dmg", 0)))
+	var m := (1.0 + float(tuning.armory.dmg_per_level) * upgrade_level(id)) * (1.0 + 0.25 * int(perks.get("dmg", 0)))
+	m *= (1.0 + meta.skill("dmg") / 100.0) * meta.hero_mul("katana" if id == "katana" else "gun")
+	return m * (float(meta.d.rage.dmg) if rage_t > 0.0 else 1.0)
+
+
+func _axis(id: String, n: int) -> float:
+	var kind: String = id if meta.d.axes.has(id) else "gun"
+	return upgrade_level(id + ("/mag" if n == 1 else "/rate")) * float(meta.d.axes[kind][n].step)
+
+
+## Rounds in a magazine, rounds carried and seconds between shots with every upgrade counted.
+func gun_mag(id: String) -> int:
+	return int(round(int(tuning[id].mag) * (1.0 + _axis(id, 1) / 100.0)))
+
+
+func gun_ammo(id: String) -> int:
+	var a := int(tuning[id].ammo)
+	return a if a < 0 else int(round(a * (1.0 + _axis(id, 1) / 100.0) * (1.0 + meta.skill("ammo") / 100.0) * meta.hero_mul("ammo")))
+
+
+func gun_rate(id: String) -> float:
+	return float(tuning[id].rate) * (1.0 - _axis(id, 2) / 100.0) / (float(meta.d.rage.rate) if rage_t > 0.0 else 1.0)
+
+
+func dash_cd_full() -> float:
+	return float(tuning.hero.dash_cd) * (1.0 - meta.skill("dash") / 100.0) * meta.hero_mul("dash")
+
+
+## A number of the chosen condition, or `none` when the run has no such condition.
+func mod_v(key: String, none: float) -> float:
+	return float(meta.d.mods[mod].get(key, none)) if mod != "" else none
+
+
+## Radius from which the hero picks things up.
+func reach() -> float:
+	return 0.8 * (1.0 + _axis("armor", 2) / 100.0)
 
 
 ## The wave definition: authored for missions, generated for the endless mode.
@@ -326,6 +445,9 @@ func mission_unlocked(i: int) -> bool:
 
 func _set_mission(i: int) -> void:
 	cur_mission = i
+	game_mode = "campaign"
+	rogue = false
+	mod = ""
 	var m: Dictionary = tuning.missions[i]
 	cur_waves = m.get("waves", [])
 	goal = m.get("goal", "waves")
@@ -333,31 +455,202 @@ func _set_mission(i: int) -> void:
 	_build_background(m.place)
 
 
+## Prepares one of the side modes (assets/data/meta.json, modes).
+func _set_mode(id: String) -> void:
+	game_mode = id
+	rogue = id == "rogue"
+	mod = ""
+	cur_waves = []
+	goal = "waves"
+	goal_target = 0
+	var place := ""
+	var pick := RandomNumberGenerator.new()
+	pick.randomize()
+	match id:
+		"rogue":
+			place = tuning.missions[pick.randi() % tuning.missions.size()].place
+		"bosses":
+			cur_waves = meta.d.bosses.waves
+			place = meta.d.bosses.places[pick.randi() % meta.d.bosses.places.size()]
+		"timed":
+			goal = "survive"
+			goal_target = int(meta.d.timed.target)
+			place = meta.d.timed.places[pick.randi() % meta.d.timed.places.size()]
+		"daily":
+			var t := trial()
+			goal = "kills"
+			goal_target = int(meta.d.daily.target)
+			mod = t.mod
+			place = t.place
+	_build_background(place)
+
+
+## Today's trial and the location of the map it belongs to.
+func trial() -> Dictionary:
+	var where := {}
+	for c in meta.d.chapters:
+		for m in tuning.missions:
+			if c.get("missions", []).has(m.id):
+				where[m.place] = c.id
+	return meta.trial(day, where)
+
+
+## True when the mission `id` has been won (or nothing is asked for).
+func won(id: String) -> bool:
+	return id == "" or int(stars_best.get(id, 0)) >= 1
+
+
+func mission_index(id: String) -> int:
+	for i in range(tuning.missions.size()):
+		if tuning.missions[i].id == id:
+			return i
+	return -1
+
+
+## Shows a scene of assets/data/story.json; `then` is called when it is over.
+func play_scene(id: String, then: Callable) -> void:
+	scene_id = id
+	scene_i = 0
+	scene_t = 0.0
+	scene_then = then
+	mode = "scene"
+
+
+## The next line of the scene, or its end.
+func scene_next(skip := false) -> void:
+	scene_i += 1
+	scene_t = 0.0
+	if skip or scene_i >= meta.story.scenes[scene_id].lines.size():
+		meta.s.scenes[scene_id] = true
+		if scene_id == "end":
+			meta.best("story", 1)
+		for h in meta.d.heroes:                      # whoever joins the hero is met in a scene
+			if scene_id == "meet_" + h.id:
+				meta.s.heroes[h.id] = true
+		_write_save()
+		scene_then.call()
+
+
+## From the equipment screen into the fight: the mission's scene first, then the how-to on the first run.
+func launch() -> void:
+	var id: String = tuning.missions[cur_mission].id
+	if game_mode == "campaign" and meta.scene_new(id):
+		play_scene(id, launch)
+	elif tutorial_done:
+		_start_run()
+	else:
+		mode = "howto"
+
+
+## Leaves the results: the scene that follows a won mission, then the screen asked for.
+func leave_results(next: bool) -> void:
+	var then := func() -> void:
+		if next and cur_mission + 1 < tuning.missions.size() and mission_unlocked(cur_mission + 1):
+			_set_mission(cur_mission + 1)
+			mod = ""
+			mode = "loadout"
+		else:
+			mode = "map" if next else "missions"
+		show_chapter(tuning.missions[cur_mission].id)
+	var id: String = meta.story.after.get(tuning.missions[cur_mission].id, "")
+	if game_mode == "campaign" and result.get("win", false) and meta.scene_new(id):
+		play_scene(id, then)
+	else:
+		then.call()
+
+
+## Points the map at the location of a mission.
+func show_chapter(id: String) -> void:
+	if game_mode != "campaign":
+		return
+	for c in range(meta.d.chapters.size()):
+		var k: int = meta.d.chapters[c].get("missions", []).find(id)
+		if k >= 0:
+			chapter_sel = c
+			card_sel = k
+
+
+## Pay of a run: condition, privilege.
+func _bonus() -> float:
+	return (1.0 + mod_v("reward", 0.0)) * (float(meta.d.vip.mult) if meta.s.vip else 1.0)
+
+
+## The side modes end here: records, rewards, and three lines for the results screen.
+func _finish_mode(win: bool) -> void:
+	var g := int(coins * float(tuning.rogue.coin_frac))
+	var extra := 0
+	var head := "ТЫ ПАЛ"
+	var line := ""
+	var rec := ""
+	match game_mode:
+		"rogue":
+			rogue_best = maxi(rogue_best, wave)
+			meta.best("rogue", wave)
+			line = "Дошёл до волны %d" % wave
+			rec = "Рекорд: волна %d" % rogue_best
+		"bosses":
+			var n := wave if win else maxi(0, wave - 1)
+			head = "КОРОЛИ ПАЛИ" if win else head
+			meta.best("hunt", n)
+			extra = int(meta.d.bosses.gems) if win else 0
+			line = "Схваток выиграно: %d из %d" % [n, cur_waves.size()]
+			rec = "Рекорд: %d" % meta.stat("hunt")
+		"timed":
+			head = "ВРЕМЯ ВЫШЛО" if win else head
+			g = int(coins * float(meta.d.timed.coin_frac))
+			meta.best("timed", kills)
+			line = "Убито за бой: %d" % kills
+			rec = "Рекорд: %d" % meta.stat("timed")
+		"daily":
+			head = "ИСПЫТАНИЕ ПРОЙДЕНО" if win else head
+			line = "Условие: %s" % String(meta.d.mods[mod].name).to_lower()
+			rec = "Попробуй ещё раз: награда ждёт до полуночи"
+			if win:
+				rec = "Награда дня уже получена"
+				if int(meta.s.daily_day) < day:
+					meta.s.daily_day = day
+					g += int(meta.d.daily.coins)
+					extra = int(meta.d.daily.gems)
+					rec = "Награда дня: +%d монет и +%d кр." % [int(meta.d.daily.coins), extra]
+	g = int(g * _bonus())
+	gems += extra
+	total_coins += g
+	total_gems += gems
+	var xr := _grant_xp(int((kills * int(tuning.xp.per_kill) + wave * int(tuning.xp.per_kill) * 3) * _bonus()))
+	result = {"win": win, "rogue": true, "wave": wave, "gain": g, "gems": gems, "xp": xr.xp, "level_up": xr.ups, "head": head, "line": line, "rec": rec}
+	_write_save()
+	sfx.play("win" if win else "lose")
+	mode = "win" if win else "over"
+	end_t = 0.0
+
+
 ## Closes a run: stars by three conditions, coins into the saved wallet.
 func _finish(win: bool) -> void:
-	if rogue:
-		var g := int(coins * float(tuning.rogue.coin_frac))
-		total_coins += g
-		var xr := _grant_xp(kills * int(tuning.xp.per_kill) + wave * int(tuning.xp.per_kill) * 3)
-		total_gems += gems
-		rogue_best = maxi(rogue_best, wave)
-		_write_save()
-		sfx.play("lose")
-		result = {"win": false, "rogue": true, "wave": wave, "gain": g, "gems": gems, "xp": xr.xp, "level_up": xr.ups}
-		mode = "over"
-		end_t = 0.0
+	meta.add("runs")
+	meta.best("combo", best_combo)
+	if win:
+		meta.add("wins")
+	if game_mode != "campaign" or rogue:
+		if game_mode == "campaign":
+			game_mode = "rogue"
+		_finish_mode(win)
 		return
 	var st: Dictionary = tuning.stars
 	var hp_ok := win and hp >= hp_max * float(st.hp_frac)
 	var combo_ok := win and best_combo >= int(st.combo)
 	var n := (1 if win else 0) + (1 if hp_ok else 0) + (1 if combo_ok else 0)
 	var gain := coins if win else int(coins * float(tuning.death_coin_frac))
+	gain = int(gain * _bonus())
 	total_coins += gain
 	var xw := (int(tuning.xp.win_bonus) + n * int(tuning.xp.per_star)) if win else 0
-	var xr := _grant_xp(kills * int(tuning.xp.per_kill) + xw)
+	var xr := _grant_xp(int((kills * int(tuning.xp.per_kill) + xw) * _bonus()))
 	total_gems += gems
 	var id: String = tuning.missions[cur_mission].id
 	stars_best[id] = maxi(n, int(stars_best.get(id, 0)))
+	var sum := 0
+	for k in stars_best:
+		sum += int(stars_best[k])
+	meta.best("stars", sum)
 	_write_save()
 	sfx.play("win" if win else "lose")
 	if xr.ups > 0:
@@ -439,7 +732,11 @@ func _place_pictures() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	bg_pic.look(cam.position.x, cam.position.y)
 	fxl.follow(cam.position.x, cam.position.y, CAM_SIZE)
-	var key: String = {"title": "title", "missions": "pumpkins"}.get(mode, "")
+	var key := ""
+	if mode in MENUS and mode != "scene":
+		key = {"title": "title", "map": "map"}.get(mode, "pumpkins")
+	if mode == "settings" and ui.screens.back_to == "pause":
+		key = ""
 	if key != "" and not menu_pics.has(key):
 		menu_pics[key] = LivingPicture.new()
 		menu_layer.add_child(menu_pics[key])
@@ -449,15 +746,15 @@ func _place_pictures() -> void:
 		pic.visible = n == key
 		if n != key:
 			continue
-		if n == "title":                          # the painted buttons must stay under the invisible ones
-			pic.scale = Vector2.ONE * (720.0 / pic.size.y)
-			var side := maxf(0.0, (vs.x - 1280.0) * 0.5)
-			pic.position = Vector2(side, 0.0)
-			pic.set_side(side)
+		if n == "title" or n == "map":                          # the painted buttons must stay under the invisible ones
+			pic.scale = Vector2.ONE * (720.0 / pic.size.y) * ui._k
+			pic.position = ui._at
+			pic.set_side(maxf(ui._at.x, vs.x - ui._at.x - 1280.0 * ui._k) / pic.scale.x + 1.0)
 		else:
 			pic.scale = Vector2.ONE * maxf(vs.x / pic.size.x, vs.y / pic.size.y)
 			pic.position = (vs - pic.size * pic.scale) * 0.5
 	bg_pic.visible = key == ""
+	hero.visible = not mode in ["scene", "loadout", "howto"]
 	fxl.visible = key == ""
 
 
@@ -483,11 +780,12 @@ func _apply_hero_skin() -> void:
 
 
 func _make_hero() -> Node3D:
-	var sk: String = skin.get("hero", "")
+	var who: Dictionary = meta.hero()
+	var sk: String = skin.get("hero", "") if who.look == "hunter" else ""
 	var sd: Dictionary = tuning.skins.get(sk, {})
 	var root := Node3D.new()
 	gun = HeroCast.new()
-	gun.setup(sd.get("look", "hunter"), float(tuning.hero.height), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
+	gun.setup(who.look, float(tuning.hero.height), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
 	root.add_child(gun)
 	_add_shadow(root, float(tuning.hero.height) * 0.5)
 	return root
@@ -525,23 +823,31 @@ func _start_run() -> void:
 	case_t = -1.0
 	for g in GUNS:
 		if loadout.has(g):
-			ammo[g] = int(tuning[g].ammo)
-			clip[g] = int(tuning[g].mag)
+			ammo[g] = gun_ammo(g)
+			clip[g] = gun_mag(g) if ammo[g] < 0 else mini(gun_mag(g), ammo[g])
 	sel = "pistol"
 	for g in HELD:
 		if loadout.has(g):
 			sel = g
 			break
-	grenades = int(tuning.grenade.start) if loadout.has("grenade") else 0
+	grenades = int(tuning.grenade.start) + int(_axis("grenade", 1)) if loadout.has("grenade") else 0
 	slash_cd = 0.0
 	if ui != null:
 		ui.consume("tap")
 		ui.tap_sound = false
 	var th: Dictionary = tuning.hero
 	perks.clear()
-	hp_max = float(th.hp_max) + float(tuning.armory.hp_per_level) * upgrade_level("armor")
+	hp_max = float(th.hp_max) + float(tuning.armory.hp_per_level) * upgrade_level("armor") + meta.skill("hp")
+	hp_max = maxf(1.0, round(hp_max * meta.hero_mul("hp") * mod_v("hp", 1.0)))
 	hp = hp_max
-	hero_x = 3.0
+	rage = 0.0
+	rage_t = 0.0
+	calm_t = 0.0
+	risen = false
+	fall_t = 0.0
+	radio_t = 0.0
+	gun.rotation.z = 0.0
+	hero_x = 5.0
 	hero_face = 1
 	inv = 0.0
 	dash_t = 0.0
@@ -562,15 +868,32 @@ func _start_run() -> void:
 	best_combo = 0
 	play_time = 0.0
 	mode = "play"
-	rng.seed = 1
+	if seed_run != 0:
+		rng.seed = seed_run
+	else:
+		rng.randomize()
+	hero_px = hero_x
+	cam.position.x = cam_goal()                  # no run starts with the picture sliding in
 
 
 func _wave_queue(n: int) -> Array:
 	var q: Array = []
 	var def: Dictionary = wave_def(n)
 	for kind in def:
-		for i in int(def[kind]):
+		var many := int(def[kind])
+		if kind != "boss":
+			many = int(ceil(many * mod_v("count", 1.0)))
+		for i in many:
 			q.append(kind)
+	if n > 1 or endless():                       # a mixed crowd; the big one comes last
+		for i in range(q.size() - 1, 0, -1):
+			var j := rng.randi() % (i + 1)
+			var t = q[i]
+			q[i] = q[j]
+			q[j] = t
+		if q.has("boss"):
+			q.erase("boss")
+			q.push_front("boss")
 	return q
 
 
@@ -612,7 +935,14 @@ func cam_goal() -> float:
 ## and as it will be once the camera has caught up, and the whole width of the body stays outside.
 func off_screen(left: bool, height: float) -> float:
 	var out := cam_half_w() + maxf(1.8, height * 0.55)
+	if edge_gap(left) < 4.0:                     # at the edge of the map nobody jumps out right beside him
+		out += 1.6
 	return minf(cam.position.x, cam_goal()) - out if left else maxf(cam.position.x, cam_goal()) + out
+
+
+## How far the hero stands from the left or right end of the world.
+func edge_gap(left: bool) -> float:
+	return hero_x + CAM_OVER if left else WORLD_W + CAM_OVER - hero_x
 
 
 func in_view(x: float) -> bool:
@@ -621,6 +951,8 @@ func in_view(x: float) -> bool:
 
 func _spawn(kind: String) -> void:
 	var left := rng.randf() < 0.5
+	if edge_gap(left) < 4.0 and rng.randf() < 0.7:   # with his back to the wall they come mostly from the front
+		left = not left
 	var d: Dictionary = tuning[kind]
 	var x := off_screen(left, float(d.height))
 	var node: Node3D
@@ -628,6 +960,11 @@ func _spawn(kind: String) -> void:
 	var hmul := 1.0 + (float(tuning.rogue.hp_growth) * (wave - 1) if endless() else 0.0)
 	var h: float = float(d.height)
 	if kind == "boss":
+		if game_mode == "campaign":
+			hmul *= float(tuning.missions[cur_mission].get("boss_hp", 1.0))
+		elif game_mode == "bosses":
+			hmul *= 1.0 + 0.12 * (wave - 1)
+		buzz(80)
 		_bark("boss", true)
 	elif kind == "walker":                       # no two of the crowd look quite the same
 		h *= rng.randf_range(0.93, 1.07)
@@ -680,11 +1017,17 @@ func _physics_process(dt: float) -> void:
 		return
 	if mode == "howto":
 		if ui.consume("ok"):
+			var again: bool = ui.screens.how_back    # opened from the settings
+			ui.screens.how_back = false
 			tutorial_done = true
 			_write_save()
-			_start_run()
+			if again:
+				mode = "settings"
+			else:
+				_start_run()
 		return
-	if mode in ["title", "missions", "loadout", "armory", "perk"]:
+	if mode in MENUS or mode in ["loadout", "perk"]:
+		scene_t += dt
 		_menu_update()
 		_sync_nodes(dt)
 		return
@@ -692,16 +1035,22 @@ func _physics_process(dt: float) -> void:
 		_fx_update(dt)
 		end_t += dt
 		if end_t > 0.5:
-			if ui.consume("retry") or Input.is_physical_key_pressed(KEY_ENTER):
+			if ui.consume("next"):
+				leave_results(true)
+			elif ui.consume("retry"):
 				_start_run()
 			elif ui.consume("menu"):
-				mode = "title" if rogue else "missions"
+				leave_results(false)
 		_sync_nodes(dt)
 		return
 	if ui.consume("pause"):
 		mode = "pause"
 		return
+	if fall_t > 0.0:                             # the hero goes down before the results
+		_fall_update(dt)
+		return
 	play_time += dt
+	radio_t = maxf(0.0, radio_t - dt)
 	_hero_update(dt)
 	_wave_update(dt)
 	if mode != "play":                           # the last wave ended here: nothing else may pay out twice
@@ -722,12 +1071,58 @@ func _physics_process(dt: float) -> void:
 		combo_t -= dt
 		if combo_t <= 0.0:
 			combo = 0
-	if not rogue and ((goal == "survive" and play_time >= goal_target) or (goal == "kills" and kills >= goal_target)):
+	if not rogue and hp > 0.0 and ((goal == "survive" and play_time >= goal_target) or (goal == "kills" and kills >= goal_target)):
 		_win()
 		return
 	if hp <= 0.0:
-		_finish(false)
+		if meta.rank("wind") > 0 and not risen:
+			risen = true
+			hp = hp_max * meta.skill("wind") / 100.0
+			inv = 2.0
+			fxl.sparkle(hero_x, 1.2, Color(1.0, 1.0, 1.0))
+			_floater(hero_x, 3.6, "ЕЩЁ НЕ ВСЁ!", Color(1.0, 1.0, 1.0))
+			sfx.play("level")
+		else:
+			fall_t = float(tuning.hero.get("fall", 1.3))
+			inv = 0.0
+			shake = 1.0
+			buzz(200)
 	_sync_nodes(dt)
+
+
+## The hero falls on his back while the dead go on; then the run is over.
+func _fall_update(dt: float) -> void:
+	fall_t -= dt
+	var k := clampf(1.0 - fall_t / float(tuning.hero.get("fall", 1.3)), 0.0, 1.0)
+	gun.rotation.z = lerpf(0.0, PI * 0.47, 1.0 - pow(1.0 - minf(1.0, k * 2.2), 2.0))
+	moving = false
+	reload_t = 0.0
+	inv = 0.0
+	_fx_update(dt)
+	for e in enemies:
+		e.moving = false
+	_sync_nodes(dt)
+	if fall_t <= 0.0:
+		_finish(false)
+
+
+## A short shake of the phone, when the settings allow it.
+func buzz(ms: int) -> void:
+	if meta.s.set.vibro:
+		Input.vibrate_handheld(ms)
+
+
+## Spends a full rage bar.
+func go_wild() -> bool:
+	if rage < 1.0 or rage_t > 0.0:
+		return false
+	rage = 0.0
+	rage_t = float(meta.d.rage.time)
+	shake = maxf(shake, 0.7)
+	sfx.play("roar", 1.35)
+	buzz(120)
+	_floater(hero_x, 3.8, "ЯРОСТЬ!", Color(1.0, 0.45, 0.2))
+	return true
 
 
 func _nearest_enemy() -> Dictionary:
@@ -747,12 +1142,18 @@ func _hero_update(dt: float) -> void:
 	dash_cd = maxf(0.0, dash_cd - dt)
 	dash_t = maxf(0.0, dash_t - dt)
 	fire_cd = maxf(0.0, fire_cd - dt)
+	rage_t = maxf(0.0, rage_t - dt)
+	calm_t += dt
+	if meta.rank("regen") > 0 and calm_t > 4.0 and hp < hp_max:
+		hp = minf(hp_max, hp + meta.skill("regen") * dt)
+	if ui.consume("rage") or Input.is_physical_key_pressed(KEY_R):
+		go_wild()
 	var a := axis()
 	moving = absf(a) > 0.1
 	if dash_pressed() and dash_cd <= 0.0 and dash_t <= 0.0:
 		dash_t = th.dash_time
 		web_t = 0.0                              # a dash tears the web
-		dash_cd = th.dash_cd
+		dash_cd = dash_cd_full()
 		sfx.play("dash")
 		for i in range(5):
 			fxl.dust(hero_x, float(hero_face), 1.3)
@@ -762,8 +1163,8 @@ func _hero_update(dt: float) -> void:
 		fxl.rush(hero_x, float(hero_face))
 	else:
 		web_t = maxf(0.0, web_t - dt)
-		hero_x += a * (float(tuning.web_slow) if web_t > 0.0 else 1.0) * th.speed * (1.0 + 0.12 * int(perks.get("speed", 0))) * dt
-	hero_x = clampf(hero_x, 0.8, WORLD_W - 0.8)
+		hero_x += a * (float(tuning.web_slow) if web_t > 0.0 else 1.0) * th.speed * (1.0 + 0.12 * int(perks.get("speed", 0))) * run_mult() * dt
+	hero_x = clampf(hero_x, EDGE - CAM_OVER, WORLD_W + CAM_OVER - EDGE)
 	if moving:
 		walk_t += dt
 		dust_t -= dt
@@ -788,11 +1189,19 @@ func _hero_update(dt: float) -> void:
 		elif fire_cd <= 0.0 and ammo.get(sel, -1) == 0:
 			fire_cd = 0.35
 			sfx.play("dry")
+			for it in loadout:                       # an empty gun is put away by itself
+				if it in HELD and it != sel and int(ammo.get(it, -1)) != 0:
+					use_slot(loadout.find(it))
+					break
+
+
+func run_mult() -> float:
+	return (1.0 + meta.skill("speed") / 100.0) * meta.hero_mul("speed") * (float(meta.d.rage.speed) if rage_t > 0.0 else 1.0)
 
 
 func _shoot(id: String) -> void:
 	var p: Dictionary = tuning[id]
-	fire_cd = p.rate
+	fire_cd = gun_rate(id)
 	idle_t = 0.0
 	clip[id] = int(clip[id]) - 1
 	if ammo[id] > 0:
@@ -826,7 +1235,7 @@ func _shoot(id: String) -> void:
 func missing_rounds(id: String) -> int:
 	if not clip.has(id):
 		return 0
-	var full: int = int(tuning[id].mag)
+	var full := gun_mag(id)
 	if int(ammo[id]) >= 0:
 		full = mini(full, int(ammo[id]))
 	return maxi(0, full - int(clip[id]))
@@ -837,7 +1246,7 @@ func start_reload() -> bool:
 	var n := missing_rounds(sel)
 	if reload_t > 0.0 or n <= 0:
 		return false
-	reload_d = float(tuning[sel].reload)
+	reload_d = float(tuning[sel].reload) * (1.0 - _axis(sel, 2) / 100.0) * (1.0 - meta.skill("reload") / 100.0)
 	_dress_gun()
 	gun.shells = 1
 	if gun.g.reload == "shells":
@@ -868,6 +1277,7 @@ func _reload_update(dt: float) -> void:
 
 ## Puts the selected gun (with its skin) into the hero's hands.
 func _dress_gun() -> void:
+	gun.set_accent(accent_for(sel))
 	gun.hold(art_for(sel) if sel in GUNS else "")
 	if sel == "katana":
 		gun.hold_blade(art_for(sel))
@@ -915,21 +1325,22 @@ func use_slot(i: int) -> void:
 
 func _slash() -> void:
 	var k: Dictionary = tuning.katana
-	slash_cd = k.rate
+	slash_cd = gun_rate("katana")
+	var far := float(k.range) * (1.0 + _axis("katana", 1) / 100.0)
 	slash_fx = SLASH_TIME
 	gun.blade_up = not gun.blade_up              # cuts go down and up in turn
 	sfx.play("slash")
 	var target := _nearest_enemy()
-	if not target.is_empty() and absf(target.x - hero_x) < k.range + 1.0:
+	if not target.is_empty() and absf(target.x - hero_x) < far + 1.0:
 		hero_face = 1 if target.x >= hero_x else -1
 	shake = maxf(shake, 0.25)
-	for e in enemies:
+	for e in enemies.duplicate():                # a broken coffin adds an enemy while we count
 		var dx: float = (e.x - hero_x) * hero_face
-		if e.hp > 0.0 and dx > -float(k.behind) and dx < k.range:
-			_damage(e, float(k.dmg) * dmg_mult("katana"), "katana")
+		if e.hp > 0.0 and dx > -float(k.behind) and dx < far:
+			_damage(e, float(k.dmg) * dmg_mult("katana"), "katana", "katana")
 			fxl.hit(e.x, HIT_Y, -float(hero_face), Color(1.0, 0.85, 0.85))
 	var m := MeshInstance3D.new()
-	m.mesh = _slash_arc(2.55, gun.blade_up)
+	m.mesh = _slash_arc(float(k.arc), gun.blade_up)
 	var mm := StandardMaterial3D.new()
 	mm.albedo_color = Color(1.0, 0.95, 0.96)
 	mm.vertex_color_use_as_albedo = true
@@ -992,16 +1403,19 @@ func _explode(x: float) -> void:
 	sfx.play("boom")
 	shake = 1.0
 	var gd: Dictionary = tuning.grenade
-	for e in enemies:
-		if e.hp > 0.0 and absf(e.x - x) < gd.radius:
-			_damage(e, float(gd.dmg) * dmg_mult("grenade"), "grenade")
-	fxl.boom(x, float(gd.radius))
+	buzz(60)
+	var wide := float(gd.radius) * (1.0 + _axis("grenade", 2) / 100.0)
+	for e in enemies.duplicate():
+		if e.hp > 0.0 and absf(e.x - x) < wide:
+			_damage(e, float(gd.dmg) * dmg_mult("grenade"), "grenade", "grenade")
+	fxl.boom(x, wide)
 	bg_pic.flare(x, 1.0, Color(1.0, 0.6, 0.2), 14.0, 6.0, 4.0)
 	bg_pic.startle()
 
 
 func _blood(x: float, y: float, n: int) -> void:
-	fxl.blood(x, y, n, signf(x - hero_x))
+	if meta.s.set.blood:
+		fxl.blood(x, y, n, signf(x - hero_x))
 
 
 ## A number or word that floats up from a hit and fades.
@@ -1057,25 +1471,6 @@ func _fx_update(dt: float) -> void:
 	fx = keep
 
 
-## Pause: resume, leave the run (no reward), toggle sound. Also entered when the window loses focus.
-## The sound button goes round: everything, no music, silence.
-func cycle_sound() -> void:
-	if muted:
-		muted = false
-		music_on = true
-	elif music_on:
-		music_on = false
-	else:
-		muted = true
-	sfx.muted = muted
-	sfx.music_on = music_on
-	_write_save()
-
-
-func sound_label() -> String:
-	return "Звук: выкл" if muted else ("Звук: вкл" if music_on else "Звук: без музыки")
-
-
 ## Music and the sounds of the place for the current screen.
 func _sound_scene() -> void:
 	if not mode in ["play", "pause", "perk", "win", "over"]:
@@ -1104,14 +1499,19 @@ func _pause_update() -> void:
 	if ui.consume("resume"):
 		mode = "play"
 	elif ui.consume("quit"):
-		mode = "title" if rogue else "missions"
-	elif ui.consume("mute"):
-		cycle_sound()
+		mode = "missions"
+	elif ui.consume("settings"):
+		ui.screens.back_to = "pause"
+		mode = "settings"
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "play":
-		mode = "pause"
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		AudioServer.set_bus_mute(0, true)
+		if mode == "play" and fall_t <= 0.0:
+			mode = "pause"
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		AudioServer.set_bus_mute(0, false)
 
 
 func _menu_update() -> void:
@@ -1122,51 +1522,15 @@ func _menu_update() -> void:
 				sfx.play("level")
 				mode = "play"
 		return
-	if mode == "title":
-		if ui.consume("rogue"):
-			rogue = true
-			_set_mission(rng.randi() % tuning.missions.size())
-			mode = "loadout"
-		if ui.consume("play"):
-			rogue = false
-			mode = "missions"
-		if ui.consume("armory"):
-			mode = "armory"
-		if ui.consume("mute"):
-			cycle_sound()
-		return
-	if mode == "armory":
-		if ui.consume("back"):
-			mode = "title"
-		if ui.consume("tab0"):
-			armory_tab = 0
-		if ui.consume("tab1"):
-			armory_tab = 1
-		for id in ARMORY_TABS[armory_tab]:
-			if ui.consume("up_" + id):
-				sfx.play("buy" if armory_act(id) else "deny")
-		return
-	if mode == "missions":
-		if ui.consume("back"):
-			mode = "title"
-		var pages: int = (tuning.missions.size() + MISSIONS_PER_PAGE - 1) / MISSIONS_PER_PAGE
-		if ui.consume("mprev"):
-			mission_page = (mission_page + pages - 1) % pages
-		if ui.consume("mnext"):
-			mission_page = (mission_page + 1) % pages
-		for i in range(tuning.missions.size()):
-			if ui.consume("mission_%d" % i) and mission_unlocked(i):
-				if mission_sel == i:                 # a second tap on the chosen card starts it
-					_set_mission(i)
-					mode = "loadout"
-				mission_sel = i
-		if ui.consume("mstart") and mission_unlocked(mission_sel):
-			_set_mission(mission_sel)
-			mode = "loadout"
+	if mode != "loadout":
+		ui.screens.act()
 		return
 	if ui.consume("back"):
-		mode = "title" if rogue else "missions"
+		mode = "missions"
 		return
+	if ui.consume("mod") and game_mode == "campaign" and won("metro_train"):
+		var ids: Array = [""] + meta.d.mods.keys()
+		mod = ids[(ids.find(mod) + 1) % ids.size()]
 	for id in ITEM_NAMES:
 		if ui.consume("pick_" + id):
 			if loadout.has(id):
@@ -1174,10 +1538,7 @@ func _menu_update() -> void:
 			elif loadout.size() < int(tuning.loadout_max) and is_owned(id):
 				loadout.append(id)
 	if ui.consume("go") and not loadout.is_empty():
-		if tutorial_done:
-			_start_run()
-		else:
-			mode = "howto"
+		launch()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1198,6 +1559,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ENTER:
 				match mode:
 					"title": ui._edges["play"] = true
+					"over", "win": ui._edges["retry"] = true
+					"scene": ui._edges["scene"] = true
 					"loadout": ui._edges["go"] = true
 
 
@@ -1211,27 +1574,34 @@ func _wave_update(dt: float) -> void:
 					_win()
 					return
 				queue = _wave_queue(wave)
+				if game_mode == "campaign":
+					var say: Array = meta.story.radio.get(tuning.missions[cur_mission].id, {}).get(str(wave), [])
+					if not say.is_empty():
+						radio = say
+						radio_t = 5.0
 				phase = "fight"
 				spawn_t = 0.3
 		"fight":
 			spawn_t -= dt
 			if not queue.is_empty() and spawn_t <= 0.0 and enemies.size() < int(tuning.max_alive):
 				_spawn(queue.pop_back())
-				spawn_t = tuning.spawn_interval
+				spawn_t = float(tuning.spawn_interval) * (float(meta.d.timed.spawn_mult) if game_mode == "timed" else 1.0)
 			if queue.is_empty() and enemies.is_empty():
 				if is_last_wave():
 					_win()
 					return
 				phase = "gap"
 				phase_t = 2.4
-				if rogue:
+				if game_mode == "timed":
+					phase_t = float(meta.d.timed.pause)
+				if rogue or game_mode == "bosses":
 					phase_t = float(tuning.rogue.gap)
 					_offer_perks()
 		"gap":
 			phase_t -= dt
 			if phase_t <= 0.0:
 				phase = "banner"
-				phase_t = 2.2
+				phase_t = 2.2 if game_mode != "timed" else 0.6
 				sfx.play("wave")
 
 
@@ -1245,9 +1615,9 @@ func _bullets_update(dt: float) -> void:
 		b.life -= dt
 		b.age += dt
 		b.y = lerpf(b.y, HIT_Y + float(b.get("off", 0.0)), 1.0 - exp(-dt * 7.0))
-		for e in enemies:
+		for e in enemies.duplicate():
 			if e.hp > 0.0 and not b.hit.has(e) and absf(b.x - e.x) < float(tuning[e.kind].get("hit", 0.6)):
-				_damage(e, b.dmg, "shotgun" if b.gun == "shotgun" else "bullet")
+				_damage(e, b.dmg, "shotgun" if b.gun == "shotgun" else "bullet", b.gun)
 				b.hit.append(e)
 				b.pierce -= 1
 				fxl.hit(e.x - signf(b.v) * 0.3, b.y, signf(b.v), Color(1.0, 0.8, 0.4) if b.gun != "plasma" else Color(0.95, 0.4, 1.0))
@@ -1262,18 +1632,25 @@ func _bullets_update(dt: float) -> void:
 
 
 ## `how` is what hit: bullet, shotgun, katana or grenade (tuning.gore decides what comes off).
-func _damage(e: Dictionary, d: float, how := "bullet") -> void:
+## `weapon` is the item it came from: the bestiary knows weak spots.
+func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
+	d *= meta.hunt_mult(e.kind, weapon)
+	var lucky := weapon != "" and meta.rank("crit") > 0 and rng.randf() * 100.0 < meta.skill("crit")
+	if lucky:
+		d *= 2.0
 	e.hp -= d
 	if e.hp <= 0.0:
 		_dismember(e, how)
 	e.flash = 0.08
 	var push := 0.04 if e.kind in ["boss", "krasnukh"] else 0.15      # the giants hardly budge
-	e.x = clampf(e.x + float(sign(e.x - hero_x)) * push, minf(e.x, -1.5), maxf(e.x, WORLD_W + 1.5))
+	e.x = clampf(e.x + float(sign(e.x - hero_x)) * push, minf(e.x, -CAM_OVER), maxf(e.x, WORLD_W + CAM_OVER))
 	_blood(e.x, 1.2 if e.kind != "boss" else 2.2, 5 if e.hp > 0.0 else 14)
 	# quick hits add up in one number instead of piling up
 	var num: Dictionary = e.get("num", {})
-	var hot := Color(1.0, 0.9, 0.3) if e.hp > 0.0 else Color(1.0, 0.4, 0.3)
-	if not num.is_empty() and num.t < 0.22 and is_instance_valid(num.node):
+	var hot := Color(1.0, 0.5, 1.0) if lucky else (Color(1.0, 0.9, 0.3) if e.hp > 0.0 else Color(1.0, 0.4, 0.3))
+	if not meta.s.set.numbers:
+		pass
+	elif not num.is_empty() and num.t < 0.22 and is_instance_valid(num.node):
 		num.sum += d
 		num.t = 0.0
 		num.node.text = str(int(round(num.sum)))
@@ -1301,7 +1678,10 @@ func _damage(e: Dictionary, d: float, how := "bullet") -> void:
 		shake = maxf(shake, 0.35 if e.kind != "boss" else 1.0)
 		kills += 1
 		combo += 1
-		combo_t = float(tuning.combo_window) + int(perks.get("combo", 0))
+		meta.killed(e.kind, weapon if weapon != "" else "other", e.node.headless)
+		if rage_t <= 0.0:
+			rage = minf(1.0, rage + float(meta.d.rage.per_big if e.kind in ["boss", "krasnukh"] else meta.d.rage.per_kill) * float(meta.hero().get("rage", 1.0)) * (1.0 + meta.skill("rage") / 100.0))
+		combo_t = float(tuning.combo_window) + int(perks.get("combo", 0)) + meta.skill("combo") / 10.0
 		best_combo = maxi(best_combo, combo)
 		if combo == int(tuning.barks.combo_at):
 			_bark("combo")
@@ -1399,6 +1779,8 @@ func _hurt(dmg: float) -> void:
 	if inv > 0.0 or dash_t > 0.0:
 		return
 	hp -= dmg
+	calm_t = 0.0
+	buzz(45)
 	inv = tuning.hero.hurt_inv
 	sfx.play("hurt")
 	shake = maxf(shake, 0.6)
@@ -1441,7 +1823,7 @@ func _spits_update(dt: float) -> void:
 func _enemies_update(dt: float) -> void:
 	for e in enemies:
 		var d: Dictionary = tuning[e.kind]
-		var pace := float(d.speed)
+		var pace := float(d.speed) * mod_v("speed", 1.0)
 		e.flash = maxf(0.0, e.flash - dt)
 		e.cd = maxf(0.0, e.cd - dt)
 		var dx: float = hero_x - e.x
@@ -1564,6 +1946,8 @@ func _sync_nodes(dt: float) -> void:
 	var target := cam_goal()
 	cam.position.x = lerpf(cam.position.x, target, minf(1.0, dt * 6.0))
 	shake = maxf(0.0, shake - dt * 3.0)
+	if not meta.s.set.shake:
+		shake = 0.0
 	var jolt := maxf(shake, bg_pic.rumble * 0.16)
 	cam.position.y = CAM_Y + sin(bg_pic.clock * 90.0) * jolt * 0.12
 	cam.position.x += cos(bg_pic.clock * 70.0) * shake * 0.1
@@ -1573,11 +1957,11 @@ func _sync_nodes(dt: float) -> void:
 ## Chance of a medkit or ammo crate when a zombie dies (tuning.loot).
 func _drop_loot(e: Dictionary) -> void:
 	var lt: Dictionary = tuning.loot
-	var chance := float(lt.drop) * (4.0 if e.kind == "boss" or e.kind == "krasnukh" else 1.0)
+	var chance := float(lt.drop) * (4.0 if e.kind == "boss" or e.kind == "krasnukh" else 1.0) * mod_v("drop", 1.0)
 	if randf() > chance:
 		return
 	var kind := "medkit" if randf() < float(lt.medkit_share) else "ammo"
-	var lx := clampf(float(e.x), 1.0, WORLD_W - 1.0)
+	var lx := clampf(float(e.x), 1.0 - CAM_OVER, WORLD_W + CAM_OVER - 1.0)
 	loot.append({"x": lx, "kind": kind, "t": 0.0})
 
 
@@ -1587,15 +1971,16 @@ func _loot_update(dt: float) -> void:
 	for l in loot.duplicate():
 		l.t += dt
 		var gone: bool = l.t > float(lt.life)
-		if absf(l.x - hero_x) < 0.8 and not gone:
+		if absf(l.x - hero_x) < reach() and not gone:
 			if l.kind == "medkit":
 				_bark("medkit")
-				hp = minf(hp + float(lt.heal), hp_max)
-				_floater(l.x, 2.2, "+%d HP" % int(lt.heal), Color(0.4, 1.0, 0.5))
+				var heal := float(lt.heal) * (1.0 + (meta.skill("heal") + _axis("armor", 1)) / 100.0)
+				hp = minf(hp + heal, hp_max)
+				_floater(l.x, 2.2, "+%d HP" % int(heal), Color(0.4, 1.0, 0.5))
 			else:
 				for g in ammo.keys():
 					if int(ammo[g]) >= 0:
-						ammo[g] = int(ammo[g]) + int(ceil(float(tuning[g].ammo) * float(lt.ammo_frac)))
+						ammo[g] = int(ammo[g]) + int(ceil(gun_ammo(g) * float(lt.ammo_frac)))
 				grenades += 1 if loadout.has("grenade") else 0
 				_floater(l.x, 2.2, "ПАТРОНЫ", Color(1.0, 0.85, 0.3))
 			sfx.play("heal" if l.kind == "medkit" else "ammo")
@@ -1644,8 +2029,10 @@ func level_info(xp: int) -> Dictionary:
 func _grant_xp(amount: int) -> Dictionary:
 	var before: int = level_info(total_xp).level
 	total_xp += amount
+	meta.s.pass_xp += amount
 	var ups: int = level_info(total_xp).level - before
 	total_gems += ups * int(tuning.xp.level_gems)
+	meta.best("level", before + ups)
 	return {"xp": amount, "ups": ups}
 
 

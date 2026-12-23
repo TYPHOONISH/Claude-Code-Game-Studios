@@ -3,6 +3,8 @@
 ## inside the canvas one unit is 100 px. Two helpers draw additive light and marks on the floor.
 extends Node2D
 
+const Words := preload("res://src/words.gd")
+
 const PROPS := "res://assets/sprites/props/"
 const STAGE := "res://assets/sprites/stage/"
 const U := 100.0
@@ -283,8 +285,8 @@ func _draw_stage() -> void:
 		for m in range(10, int(x) - 8, 10):      # a post every ten metres
 			if absf(m - main.cam.position.x) < 9.0:
 				var r := _sign("post", m, 1.9, 0.0)
-				ground.draw_string_outline(main.ui.font, r.position + Vector2(0, r.size.y * 0.42), "%d м" % int(x - m), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 40, 8, Color(0.03, 0.08, 0.06))
-				ground.draw_string(main.ui.font, r.position + Vector2(0, r.size.y * 0.42), "%d м" % int(x - m), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 40, Color(0.92, 1.0, 0.86))
+				ground.draw_string_outline(main.ui.font, r.position + Vector2(0, r.size.y * 0.42), Words.t("%d м") % int(x - m), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 40, 8, Color(0.03, 0.08, 0.06))
+				ground.draw_string(main.ui.font, r.position + Vector2(0, r.size.y * 0.42), Words.t("%d м") % int(x - m), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 40, Color(0.92, 1.0, 0.86))
 
 
 ## A painted sign standing at x, h units tall; `lit` 0..1 makes its lamps shine. Returns where it was drawn.

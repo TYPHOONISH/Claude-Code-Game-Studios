@@ -8,6 +8,7 @@
 #gate .in{margin:-16px -18px}
 #gate .tabs{display:flex;gap:8px;margin-bottom:9px}
 #gate .tabs button{flex:1;padding:8px 0 7px;border-radius:12px;border:2px solid #4a2f86;background:#1a0f38;color:#b9a6dd;font:inherit;font-size:15px}
+#gate .tabs .tongue{flex:0 0 52px;color:#ffc53d}
 #gate .tabs .now{background:linear-gradient(#ffc53d,#f08a12);border-color:#2a1206;color:#fff;text-shadow:0 2px 0 #7a3a00}
 #gate form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
 #gate label{position:relative;display:block;min-width:0}

@@ -6,7 +6,7 @@ let bad = 0; const errs = [], ok = (c, w) => { console.log(c ? 'ok  ' : 'FAIL', 
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/json' };
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
-  const c = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }), p = await c.newPage();
+  const c = await b.newContext({ locale: process.env.LANG2 || 'ru-RU', viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }), p = await c.newPage();
   p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/GL|bindBuffer/.test(m.text())) errs.push(m.text().slice(0, 200)); });
   const socks = []; p.on('websocket', (w) => { const s = { url: w.url(), got: [] }; socks.push(s); w.on('framereceived', (f) => s.got.push(String(f.payload))); });
   await c.route('https://vesperrot-test.itch.io/', (r) => r.fulfill({ contentType: 'text/html', body: '<body style="margin:0"><iframe src="https://html-classic.itch.zone/html/1/index.html" allow="autoplay; fullscreen *; geolocation; microphone; camera; midi; monetization; xr-spatial-tracking; gamepad; gyroscope; accelerometer; xr; cross-origin-isolated; web-share" style="border:0;width:100vw;height:100vh"></iframe>' }));

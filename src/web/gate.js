@@ -10,12 +10,20 @@
     get(k) { try { return JSON.parse(localStorage.getItem('vesperrot.' + k)); } catch (e) { return null; } },
     set(k, v) { try { v === null ? localStorage.removeItem('vesperrot.' + k) : localStorage.setItem('vesperrot.' + k, JSON.stringify(v)); } catch (e) {} },
   };
-  const SAID = {
-    nick: 'Ник: от 3 до 16 букв или цифр', mail: 'Проверь почту: похоже на ошибку', pass: 'Пароль: от 8 символов',
-    nick_taken: 'Этот ник уже занят, придумай другой', mail_taken: 'На эту почту аккаунт уже есть. Нажми «Вход»',
-    wrong: 'Неверный пароль, ник или почта', often: 'Слишком много попыток. Подожди 15 минут', net: 'Нет связи с сервером. Проверь интернет',
-    session: 'Нужно войти ещё раз',
-  };
+  // the language: the one picked before, else Russian for the phones that speak it or a neighbouring language, English for the rest
+  let lang = box.get('lang') || (/^(ru|uk|be|kk)/i.test(navigator.language || '') ? 'ru' : 'en');
+  const T = (ru, en) => (lang === 'en' ? en : ru);
+  function speak(what) {
+    lang = what === 'en' ? 'en' : 'ru';
+    window.__lang = document.documentElement.lang = lang;       // src/account.gd looks at it
+  }
+  speak(lang);
+  const SAID = () => ({
+    nick: T('Ник: от 3 до 16 букв или цифр', 'Nickname: 3 to 16 letters or digits'), mail: T('Проверь почту: похоже на ошибку', 'Check the e-mail: it looks wrong'), pass: T('Пароль: от 8 символов', 'Password: 8 characters or more'),
+    nick_taken: T('Этот ник уже занят, придумай другой', 'This nickname is taken, try another'), mail_taken: T('На эту почту аккаунт уже есть. Нажми «Вход»', 'This e-mail already has an account. Tap "Sign in"'),
+    wrong: T('Неверный пароль, ник или почта', 'Wrong password, nickname or e-mail'), often: T('Слишком много попыток. Подожди 15 минут', 'Too many attempts. Wait 15 minutes'), net: T('Нет связи с сервером. Проверь интернет', 'No connection to the server. Check your internet'),
+    session: T('Нужно войти ещё раз', 'Please sign in again'),
+  });
   let acc = box.get('account');         // {token, id, nick, mail, rev: on the server, seen: the rev this phone has, dirty: not sent yet}
   let gift = null;                      // what the game has not taken yet
   let last = '';                        // the newest save of the game
@@ -41,7 +49,7 @@
   }
   function leave() {                    // the phone was signed out by the server: what was not sent is remembered
     if (acc && acc.dirty) box.set('unsent', acc.id);
-    acc = null; keep(); open('in', SAID.session);
+    acc = null; keep(); open('in', SAID().session);
   }
   async function push(now) {
     clearTimeout(timer); timer = 0;
@@ -61,18 +69,18 @@
 
   // ---- the pictures of the door
   const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
-  const field = (name, kind, hint, auto, more) => `<label class="${more || ''}"><input name="${name}" type="${kind}" placeholder="${hint}" aria-label="${hint}" autocomplete="${auto}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="${name === 'nick' ? 16 : 128}" required>${kind === 'password' ? '<button type="button" class="eye">показать</button>' : ''}</label>`;
+  const field = (name, kind, hint, auto, more) => `<label class="${more || ''}"><input name="${name}" type="${kind}" placeholder="${hint}" aria-label="${hint}" autocomplete="${auto}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="${name === 'nick' ? 16 : 128}" required>${kind === 'password' ? `<button type="button" class="eye">${T('показать', 'show')}</button>` : ''}</label>`;
   const VIEWS = {
-    join: () => `<form>${field('nick', 'text', 'Ник', 'nickname')}${field('mail', 'email', 'Почта', 'email')}${field('pass', 'password', 'Пароль, от 8 символов', 'new-password', 'wide withe')}
-      <div class="say" role="alert"></div><button class="go">СОЗДАТЬ АККАУНТ</button><div class="note">Регистрируясь, ты соглашаешься с <a href="${home}privacy.html" target="_blank" rel="noopener">политикой конфиденциальности</a></div></form>`,
-    in: () => `<form>${field('who', 'text', 'Почта или ник', 'username', 'wide')}${field('pass', 'password', 'Пароль', 'current-password', 'wide withe')}
-      <div class="say" role="alert"></div><button class="go">ВОЙТИ</button></form>`,
-    me: () => `<div class="who"><b></b><small></small></div><div class="row"><button class="alt" data-do="fresh">СМЕНИТЬ ПАРОЛЬ</button><button class="alt" data-do="out">ВЫЙТИ</button>
-      <button class="alt" data-do="forget">УДАЛИТЬ АККАУНТ</button><button class="alt" data-do="close">ЗАКРЫТЬ</button></div><div class="say"></div>`,
-    fresh: () => `<form>${field('pass', 'password', 'Старый пароль', 'current-password', 'wide withe')}${field('fresh', 'password', 'Новый пароль, от 8 символов', 'new-password', 'wide withe')}
-      <div class="say" role="alert"></div><button class="go">СМЕНИТЬ</button><button type="button" class="alt back" data-do="me">НАЗАД</button></form>`,
-    forget: () => `<form><div class="say">Аккаунт и весь прогресс исчезнут навсегда.</div>${field('pass', 'password', 'Пароль', 'current-password', 'wide withe')}
-      <button class="go">УДАЛИТЬ НАВСЕГДА</button><button type="button" class="alt back" data-do="me">НАЗАД</button></form>`,
+    join: () => `<form>${field('nick', 'text', T('Ник', 'Nickname'), 'nickname')}${field('mail', 'email', T('Почта', 'E-mail'), 'email')}${field('pass', 'password', T('Пароль, от 8 символов', 'Password, 8+ characters'), 'new-password', 'wide withe')}
+      <div class="say" role="alert"></div><button class="go">${T('СОЗДАТЬ АККАУНТ', 'CREATE ACCOUNT')}</button><div class="note">${T('Регистрируясь, ты соглашаешься с ', 'By signing up you agree to the ')}<a href="${home}privacy.html${T('', '#en')}" target="_blank" rel="noopener">${T('политикой конфиденциальности', 'privacy policy')}</a></div></form>`,
+    in: () => `<form>${field('who', 'text', T('Почта или ник', 'E-mail or nickname'), 'username', 'wide')}${field('pass', 'password', T('Пароль', 'Password'), 'current-password', 'wide withe')}
+      <div class="say" role="alert"></div><button class="go">${T('ВОЙТИ', 'SIGN IN')}</button></form>`,
+    me: () => `<div class="who"><b></b><small></small></div><div class="row"><button class="alt" data-do="fresh">${T('СМЕНИТЬ ПАРОЛЬ', 'NEW PASSWORD')}</button><button class="alt" data-do="out">${T('ВЫЙТИ', 'SIGN OUT')}</button>
+      <button class="alt" data-do="forget">${T('УДАЛИТЬ АККАУНТ', 'DELETE ACCOUNT')}</button><button class="alt" data-do="close">${T('ЗАКРЫТЬ', 'CLOSE')}</button></div><div class="say"></div>`,
+    fresh: () => `<form>${field('pass', 'password', T('Старый пароль', 'Old password'), 'current-password', 'wide withe')}${field('fresh', 'password', T('Новый пароль, от 8 символов', 'New password, 8+ characters'), 'new-password', 'wide withe')}
+      <div class="say" role="alert"></div><button class="go">${T('СМЕНИТЬ', 'CHANGE')}</button><button type="button" class="alt back" data-do="me">${T('НАЗАД', 'BACK')}</button></form>`,
+    forget: () => `<form><div class="say">${T('Аккаунт и весь прогресс исчезнут навсегда.', 'The account and all progress will be gone forever.')}</div>${field('pass', 'password', T('Пароль', 'Password'), 'current-password', 'wide withe')}
+      <button class="go">${T('УДАЛИТЬ НАВСЕГДА', 'DELETE FOREVER')}</button><button type="button" class="alt back" data-do="me">${T('НАЗАД', 'BACK')}</button></form>`,
   };
   const $ = (q) => root.querySelector(q);
   function tell(text, good) { const s = $('.say'); if (s) { s.textContent = text || ''; s.classList.toggle('good', !!good); } }
@@ -81,31 +89,36 @@
     view = name;
     const door = name === 'join' || name === 'in';
     root.className = 'on' + (door ? '' : ' over');
-    root.replaceChildren(el(`<div class="hall"><section class="card" role="dialog" aria-label="Вход в игру"><div class="in">
-      ${door ? '<div class="tabs"><button data-do="join">РЕГИСТРАЦИЯ</button><button data-do="in">ВХОД</button></div>' : ''}${VIEWS[name]()}</div></section></div>`));
+    root.replaceChildren(el(`<div class="hall"><section class="card" role="dialog" aria-label="${T('Вход в игру', 'Sign in')}"><div class="in">
+      ${door ? `<div class="tabs"><button data-do="join">${T('РЕГИСТРАЦИЯ', 'SIGN UP')}</button><button data-do="in">${T('ВХОД', 'SIGN IN')}</button><button data-do="tongue" class="tongue" aria-label="${T('English', 'Русский')}">${T('EN', 'RU')}</button></div>` : ''}${VIEWS[name]()}</div></section></div>`));
     if (door) $(`[data-do=${name}]`).classList.add('now');
     if (name === 'me') {
       $('.who b').textContent = acc.nick;
-      $('.who small').textContent = acc.mail + (acc.dirty ? ' · прогресс ещё не отправлен' : ' · прогресс на сервере');
+      $('.who small').textContent = acc.mail + (acc.dirty ? T(' · прогресс ещё не отправлен', ' · progress not sent yet') : T(' · прогресс на сервере', ' · progress is on the server'));
     }
-    tell(text || (name === 'forget' ? 'Аккаунт и весь прогресс исчезнут навсегда.' : ''));
+    tell(text || (name === 'forget' ? T('Аккаунт и весь прогресс исчезнут навсегда.', 'The account and all progress will be gone forever.') : ''));
     if (guest) offerGuest();
     fit();
   }
   function close() { root.className = ''; root.replaceChildren(); view = ''; if (document.activeElement) document.activeElement.blur(); const c = document.getElementById('canvas'); if (c) c.focus(); }
   function offerGuest() {
     if ($('[data-do=guest]') || (view !== 'join' && view !== 'in')) return;
-    $('.in').appendChild(el('<button class="alt" data-do="guest" style="margin-top:8px">ИГРАТЬ БЕЗ ВХОДА</button>'));
-    if (!$('.say').textContent) tell('Сервер сейчас недоступен');
+    $('.in').appendChild(el(`<button class="alt" data-do="guest" style="margin-top:8px">${T('ИГРАТЬ БЕЗ ВХОДА', 'PLAY WITHOUT AN ACCOUNT')}</button>`));
+    if (!$('.say').textContent) tell(T('Сервер сейчас недоступен', 'The server is unavailable right now'));
   }
 
   const DO = {
     join: () => open('join'), in: () => open('in'), me: () => open('me'), fresh: () => open('fresh'), forget: () => open('forget'), close,
+    tongue() {
+      const had = [...root.querySelectorAll('input')].map((i) => [i.name, i.value]);
+      speak(T('en', 'ru')); box.set('lang', lang); open(view);
+      for (const [n, v] of had) $(`[name=${n}]`).value = v;
+    },
     guest() { gift = { guest: true }; close(); },
     async out() {
-      tell('Сохраняю…', true);
+      tell(T('Сохраняю…', 'Saving…'), true);
       const saved = await push();
-      if (!saved && acc && acc.dirty && !root.dataset.sure) { root.dataset.sure = '1'; tell('Последний прогресс не отправлен: нет связи. Нажми «Выйти» ещё раз, если всё равно'); return; }
+      if (!saved && acc && acc.dirty && !root.dataset.sure) { root.dataset.sure = '1'; tell(T('Последний прогресс не отправлен: нет связи. Нажми «Выйти» ещё раз, если всё равно', 'The latest progress was not sent: no connection. Tap "Sign out" again to leave anyway')); return; }
       delete root.dataset.sure;
       if (acc) api('out', {}, acc.token);
       acc = null; keep(); open('in');
@@ -116,7 +129,7 @@
     if (!b) return;
     if (b.classList.contains('eye')) {
       const i = b.parentNode.querySelector('input'), hid = i.type === 'password';
-      i.type = hid ? 'text' : 'password'; b.textContent = hid ? 'скрыть' : 'показать'; i.focus();
+      i.type = hid ? 'text' : 'password'; b.textContent = hid ? T('скрыть', 'hide') : T('показать', 'show'); i.focus();
     } else if (b.dataset.do) DO[b.dataset.do]();
   });
   root.addEventListener('input', (e) => { e.target.classList.remove('bad'); if (view !== 'forget') tell(''); });
@@ -125,17 +138,17 @@
     const form = e.target, go = form.querySelector('.go'), v = Object.fromEntries(new FormData(form)), was = view;
     if (go.disabled) return;
     go.disabled = true;
-    tell('Секунду…', true);
+    tell(T('Секунду…', 'One moment…'), true);
     const r = await api(was === 'fresh' ? 'pass' : was, v, acc && acc.token);
     go.disabled = false;
     if (view !== was) return;
     if (r.status !== 200) {
-      tell((was === 'fresh' || was === 'forget') && r.error === 'wrong' ? 'Неверный пароль' : SAID[r.error] || 'Сервер не ответил, попробуй ещё раз');
+      tell((was === 'fresh' || was === 'forget') && r.error === 'wrong' ? T('Неверный пароль', 'Wrong password') : SAID()[r.error] || T('Сервер не ответил, попробуй ещё раз', 'The server did not answer, try again'));
       const bad = form.elements[{ nick_taken: 'nick', mail_taken: 'mail', wrong: 'pass' }[r.error] || r.error];
       if (bad && bad.classList) { bad.classList.add('bad'); bad.focus(); }
       return;
     }
-    if (was === 'fresh') { open('me'); tell('Пароль изменён', true); return; }
+    if (was === 'fresh') { open('me'); tell(T('Пароль изменён', 'Password changed'), true); return; }
     if (was === 'forget') { acc = null; keep(); box.set('owner', 'gone'); open('join'); return; }
     handOver(r, true);
     close();
@@ -177,6 +190,7 @@
       else if (!acc && settled) box.set('unsent', box.get('owner'));     // played on without signing in
     },
     open() { open(acc ? 'me' : box.get('owner') ? 'in' : 'join'); },
+    speak(what) { speak(what); box.set('lang', lang); },
     busy() { return view !== ''; },
   };
   hello();

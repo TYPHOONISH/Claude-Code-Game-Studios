@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_test_meta(game)
 	_test_economy(game)
 	_test_account(game)
+	_test_words(game)
 	_test_story(game)
 	_test_modes(game)
 	_test_journeys(game)
@@ -890,3 +891,48 @@ func _test_account(g: Node3D) -> void:
 	check(not g.load_text('[wallet]\ncoins=Object(Node,"x":1)'), "a save with an object in it is refused")
 	a.nick = ""
 	g.wipe()
+
+
+## Every phrase of the code and the data has its English, with the same numbers in it, and the language changes at once.
+func _test_words(g: Node3D) -> void:
+	var en: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/en.json"))
+	var ru := RegEx.create_from_string("[А-Яа-яЁё]")
+	var lit := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"|#.*")
+	var slot := RegEx.create_from_string("%[0-9.]*[ds%]|%\\.[0-9]f")
+	var said := {}
+	for f in ["coop", "fx_layer", "main", "screens", "showroom", "ui_layer"]:
+		for line in FileAccess.get_file_as_string("res://src/%s.gd" % f).split("\n"):
+			for m in lit.search_all(line):
+				if m.get_string().begins_with("#"):
+					break
+				if ru.search(m.get_string(1)):
+					said[m.get_string(1).c_unescape()] = f
+	for own in ["РУССКИЙ", "Язык: русский"]:              # said in the language they name
+		said.erase(own)
+	for f in ["meta", "story", "tuning"]:
+		_phrases(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/%s.json" % f)), f, ru, said)
+	check(said.size() > 700, "the phrases are found: %d" % said.size())
+	for p in said:
+		var t := String(en.get(p, ""))
+		var a := slot.search_all(p).map(func(m: RegExMatch) -> String: return m.get_string())
+		var b := slot.search_all(t).map(func(m: RegExMatch) -> String: return m.get_string())
+		check(t != "" and ru.search(t) == null and a == b, "%s: English for «%s»" % [said[p], p])
+	var was: Dictionary = g.meta.s.duplicate(true)
+	g.speak("en")
+	var left := {}
+	_phrases([g.tuning, g.meta.d, g.meta.story], "data", ru, left)
+	check(left.is_empty() and g.gems_text(1) == "+1 crystal" and g.gems_text(3) == "+3 crystals", "the game speaks English: %s" % [left.keys().slice(0, 3)])
+	check(g.meta.s == was, "the progress stays")
+	g.speak("ru")
+	check(g.meta.d.heroes[0].name == "Веспер" and g.gems_text(3) == "+3 кристалла", "and Russian again")
+
+
+func _phrases(x: Variant, from: String, ru: RegEx, out: Dictionary) -> void:
+	if x is String and ru.search(x):
+		out[x] = from
+	elif x is Array:
+		for y in x:
+			_phrases(y, from, ru, out)
+	elif x is Dictionary:
+		for k in x:
+			_phrases(x[k], from, ru, out)

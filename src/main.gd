@@ -1,4 +1,6 @@
 extends Node3D
+
+const Words := preload("res://src/words.gd")
 ## Vesperrot, first slice in Godot: one lane, 3D look with thick outlines, played like 2D.
 ## The hero walks left and right only; walkers come in waves; the pistol auto-aims.
 ## All numbers come from res://assets/data/tuning.json (data-driven, never hardcoded here).
@@ -160,6 +162,7 @@ var sfx: Node
 
 
 func _ready() -> void:
+	Words.start()
 	tuning = _load_tuning()
 	meta = Meta.new()
 	day = meta.today()
@@ -324,7 +327,7 @@ func grant(what: Dictionary) -> String:
 	var said: Array = []
 	if what.has("coins"):
 		total_coins += int(what.coins)
-		said.append("+%d монет" % int(what.coins))
+		said.append(Words.t("+%d монет") % int(what.coins))
 	if what.has("gems"):
 		total_gems += int(what.gems)
 		said.append(gems_text(int(what.gems)))
@@ -332,16 +335,16 @@ func grant(what: Dictionary) -> String:
 		if owned.get(what.skin, false):              # a skin won again pays crystals
 			return grant({"gems": int(ceil(float(tuning.skins[what.skin].usd) * float(meta.d.shop.again_per_usd)))})
 		owned[what.skin] = true
-		said.append("Скин «%s»" % tuning.skins[what.skin].name)
+		said.append(Words.t("Скин «%s»") % tuning.skins[what.skin].name)
 	if what.has("plans"):
 		meta.s.plans += int(what.plans)
-		said.append("Чертежи: +%d" % int(what.plans))
+		said.append(Words.t("Чертежи: +%d") % int(what.plans))
 	if what.has("boost"):
 		meta.s.boost += int(what.boost)
-		said.append("Ускоритель на %d боя" % int(what.boost))
+		said.append(Words.t("Ускоритель на %d боя") % int(what.boost))
 	if what.has("hero"):
 		meta.s.heroes[what.hero] = true
-		said.append(String(meta.hero(what.hero).name) + " в отряде!")
+		said.append(String(meta.hero(what.hero).name) + Words.t(" в отряде!"))
 	_write_save()
 	return ", ".join(said)
 
@@ -705,61 +708,61 @@ func _bonus() -> float:
 func _finish_mode(win: bool) -> void:
 	var g := int(coins * float(tuning.rogue.coin_frac))
 	var extra := 0
-	var head := "ТЫ ПАЛ"
+	var head := Words.t("ТЫ ПАЛ")
 	var line := ""
 	var rec := ""
 	match game_mode:
 		"rogue":
 			rogue_best = maxi(rogue_best, wave)
 			meta.best("rogue", wave)
-			line = "Дошёл до волны %d" % wave
-			rec = "Рекорд: волна %d" % rogue_best
+			line = Words.t("Дошёл до волны %d") % wave
+			rec = Words.t("Рекорд: волна %d") % rogue_best
 		"bosses":
 			var n := wave if win else maxi(0, wave - 1)
-			head = "КОРОЛИ ПАЛИ" if win else head
+			head = Words.t("КОРОЛИ ПАЛИ") if win else head
 			meta.best("hunt", n)
 			extra = int(meta.d.bosses.gems) if win and meta.first_win("bosses", day) else 0
-			line = "Схваток выиграно: %d из %d" % [n, cur_waves.size()]
-			rec = "Рекорд: %d" % meta.stat("hunt")
+			line = Words.t("Схваток выиграно: %d из %d") % [n, cur_waves.size()]
+			rec = Words.t("Рекорд: %d") % meta.stat("hunt")
 		"timed":
-			head = "ВРЕМЯ ВЫШЛО" if win else head
+			head = Words.t("ВРЕМЯ ВЫШЛО") if win else head
 			g = int(coins * float(meta.d.timed.coin_frac))
 			meta.best("timed", kills)
-			line = "Убито за бой: %d" % kills
-			rec = "Рекорд: %d" % meta.stat("timed")
+			line = Words.t("Убито за бой: %d") % kills
+			rec = Words.t("Рекорд: %d") % meta.stat("timed")
 		"daily":
-			head = "ИСПЫТАНИЕ ПРОЙДЕНО" if win else head
-			line = "Условие: %s" % String(meta.d.mods[mod].name).to_lower()
-			rec = "Попробуй ещё раз: награда ждёт до полуночи"
+			head = Words.t("ИСПЫТАНИЕ ПРОЙДЕНО") if win else head
+			line = Words.t("Условие: %s") % String(meta.d.mods[mod].name).to_lower()
+			rec = Words.t("Попробуй ещё раз: награда ждёт до полуночи")
 			if win:
-				rec = "Награда дня уже получена"
+				rec = Words.t("Награда дня уже получена")
 				if int(meta.s.daily_day) < day:
 					meta.s.daily_day = day
 					g += int(meta.d.daily.coins)
 					extra = int(meta.d.daily.gems)
-					rec = "Награда дня: +%d монет и +%d кр." % [int(meta.d.daily.coins), extra]
+					rec = Words.t("Награда дня: +%d монет и +%d кр.") % [int(meta.d.daily.coins), extra]
 		"coop":
 			var alone: bool = not coop.active()
-			head = ("ТЫ ВЫЖИЛ!" if alone else "ОБА ВЫЖИЛИ!") if win else "ТЫ ПАЛ" if alone else "ОБА ПАЛИ"
-			line = "Уровень %d пройден" % coop.level if win else "Волна %d из %d" % [wave, cur_waves.size()]
-			rec = "Упал друг? Встань рядом, и он поднимется" if not win else ""
+			head = (Words.t("ТЫ ВЫЖИЛ!") if alone else Words.t("ОБА ВЫЖИЛИ!")) if win else Words.t("ТЫ ПАЛ") if alone else Words.t("ОБА ПАЛИ")
+			line = Words.t("Уровень %d пройден") % coop.level if win else Words.t("Волна %d из %d") % [wave, cur_waves.size()]
+			rec = Words.t("Упал друг? Встань рядом, и он поднимется") if not win else ""
 			if win:
 				g += int(meta.d.coop.coins) + 25 * mini(coop.level, 12)
 				extra = int(meta.d.coop.gems) if meta.first_win("coop", day) else 0
 				meta.best("coop", maxi(coop.level, meta.stat("coop")))
-				rec = "Первая победа дня: +%d кр." % extra if extra > 0 else "Дальше будет труднее"
+				rec = Words.t("Первая победа дня: +%d кр.") % extra if extra > 0 else Words.t("Дальше будет труднее")
 		"escape", "escort", "defend":
 			var lv := mode_level(game_mode)
-			var words: Dictionary = {"escape": ["СПАСЁН!", "Осталось пройти: %d м" % metres_left()], "escort": ["ОБА СПАСЕНЫ!", "Осталось пройти: %d м" % metres_left()], "defend": ["ЛАГЕРЬ УСТОЯЛ!", "Волна %d из %d" % [wave, cur_waves.size()]]}
-			var lost := "АЛИСА ПОГИБЛА" if not friend.is_empty() and friend.hp <= 0.0 else ("ЛАГЕРЬ ПАЛ" if not camp.is_empty() and camp.hp <= 0.0 else head)
+			var words: Dictionary = {"escape": [Words.t("СПАСЁН!"), Words.t("Осталось пройти: %d м") % metres_left()], "escort": [Words.t("ОБА СПАСЕНЫ!"), Words.t("Осталось пройти: %d м") % metres_left()], "defend": [Words.t("ЛАГЕРЬ УСТОЯЛ!"), Words.t("Волна %d из %d") % [wave, cur_waves.size()]]}
+			var lost := Words.t("АЛИСА ПОГИБЛА") if not friend.is_empty() and friend.hp <= 0.0 else (Words.t("ЛАГЕРЬ ПАЛ") if not camp.is_empty() and camp.hp <= 0.0 else head)
 			head = words[game_mode][0] if win else lost
-			line = "Уровень %d пройден" % lv if win else words[game_mode][1]
-			rec = "Следующий будет труднее" if win else "Уровень %d" % lv
+			line = Words.t("Уровень %d пройден") % lv if win else words[game_mode][1]
+			rec = Words.t("Следующий будет труднее") if win else Words.t("Уровень %d") % lv
 			if win:
 				g += int(meta.d[game_mode].coins) + 20 * mini(lv, 10)
 				extra = int(meta.d[game_mode].gems) if meta.first_win(game_mode, day) else 0
 				meta.best(game_mode, lv)
-				rec = "Первая победа дня: +%d кр. Дальше уровень %d" % [extra, lv + 1] if extra > 0 else "Дальше уровень %d" % (lv + 1)
+				rec = Words.t("Первая победа дня: +%d кр. Дальше уровень %d") % [extra, lv + 1] if extra > 0 else Words.t("Дальше уровень %d") % (lv + 1)
 	g = int(g * _bonus())
 	gems += extra
 	total_coins += g
@@ -819,7 +822,14 @@ func _load_tuning() -> Dictionary:
 	if typeof(data) != TYPE_DICTIONARY:
 		push_error("tuning.json missing or invalid")
 		return {}
-	return data
+	return Words.tell(data)
+
+
+## Changes the language at once, "ru" or "en". Only in the menus: a fight keeps the data it began with.
+func speak(what: String) -> void:
+	Words.speak(what)
+	tuning = _load_tuning()
+	meta.read_words()
 
 
 # ---------------------------------------------------------------- world and figures
@@ -1287,7 +1297,7 @@ func _physics_process(dt: float) -> void:
 			hp = hp_max * meta.skill("wind") / 100.0
 			inv = 2.0
 			fxl.sparkle(hero_x, 1.2, Color(1.0, 1.0, 1.0))
-			_floater(hero_x, 3.6, "ЕЩЁ НЕ ВСЁ!", Color(1.0, 1.0, 1.0))
+			_floater(hero_x, 3.6, Words.t("ЕЩЁ НЕ ВСЁ!"), Color(1.0, 1.0, 1.0))
 			sfx.play("level")
 		elif coop.active():
 			coop.fall()
@@ -1388,7 +1398,7 @@ func go_wild() -> bool:
 	shake = maxf(shake, 0.7)
 	sfx.play("roar", 1.35)
 	buzz(120)
-	_floater(hero_x, 3.8, "ЯРОСТЬ!", Color(1.0, 0.45, 0.2))
+	_floater(hero_x, 3.8, Words.t("ЯРОСТЬ!"), Color(1.0, 0.45, 0.2))
 	return true
 
 
@@ -1955,7 +1965,7 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 		sfx.play("roar", 1.1)
 		for k in range(3):
 			_spawn("walker" if k < 2 else "runner")
-		_floater(e.x, 5.0, "ЯРОСТЬ!", Color(1.0, 0.3, 0.5))
+		_floater(e.x, 5.0, Words.t("ЯРОСТЬ!"), Color(1.0, 0.3, 0.5))
 	if e.hp > 0.0:
 		if not coop.guest():
 			_maim(e, how)
@@ -2126,7 +2136,7 @@ func _hatch(e: Dictionary) -> void:
 	out.px = out.x
 	coop.tell(["at", out.id, snappedf(out.x, 0.01)])
 	out.node.position = Vector3(out.x, 0.0, out.z)
-	_floater(e.x, 3.4, "СЮРПРИЗ!", Color(0.8, 0.55, 1.0))
+	_floater(e.x, 3.4, Words.t("СЮРПРИЗ!"), Color(0.8, 0.55, 1.0))
 
 
 ## A glob of acid the Плевун spits toward the hero, or the web of the Бабка.
@@ -2148,7 +2158,7 @@ func _spits_update(dt: float) -> void:
 			fxl.hit(hero_x, 1.5, signf(sp.v), Color(0.45, 0.85, 1.0) if sp.web == 0.0 else Color(0.95, 0.95, 1.0))
 			if sp.web > 0.0:
 				web_t = sp.web
-				_floater(hero_x, 3.2, "ПАУТИНА!", Color(0.95, 0.95, 1.0))
+				_floater(hero_x, 3.2, Words.t("ПАУТИНА!"), Color(0.95, 0.95, 1.0))
 			sp.life = 0.0
 		elif not friend.is_empty() and absf(sp.x - friend.x) < 0.4:
 			_hurt_friend(sp.dmg)
@@ -2369,7 +2379,7 @@ func _hurt_friend(dmg: float) -> void:
 	friend.calm = 0.0
 	friend.node.hurt = 1.0
 	sfx.play("hurt", 1.35)
-	_floater(friend.x, 2.9, "АЙ!", Color(1.0, 0.7, 0.4))
+	_floater(friend.x, 2.9, Words.t("АЙ!"), Color(1.0, 0.7, 0.4))
 
 
 func _hurt_camp(dmg: float) -> void:
@@ -2432,7 +2442,7 @@ func _trip_update(dt: float) -> void:
 		trip_next += float(t.ambush) * rng.randf_range(0.8, 1.2)
 		for i in range(2 + int(done * 3.0) + mini(mode_level(game_mode) / 3, 2)):
 			queue.append(_trip_kind(done))
-		_floater(hero_x, 3.6, "ЗАСАДА!", Color(1.0, 0.5, 0.3))
+		_floater(hero_x, 3.6, Words.t("ЗАСАДА!"), Color(1.0, 0.5, 0.3))
 		sfx.play("wave")
 	trip_t -= dt
 	if trip_t <= 0.0 and enemies.size() < int(tuning.max_alive):
@@ -2545,7 +2555,7 @@ func _loot_update(dt: float) -> void:
 					if int(ammo[g]) >= 0:
 						ammo[g] = int(ammo[g]) + int(ceil(gun_ammo(g) * float(lt.ammo_frac)))
 				grenades += 1 if loadout.has("grenade") else 0
-				_floater(l.x, 2.2, "ПАТРОНЫ", Color(1.0, 0.85, 0.3))
+				_floater(l.x, 2.2, Words.t("ПАТРОНЫ"), Color(1.0, 0.85, 0.3))
 			sfx.play("heal" if l.kind == "medkit" else "ammo")
 			fxl.sparkle(l.x, 0.6, Color(1.0, 0.5, 0.5) if l.kind == "medkit" else Color(1.0, 0.85, 0.4))
 			gone = true
@@ -2567,9 +2577,9 @@ func _drop_gems(e: Dictionary) -> void:
 
 ## "+1 кристалл", "+3 кристалла", "+12 кристаллов".
 static func gems_text(n: int) -> String:
-	var word := "кристаллов"
+	var word := Words.t("кристаллов")
 	if n % 100 < 11 or n % 100 > 14:
-		word = "кристалл" if n % 10 == 1 else ("кристалла" if n % 10 in [2, 3, 4] else word)
+		word = Words.t("кристалл") if n % 10 == 1 else (Words.t("кристалла") if n % 10 in [2, 3, 4] else word)
 	return "+%d %s" % [n, word]
 
 

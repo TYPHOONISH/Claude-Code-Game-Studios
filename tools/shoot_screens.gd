@@ -1,6 +1,7 @@
 ## Photographs every screen and every location of the real game, at 1280x720 or a wide phone size:
 ## xvfb-run godot --path . --resolution 1560x720 -s tools/shoot_screens.gd -- <output folder> [screen ...]
 extends SceneTree
+const Words := preload("res://src/words.gd")
 const SCREENS := ["title", "map", "place0", "place2", "place4", "armory", "weapon", "wskins", "wskins_locked", "hero_pass", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop0", "shop1", "shop2", "settings", "ask",
 	"scene_intro", "scene_metro_platform", "scene_lab_heart", "loadout", "howto", "perk", "win", "over", "win_mode", "pause", "radio", "bg0", "bg1", "bg4", "bg6", "bg8", "bg10", "bg0r", "bg4r", "bg10r",
 	"pass_end", "pass_mid", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "duo_lisa", "duo_mefody", "duo_grom", "duo_yuki", "duo_grom+grom_bear", "duo_yuki+yuki_kitsune", "scene_meet_grom", "scene_meet_yuki", "heroes_grom"]
@@ -26,7 +27,7 @@ func _process(dt: float) -> bool:
 	if i >= SCREENS.size():
 		return true
 	var s: String = SCREENS[i]
-	var only := OS.get_cmdline_user_args().slice(1)
+	var only := Array(OS.get_cmdline_user_args().slice(1)).filter(func(x: String) -> bool: return not x.begins_with("--"))      # --lang=en for the English pictures
 	if not only.is_empty() and not s in only:
 		t = 9.0
 		skip = true
@@ -148,7 +149,7 @@ func _show(s: String) -> void:
 		g._start_run()
 		g.hero_x = g.WORLD_W + 9.0 if s.ends_with("r") else 5.0
 		if s == "radio":
-			g.radio = ["lisa", "Слева, слева! Ой, и справа тоже!"]
+			g.radio = ["lisa", Words.t("Слева, слева! Ой, и справа тоже!")]
 			g.radio_t = 5.0
 			g.hero_x = -9.0
 			g.rage = 1.0
@@ -179,10 +180,10 @@ func _show(s: String) -> void:
 		g.ui.screens.shop_tab = num
 	elif s == "ask":
 		g.mode = "shop"
-		g.ui.screens._pay({"id": "vip", "name": "VIP на 30 дней", "usd": 2.99})
+		g.ui.screens._pay({"id": "vip", "name": Words.t("VIP на 30 дней"), "usd": 2.99})
 	elif s == "win_mode":
 		g.game_mode = "bosses"
-		g.result.merge({"rogue": true, "head": "КОРОЛИ ПАЛИ", "line": "Схваток выиграно: 6 из 6", "rec": "Рекорд: 6"})
+		g.result.merge({"rogue": true, "head": Words.t("КОРОЛИ ПАЛИ"), "line": Words.t("Схваток выиграно: %d из %d") % [6, 6], "rec": Words.t("Рекорд: %d") % 6})
 		g.mode = "win"
 	else:
 		g.mode = s

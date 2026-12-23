@@ -7,7 +7,7 @@ const tag = Math.random().toString(36).slice(2, 8), nick = 'Тест ' + tag, ma
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
   const phone = async (w, h, scale) => {
-    const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: scale || 1 }), p = await c.newPage();
+    const c = await b.newContext({ locale: process.env.LANG2 || 'ru-RU', viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: scale || 1 }), p = await c.newPage();
     p.on('pageerror', (e) => { if (part !== '1') errs.push(e.message); });
     return p;
   };

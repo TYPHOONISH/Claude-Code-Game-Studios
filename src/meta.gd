@@ -3,6 +3,8 @@
 ## (the caller passes the day), so every rule can be tested. Numbers: assets/data/meta.json.
 extends RefCounted
 
+const Words := preload("res://src/words.gd")
+
 const PATH := "res://assets/data/meta.json"
 const STORY := "res://assets/data/story.json"
 
@@ -12,9 +14,14 @@ var s: Dictionary = {}          # the saved state, see fresh()
 
 
 func _init() -> void:
-	d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-	story = JSON.parse_string(FileAccess.get_file_as_string(STORY))
+	read_words()
 	s = fresh()
+
+
+## Reads the data in the language that is on; the state of the player does not change.
+func read_words() -> void:
+	d = Words.tell(JSON.parse_string(FileAccess.get_file_as_string(PATH)))
+	story = Words.tell(JSON.parse_string(FileAccess.get_file_as_string(STORY)))
 
 
 ## The state of a new player.

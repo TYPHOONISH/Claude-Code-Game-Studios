@@ -2,6 +2,7 @@
 ## server; this node takes the progress it brings, decides whether that or the one on the phone is newer, and hands new saves over.
 extends Node
 
+const Words := preload("res://src/words.gd")
 const EVERY := 0.25             # s between looks at the page
 
 var main: Node3D
@@ -54,6 +55,9 @@ func _process(dt: float) -> void:
 	if _wait > 0.0:
 		return
 	_wait = EVERY
+	var said := str(JavaScriptBridge.eval("window.__lang", true))      # changed at the door
+	if said in ["ru", "en"] and said != Words.lang and main.mode in main.MENUS:
+		main.speak(said)
 	if _gift.is_empty():
 		var got := str(JavaScriptBridge.eval("window.__gate.take()", true))
 		if got != "":
@@ -84,6 +88,12 @@ func settle(g: Dictionary) -> void:
 func changed(text: String) -> void:
 	if here():
 		JavaScriptBridge.eval("window.__gate.put(%s)" % JSON.stringify(text), true)
+
+
+## The language picked in the settings: the page speaks it too and remembers it for the next start.
+func speak(what: String) -> void:
+	if here():
+		JavaScriptBridge.eval("window.__gate.speak(%s)" % JSON.stringify(what), true)
 
 
 ## The window with the account.

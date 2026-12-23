@@ -1,4 +1,6 @@
 extends Control
+
+const Words := preload("res://src/words.gd")
 ## HUD and touch controls, drawn in code. One finger per button (touches tracked by index),
 ## the mouse works as one more pointer for desktop tests. Buttons live in the 1280x720 screen.
 
@@ -69,29 +71,29 @@ func _layout() -> Dictionary:
 	if main.mode == "over" or main.mode == "win":
 		var next: bool = main.mode == "win" and main.game_mode == "campaign"
 		if next:
-			L["next"] = {"rect": Rect2(830, 594, 320, 92), "label": "ДАЛЬШЕ", "kind": "gold", "ic": "play", "col": Color.WHITE}
-		L["retry"] = {"rect": Rect2(130 if next else 300, 594, 320, 92), "label": "ЕЩЁ РАЗ", "kind": "grey" if next else "red", "col": Color.WHITE}
-		L["menu"] = {"rect": Rect2(480 if next else 660, 594, 320, 92), "label": "МИССИИ" if main.game_mode != "coop" else "НА КАРТУ", "col": Color.WHITE}
+			L["next"] = {"rect": Rect2(830, 594, 320, 92), "label": Words.t("ДАЛЬШЕ"), "kind": "gold", "ic": "play", "col": Color.WHITE}
+		L["retry"] = {"rect": Rect2(130 if next else 300, 594, 320, 92), "label": Words.t("ЕЩЁ РАЗ"), "kind": "grey" if next else "red", "col": Color.WHITE}
+		L["menu"] = {"rect": Rect2(480 if next else 660, 594, 320, 92), "label": Words.t("МИССИИ") if main.game_mode != "coop" else Words.t("НА КАРТУ"), "col": Color.WHITE}
 		return L
 	if main.mode == "loadout":
-		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": "НАЗАД", "col": Color(0.55, 0.55, 0.65)}
+		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": Words.t("НАЗАД"), "col": Color(0.55, 0.55, 0.65)}
 		var i := 0
 		for id in main.ITEM_NAMES:
 			var rx: float = 168.0 + i * 236.0 if i < 4 else 286.0 + (i - 4) * 236.0
 			var ry := 195.0 if i < 4 else 365.0
-			L["pick_" + id] = {"rect": Rect2(rx, ry, 220, 150), "label": main.ITEM_NAMES[id], "col": Color(0.55, 0.55, 0.65), "item": id}
+			L["pick_" + id] = {"rect": Rect2(rx, ry, 220, 150), "label": Words.t(main.ITEM_NAMES[id]), "col": Color(0.55, 0.55, 0.65), "item": id}
 			i += 1
-		L["go"] = {"rect": Rect2(440, 590, 400, 90), "label": "В БОЙ", "col": Color(0.88, 0.14, 0.18)}
+		L["go"] = {"rect": Rect2(440, 590, 400, 90), "label": Words.t("В БОЙ"), "col": Color(0.88, 0.14, 0.18)}
 		if main.game_mode == "campaign" and main.won("metro_train"):
-			L["mod"] = {"rect": Rect2(880, 596, 360, 80), "label": "УСЛОВИЕ: " + (String(main.meta.d.mods[main.mod].name).to_upper() if main.mod != "" else "НЕТ"), "kind": "violet" if main.mod != "" else "grey", "size": 23, "col": Color.WHITE}
+			L["mod"] = {"rect": Rect2(880, 596, 360, 80), "label": Words.t("УСЛОВИЕ: ") + (String(main.meta.d.mods[main.mod].name).to_upper() if main.mod != "" else Words.t("НЕТ")), "kind": "violet" if main.mod != "" else "grey", "size": 23, "col": Color.WHITE}
 		return L
 	if main.mode == "howto":
-		L["ok"] = {"rect": Rect2(440, 590, 400, 90), "label": "ПОНЯТНО", "col": Color(0.88, 0.14, 0.18)}
+		L["ok"] = {"rect": Rect2(440, 590, 400, 90), "label": Words.t("ПОНЯТНО"), "col": Color(0.88, 0.14, 0.18)}
 		return L
 	if main.mode == "pause":
-		L["resume"] = {"rect": Rect2(440, 250, 400, 90), "label": "ПРОДОЛЖИТЬ", "col": Color(0.88, 0.14, 0.18)}
-		L["settings"] = {"rect": Rect2(440, 360, 400, 80), "label": "НАСТРОЙКИ", "ic": "gear", "col": Color.WHITE}
-		L["quit"] = {"rect": Rect2(440, 460, 400, 80), "label": "УЙТИ БЕЗ НАГРАДЫ", "col": Color(0.55, 0.55, 0.65)}
+		L["resume"] = {"rect": Rect2(440, 250, 400, 90), "label": Words.t("ПРОДОЛЖИТЬ"), "col": Color(0.88, 0.14, 0.18)}
+		L["settings"] = {"rect": Rect2(440, 360, 400, 80), "label": Words.t("НАСТРОЙКИ"), "ic": "gear", "col": Color.WHITE}
+		L["quit"] = {"rect": Rect2(440, 460, 400, 80), "label": Words.t("УЙТИ БЕЗ НАГРАДЫ"), "col": Color(0.55, 0.55, 0.65)}
 		return L
 	if main.mode != "play" or main.fall_t > 0.0:      # the last seconds of a lost run are watched, not played
 		return L
@@ -100,14 +102,14 @@ func _layout() -> Dictionary:
 	L["pause"] = {"rect": Rect2(384 - side, 8, 76, 60), "label": "", "icon": "pause", "col": Color.WHITE}
 	L["left"] = {"c": Vector2(105 - side, 585), "r": 72 * big, "label": "", "arrow": -1.0, "col": Color(0.55, 0.55, 0.65)}
 	L["right"] = {"c": Vector2(275 * (1.04 if big > 1.0 else 1.0) - side, 585), "r": 72 * big, "label": "", "arrow": 1.0, "col": Color(0.55, 0.55, 0.65)}
-	L["dash"] = {"c": Vector2(990 + side, 480), "r": 52 * big, "label": "РЫВОК", "icon": "dash", "col": Color(0.18, 0.88, 0.91)}
-	L["rage"] = {"c": Vector2(990 + side, 614), "r": 48 * big, "label": "ЯРОСТЬ", "icon": "rage", "col": Color(1.0, 0.42, 0.1)}
+	L["dash"] = {"c": Vector2(990 + side, 480), "r": 52 * big, "label": Words.t("РЫВОК"), "icon": "dash", "col": Color(0.18, 0.88, 0.91)}
+	L["rage"] = {"c": Vector2(990 + side, 614), "r": 48 * big, "label": Words.t("ЯРОСТЬ"), "icon": "rage", "col": Color(1.0, 0.42, 0.1)}
 	var has_gun := false
 	for it in main.loadout:
 		if it in main.HELD:
 			has_gun = true
 	if has_gun or main.coop.down:
-		L["fire"] = {"c": Vector2(1150 + side, 570), "r": 90 * big, "label": "ОГОНЬ", "icon": "rate", "col": Color(0.88, 0.14, 0.18), "hold": true}
+		L["fire"] = {"c": Vector2(1150 + side, 570), "r": 90 * big, "label": Words.t("ОГОНЬ"), "icon": "rate", "col": Color(0.88, 0.14, 0.18), "hold": true}
 	if main.coop.down:                                # seated: only the pistol is left
 		for k in ["left", "right", "dash", "rage"]:
 			L.erase(k)
@@ -116,7 +118,7 @@ func _layout() -> Dictionary:
 	var total := n * SLOT_W + (n - 1) * 10.0
 	for i in range(n):
 		var it: String = main.loadout[i]
-		L["slot%d" % i] = {"rect": Rect2(640.0 - total * 0.5 + i * (SLOT_W + 10.0), 636, SLOT_W, SLOT_H), "label": main.ITEM_NAMES[it],
+		L["slot%d" % i] = {"rect": Rect2(640.0 - total * 0.5 + i * (SLOT_W + 10.0), 636, SLOT_W, SLOT_H), "label": Words.t(main.ITEM_NAMES[it]),
 			"col": Color(1.0, 0.82, 0.23), "item": it}
 	return L
 
@@ -314,7 +316,7 @@ func go_full() -> void:
 	if OS.has_feature("web"):
 		var got := String(JavaScriptBridge.eval("window.__full ? window.__full() : 'no'", true))
 		if got == "no":
-			screens.say("Открой ссылку в браузере и добавь на экран «Домой»")
+			screens.say(Words.t("Открой ссылку в браузере и добавь на экран «Домой»"))
 	else:
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -541,7 +543,7 @@ func _draw_screen() -> void:
 		var cc := Color(0.95, 0.12, 0.16).lerp(Color(1.0, 0.75, 0.15), heat)
 		_push(Vector2(50, 268), 1.0 + 0.55 * _combo_pop + 0.04 * sin(_t * 8.0), -0.06 - 0.1 * _combo_pop)
 		_text("%d" % main.combo, Vector2(24, 268), 54, cc)
-		_text("КОМБО", Vector2(24, 298), 30, cc)
+		_text(Words.t("КОМБО"), Vector2(24, 298), 30, cc)
 		_pop()
 		_pill(Rect2(24, 306, 120.0 * clampf(main.combo_t / main.tuning.combo_window, 0.0, 1.0), 7), cc)
 	_sx = _ox * 0.85
@@ -556,22 +558,22 @@ func _draw_screen() -> void:
 		wlabel = ""
 		_draw_road()
 	elif main.rogue:
-		wlabel = "Волна %d (рекорд %d)" % [main.wave, main.rogue_best]
+		wlabel = Words.t("Волна %d (рекорд %d)") % [main.wave, main.rogue_best]
 	elif main.game_mode == "timed":
-		wlabel = "Осталось %d с · убито %d" % [maxi(0, int(ceil(main.goal_target - main.play_time))), main.kills]
+		wlabel = Words.t("Осталось %d с · убито %d") % [maxi(0, int(ceil(main.goal_target - main.play_time))), main.kills]
 	elif main.goal == "survive":
-		wlabel = "Продержись: ещё %d с" % maxi(0, int(ceil(main.goal_target - main.play_time)))
+		wlabel = Words.t("Продержись: ещё %d с") % maxi(0, int(ceil(main.goal_target - main.play_time)))
 	elif main.goal == "kills":
-		wlabel = "Убито %d/%d" % [main.kills, main.goal_target]
+		wlabel = Words.t("Убито %d/%d") % [main.kills, main.goal_target]
 	else:
-		wlabel = "%s %d/%d" % ["Схватка" if main.game_mode == "bosses" else "Волна", maxi(1, mini(main.wave, main.cur_waves.size())), main.cur_waves.size()]
+		wlabel = "%s %d/%d" % [Words.t("Схватка") if main.game_mode == "bosses" else Words.t("Волна"), maxi(1, mini(main.wave, main.cur_waves.size())), main.cur_waves.size()]
 	_text(wlabel, Vector2(640, 76), 22, Color(1.0, 0.6, 0.69), HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_wards()
 	for e in main.enemies:
 		if e.kind == "boss":
 			_gauge(Rect2(330, 88, 620, 48), clampf(e.hp / e.hpmax, 0.0, 1.0), Color(0.78, 0.1, 0.55))
 			_face("boss", Vector2(330, 112), 34.0)
-			_text(main.tuning.missions[main.cur_mission].get("boss_name", "ОТРОСТОК") if main.game_mode == "campaign" else "ОТРОСТОК", Vector2(640, 119), 20, Color(1.0, 0.75, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text(main.tuning.missions[main.cur_mission].get("boss_name", Words.t("ОТРОСТОК")) if main.game_mode == "campaign" else Words.t("ОТРОСТОК"), Vector2(640, 119), 20, Color(1.0, 0.75, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# banners
 	if main.mode == "play" and main.phase == "banner":
 		var boss_next: bool
@@ -579,11 +581,11 @@ func _draw_screen() -> void:
 			boss_next = (main.wave + 1) % int(main.tuning.rogue.boss_every) == 0
 		else:
 			boss_next = main.wave < main.cur_waves.size() and main.cur_waves[main.wave].has("boss")
-		_banner("БОСС" if boss_next else "ВОЛНА %d" % (main.wave + 1), Color(1.0, 0.29, 0.42), 76, 2.2 - main.phase_t, main.phase_t)
+		_banner(Words.t("БОСС") if boss_next else Words.t("ВОЛНА %d") % (main.wave + 1), Color(1.0, 0.29, 0.42), 76, 2.2 - main.phase_t, main.phase_t)
 		if main.wave == 0:
-			_text("Держи комбо. Не теряй здоровье.", Vector2(640, 320), 28, Color(1, 1, 1, clampf((1.9 - main.phase_t) * 3.0, 0.0, 1.0) * clampf(main.phase_t * 4.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text(Words.t("Держи комбо. Не теряй здоровье."), Vector2(640, 320), 28, Color(1, 1, 1, clampf((1.9 - main.phase_t) * 3.0, 0.0, 1.0) * clampf(main.phase_t * 4.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	elif main.mode == "play" and main.phase == "gap":
-		_banner("Волна отбита!", Color(0.42, 1.0, 0.6), 56, 2.4 - main.phase_t, main.phase_t)
+		_banner(Words.t("Волна отбита!"), Color(0.42, 1.0, 0.6), 56, 2.4 - main.phase_t, main.phase_t)
 	elif main.mode == "over" or main.mode == "win":
 		_draw_results()
 	if main.mode == "play":
@@ -595,7 +597,7 @@ func _draw_screen() -> void:
 	if main.mode == "pause":
 		_veil(0.7)
 		_frame("panel", Rect2(380, 96, 520, 490))
-		_text("ПАУЗА", Vector2(640, 212), 70, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(Words.t("ПАУЗА"), Vector2(640, 212), 70, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	# buttons
 	var L := _layout()
 	for n in L:
@@ -630,7 +632,7 @@ func _draw_screen() -> void:
 		_pop()
 	if not touch_seen and main.mode == "play":
 		if not DisplayServer.is_touchscreen_available():
-			_text("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты", Vector2(640, 104), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text(Words.t("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты"), Vector2(640, 104), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 
 
 ## The way to the plane: a bar with the hero on it and the metres left in big figures.
@@ -647,10 +649,10 @@ func _draw_road() -> void:
 	_face(my_face(), Vector2(bar.position.x + 10 + (bar.size.x - 20) * u, 77), 21.0)
 	var left: int = main.metres_left()
 	if main.lift_t >= 0.0:
-		_banner("ВЗЛЁТ!", Color(0.5, 1.0, 0.65), 76, 2.8 - main.lift_t, main.lift_t)
+		_banner(Words.t("ВЗЛЁТ!"), Color(0.5, 1.0, 0.65), 76, 2.8 - main.lift_t, main.lift_t)
 		return
 	_push(Vector2(640, 128), 1.0 + (0.08 * absf(sin(_t * 6.0)) if left <= 20 else 0.0))
-	_text("%d м" % left if left > 0 else "В САМОЛЁТ!", Vector2(640, 134), 36, Color(0.5, 1.0, 0.65) if left <= 20 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(Words.t("%d м") % left if left > 0 else Words.t("В САМОЛЁТ!"), Vector2(640, 134), 36, Color(0.5, 1.0, 0.65) if left <= 20 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	_pop()
 
 
@@ -664,7 +666,7 @@ func _draw_wards() -> void:
 		_pop()
 		_gauge(Rect2(148, 78, 226, 44), f, Color(1.0, 0.72, 0.15) if f > 0.35 else Color(1.0, 0.3, 0.2))
 		_face("survivor", Vector2(140, 100), 27.0, Color.WHITE.lerp(Color(1.0, 0.35, 0.35), clampf(main.friend.flash * 2.0, 0.0, 1.0)))
-		_text("АЛИСА", Vector2(180, 107), 18, Color.WHITE)
+		_text(Words.t("АЛИСА"), Vector2(180, 107), 18, Color.WHITE)
 		_sx = 0.0
 		_pop()
 		var at: Vector2 = (main.cam.unproject_position(Vector3(main.friend.x, 3.0, 0.0)) - _at) / _k
@@ -674,7 +676,7 @@ func _draw_wards() -> void:
 		var f: float = main.camp.hp / main.camp.hpmax
 		_push(Vector2(640, 110), 1.0 + 0.04 * main.camp.flash)
 		_gauge(Rect2(470, 88, 340, 44), f, Color(0.3, 0.8, 0.5) if f > 0.35 else Color(1.0, 0.3, 0.2))
-		_text("ЛАГЕРЬ %d%%" % ceili(f * 100.0), Vector2(640, 117), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Words.t("ЛАГЕРЬ %d%%") % ceili(f * 100.0), Vector2(640, 117), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		_pop()
 
 
@@ -688,7 +690,7 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 	if item != "":
 		if main.mode == "loadout":
 			chosen = main.loadout.has(item)
-			sub = ITEM_SUB[item] if main.is_owned(item) else "закрыто (оружейная)"
+			sub = Words.t(ITEM_SUB[item]) if main.is_owned(item) else Words.t("закрыто (оружейная)")
 		else:
 			chosen = main.sel == item
 			if item in main.GUNS:
@@ -716,7 +718,7 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 		_pic(item, r.position + Vector2(r.size.x * 0.5, 40), Vector2(150, 56), Color.WHITE if open else Color(0.44, 0.54, 0.56), r.position.x)
 		_push(r.get_center(), zoom)
 		_text(b.label, Vector2(mid, r.position.y + 92), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text("ВЗЯТО" if chosen else sub, Vector2(mid, r.position.y + 124), 20 if chosen else 16, Color(1.0, 0.82, 0.23) if chosen else Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(Words.t("ВЗЯТО") if chosen else sub, Vector2(mid, r.position.y + 124), 20 if chosen else 16, Color(1.0, 0.82, 0.23) if chosen else Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	elif item != "":
 		_pic(item, r.position + Vector2(r.size.x * 0.5, 34), Vector2(128, 42), Color.WHITE, r.position.x)
 		_push(r.get_center(), zoom)
@@ -876,8 +878,8 @@ func _walker(kind: String, foot: Vector2, h: float, face := 1.0, col := Color.WH
 
 func _draw_loadout() -> void:
 	_veil(0.82)
-	_text("СНАРЯЖЕНИЕ", Vector2(640, 100), 56, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER)
-	_text("Выбери до %d предметов (%d/%d)" % [main.tuning.loadout_max, main.loadout.size(), main.tuning.loadout_max], Vector2(640, 156), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(Words.t("СНАРЯЖЕНИЕ"), Vector2(640, 100), 56, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER)
+	_text(Words.t("Выбери до %d предметов (%d/%d)") % [main.tuning.loadout_max, main.loadout.size(), main.tuning.loadout_max], Vector2(640, 156), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	var L := _layout()
 	var order := 0
 	for n in L:
@@ -886,7 +888,7 @@ func _draw_loadout() -> void:
 		order += 1
 	if main.mod != "":
 		var m: Dictionary = main.meta.d.mods[main.mod]
-		_fit("%s · награда +%d%%" % [m.about, int(float(m.reward) * 100.0)], Vector2(640, 556), 22, 1100, Color(0.85, 0.7, 1.0))
+		_fit(Words.t("%s · награда +%d%%") % [m.about, int(float(m.reward) * 100.0)], Vector2(640, 556), 22, 1100, Color(0.85, 0.7, 1.0))
 
 
 ## The other player: his health under my own, an arrow when he is out of the picture, a call when he lies.
@@ -897,7 +899,7 @@ func _draw_mate() -> void:
 	_pop()
 	_gauge(Rect2(148, 78, 226, 44), f, Color(0.25, 0.75, 0.95) if f > 0.35 else Color(1.0, 0.3, 0.2))
 	_face(main.coop.mate_face(), Vector2(140, 100), 27.0, Color(0.55, 0.55, 0.6) if m.down else Color.WHITE)
-	_text("НЕТ СВЯЗИ" if main.coop.silence > 1.5 else main.coop.mate_name().to_upper() if not m.down else "УПАЛ", Vector2(180, 107), 18, Color.WHITE)
+	_text(Words.t("НЕТ СВЯЗИ") if main.coop.silence > 1.5 else main.coop.mate_name().to_upper() if not m.down else Words.t("УПАЛ"), Vector2(180, 107), 18, Color.WHITE)
 	_sx = 0.0
 	_pop()
 	var at: Vector2 = (main.cam.unproject_position(Vector3(m.x, 2.5 if m.down else 3.1, 0.0)) - _at) / _k
@@ -909,10 +911,10 @@ func _draw_mate() -> void:
 		_face(main.coop.mate_face(), c, 34.0, Color(1.0, 0.5, 0.5) if m.down else Color.WHITE)
 		_arrow(c + Vector2(way * 50.0, 0), 15.0, way)
 	elif m.down:
-		_ring_call(at, m.help, "ОТБЕЙ ОТ ЗОМБИ!" if main.gnawed(m.x) else "ПОДНИМИ!")
+		_ring_call(at, m.help, Words.t("ОТБЕЙ ОТ ЗОМБИ!") if main.gnawed(m.x) else Words.t("ПОДНИМИ!"))
 	if main.coop.down:
 		var me: Vector2 = (main.cam.unproject_position(Vector3(main.hero_x, 2.5, 0.0)) - _at) / _k
-		_ring_call(me, main.coop.help, "ОТСТРЕЛИВАЙСЯ!" if main.gnawed(main.hero_x) else "ЖДИ НАПАРНИКА")
+		_ring_call(me, main.coop.help, Words.t("ОТСТРЕЛИВАЙСЯ!") if main.gnawed(main.hero_x) else Words.t("ЖДИ НАПАРНИКА"))
 
 
 func _ring_call(c: Vector2, part: float, s: String) -> void:
@@ -956,8 +958,8 @@ func _draw_results() -> void:
 		_fit(main.result.rec, Vector2(640, 306), 28, 740, Color(0.5, 0.9, 0.88))
 		if win_m:
 			_confetti()
-		_text("Убито %d · лучшее комбо x%d" % [main.kills, main.best_combo], Vector2(640, 380), 28, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text("+%d монет" % int(float(main.result.gain) * clampf((_scr_t - 0.5) / 0.9, 0.0, 1.0)) + ("  ·  ускоритель x2" if main.boosted else ""), Vector2(640, 440), 34, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(Words.t("Убито %d · лучшее комбо x%d") % [main.kills, main.best_combo], Vector2(640, 380), 28, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(Words.t("+%d монет") % int(float(main.result.gain) * clampf((_scr_t - 0.5) / 0.9, 0.0, 1.0)) + (Words.t("  ·  ускоритель x2") if main.boosted else ""), Vector2(640, 440), 34, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if int(main.result.get("gems", 0)) > 0:
 			_text(main.gems_text(int(main.result.gems)), Vector2(640, 484), 28, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_draw_xp_result(Vector2(640, 526))
@@ -966,12 +968,12 @@ func _draw_results() -> void:
 	_veil(0.6)
 	_frame("panel", Rect2(160, 30, 960, 552))
 	_push(Vector2(640, 105), _enter(0.0, 0.4))
-	_text("СЕКТОР ОЧИЩЕН" if win else "МИССИЯ ПРОВАЛЕНА", Vector2(640, 130), 62, Color(1.0, 0.82, 0.23) if win else Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text(Words.t("СЕКТОР ОЧИЩЕН") if win else Words.t("МИССИЯ ПРОВАЛЕНА"), Vector2(640, 130), 62, Color(1.0, 0.82, 0.23) if win else Color(1.0, 0.29, 0.29), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_pop()
 	if win:
 		_confetti()
-		_text("«%s»" % String(main.tuning.missions[main.cur_mission].get("win", "")), Vector2(640, 180), 26, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	var rows := [["Победа", win], ["HP не ниже %d%%" % int(main.tuning.stars.hp_frac * 100), main.result.get("hp_ok", false)], ["Комбо x%d" % int(main.tuning.stars.combo), main.result.get("combo_ok", false)]]
+		_text(Words.t("«%s»") % String(main.tuning.missions[main.cur_mission].get("win", "")), Vector2(640, 180), 26, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	var rows := [[Words.t("Победа"), win], [Words.t("HP не ниже %d%%") % int(main.tuning.stars.hp_frac * 100), main.result.get("hp_ok", false)], [Words.t("Комбо x%d") % int(main.tuning.stars.combo), main.result.get("combo_ok", false)]]
 	for k in range(3):
 		var pop := _enter(0.35 + k * 0.3, 0.4)
 		if pop < 0.02:
@@ -980,8 +982,8 @@ func _draw_results() -> void:
 		_star(Vector2(430, 225 + k * 62), 26, rows[k][1])
 		_pop()
 		_text(rows[k][0], Vector2(480, 236 + k * 62), 32, Color.WHITE if rows[k][1] else Color(1, 1, 1, 0.45))
-	_text("Убито %d · лучшее комбо x%d · %d:%02d" % [main.kills, main.best_combo, int(main.play_time) / 60, int(main.play_time) % 60], Vector2(640, 424), 25, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_text("+%d монет" % int(float(main.result.get("gain", 0)) * clampf((_scr_t - 1.2) / 0.9, 0.0, 1.0)) + ("" if win else " (за поражение четверть)") + ("  ·  ускоритель x2" if main.boosted else ""), Vector2(640, 468), 32, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text(Words.t("Убито %d · лучшее комбо x%d · %d:%02d") % [main.kills, main.best_combo, int(main.play_time) / 60, int(main.play_time) % 60], Vector2(640, 424), 25, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text(Words.t("+%d монет") % int(float(main.result.get("gain", 0)) * clampf((_scr_t - 1.2) / 0.9, 0.0, 1.0)) + ("" if win else Words.t(" (за поражение четверть)")) + (Words.t("  ·  ускоритель x2") if main.boosted else ""), Vector2(640, 468), 32, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	if int(main.result.get("gems", 0)) > 0:
 		_text(main.gems_text(int(main.result.gems)), Vector2(640, 500), 25, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_draw_xp_result(Vector2(640, 532))
@@ -999,8 +1001,8 @@ func _confetti() -> void:
 
 func _draw_perks() -> void:
 	_veil(0.84)
-	_text("ВОЛНА %d ПРОЙДЕНА" % main.wave, Vector2(640, 110), 56, Color(0.5, 0.9, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_text("Выбери улучшение", Vector2(640, 170), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text(Words.t("ВОЛНА %d ПРОЙДЕНА") % main.wave, Vector2(640, 110), 56, Color(0.5, 0.9, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text(Words.t("Выбери улучшение"), Vector2(640, 170), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var L := _layout()
 	for n in L:
 		var r: Rect2 = L[n].rect
@@ -1014,25 +1016,25 @@ func _draw_perks() -> void:
 		_glint(r.grow(-15.0), r.position.x * 0.004, 3.0)
 		var mid := r.position.x + r.size.x * 0.5
 		_icon(info[2], Vector2(mid, r.position.y + 74 + 3.0 * sin(_t * 3.0 + r.position.x)), 58)
-		_text(info[0], Vector2(mid, r.position.y + 172), 40, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text(info[1], Vector2(mid, r.position.y + 206), 21, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_text(Words.t(info[0]), Vector2(mid, r.position.y + 172), 40, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_fit(Words.t(info[1]), Vector2(mid, r.position.y + 206), 21, r.size.x - 44, Color(1, 1, 1, 0.8))
 		var have: int = int(main.perks.get(id, 0))
 		if have > 0:
-			_text("уже взято: %d" % have, Vector2(mid, r.position.y + 233), 17, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_text(Words.t("уже взято: %d") % have, Vector2(mid, r.position.y + 233), 17, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_pop()
 
 
 func _draw_howto() -> void:
 	_veil(0.8)
 	_frame("panel", Rect2(20, 26, 1240, 554))
-	_text("КАК ИГРАТЬ", Vector2(640, 124), 56, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_text(Words.t("КАК ИГРАТЬ"), Vector2(640, 124), 56, Color(1.0, 0.29, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	var lines := [
-		["< >", "Бегай влево и вправо. Вверх и вниз нельзя."],
-		["ОГОНЬ", "Герой сам целится. Держи кнопку: стреляет или бьёт катаной."],
-		["Слоты", "Смена оружия внизу. Ещё тап: перезарядка. Граната летит сразу."],
-		["РЫВОК", "Короткая неуязвимость. Спасает от ударов и плевков."],
-		["ЯРОСТЬ", "Копится за убийства. Шесть секунд бешеного урона и скорости."],
-		["Звёзды", "Победа, HP не ниже 40% и комбо x8. Монеты идут в оружейную."],
+		["< >", Words.t("Бегай влево и вправо. Вверх и вниз нельзя.")],
+		[Words.t("ОГОНЬ"), Words.t("Герой сам целится. Держи кнопку: стреляет или бьёт катаной.")],
+		[Words.t("Слоты"), Words.t("Смена оружия внизу. Ещё тап: перезарядка. Граната летит сразу.")],
+		[Words.t("РЫВОК"), Words.t("Короткая неуязвимость. Спасает от ударов и плевков.")],
+		[Words.t("ЯРОСТЬ"), Words.t("Копится за убийства. Шесть секунд бешеного урона и скорости.")],
+		[Words.t("Звёзды"), Words.t("Победа, HP не ниже 40% и комбо x8. Монеты идут в оружейную.")],
 	]
 	for k in range(lines.size()):
 		_text(lines[k][0], Vector2(300, 198 + k * 62), 30, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
@@ -1081,7 +1083,7 @@ func _draw_weapon_slot() -> void:
 		draw_texture(tex, -tex.get_size() * 0.5, Color.WHITE if i < lit else Color(0.0, 0.0, 0.0, 0.4))
 	_pop()
 	if u >= 0.0:
-		_text("ПЕРЕЗАРЯДКА", Vector2(1256, 168), 18, Color(1.0, 0.82, 0.23, 0.65 + 0.35 * sin(_t * 12.0)), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+		_text(Words.t("ПЕРЕЗАРЯДКА"), Vector2(1256, 168), 18, Color(1.0, 0.82, 0.23, 0.65 + 0.35 * sin(_t * 12.0)), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
 
 
 ## The blue crystals with a twinkle, centred at c.
@@ -1124,5 +1126,5 @@ func _draw_xp_result(c: Vector2) -> void:
 	var ups: int = int(main.result.get("level_up", 0))
 	var t := "+%d XP" % xp
 	if ups > 0:
-		t += "  ·  УРОВЕНЬ %d!  +%d кр." % [main.level_info(main.total_xp).level, ups * int(main.tuning.xp.level_gems)]
+		t += Words.t("  ·  УРОВЕНЬ %d!  +%d кр.") % [main.level_info(main.total_xp).level, ups * int(main.tuning.xp.level_gems)]
 	_text(t, c, 26, Color(1.0, 0.8, 0.3), HORIZONTAL_ALIGNMENT_CENTER, 0.0)

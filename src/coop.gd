@@ -4,6 +4,8 @@
 ## A message is {"s": my hero, "e": events in order, "w": the crowd (host only)}.
 extends Node
 
+const Words := preload("res://src/words.gd")
+
 enum {OFF, CALLING, WAITING, READY}
 const HeroCast := preload("res://src/hero_cast.gd")
 
@@ -81,7 +83,7 @@ func open(c := "") -> void:
 	_ws.inbound_buffer_size = 1 << 18
 	_ws.outbound_buffer_size = 1 << 18
 	if _ws.connect_to_url("%s/ws?code=%s%s" % [address(), code, "&make=1" if _make else ""]) != OK:
-		_broken("Не получилось связаться с сервером")
+		_broken(Words.t("Не получилось связаться с сервером"))
 
 
 ## Hangs up; a fight that is on goes on alone.
@@ -130,14 +132,14 @@ func _process(dt: float) -> void:
 	if _ws == null:
 		return
 	if _ws.get_ready_state() == WebSocketPeer.STATE_CLOSED:
-		_broken("Связь прервалась" if state != CALLING else "Сервер не отвечает")
+		_broken(Words.t("Связь прервалась") if state != CALLING else Words.t("Сервер не отвечает"))
 	elif _ws.get_ready_state() == WebSocketPeer.STATE_OPEN and _quiet > 15.0:
 		_quiet = 0.0
 		_ws.send_text("ping")
 	if silence > float(_d().patience):             # the phone of the mate sleeps
-		main._floater(main.hero_x, 3.8, "НАПАРНИК ПРОПАЛ", Color(1.0, 0.7, 0.4))
+		main._floater(main.hero_x, 3.8, Words.t("НАПАРНИК ПРОПАЛ"), Color(1.0, 0.7, 0.4))
 		_ws.close()
-		_broken("Связь с напарником пропала")
+		_broken(Words.t("Связь с напарником пропала"))
 
 
 func _physics_process(_dt: float) -> void:
@@ -183,7 +185,7 @@ func _got(m: Dictionary) -> void:
 				tell(["me", h.id, _my_look(), main.level(), main.account.nick])
 			"gone":
 				if active():
-					main._floater(main.hero_x, 3.8, "НАПАРНИК УШЁЛ", Color(1.0, 0.7, 0.4))
+					main._floater(main.hero_x, 3.8, Words.t("НАПАРНИК УШЁЛ"), Color(1.0, 0.7, 0.4))
 				ready_me = false
 				ready_mate = false
 				_out.clear()
@@ -191,7 +193,7 @@ func _got(m: Dictionary) -> void:
 				if not host and _ws != null:
 					_ws.close()
 					_ws = null
-				note = "Напарник вышел"
+				note = Words.t("Напарник вышел")
 				_alone()
 			"taken":                                      # somebody has this number: another one
 				_ws = null
@@ -199,11 +201,11 @@ func _got(m: Dictionary) -> void:
 				if _tries < 6:
 					open()
 				else:
-					_broken("Свободных комнат нет, попробуй позже")
+					_broken(Words.t("Свободных комнат нет, попробуй позже"))
 			"none":
-				_broken("Комнаты %s нет" % code)
+				_broken(Words.t("Комнаты %s нет") % code)
 			"full":
-				_broken("В комнате %s уже двое" % code)
+				_broken(Words.t("В комнате %s уже двое") % code)
 		return
 	if state != READY:
 		return
@@ -448,7 +450,7 @@ func _event(ev: Array) -> void:
 				main._blood(e.x, 1.2, 14)
 				main._killed(e, str(ev[2]), str(ev[3]))
 		"up":
-			main._floater(mate.get("x", main.hero_x), 3.6, "СПАСИБО!", Color(0.5, 1.0, 0.6))
+			main._floater(mate.get("x", main.hero_x), 3.6, Words.t("СПАСИБО!"), Color(0.5, 1.0, 0.6))
 		"end" when n >= 2 and not host:
 			main._finish(bool(ev[1]))
 
@@ -507,7 +509,7 @@ func _follow_crowd(w: Array) -> void:
 			e.node.set_tint(e.tone)
 			main.shake = 1.0
 			main.sfx.play("roar", 1.1)
-			main._floater(e.x, 5.0, "ЯРОСТЬ!", Color(1.0, 0.3, 0.5))
+			main._floater(e.x, 5.0, Words.t("ЯРОСТЬ!"), Color(1.0, 0.3, 0.5))
 
 
 # ---------------------------------------------------------------- in the fight
@@ -562,7 +564,7 @@ func down_update(dt: float) -> void:
 		main.hp = main.hp_max * float(_d().help_hp)
 		main.inv = 2.0
 		main.fxl.sparkle(main.hero_x, 1.2, Color(0.5, 1.0, 0.6))
-		main._floater(main.hero_x, 3.6, "СНОВА В СТРОЮ!", Color(0.5, 1.0, 0.6))
+		main._floater(main.hero_x, 3.6, Words.t("СНОВА В СТРОЮ!"), Color(0.5, 1.0, 0.6))
 		main.sfx.play("level")
 		tell(["up"])
 

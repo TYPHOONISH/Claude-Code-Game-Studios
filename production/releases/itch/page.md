@@ -6,7 +6,7 @@
 ## Поля формы
 - Title: Vesperrot
 - Project URL: vesperrot
-- Short description: Зомби-шутер в красном городе. Один или вдвоём с другом.
+- Short description: A zombie shooter in a crimson city. Solo or co-op.
 - Classification: Games
 - Kind of project: HTML
 - Release status: In development
@@ -17,25 +17,25 @@
 - Genre: Shooter
 - Tags: zombies, 2d, side-scroller, co-op, multiplayer, halloween, touch-friendly
 - Generative AI disclosure: Yes. Отметить Graphics, Text & Dialog, Code
-- Languages: Russian
+- Languages: English, Russian
 - Community: Comments
 - Visibility: сначала Draft, после проверки Public
 
 ## Описание
-Лаборатория «Веспер-Рот» обещала людям вечную жизнь. В ночь багровой луны её купол треснул, и обещание сбылось.
+The Vesper-Rot laboratory promised people eternal life. On the night of the crimson moon its dome cracked, and the promise came true.
 
-Пробивайся через метро, кладбище и горящий город, открывай героев по ходу сюжета и держи комбо.
+Fight through the metro, the cemetery and the burning city, unlock heroes as the story goes and keep the combo.
 
-- Пистолет, автомат, дробовик, катана, миниган и другое оружие с прокачкой
-- Веспер, Лиса, Дед Мефодий, Гром и Юки: у каждого свои сильные стороны
-- Оборона, побег, сопровождение и бесконечные волны
-- Игра вдвоём: создай комнату и отправь другу ссылку
-- Прогресс хранится в аккаунте и открывается на любом устройстве
+- Pistol, rifle, shotgun, katana, minigun and more, all upgradeable
+- Vesper, Lisa, Old Mefody, Grom and Yuki, each with their own strengths
+- Defence, escape, escort and endless waves
+- Co-op for two: create a room and send a friend the link
+- Your progress is kept in your account and opens on any device
 
-Управление. Телефон: кнопки на экране. Компьютер: A/D ход, J или пробел огонь, K рывок, 1–3 оружие.
+Controls. Phone: on-screen buttons. Computer: A/D to move, J or Space to fire, K to dash, 1-3 for weapons.
 
-Это ранняя версия. Цены в магазине тестовые, деньги не списываются. Графика создана с помощью ИИ.
+Languages: English and Russian (switch in the settings).
 
-Политика конфиденциальности: https://vesperrot.romabraslavsk.workers.dev/privacy.html
+This is an early version. Shop prices are a test, nothing is charged. Art made with generative AI.
 
-**English:** A side-scrolling zombie shooter for one or two players. Fight through the metro, the cemetery and the burning city, unlock five heroes and upgrade your arsenal. The game is in Russian for now. Early version: shop prices are a test, nothing is charged. Art made with generative AI.
+Privacy policy: https://vesperrot.romabraslavsk.workers.dev/privacy.html#en

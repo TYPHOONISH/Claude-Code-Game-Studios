@@ -3,6 +3,8 @@
 ## picture (draw) and lets it react (act). Everything lives in the same 1280x720 space as the HUD.
 extends RefCounted
 
+const Words := preload("res://src/words.gd")
+
 const GOLD := Color(1.0, 0.82, 0.23)
 const DIM := Color(1, 1, 1, 0.72)
 ## The menus of the world map: rewards on the left edge of the screen, the squad on the right one.
@@ -92,8 +94,8 @@ func cards(c: Dictionary) -> Array:
 	var t: Dictionary = main.trial()
 	if t.chapter == c.id and main.won("metro_platform"):
 		var md: Dictionary = main.meta.d.mods[t.mod]
-		out.append({"mode": "daily", "name": "Испытание дня", "sub": "Награда получена" if int(main.meta.s.daily_day) >= main.day else "Награда: 150 монет, 2 кр.", "place": t.place, "icon": "calendar",
-			"about": "Убей %d. Условие «%s»: %s." % [int(main.meta.d.daily.target), md.name, md.about], "open": true, "daily": true})
+		out.append({"mode": "daily", "name": Words.t("Испытание дня"), "sub": Words.t("Награда получена") if int(main.meta.s.daily_day) >= main.day else Words.t("Награда: 150 монет, 2 кр."), "place": t.place, "icon": "calendar",
+			"about": Words.t("Убей %d. Условие «%s»: %s.") % [int(main.meta.d.daily.target), md.name, md.about], "open": true, "daily": true})
 	return out
 
 
@@ -106,13 +108,13 @@ func layout() -> Dictionary:
 	var L := {}
 	if not ask.is_empty():
 		L["yes"] = _b(400, 440, 230, 80, ask.ok, "gold")
-		L["no"] = _b(650, 440, 230, 80, "ОТМЕНА")
+		L["no"] = _b(650, 440, 230, 80, Words.t("ОТМЕНА"))
 		return L
 	var m: String = main.mode
 	match m:
 		"scene":
 			L["scene"] = {"rect": Rect2(-ui._ox, 0, 1280 + ui._ox * 2, 720), "label": "", "hidden": true, "col": Color.WHITE}
-			L["skip"] = _b(1070 + ui._ox * 0.85, 40, 190, 60, "ПРОПУСТИТЬ", "grey", {"size": 20})
+			L["skip"] = _b(1070 + ui._ox * 0.85, 40, 190, 60, Words.t("ПРОПУСТИТЬ"), "grey", {"size": 20})
 			return {"skip": L.skip, "scene": L.scene}
 		"title": _l_title(L)
 		"map": _l_map(L)
@@ -132,12 +134,12 @@ func layout() -> Dictionary:
 	if m == "map":
 		L["gear"] = {"rect": Rect2(1170 + ui._ox * 0.72, 8, 84, 84), "label": "", "col": Color.WHITE, "round": "gear"}
 	elif m != "title" and not (m == "settings" and back_to == "pause"):
-		L["back"] = _b(34, 644, 230, 70, "НАЗАД", "grey", {"ic": "back", "size": 26})
+		L["back"] = _b(34, 644, 230, 70, Words.t("НАЗАД"), "grey", {"ic": "back", "size": 26})
 	return L
 
 
 func _l_title(L: Dictionary) -> void:
-	L["play"] = _b(430, 566, 420, 122, "ИГРАТЬ", "gold", {"ic": "play", "size": 58})
+	L["play"] = _b(430, 566, 420, 122, Words.t("ИГРАТЬ"), "gold", {"ic": "play", "size": 58})
 
 
 func _l_map(L: Dictionary) -> void:
@@ -149,10 +151,10 @@ func _l_map(L: Dictionary) -> void:
 	for i in range(MENUS.size()):
 		var x: float = 1158.0 + ui._ox * 0.72 if i >= 4 else 14.0 - ui._ox * 0.72
 		L["go_" + MENUS[i][0]] = {"rect": Rect2(x, 100 + (i % 4) * 128, 108, 122), "label": "", "col": Color.WHITE, "menu": MENUS[i]}
-	L["duo"] = _b(150 - ui._ox * 0.72, 628, 236, 78, "ВДВОЁМ", "red", {"ic": "skins", "size": 28})
+	L["duo"] = _b(150 - ui._ox * 0.72, 628, 236, 78, Words.t("ВДВОЁМ"), "red", {"ic": "skins", "size": 28})
 	L["go_title"] = {"rect": Rect2(26 - ui._ox * 0.72, 624, 84, 84), "label": "", "col": Color.WHITE, "round": "home"}
 	if chapter_open(chapter()):
-		L["enter"] = _b(1032, 616, 214, 82, "ИГРАТЬ", "gold", {"ic": "play", "size": 30})
+		L["enter"] = _b(1032, 616, 214, 82, Words.t("ИГРАТЬ"), "gold", {"ic": "play", "size": 30})
 
 
 func _l_place(L: Dictionary) -> void:
@@ -162,7 +164,7 @@ func _l_place(L: Dictionary) -> void:
 	for i in range(list.size()):
 		L["card_%d" % i] = {"rect": Rect2(x + i * (w + 12.0), 134, w, 330), "label": "", "col": Color.WHITE, "card": list[i]}
 	if main.card_sel < list.size() and list[main.card_sel].open:
-		L["start"] = _b(960, 548, 280, 84, "НАЧАТЬ", "gold", {"ic": "play"})
+		L["start"] = _b(960, 548, 280, 84, Words.t("НАЧАТЬ"), "gold", {"ic": "play"})
 
 
 func _l_armory(L: Dictionary) -> void:
@@ -177,24 +179,24 @@ func skins_of(what: String) -> Array:
 
 func _l_weapon(L: Dictionary) -> void:
 	if ResourceLoader.exists("res://assets/ui/art/%s.webp" % item):
-		L["look3d"] = _b(330, 640, 300, 74, "ПОСМОТРЕТЬ", "violet", {"ic": "aim", "size": 25})
+		L["look3d"] = _b(330, 640, 300, 74, Words.t("ПОСМОТРЕТЬ"), "violet", {"ic": "aim", "size": 25})
 	var skins := skins_of(item)
 	if not skins.is_empty():
 		var have: int = skins.filter(func(id: String) -> bool: return main.is_owned(id)).size()
-		L["wtab"] = _b(650, 640, 330, 74, ("УЛУЧШЕНИЯ" if main.is_owned(item) else "ОРУЖИЕ") if skins_open else "СКИНЫ  %d/%d" % [have, skins.size()], "gold", {"ic": "damage" if skins_open else "skins", "size": 25})
+		L["wtab"] = _b(650, 640, 330, 74, (Words.t("УЛУЧШЕНИЯ") if main.is_owned(item) else Words.t("ОРУЖИЕ")) if skins_open else Words.t("СКИНЫ  %d/%d") % [have, skins.size()], "gold", {"ic": "damage" if skins_open else "skins", "size": 25})
 	if skins_open:
 		skins.push_front("")                         # the weapon as it was made
 		for i in range(skins.size()):
 			L["wskin%d" % i] = {"rect": Rect2(524 + (i % 2) * 364, 100 + (i / 2) * 224, 356, 216), "label": "", "col": Color.WHITE, "wskin": skins[i]}
 		return
 	if not main.is_owned(item):
-		L["buy"] = _b(700, 380, 400, 90, "КУПИТЬ: %d" % int(main.tuning[item].cost), "gold", {"ic": "coin", "off": main.total_coins < int(main.tuning[item].cost)})
+		L["buy"] = _b(700, 380, 400, 90, Words.t("КУПИТЬ: %d") % int(main.tuning[item].cost), "gold", {"ic": "coin", "off": main.total_coins < int(main.tuning[item].cost)})
 		return
 	for n in range(3):
 		var id: String = item + axes()[n].id
 		var full: bool = main.upgrade_level(id) >= int(main.tuning.armory.max_level)
 		var plan: bool = main.by_plan(id)
-		L["axis%d" % n] = _b(1010, 156 + n * 122, 218, 78, "МАКС" if full else ("ЧЕРТЁЖ" if plan else str(main.upgrade_cost(id))), "gold", {"off": full or not plan and main.total_coins < main.upgrade_cost(id), "ic": "" if full else ("wrench" if plan else "coin"), "size": 24 if plan else 28})
+		L["axis%d" % n] = _b(1010, 156 + n * 122, 218, 78, Words.t("МАКС") if full else (Words.t("ЧЕРТЁЖ") if plan else str(main.upgrade_cost(id))), "gold", {"off": full or not plan and main.total_coins < main.upgrade_cost(id), "ic": "" if full else ("wrench" if plan else "coin"), "size": 24 if plan else 28})
 
 
 func axes() -> Array:
@@ -211,7 +213,7 @@ func _l_heroes(L: Dictionary) -> void:
 		pass
 	elif has:
 		if main.meta.s.hero != h.id:
-			L["pick_hero"] = _b(980, 380, 260, 84, "ВЫБРАТЬ", "gold")
+			L["pick_hero"] = _b(980, 380, 260, 84, Words.t("ВЫБРАТЬ"), "gold")
 	var sewn := dresses(h.id)
 	for i in range(sewn.size()):
 		L["dress_" + sewn[i]] = {"rect": Rect2(642 - sewn.size() * 100 + i * 200, 504, 192, 134), "label": "", "col": Color.WHITE, "skin": sewn[i]}
@@ -228,27 +230,27 @@ func _l_skills(L: Dictionary) -> void:
 		for n in range(4):
 			var id: String = br[b].nodes[n]
 			L["node_" + id] = {"rect": Rect2(230 + n * 158, 132 + b * 168, 112, 112), "label": "", "col": Color(br[b].color), "node": id}
-	L["learn"] = _b(900, 450, 340, 84, "ИЗУЧИТЬ", "gold", {"off": main.meta.points_left(main.level()) <= 0 or not main.meta.skill_open(node_sel) or main.meta.rank(node_sel) >= int(main.meta.d.skills.nodes[node_sel].max)})
-	L["respec"] = _b(900, 556, 340, 66, "СБРОСИТЬ: %d" % int(main.meta.d.skills.respec), "grey", {"ic": "retry", "size": 22, "off": main.total_coins < int(main.meta.d.skills.respec) or main.meta.s.skills.is_empty()})
+	L["learn"] = _b(900, 450, 340, 84, Words.t("ИЗУЧИТЬ"), "gold", {"off": main.meta.points_left(main.level()) <= 0 or not main.meta.skill_open(node_sel) or main.meta.rank(node_sel) >= int(main.meta.d.skills.nodes[node_sel].max)})
+	L["respec"] = _b(900, 556, 340, 66, Words.t("СБРОСИТЬ: %d") % int(main.meta.d.skills.respec), "grey", {"ic": "retry", "size": 22, "off": main.total_coins < int(main.meta.d.skills.respec) or main.meta.s.skills.is_empty()})
 
 
 func _l_goals(L: Dictionary) -> void:
 	for i in range(3):
-		L["gtab%d" % i] = _b(180 + i * 312, 92, 300, 56, ["ЗАДАНИЯ ДНЯ", "ДОСТИЖЕНИЯ", "ПОДАРКИ"][i], "gold" if goal_tab == i else "grey", {"size": 23})
+		L["gtab%d" % i] = _b(180 + i * 312, 92, 300, 56, [Words.t("ЗАДАНИЯ ДНЯ"), Words.t("ДОСТИЖЕНИЯ"), Words.t("ПОДАРКИ")][i], "gold" if goal_tab == i else "grey", {"size": 23})
 	if goal_tab == 0:
 		for i in range(main.meta.s.tasks.size()):
 			if main.meta.task_done(i) and not main.meta.s.tasks[i].got:
-				L["task%d" % i] = _b(960, 184 + i * 150, 240, 80, "ЗАБРАТЬ", "gold", {"size": 26})
+				L["task%d" % i] = _b(960, 184 + i * 150, 240, 80, Words.t("ЗАБРАТЬ"), "gold", {"size": 26})
 	elif goal_tab == 1:
 		var list: Array = main.meta.d.feats
 		for k in range(6):
 			var i := goal_page * 6 + k
 			if i < list.size() and main.meta.feat_done(list[i]) and not main.meta.s.feats.get(list[i].id, false):
-				L["feat%d" % i] = _b(474 + (k % 2) * 614, 192 + (k / 2) * 134, 150, 62, "ВЗЯТЬ", "gold", {"size": 22})
+				L["feat%d" % i] = _b(474 + (k % 2) * 614, 192 + (k / 2) * 134, 150, 62, Words.t("ВЗЯТЬ"), "gold", {"size": 22})
 		L["gprev"] = _b(500, 580, 80, 62, "", "grey", {"arrow": -1.0})
 		L["gnext"] = _b(700, 580, 80, 62, "", "grey", {"arrow": 1.0})
 	elif main.meta.gift_ready(main.day):
-		L["gift"] = _b(490, 540, 300, 88, "ЗАБРАТЬ", "gold", {"ic": "gift"})
+		L["gift"] = _b(490, 540, 300, 88, Words.t("ЗАБРАТЬ"), "gold", {"ic": "gift"})
 
 
 func _l_bestiary(L: Dictionary) -> void:
@@ -268,13 +270,13 @@ func _l_diary(L: Dictionary) -> void:
 
 func _l_shop(L: Dictionary) -> void:
 	for i in range(3):
-		L["stab%d" % i] = _b(180 + i * 312, 88, 300, 54, ["АКЦИИ", "СКИНЫ", "ВАЛЮТА"][i], "gold" if shop_tab == i else "grey", {"size": 23})
+		L["stab%d" % i] = _b(180 + i * 312, 88, 300, 54, [Words.t("АКЦИИ"), Words.t("СКИНЫ"), Words.t("ВАЛЮТА")][i], "gold" if shop_tab == i else "grey", {"size": 23})
 	var list: Array = []
 	if shop_tab == 1:
 		for id in showcase():
 			list.append({"id": "skin_" + id, "skin": id, "name": "", "usd": offer_price(id) if id == offer() else main.tuning.skins[id].usd})
 			if id == offer():
-				list.back()["tag"] = "СКИДКА 30%"
+				list.back()["tag"] = Words.t("СКИДКА 30%")
 	else:
 		list = main.meta.d.shop.items.filter(func(g: Dictionary) -> bool: return int(g.tab) == shop_tab)
 	var row := 5 if list.size() > 8 else (4 if list.size() > 6 else 3)
@@ -297,16 +299,18 @@ func _l_settings(L: Dictionary) -> void:
 			L["vol+" + ROWS[i][0]] = _b(x + 480, y, 74, 74, "", "grey", {"arrow": 1.0})
 		else:
 			var on: bool = main.meta.s.set.get(ROWS[i][0], false)
-			L["set_" + ROWS[i][0]] = _b(x + 360, y, 194, 74, "ВКЛ" if on else "ВЫКЛ", "gold" if on else "grey", {"size": 26})
-	L["full"] = _b(660, 398, 554, 74, "ВО ВЕСЬ ЭКРАН", "violet", {"ic": "aim", "size": 26})
+			L["set_" + ROWS[i][0]] = _b(x + 360, y, 194, 74, Words.t("ВКЛ") if on else Words.t("ВЫКЛ"), "gold" if on else "grey", {"size": 26})
+	L["full"] = _b(660, 398, 554 if back_to == "pause" else 336, 74, Words.t("ВО ВЕСЬ ЭКРАН"), "violet", {"ic": "aim", "size": 24})
+	if back_to != "pause":
+		L["lang"] = _b(1010, 398, 204, 74, "ENGLISH" if Words.lang == "ru" else "РУССКИЙ", "gold", {"size": 24})
 	var known: bool = back_to != "pause" and main.account.here()
-	L["how"] = _b(76, 508, 258 if known else 530, 74, "КАК ИГРАТЬ", "grey", {"ic": "book", "size": 20 if known else 24})
+	L["how"] = _b(76, 508, 258 if known else 530, 74, Words.t("КАК ИГРАТЬ"), "grey", {"ic": "book", "size": 20 if known else 24})
 	if known:
-		L["account"] = _b(348, 508, 258, 74, "АККАУНТ", "violet", {"ic": "skins", "size": 22})
+		L["account"] = _b(348, 508, 258, 74, Words.t("АККАУНТ"), "violet", {"ic": "skins", "size": 22})
 	if back_to == "pause":
-		L["to_pause"] = _b(660, 508, 554, 74, "НАЗАД", "red", {"ic": "back", "size": 26})
+		L["to_pause"] = _b(660, 508, 554, 74, Words.t("НАЗАД"), "red", {"ic": "back", "size": 26})
 	else:
-		L["wipe"] = _b(660, 508, 554, 74, "СБРОСИТЬ ВСЁ", "grey", {"ic": "trash", "size": 24})
+		L["wipe"] = _b(660, 508, 554, 74, Words.t("СБРОСИТЬ ВСЁ"), "grey", {"ic": "trash", "size": 24})
 
 
 # ---------------------------------------------------------------- actions
@@ -450,19 +454,19 @@ func _a_weapon() -> void:
 				show.look(L[n].wskin, "weapon", skins_of(item))
 			elif main.skin.has(item):
 				main.armory_act(main.skin[item])     # taking the skin off
-				say("Обычный вид")
+				say(Words.t("Обычный вид"))
 			return
 	if ui.consume("buy"):
 		if main.armory_act(item):
-			say("Куплено!")
+			say(Words.t("Куплено!"))
 		else:
-			say("Не хватает монет", false)
+			say(Words.t("Не хватает монет"), false)
 	for n in range(3):
 		if ui.consume("axis%d" % n):
 			if main.buy_upgrade(item + axes()[n].id):
 				main.sfx.play("buy")
 			else:
-				say("Не хватает монет" if main.upgrade_level(item + axes()[n].id) < int(main.tuning.armory.max_level) else "Уже максимум", false)
+				say(Words.t("Не хватает монет") if main.upgrade_level(item + axes()[n].id) < int(main.tuning.armory.max_level) else Words.t("Уже максимум"), false)
 
 
 func _a_heroes() -> void:
@@ -474,7 +478,7 @@ func _a_heroes() -> void:
 		main.meta.s.hero = h.id
 		main._write_save()
 		main._apply_hero_skin()
-		say(h.name + " идёт в бой")
+		say(h.name + Words.t(" идёт в бой"))
 	for id in main.tuning.skins:
 		if main.tuning.skins[id].item == "hero" and ui.consume("dress_" + id):
 			show.look(id, "heroes", dresses(h.id))
@@ -489,14 +493,14 @@ func _a_skills() -> void:
 			main._write_save()
 			main.sfx.play("level")
 		else:
-			say("Нет очков навыков: повышай уровень" if main.meta.points_left(main.level()) <= 0 else "Сначала изучи предыдущий навык", false)
+			say(Words.t("Нет очков навыков: повышай уровень") if main.meta.points_left(main.level()) <= 0 else Words.t("Сначала изучи предыдущий навык"), false)
 	if ui.consume("respec"):
 		var c := int(main.meta.d.skills.respec)
 		if main.total_coins >= c and not main.meta.s.skills.is_empty():
 			main.total_coins -= c
 			main.meta.s.skills = {}
 			main._write_save()
-			say("Очки возвращены")
+			say(Words.t("Очки возвращены"))
 
 
 func _a_goals() -> void:
@@ -532,7 +536,7 @@ func _a_bestiary() -> void:
 			beast = i
 			var got: int = main.meta.take_study(main.meta.story.beasts[i].id)
 			if got > 0:
-				say("Изучено! " + main.grant({"gems": got}))
+				say(Words.t("Изучено! ") + main.grant({"gems": got}))
 
 
 func _a_diary() -> void:
@@ -558,7 +562,7 @@ func take_pass() -> void:
 		main.grant(r)
 		n += 1
 	if n > 0:
-		say("Наград получено: %d" % n)
+		say(Words.t("Наград получено: %d") % n)
 
 
 func _a_pass() -> void:
@@ -566,7 +570,7 @@ func _a_pass() -> void:
 	if ui.consume("take_pass"):
 		take_pass()
 	if ui.consume("gold_usd"):
-		_pay({"id": "pass", "name": "Золотой пропуск", "usd": main.meta.d["pass"].usd})
+		_pay({"id": "pass", "name": Words.t("Золотой пропуск"), "usd": main.meta.d["pass"].usd})
 
 
 func _a_shop() -> void:
@@ -647,22 +651,22 @@ func _buy(g: Dictionary) -> void:
 	if g.has("skin"):
 		show.look(g.skin, "shop", showcase())
 	elif g.id == "sale" and sold(g):
-		say("Акция бывает по выходным и праздникам", false)
+		say(Words.t("Акция бывает по выходным и праздникам"), false)
 	elif sold(g):
-		say("Уже получено", false)
+		say(Words.t("Уже получено"), false)
 	elif g.id == "chest":
 		main.meta.s.chest_day = main.day
 		var c: Array = main.meta.d.shop.chest
 		var twice := 2 if main.meta.vip(main.day) else 1
-		say("Сундук: " + main.grant({"coins": randi_range(int(c[0]), int(c[1])) * twice, "gems": int(main.meta.d.shop.chest_gems) * twice}))
+		say(Words.t("Сундук: ") + main.grant({"coins": randi_range(int(c[0]), int(c[1])) * twice, "gems": int(main.meta.d.shop.chest_gems) * twice}))
 	elif g.id == "offer":
 		buy_skin(offer(), offer_price(offer()))
 	elif g.id == "sale":
 		var id := sale()
 		if main.total_gems < sale_price(id):
-			say("Не хватает кристаллов", false)
+			say(Words.t("Не хватает кристаллов"), false)
 			return
-		ask = {"text": "Скин «%s» за %d кристаллов?" % [main.tuning.skins[id].name, sale_price(id)], "ok": "КУПИТЬ", "yes": func() -> void:
+		ask = {"text": Words.t("Скин «%s» за %d кристаллов?") % [main.tuning.skins[id].name, sale_price(id)], "ok": Words.t("КУПИТЬ"), "yes": func() -> void:
 			if _spend({"gems": sale_price(id)}):
 				main.meta.s.sale_week = main.meta.week(main.day)
 				say(main.grant({"skin": id}))}
@@ -671,7 +675,7 @@ func _buy(g: Dictionary) -> void:
 	elif _spend(g.cost):
 		say(main.grant(g.give))
 	else:
-		say("Не хватает кристаллов", false)
+		say(Words.t("Не хватает кристаллов"), false)
 
 
 ## A skin costs real money; `price` is lower on the day of its offer.
@@ -681,7 +685,7 @@ func buy_skin(id: String, price: float) -> void:
 
 ## Real money. This build has no payment service, so the goods are handed out as a test and the player is told so.
 func _pay(g: Dictionary) -> void:
-	ask = {"text": "«%s»  %s\nЭто тестовая версия: деньги не списываются.\nНастоящая оплата появится вместе с выходом в магазине приложений." % [g.name, usd(g.usd)], "ok": "ПОЛУЧИТЬ",
+	ask = {"text": Words.t("«%s»  %s\nЭто тестовая версия: деньги не списываются.\nНастоящая оплата появится вместе с выходом в магазине приложений.") % [g.name, usd(g.usd)], "ok": Words.t("ПОЛУЧИТЬ"),
 		"yes": func() -> void:
 			match String(g.id):
 				"vip": main.meta.add_vip(main.day)
@@ -690,7 +694,7 @@ func _pay(g: Dictionary) -> void:
 					if g.get("once", false):
 						main.meta.s.bought[g.id] = true
 			main.grant(g.get("give", {}))
-			say("Тест: «%s» получено" % g.name)}
+			say(Words.t("Тест: «%s» получено") % g.name)}
 
 
 func _a_settings() -> void:
@@ -704,10 +708,10 @@ func _a_settings() -> void:
 				main.sfx.play("click")
 		if ui.consume("set_" + r[0]):
 			if r[0] == "adult" and not st.get("adult", false):
-				ask = {"text": "Режим 18+ показывает кровь, раны и оторванные части тела. Он только для взрослых.\n\nТебе уже исполнилось 18 лет?", "ok": "МНЕ ЕСТЬ 18", "yes": func() -> void:
+				ask = {"text": Words.t("Режим 18+ показывает кровь, раны и оторванные части тела. Он только для взрослых.\n\nТебе уже исполнилось 18 лет?"), "ok": Words.t("МНЕ ЕСТЬ 18"), "yes": func() -> void:
 					main.meta.s.set.adult = true
 					main._write_save()
-					say("Режим 18+ включён")}
+					say(Words.t("Режим 18+ включён"))}
 				continue
 			st[r[0]] = not st.get(r[0], false)
 			main._write_save()
@@ -715,6 +719,10 @@ func _a_settings() -> void:
 				main.buzz(80)
 	if ui.consume("full"):
 		ui.go_full()
+	if ui.consume("lang"):
+		main.speak("en" if Words.lang == "ru" else "ru")
+		main.account.speak(Words.lang)
+		say("Язык: русский" if Words.lang == "ru" else "Language: English")
 	if ui.consume("account"):
 		main.account.open()
 	if ui.consume("how"):
@@ -723,7 +731,7 @@ func _a_settings() -> void:
 	if ui.consume("to_pause"):
 		main.mode = "pause"
 	if ui.consume("wipe"):
-		ask = {"text": "Стереть весь прогресс?\nМонеты, звёзды, герои и скины пропадут навсегда.", "ok": "СТЕРЕТЬ", "yes": func() -> void: main.wipe()}
+		ask = {"text": Words.t("Стереть весь прогресс?\nМонеты, звёзды, герои и скины пропадут навсегда."), "ok": Words.t("СТЕРЕТЬ"), "yes": func() -> void: main.wipe()}
 
 
 # ---------------------------------------------------------------- drawing
@@ -800,7 +808,7 @@ func _chrome() -> void:
 			ui._disc(mn[3], c, 48.0)
 			ui._icon(mn[2], c, 30)
 			ui._pill(Rect2(c.x - 58, c.y + 36, 116, 30), Color(0.1, 0.06, 0.2, 0.96), 999.0, 3.0, Color(0.05, 0.02, 0.1))
-			ui._fit(mn[1], Vector2(c.x, c.y + 57), 17, 100, Color.WHITE)
+			ui._fit(Words.t(mn[1]), Vector2(c.x, c.y + 57), 17, 100, Color.WHITE)
 			ui._pop()
 			if dots().get(mn[0], false):
 				_dot(c + Vector2(36, -36))
@@ -859,26 +867,26 @@ func _d_map() -> void:
 			ui._text("%d/%d" % st, Vector2(mid.x - 14, mid.y + 24), 19, GOLD)
 		else:
 			ui._text(c.name, Vector2(mid.x, mid.y - 2), 21, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-			ui._text({"base": "особые бои", "drain": "волны без конца"}.get(c.id, ""), Vector2(mid.x, mid.y + 21), 16, Color(col, 0.95), HORIZONTAL_ALIGNMENT_CENTER)
+			ui._text({"base": Words.t("особые бои"), "drain": Words.t("волны без конца")}.get(c.id, ""), Vector2(mid.x, mid.y + 21), 16, Color(col, 0.95), HORIZONTAL_ALIGNMENT_CENTER)
 		ui._pop()
 		if c.id == day_at and open:                  # today's trial shines over its place
 			var at := Vector2(mid.x, r.position.y - 24 - 5.0 * beat)
 			var done: bool = int(main.meta.s.daily_day) >= main.day
 			ui._plate(Rect2(at.x - 112, at.y - 19, 224, 38), Color(0.3, 1.0, 0.5) if not done else Color(0.5, 0.5, 0.55), not done)
 			ui._icon("done" if done else "calendar", at + Vector2(-90, 0), 14)
-			ui._text("ЕЖЕДНЕВНАЯ", at + Vector2(14, 7), 19, Color(0.7, 1.0, 0.75) if not done else DIM, HORIZONTAL_ALIGNMENT_CENTER)
+			ui._text(Words.t("ЕЖЕДНЕВНАЯ"), at + Vector2(14, 7), 19, Color(0.7, 1.0, 0.75) if not done else DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	# what is chosen
 	var c := chapter()
 	ui._frame("slot", Rect2(820, 604, 440, 106))
 	ui._fit(c.name, Vector2(934, 651), 26, 190, Color.WHITE)
 	if not chapter_open(c):
-		ui._fit("Пройди предыдущую локацию", Vector2(1044, 686), 20, 400, Color(1.0, 0.6, 0.6))
+		ui._fit(Words.t("Пройди предыдущую локацию"), Vector2(1044, 686), 20, 400, Color(1.0, 0.6, 0.6))
 	elif c.has("missions"):
 		var st := chapter_stars(c)
 		ui._text("%d / %d" % st, Vector2(952, 686), 23, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		ui._star(Vector2(890, 678), 13, true)
 	else:
-		ui._text("Режимы: %d" % c.modes.size(), Vector2(934, 686), 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._text(Words.t("Режимы: %d") % c.modes.size(), Vector2(934, 686), 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _d_place() -> void:
@@ -917,7 +925,7 @@ func _d_place() -> void:
 		ui._pop()
 	if main.card_sel < list.size():
 		var k: Dictionary = list[main.card_sel]
-		ui._para(k.about if k.open else "Сначала пройди предыдущую миссию.", Rect2(180, 484, 920, 60), 23, Color.WHITE, true)
+		ui._para(k.about if k.open else Words.t("Сначала пройди предыдущую миссию."), Rect2(180, 484, 920, 60), 23, Color.WHITE, true)
 	var got := chapter_stars(c)
 	if got[1] > 0:
 		ui._star(Vector2(585, 594), 18, true)
@@ -928,11 +936,11 @@ func _d_place() -> void:
 func _skin_state(id: String) -> Array:
 	var sd: Dictionary = main.tuning.skins[id]
 	if main.is_owned(id):
-		return ["СНЯТЬ" if main.skin.get(main.slot_of(id), "") == id else "НАДЕТЬ", "", true]
+		return [Words.t("СНЯТЬ") if main.skin.get(main.slot_of(id), "") == id else Words.t("НАДЕТЬ"), "", true]
 	if sd.has("pass"):
-		return ["В ПРОПУСКЕ", "badge", false]
+		return [Words.t("В ПРОПУСКЕ"), "badge", false]
 	if not showcase().has(id):
-		return ["НЕ СЕГОДНЯ", "", false]
+		return [Words.t("НЕ СЕГОДНЯ"), "", false]
 	return [usd(offer_price(id) if id == offer() else float(sd.usd)), "", true]
 
 
@@ -946,7 +954,7 @@ func _price(s: String, icon: String, c: Vector2, size: int, col: Color) -> void:
 
 
 func _d_armory() -> void:
-	_title("АРСЕНАЛ")
+	_title(Words.t("АРСЕНАЛ"))
 	var L := layout()
 	var k := 0
 	for id in main.ARMORY:
@@ -967,7 +975,7 @@ func _d_armory() -> void:
 		ui._push(r.get_center(), zoom)
 		if not have:
 			ui._lock(r.position + Vector2(r.size.x - 34, 34), 13)
-		ui._text("Броня" if id == "armor" else main.ITEM_NAMES[id], Vector2(mid, r.position.y + 158), 27, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._text(Words.t("Броня") if id == "armor" else Words.t(main.ITEM_NAMES[id]), Vector2(mid, r.position.y + 158), 27, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		if not have:
 			_price(str(int(main.tuning[id].cost)), "coin", Vector2(mid, r.position.y + 212), 25, GOLD if main.total_coins >= int(main.tuning[id].cost) else Color(1, 1, 1, 0.5))
 		else:
@@ -981,22 +989,22 @@ func _d_armory() -> void:
 
 
 func _d_weapon() -> void:
-	_title("БРОНЯ" if item == "armor" else String(main.ITEM_NAMES[item]).to_upper())
+	_title(Words.t("БРОНЯ") if item == "armor" else String(Words.t(main.ITEM_NAMES[item])).to_upper())
 	ui._frame("panel", Rect2(34, 100, 470, 440))
 	ui.Living.spot(ui, Vector2(269, 260), 150, Color(0.2, 0.7, 0.75, 0.16))
 	ui._pic(main.skin.get(item, item), Vector2(269, 250), Vector2(390, 210))
-	var line := {"armor": "Держит удар"}.get(item, ui.ITEM_SUB.get(item, "")) as String
+	var line := {"armor": Words.t("Держит удар")}.get(item, Words.t(ui.ITEM_SUB.get(item, ""))) as String
 	ui._text(line, Vector2(269, 420), 23, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	if item != "armor" and main.is_owned(item):
-		var t := "Урон %d" % int(round(float(main.tuning[item].dmg) * (1.0 + 0.2 * main.upgrade_level(item))))
+		var t := Words.t("Урон %d") % int(round(float(main.tuning[item].dmg) * (1.0 + 0.2 * main.upgrade_level(item))))
 		if item in main.GUNS:
-			t += "  ·  Магазин %d  ·  %.1f в сек" % [main.gun_mag(item), 1.0 / main.gun_rate(item)]
+			t += Words.t("  ·  Магазин %d  ·  %.1f в сек") % [main.gun_mag(item), 1.0 / main.gun_rate(item)]
 		ui._text(t, Vector2(269, 462), 21, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	if skins_open:
 		_d_weapon_skins()
 		return
 	if not main.is_owned(item):
-		ui._text("Закрыто", Vector2(900, 320), 40, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._text(Words.t("Закрыто"), Vector2(900, 320), 40, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	for n in range(3):
 		var a: Dictionary = axes()[n]
@@ -1033,11 +1041,11 @@ func _d_weapon_skins() -> void:
 		ui._push(r.get_center(), ui._btn_scale(n))
 		if not have:
 			ui._lock(r.position + Vector2(r.size.x - 38, 40), 15)
-		ui._fit("Обычный" if id == "" else "«%s»" % main.tuning.skins[id].name, Vector2(mid, r.position.y + 164), 25, r.size.x - 40, Color.WHITE)
+		ui._fit(Words.t("Обычный") if id == "" else Words.t("«%s»") % main.tuning.skins[id].name, Vector2(mid, r.position.y + 164), 25, r.size.x - 40, Color.WHITE)
 		if on:
-			ui._text("НАДЕТО", Vector2(mid, r.position.y + 194), 21, Color(0.5, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
+			ui._text(Words.t("НАДЕТО"), Vector2(mid, r.position.y + 194), 21, Color(0.5, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
 		else:
-			ui._text("НАДЕТЬ" if have else _skin_state(id)[0], Vector2(mid, r.position.y + 194), 22, GOLD if have or _skin_state(id)[2] else DIM, HORIZONTAL_ALIGNMENT_CENTER)
+			ui._text(Words.t("НАДЕТЬ") if have else _skin_state(id)[0], Vector2(mid, r.position.y + 194), 22, GOLD if have or _skin_state(id)[2] else DIM, HORIZONTAL_ALIGNMENT_CENTER)
 		ui._pop()
 
 
@@ -1053,7 +1061,7 @@ func _portrait(face: String, r: Rect2, col := Color.WHITE) -> void:
 
 
 func _d_heroes() -> void:
-	_title("ГЕРОИ")
+	_title(Words.t("ГЕРОИ"))
 	var L := layout()
 	var k := 0
 	for h in main.meta.d.heroes:
@@ -1081,13 +1089,13 @@ func _d_heroes() -> void:
 	ui._para(h.about, Rect2(66, 404, 880, 34), 21, Color.WHITE)
 	ui._text(h.perk, Vector2(66, 466), 21, Color(0.5, 0.95, 0.9))
 	if not main.meta.drawn(h):
-		ui._text("СКОРО", Vector2(1110, 434), 34, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._text(Words.t("СКОРО"), Vector2(1110, 434), 34, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	elif main.meta.s.hero == h.id:
-		ui._text("В БОЮ", Vector2(1110, 434), 34, Color(0.5, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
+		ui._text(Words.t("В БОЮ"), Vector2(1110, 434), 34, Color(0.5, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
 	elif h.has("after") and not main.meta.s.heroes.get(h.id, false):
-		ui._para("Придёт в отряд после миссии «%s»" % main.tuning.missions[main.mission_index(h.after)].name, Rect2(960, 380, 280, 90), 22, DIM, true)
+		ui._para(Words.t("Придёт в отряд после миссии «%s»") % main.tuning.missions[main.mission_index(h.after)].name, Rect2(960, 380, 280, 90), 22, DIM, true)
 	if dresses(h.id).is_empty():
-		ui._text("Наряды для этого героя появятся позже", Vector2(640, 578), 22, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._text(Words.t("Наряды для этого героя появятся позже"), Vector2(640, 578), 22, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	for n in L:
 		if not L[n].has("skin"):
 			continue
@@ -1105,7 +1113,7 @@ func _d_heroes() -> void:
 
 # ---------------------------------------------------------------- skills
 func _d_skills() -> void:
-	_title("НАВЫКИ")
+	_title(Words.t("НАВЫКИ"))
 	var meta: RefCounted = main.meta
 	var br: Array = meta.d.skills.branches
 	var L := layout()
@@ -1137,12 +1145,12 @@ func _d_skills() -> void:
 	ui._fit(nd.name, Vector2(1067, 264), 30, 330, Color.WHITE)
 	var now: int = meta.rank(node_sel)
 	if now > 0:
-		ui._para("Сейчас: " + String(nd.text) % int(now * float(nd.step)), Rect2(900, 280, 334, 62), 20, Color(0.5, 0.95, 0.9), true)
+		ui._para(Words.t("Сейчас: ") + String(nd.text) % int(now * float(nd.step)), Rect2(900, 280, 334, 62), 20, Color(0.5, 0.95, 0.9), true)
 	if now < int(nd.max):
-		ui._para("Дальше: " + String(nd.text) % int((now + 1) * float(nd.step)), Rect2(900, 338, 334, 62), 20, DIM, true)
+		ui._para(Words.t("Дальше: ") + String(nd.text) % int((now + 1) * float(nd.step)), Rect2(900, 338, 334, 62), 20, DIM, true)
 	else:
-		ui._text("Изучено полностью", Vector2(1067, 366), 21, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	ui._text("Очков: %d" % meta.points_left(main.level()), Vector2(1067, 430), 26, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._text(Words.t("Изучено полностью"), Vector2(1067, 366), 21, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	ui._text(Words.t("Очков: %d") % meta.points_left(main.level()), Vector2(1067, 430), 26, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 # ---------------------------------------------------------------- goals
@@ -1168,7 +1176,7 @@ func _skin_pic(id: String, c: Vector2, r: float, col := Color.WHITE) -> void:
 
 
 func _d_goals() -> void:
-	_title("ЗАДАНИЯ")
+	_title(Words.t("ЗАДАНИЯ"))
 	var meta: RefCounted = main.meta
 	if goal_tab == 0:
 		for i in range(meta.s.tasks.size()):
@@ -1183,7 +1191,7 @@ func _d_goals() -> void:
 			_reward(td, r.position + Vector2(760, 76), 30)
 			if t.got:
 				ui._icon("done", r.position + Vector2(1020, 66), 34)
-		ui._text("Новые задания каждый день. За каждое ещё +60 очков пропуска.", Vector2(640, 634), 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._text(Words.t("Новые задания каждый день. За каждое ещё +60 очков пропуска."), Vector2(640, 634), 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	elif goal_tab == 1:
 		var list: Array = meta.d.feats
 		for k in range(6):
@@ -1213,16 +1221,16 @@ func _d_goals() -> void:
 			var r := Rect2(38 + i * 172, 200, 164, 290)
 			var past := i < here if ready else i < (here if here > 0 else 7)
 			ui._frame("slot_on" if ready and i == here else "slot", r, Color(0.6, 0.65, 0.7) if past else Color.WHITE)
-			ui._text("ДЕНЬ %d" % (i + 1), r.position + Vector2(82, 48), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+			ui._text(Words.t("ДЕНЬ %d") % (i + 1), r.position + Vector2(82, 48), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 			ui._icon("done" if past else "gift", r.position + Vector2(82, 126), 42 + (3.0 * sin(ui._t * 4.0) if ready and i == here else 0.0))
 			_reward(meta.d.gifts[i], r.position + Vector2(82, 226), 25)
 		if not ready:
-			ui._text("Следующий подарок завтра", Vector2(640, 590), 26, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+			ui._text(Words.t("Следующий подарок завтра"), Vector2(640, 590), 26, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 # ---------------------------------------------------------------- bestiary
 func _d_bestiary() -> void:
-	_title("БЕСТИАРИЙ")
+	_title(Words.t("БЕСТИАРИЙ"))
 	var meta: RefCounted = main.meta
 	var list: Array = meta.story.beasts
 	var L := layout()
@@ -1249,36 +1257,36 @@ func _d_bestiary() -> void:
 	ui._frame("panel", box)
 	if rank == 0:
 		ui._text("???", Vector2(915, 330), 90, Color(1, 1, 1, 0.3), HORIZONTAL_ALIGNMENT_CENTER)
-		ui._text("Убей хотя бы одного, чтобы открыть запись", Vector2(915, 400), 22, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		ui._text(Words.t("Убей хотя бы одного, чтобы открыть запись"), Vector2(915, 400), 22, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var tn: Dictionary = main.tuning[b.id]
 	ui.Living.spot(ui, Vector2(730, 262), 124, Color(0.55, 0.08, 0.12, 0.28))
 	ui._walker(b.id, Vector2(730, 384), 240.0)
 	ui._text(b.name, Vector2(880, 158), 38, GOLD)
-	ui._text("Водится: " + b.home, Vector2(880, 190), 18, DIM)
-	var rows := [["Здоровье", clampf(float(tn.hp) / 420.0, 0.06, 1.0), "heart"], ["Урон", clampf(float(tn.dmg) / 30.0, 0.06, 1.0), "damage"], ["Скорость", clampf(float(tn.speed) / 3.2, 0.06, 1.0), "speed"]]
+	ui._text(Words.t("Водится: ") + b.home, Vector2(880, 190), 18, DIM)
+	var rows := [[Words.t("Здоровье"), clampf(float(tn.hp) / 420.0, 0.06, 1.0), "heart"], [Words.t("Урон"), clampf(float(tn.dmg) / 30.0, 0.06, 1.0), "damage"], [Words.t("Скорость"), clampf(float(tn.speed) / 3.2, 0.06, 1.0), "speed"]]
 	for i in range(3):
 		var y := 208.0 + i * 46.0
 		ui._icon(rows[i][2], Vector2(896, y + 20), 15)
 		ui._text(rows[i][0], Vector2(922, y + 27), 18, Color.WHITE)
 		ui._gauge(Rect2(1024, y, 210, 40), rows[i][1], [Color(0.85, 0.16, 0.2), Color(1.0, 0.6, 0.12), Color(0.2, 0.7, 0.75)][i])
-	var weak: String = main.ITEM_NAMES[b.weak] if rank >= 2 else "узнаешь на 25 убийствах"
-	ui._text("Слабость:", Vector2(880, 376), 20, DIM)
-	ui._text(weak, Vector2(984, 376), 20, Color(0.5, 0.95, 0.9))
+	var weak: String = Words.t(main.ITEM_NAMES[b.weak]) if rank >= 2 else Words.t("узнаешь на 25 убийствах")
+	ui._text(Words.t("Слабость:"), Vector2(880, 376), 20, DIM)
+	ui._text(weak, Vector2(888 + ui.font.get_string_size(Words.t("Слабость:"), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x, 376), 20, Color(0.5, 0.95, 0.9))
 	ui._para(b.about, Rect2(624, 404, 596, 84), 21, Color.WHITE)
-	ui._para("Совет: " + b.tip, Rect2(624, 494, 596, 32), 19, Color(0.5, 0.95, 0.9))
+	ui._para(Words.t("Совет: ") + b.tip, Rect2(624, 494, 596, 32), 19, Color(0.5, 0.95, 0.9))
 	var seen: int = int(meta.s.seen.get(b.id, 0))
 	var steps: Array = meta.d.study.steps
 	var next: int = int(steps[rank]) if rank < 3 else int(steps[2])
 	ui._gauge(Rect2(618, 544, 372, 46), clampf(float(seen) / next, 0.0, 1.0), Color(0.75, 0.55, 0.1))
-	ui._text("Убито %d" % seen + (" / %d" % next if rank < 3 else ""), Vector2(804, 575), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	ui._text(Words.t("Убито %d") % seen + (" / %d" % next if rank < 3 else ""), Vector2(804, 575), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	ui._text(meta.d.study.names[rank - 1], Vector2(1004, 562), 22, GOLD)
-	ui._text("урон по нему +%d%%" % int(float(meta.d.study.bonus[rank - 1]) * 100.0), Vector2(1004, 584), 17, DIM)
+	ui._text(Words.t("урон по нему +%d%%") % int(float(meta.d.study.bonus[rank - 1]) * 100.0), Vector2(1004, 584), 17, DIM)
 
 
 # ---------------------------------------------------------------- diary
 func _d_diary() -> void:
-	_title("СЮЖЕТ")
+	_title(Words.t("СЮЖЕТ"))
 	var L := layout()
 	for n in L:
 		if not L[n].has("scene"):
@@ -1302,14 +1310,14 @@ func _d_diary() -> void:
 		if not seen:
 			ui._pill(th, Color(0.0, 0.03, 0.04, 0.88), 18.0)
 			ui._lock(th.get_center(), 28)
-		ui._fit(sc.title if seen else "Ещё не случилось", Vector2(r.get_center().x, r.end.y - 22), 21, r.size.x - 30, Color.WHITE if seen else Color(1, 1, 1, 0.5))
+		ui._fit(sc.title if seen else Words.t("Ещё не случилось"), Vector2(r.get_center().x, r.end.y - 22), 21, r.size.x - 30, Color.WHITE if seen else Color(1, 1, 1, 0.5))
 		ui._pop()
 	ui._text("%d / %d" % [diary_page + 1, (main.meta.story.order.size() + 7) / 8], Vector2(640, 618), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 # ---------------------------------------------------------------- shop
 func _d_shop() -> void:
-	_title("МАГАЗИН")
+	_title(Words.t("МАГАЗИН"))
 	var L := layout()
 	var k := 0
 	for n in L:
@@ -1330,13 +1338,13 @@ func _d_shop() -> void:
 		var price := [usd(g.get("usd", 0.0)), "", true]
 		var pic: String = g.get("skin", offer() if g.id == "offer" else (sale() if g.id == "sale" else ""))
 		if pic != "":
-			nm = "«%s»" % main.tuning.skins[pic].name
-			about = "Скин · Веспер" if main.tuning.skins[pic].item == "hero" else String(main.ITEM_NAMES[main.tuning.skins[pic].item])
+			nm = Words.t("«%s»") % main.tuning.skins[pic].name
+			about = Words.t("Скин · Веспер") if main.tuning.skins[pic].item == "hero" else Words.t(main.ITEM_NAMES[main.tuning.skins[pic].item])
 		if g.id == "chest":
-			price[0] = "ОТКРЫТЬ"
+			price[0] = Words.t("ОТКРЫТЬ")
 		elif g.id == "offer" and pic != "":
 			price[0] = usd(offer_price(pic))
-			about = "вместо " + usd(main.tuning.skins[pic].usd)
+			about = Words.t("вместо ") + usd(main.tuning.skins[pic].usd)
 		elif g.id == "sale" and pic != "":
 			price = [str(sale_price(pic)), "gem", true]
 		elif g.has("cost"):
@@ -1357,19 +1365,19 @@ func _d_shop() -> void:
 			ui._pill(Rect2(r.position.x + 34, y - 8, r.size.x - 68, 30), Color(0.9, 0.13, 0.26), 999.0, 3.0, Color(0.05, 0.02, 0.1))
 			ui._text(g.tag, Vector2(mid, y + 14), 17, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		if g.id == "sale" and pic == "":
-			about = "по выходным и праздникам"
+			about = Words.t("по выходным и праздникам")
 		ui._fit(nm, Vector2(mid, low + 154), 23, r.size.x - 34, Color.WHITE)
 		ui._fit(about, Vector2(mid, low + 178), 17, r.size.x - 34, DIM)
 		if gone:
-			var word: String = {"chest": "ЗАВТРА", "sale": "СКОРО"}.get(g.id, "ЕСТЬ")
-			ui._text(word, Vector2(mid, low + 215), 23, Color(0.5, 1.0, 0.6) if word != "СКОРО" else DIM, HORIZONTAL_ALIGNMENT_CENTER)
+			var word: String = {"chest": Words.t("ЗАВТРА"), "sale": Words.t("СКОРО")}.get(g.id, Words.t("ЕСТЬ"))
+			ui._text(word, Vector2(mid, low + 215), 23, Color(0.5, 1.0, 0.6) if word != Words.t("СКОРО") else DIM, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			_price(price[0], price[1], Vector2(mid, low + 215), 27, GOLD)
 		ui._pop()
 	if shop_tab == 1:
 		var left: int = main.meta.to_reset() / 60
 		ui._icon("hourglass", Vector2(470, 676), 20)
-		ui._text("Новые скины через %d ч %02d мин" % [left / 60, left % 60], Vector2(500, 685), 24, Color.WHITE)
+		ui._text(Words.t("Новые скины через %d ч %02d мин") % [left / 60, left % 60], Vector2(500, 685), 24, Color.WHITE)
 
 
 ## A skin in a frame: the splash art of a costume, or the weapon in its own light.
@@ -1388,17 +1396,17 @@ func _skin_card(id: String, r: Rect2, k: int) -> void:
 func _l_coop(L: Dictionary) -> void:
 	match main.coop.state:
 		main.Coop.OFF:
-			L["make"] = _b(120, 416, 440, 96, "СОЗДАТЬ КОМНАТУ", "gold", {"ic": "play", "size": 30})
+			L["make"] = _b(120, 416, 440, 96, Words.t("СОЗДАТЬ КОМНАТУ"), "gold", {"ic": "play", "size": 30})
 			for i in range(10):
 				var k := (i + 1) % 10
 				L["num_%d" % k] = _b(716 + (i % 5) * 92, 316 + (i / 5) * 88, 82, 78, str(k), "grey", {"size": 34})
-			L["num_del"] = _b(716, 498, 174, 82, "СТЕРЕТЬ", "grey", {"size": 23})
-			L["join"] = _b(902, 498, 264, 82, "ВОЙТИ", "gold" if digits.length() == 5 else "grey", {"size": 30, "off": digits.length() < 5})
+			L["num_del"] = _b(716, 498, 174, 82, Words.t("СТЕРЕТЬ"), "grey", {"size": 23})
+			L["join"] = _b(902, 498, 264, 82, Words.t("ВОЙТИ"), "gold" if digits.length() == 5 else "grey", {"size": 30, "off": digits.length() < 5})
 		main.Coop.WAITING:
-			L["invite"] = _b(420, 480, 440, 96, "ПОЗВАТЬ ДРУГА", "gold", {"ic": "skins", "size": 30})
+			L["invite"] = _b(420, 480, 440, 96, Words.t("ПОЗВАТЬ ДРУГА"), "gold", {"ic": "skins", "size": 30})
 		main.Coop.READY:
 			if not main.coop.ready_me:
-				L["arm"] = _b(440, 548, 400, 92, "К БОЮ", "gold", {"ic": "arms", "size": 38})
+				L["arm"] = _b(440, 548, 400, 92, Words.t("К БОЮ"), "gold", {"ic": "arms", "size": 38})
 
 
 func _a_coop() -> void:
@@ -1426,10 +1434,10 @@ func _invite() -> void:
 	if main.coop.address().begins_with("wss://"):
 		link = "https://%s/?room=%s" % [main.coop.address().substr(6), main.coop.code]
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("(function(u){var c=function(){navigator.clipboard&&navigator.clipboard.writeText(u).catch(function(){})};if(navigator.share){navigator.share({title:'Vesperrot',text:'Давай вдвоём против зомби!',url:u}).catch(function(e){if(e.name!='AbortError')c()})}else c()})(%s)" % JSON.stringify(link), true)
+		JavaScriptBridge.eval("(function(u){var c=function(){navigator.clipboard&&navigator.clipboard.writeText(u).catch(function(){})};if(navigator.share){navigator.share({title:'Vesperrot',text:%s,url:u}).catch(function(e){if(e.name!='AbortError')c()})}else c()})(%s)" % [JSON.stringify(Words.t("Давай вдвоём против зомби!")), JSON.stringify(link)], true)
 	else:
 		DisplayServer.clipboard_set(link)
-	say("Отправь другу ссылку или номер комнаты")
+	say(Words.t("Отправь другу ссылку или номер комнаты"))
 
 
 ## A hero standing in the room with his name under him.
@@ -1449,16 +1457,16 @@ func _seat(face: String, title: String, sub: String, x: float, ok: bool, flip: b
 
 
 func _d_coop() -> void:
-	_title("ВДВОЁМ")
+	_title(Words.t("ВДВОЁМ"))
 	var c: Node = main.coop
 	var me: Dictionary = main.meta.hero()
 	match c.state:
 		main.Coop.OFF:
 			ui._frame("panel", Rect2(70, 110, 540, 500))
 			ui._frame("panel", Rect2(670, 110, 540, 500))
-			ui._fit("НОВАЯ КОМНАТА", Vector2(340, 182), 34, 460, GOLD)
-			ui._para("Создай комнату и отправь ссылку другу. Вместе против волн зомби. Упал напарник: встань рядом и подними его.", Rect2(116, 216, 448, 170), 25, Color.WHITE, true)
-			ui._fit("ЕСТЬ НОМЕР?", Vector2(940, 182), 34, 460, GOLD)
+			ui._fit(Words.t("НОВАЯ КОМНАТА"), Vector2(340, 182), 34, 460, GOLD)
+			ui._para(Words.t("Создай комнату и отправь ссылку другу. Вместе против волн зомби. Упал напарник: встань рядом и подними его."), Rect2(116, 216, 448, 170), 25, Color.WHITE, true)
+			ui._fit(Words.t("ЕСТЬ НОМЕР?"), Vector2(940, 182), 34, 460, GOLD)
 			for i in range(5):
 				var r := Rect2(740 + i * 82, 204, 72, 84)
 				ui._pill(r, Color(0.07, 0.04, 0.16), 14.0, 3.0, GOLD if i == digits.length() else Color(0.42, 0.34, 0.72))
@@ -1466,38 +1474,38 @@ func _d_coop() -> void:
 					ui._text(digits[i], r.get_center() + Vector2(0, 19), 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 			if c.note != "":
 				ui._fit(c.note, Vector2(640, 96), 24, 700, Color(1.0, 0.65, 0.5))
-				if c.note.begins_with("Сервер") or c.note.begins_with("Не получ"):
-					ui._fit("Для игры вдвоём открой: " + String(main.meta.d.coop.site), Vector2(760, 682), 24, 900, GOLD)
+				if c.note in [Words.t("Сервер не отвечает"), Words.t("Не получилось связаться с сервером")]:
+					ui._fit(Words.t("Для игры вдвоём открой: ") + String(main.meta.d.coop.site), Vector2(760, 682), 24, 900, GOLD)
 		main.Coop.CALLING:
 			ui._frame("panel", Rect2(340, 250, 600, 200))
-			ui._fit("Соединяюсь" + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 366), 40, 520, Color.WHITE)
+			ui._fit(Words.t("Соединяюсь") + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 366), 40, 520, Color.WHITE)
 		main.Coop.WAITING:
 			ui._frame("panel", Rect2(290, 120, 700, 490))
-			ui._fit("НОМЕР КОМНАТЫ", Vector2(640, 196), 32, 600, GOLD)
+			ui._fit(Words.t("НОМЕР КОМНАТЫ"), Vector2(640, 196), 32, 600, GOLD)
 			for i in range(5):
 				var r := Rect2(395 + i * 100, 222, 90, 116)
 				ui._pill(r, Color(0.07, 0.04, 0.16), 18.0, 4.0, GOLD)
 				ui._text(c.code[i], r.get_center() + Vector2(0, 26), 72, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-			ui._fit((c.note + ". " if c.note != "" else "") + "Ждём напарника" + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 400), 28, 620, Color.WHITE)
-			ui._fit("Не закрывай игру, пока он не войдёт", Vector2(640, 442), 21, 620, DIM)
+			ui._fit((c.note + ". " if c.note != "" else "") + Words.t("Ждём напарника") + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 400), 28, 620, Color.WHITE)
+			ui._fit(Words.t("Не закрывай игру, пока он не войдёт"), Vector2(640, 442), 21, 620, DIM)
 		main.Coop.READY:
-			_seat(me.face, me.name, "К БОЮ!" if c.ready_me else "собирается", 190, c.ready_me, false)
-			_seat(c._hero(c.mate.get("hero", "vesper")).face, c.mate_name(), "К БОЮ!" if c.ready_mate else "уровень %d" % int(c.mate.get("level", 1)), 710, c.ready_mate, true)
+			_seat(me.face, me.name, Words.t("К БОЮ!") if c.ready_me else Words.t("собирается"), 190, c.ready_me, false)
+			_seat(c._hero(c.mate.get("hero", "vesper")).face, c.mate_name(), Words.t("К БОЮ!") if c.ready_mate else Words.t("уровень %d") % int(c.mate.get("level", 1)), 710, c.ready_mate, true)
 			ui._text("+", Vector2(640, 356), 74, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 			if c.ready_me:
-				ui._fit("Ждём, пока напарник возьмёт оружие" + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 600), 28, 800, Color.WHITE)
+				ui._fit(Words.t("Ждём, пока напарник возьмёт оружие") + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 600), 28, 800, Color.WHITE)
 
 
 func _d_settings() -> void:
 	ui._veil(0.7)
 	ui._frame("violet", Rect2(346 if back_to != "pause" else 510, 10, 260 if back_to == "pause" else 240, 64))
-	ui._fit("НАСТРОЙКИ", Vector2(466 if back_to != "pause" else 640, 52), 32, 172, Color.WHITE)
+	ui._fit(Words.t("НАСТРОЙКИ"), Vector2(466 if back_to != "pause" else 640, 52), 32, 172, Color.WHITE)
 	ui._frame("panel", Rect2(24, 94, 1232, 546))
 	for i in range(ROWS.size()):
 		var x := 60.0 + (i % 2) * 600.0
 		var y := 122.0 + (i / 2) * 92.0
 		ui._icon(ROWS[i][2], Vector2(x + 26, y + 37), 23)
-		ui._text(ROWS[i][1], Vector2(x + 62, y + 46), 24, Color.WHITE)
+		ui._text(Words.t(ROWS[i][1]), Vector2(x + 62, y + 46), 24, Color.WHITE)
 		if i < 2:
 			var v := int(round(float(main.meta.s.set[ROWS[i][0]]) * 5.0))
 			for k in range(5):

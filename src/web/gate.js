@@ -229,7 +229,15 @@
     const seen = await ask(home + 'api/ping').then((r) => r.json()).then((r) => r.game === 'vesperrot', () => false);
     if (!seen && !acc) { guest = true; offerGuest(); }
   }
+  let top = '';                         // the tables of the best the game has not taken yet
   window.__gate = {
+    async ask(mine) {                   // hands in the results of this phone and brings the tables
+      if (!acc || !acc.token) { top = JSON.stringify({ error: 'door' }); return; }
+      const who = acc.id, r = await api('top', JSON.parse(mine), acc.token);
+      if (r.status === 401) leave();
+      top = JSON.stringify(r.status === 200 && acc && acc.id === who ? r : { error: r.status === 401 ? 'door' : r.error || 'net' });
+    },
+    top() { const t = top; top = ''; return t; },
     take() { const g = gift; gift = null; if (g && !g.id) settled = true; return g ? JSON.stringify(g) : ''; },
     own() { settled = true; if (acc) { acc.seen = acc.rev; keep(); box.set('owner', acc.id); } },
     put(text) {

@@ -655,7 +655,14 @@ func _test_economy(g: Node3D) -> void:
 	g.total_coins = 0
 	check(not g.buy_upgrade("rifle") and m.s.plans == 1, "a cheap level does not take a blueprint")
 	g.upgrades["rifle"] = 2
+	var road: Dictionary = g.stars_best
+	g.stars_best = {}
+	check(not g.buy_upgrade("rifle") and m.s.plans == 1 and g.cap_place(2, 15) == m.d.chapters[0].name, "no money and no blueprint buys more than the story has opened")
+	g.stars_best = {m.d.chapters[0].missions.back(): 1}
 	check(g.buy_upgrade("rifle") and m.s.plans == 0 and g.upgrade_level("rifle") == 3, "a blueprint pays for a dear one")
+	g.stars_best = road
+	_test_growth(g)
+	_test_ranks(g)
 	check(not g.buy_upgrade("rifle"), "without it coins are needed")
 	# a booster doubles one run
 	g.goal = "waves"
@@ -951,6 +958,19 @@ func _test_coop(g: Node3D) -> void:
 	for q in range(c.LONE + 2):
 		c._got({"w": [1, 1, 1.0, 0, 1.0, []]})
 	check(g.enemies.is_empty(), "whom the host no longer knows is not left behind")
+	c._got({"e": [["spawn", 70, "boss", g.hero_x + 3.0, 4.0, "ffffffff", 900.0], ["spawn", 71, "walker", 15.0, 2.4, "ffffffff", 50.0]]})
+	var great: Dictionary = c._enemy(70)
+	c._got({"e": [["move", 70, "charge", -1.0, g.hero_x + 3.0], ["move", 70, "x", 1.0, 1.0], ["falls", ["a"]], ["falls", 3], ["falls", [1.0, 2.5]], ["guard", 70, [71, 99]]]})
+	check(great.has("move") and g.moves.falls.size() == 2 and great.kin.size() == 1, "the moves of the great one reach the other phone, nonsense does not")
+	check(g.moves.wound(great) < 1.0, "his shield holds here too")
+	g.hp = 100.0
+	g.inv = 0.0
+	g.dash_t = 0.0
+	var stood: float = great.x
+	for i in range(90):
+		c.follow(0.02)
+	check(g.hp < 100.0 and great.x < stood, "and his charge hurts the hero of this phone")
+	g.moves.begin()
 	c._got({"sys": "gone"})
 	check(not c.active() and g.mode == "play" and c.host, "a mate who left leaves the fight running")
 	c.leave()
@@ -1196,6 +1216,69 @@ func _test_boss_moves(g: Node3D) -> void:
 	m.begin()
 	g._set_mission(was)
 	g.mode = "title"
+
+
+## The tables of the best: what is told to the server, what a place pays, and that it pays once.
+func _test_ranks(g: Node3D) -> void:
+	var m: RefCounted = g.meta
+	var day: int = g.day
+	var kept := [m.s.board, m.s.board_paid, g.total_gems, g.account.ranks, m.s.tower]
+	m.s.board = {}
+	m.s.tower = 4
+	m.note("wave", 9, day)
+	m.note("wave", 6, day)
+	check(m.results(day) == {"week": m.week(day), "tower": 4, "wave": 9}, "the best of the week is kept")
+	check(m.results(day + 7).week == m.week(day) and not m.results(day + 14).has("wave"), "a late result keeps its week, an old one is dropped")
+	m.note("timed", 30, day + 7)
+	check(not m.s.board.has("wave") and m.s.board.timed == 30, "Monday begins anew")
+	check(m.prize(0) == 0 and m.prize(1) > m.prize(2) and m.prize(2) > m.prize(10) and m.prize(5000) == 0, "prizes fall with the place")
+	m.s.board_paid = 0
+	g.total_gems = 0
+	var a := {"week": 5, "boards": {}, "last": {"wave": 1.0, "timed": 0.0}}
+	g.account.take_ranks(a)
+	g.account.take_ranks(a)
+	check(g.total_gems == m.prize(1), "a week is paid once")
+	g.account.take_ranks({"error": "net"})
+	check(g.account.ranks.has("boards"), "a broken line does not wipe the tables")
+	m.s.board = kept[0]
+	m.s.board_paid = kept[1]
+	g.total_gems = kept[2]
+	g.account.ranks = kept[3]
+	m.s.tower = kept[4]
+
+
+## The strength of a hero is spread over all four acts, whatever the purse holds.
+func _test_growth(g: Node3D) -> void:
+	var caps: Array = g.tuning.armory.caps
+	var places: int = g.meta.d.chapters.filter(func(c: Dictionary) -> bool: return c.has("missions")).size()
+	check(caps.size() == places and caps.back() == g.tuning.armory.max_level and caps[1] <= 3, "the last level opens in the last location")
+	for i in range(1, caps.size()):
+		check(caps[i] >= caps[i - 1] and caps[i] <= caps[i - 1] + 1, "a level at a time")
+	var most := 0
+	for id in g.meta.d.skills.nodes:
+		most += int(g.meta.d.skills.nodes[id].max)
+	var stage := 850                             # XP of a stage on the average, tools/play_campaign.gd career
+	check(g.level_info(20 * stage).level - 1 <= most / 8, "the first location gives a few points, not all")
+	check(g.level_info(120 * stage).level - 1 <= most / 2, "half of the skills are left for the later acts")
+	check(g.level_info(480 * stage).level - 1 >= most, "the whole story is enough for every skill")
+	# a save from before gives the points back and pays out what is above the cap
+	var was := [g.upgrades, g.total_coins, g.meta.s.skills, g.stars_best]
+	g.upgrades = {"rifle": 5, "armor/mag": 1, "ab_mech": 6}
+	g.total_coins = 0
+	g.meta.s.skills = {"dmg": 3}
+	g.stars_best = {}
+	g.meta.s.econ = 0
+	g._settle()
+	var c: Array = g.tuning.armory.costs
+	var a: Array = g.gear.d.level.costs
+	check(g.upgrades["rifle"] == 2 and g.upgrades["armor/mag"] == 1 and g.meta.s.skills.is_empty(), "levels above the cap are taken back")
+	check(g.total_coins == int(c[2]) + int(c[3]) + int(c[4]) + int(a[1]) + int(a[2]) + int(a[3]) + int(a[4]) + int(a[5]), "and paid for: %d" % g.total_coins)
+	g._settle()
+	check(g.upgrades["rifle"] == 2, "only once")
+	g.upgrades = was[0]
+	g.total_coins = was[1]
+	g.meta.s.skills = was[2]
+	g.stars_best = was[3]
 
 
 ## A finished location opens as a nightmare: stronger, with stars of its own, and the story's progress stays as it was.

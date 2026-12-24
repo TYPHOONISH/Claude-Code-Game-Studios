@@ -680,6 +680,20 @@ func _event(ev: Array) -> void:
 				e.tele = {"x": e.x, "r": float(d.slam_radius)}
 		"spit" when n >= 5 and not host:
 			main.spit_at(float(ev[1]), clampf(float(ev[2]), -30.0, 30.0), clampf(float(ev[3]), 0.0, 200.0), float(ev[4]), str(ev[5]) if n > 5 else "", str(ev[6]) if n > 6 else "")
+		"move" when n >= 5 and not host:
+			var e := _enemy(ev[1])
+			if not e.is_empty() and main.moves.TIPS.has(str(ev[2])):
+				e.x = clampf(float(ev[4]), main.left_edge - 3.0, main.lane + 5.0)
+				e.nx = e.x
+				main.moves.start(e, str(ev[2]), 1.0 if float(ev[3]) >= 0.0 else -1.0)
+		"falls" when n >= 2 and not host:
+			if ev[1] is Array and ev[1].size() <= 12 and ev[1].all(func(v: Variant) -> bool: return v is float or v is int):
+				main.moves.drop(ev[1])
+		"guard" when n >= 3 and not host:
+			var e := _enemy(ev[1])
+			if not e.is_empty() and ev[2] is Array:
+				e.guard = float(main.tuning.boss_moves.call.time)
+				e.kin = ev[2].map(_enemy).filter(func(k: Dictionary) -> bool: return not k.is_empty())
 		"blink" when n >= 3 and not host:
 			var e := _enemy(ev[1])
 			if not e.is_empty():
@@ -992,6 +1006,8 @@ func follow(dt: float) -> void:
 	for e in main.enemies:
 		e.flash = maxf(0.0, e.flash - dt)
 		e.cd = maxf(0.0, e.cd - dt)
+		if main.moves.follow(e, dt):
+			continue
 		if e.moving:
 			e.nx += float(e.face) * float(main.tuning[e.kind].speed) * 0.6 * dt
 		e.x = lerpf(e.x, e.nx, 1.0 - exp(-dt * 10.0))

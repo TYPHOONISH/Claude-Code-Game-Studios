@@ -280,7 +280,8 @@ func _l_abilities(L: Dictionary) -> void:
 		var mine: bool = main.gear.chosen() == id
 		var top: bool = main.gear.full(id)
 		L["abt_" + id] = _b(at.x + 22, at.y + 176, 166, 66, Words.t("ВЗЯТО") if mine else Words.t("ВЗЯТЬ"), "violet" if mine else "grey", {"size": 23})
-		L["abu_" + id] = _b(at.x + 200, at.y + 176, 184, 66, Words.t("МАКС") if top else ui.sum(main.gear.cost(id), true), "gold", {"off": top or main.total_coins < main.gear.cost(id), "ic": "" if top else "coin", "size": 25})
+		var later: bool = main.gear.waits(id) != ""
+		L["abu_" + id] = _b(at.x + 200, at.y + 176, 184, 66, Words.t("МАКС") if top else Words.t("ПОЗЖЕ") if later else ui.sum(main.gear.cost(id), true), "gold", {"off": top or later or main.total_coins < main.gear.cost(id), "ic": "" if top or later else "coin", "size": 25})
 
 
 ## The skins made for a weapon, bought or not.
@@ -307,6 +308,9 @@ func _l_weapon(L: Dictionary) -> void:
 		var id: String = item + axes()[n].id
 		var full: bool = main.upgrade_level(id) >= int(main.tuning.armory.max_level)
 		var plan: bool = main.by_plan(id)
+		if not full and main.upgrade_level(id) >= main.upgrade_cap():
+			L["axis%d" % n] = _b(1010, 156 + n * 122, 218, 78, Words.t("ПОЗЖЕ"), "gold", {"off": true, "size": 24})
+			continue
 		L["axis%d" % n] = _b(1010, 156 + n * 122, 218, 78, Words.t("МАКС") if full else (Words.t("ЧЕРТЁЖ") if plan else ui.sum(main.upgrade_cost(id), true)), "gold", {"off": full or not plan and main.total_coins < main.upgrade_cost(id), "ic": "" if full else ("wrench" if plan else "coin"), "size": 24 if plan else 28})
 
 
@@ -357,8 +361,14 @@ func _l_skills(L: Dictionary) -> void:
 
 
 func _l_goals(L: Dictionary) -> void:
-	for i in range(4):
-		L["gtab%d" % i] = _b(32 + i * 306, 92, 296, 56, [Words.t("ЗАДАНИЯ ДНЯ"), Words.t("ДОСТИЖЕНИЯ"), Words.t("ПОДАРКИ"), Words.t("КОНТРАКТЫ")][i], "gold" if goal_tab == i else "grey", {"size": 22})
+	var tabs := [Words.t("ЗАДАНИЯ ДНЯ"), Words.t("ДОСТИЖЕНИЯ"), Words.t("ПОДАРКИ"), Words.t("КОНТРАКТЫ")] + ([Words.t("РЕКОРДЫ")] if main.account.ranked else [])
+	var wide := 1226.0 / tabs.size()
+	for i in range(tabs.size()):
+		L["gtab%d" % i] = _b(32 + i * wide, 92, wide - 10, 56, tabs[i], "gold" if goal_tab == i else "grey", {"size": 22})
+	if goal_tab == 4:
+		if main.account.ranks.get("error", "") == "door":
+			L["door"] = _b(490, 420, 300, 80, Words.t("ВОЙТИ"), "gold", {"size": 28})
+		return
 	if goal_tab == 3:
 		for i in range(main.meta.s.pacts.size()):
 			if main.arena.pact_done(i) and not main.meta.s.pacts[i].got:
@@ -639,8 +649,14 @@ func _a_abilities() -> void:
 		if ui.consume("abu_" + id):
 			if main.gear.train(id):
 				say(Words.t("%s: уровень %d") % [main.gear.d.list[id].name, main.gear.level(id)])
+			elif main.gear.waits(id) != "":
+				say(_later(main.gear.waits(id)), false)
 			elif not main.gear.full(id):
 				say(Words.t("Не хватает монет"), false)
+
+
+func _later(place: String) -> String:
+	return Words.t("Следующий уровень откроет локация «%s»") % place
 
 
 func _a_weapon() -> void:
@@ -669,7 +685,9 @@ func _a_weapon() -> void:
 			if main.buy_upgrade(item + axes()[n].id):
 				main.sfx.play("buy")
 			else:
-				say(Words.t("Не хватает монет") if main.upgrade_level(item + axes()[n].id) < int(main.tuning.armory.max_level) else Words.t("Уже максимум"), false)
+				var lv: int = main.upgrade_level(item + axes()[n].id)
+				var place: String = main.cap_place(lv, int(main.tuning.armory.max_level))
+				say(_later(place) if place != "" else Words.t("Не хватает монет") if lv < int(main.tuning.armory.max_level) else Words.t("Уже максимум"), false)
 
 
 func _a_heroes() -> void:
@@ -720,6 +738,13 @@ func _a_skills() -> void:
 
 
 func _a_goals() -> void:
+	if ui.consume("gtab4"):
+		goal_tab = 4
+		main.account.ask_ranks()
+	if ui.consume("door"):
+		main.account.ranks = {}
+		goal_tab = 0
+		main.account.open()
 	for i in range(4):
 		if ui.consume("gtab%d" % i):
 			goal_tab = i
@@ -1347,6 +1372,10 @@ func _d_weapon() -> void:
 		ui._text(String(a.text) % int(lv * float(a.step)), r.position + Vector2(456, 82), 23, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 		for z in range(5):
 			ui._pill(Rect2(r.position.x + 104 + z * 48, r.position.y + 64, 42, 16), _pip(z, lv))
+	var top := int(main.tuning.armory.max_level)
+	var place: String = main.cap_place(main.upgrade_cap(), top)
+	if place != "":
+		ui._fit(Words.t("Сейчас до уровня %d. Выше откроет локация «%s»") % [main.upgrade_cap(), place], Vector2(885, 536), 21, 700, DIM)
 
 
 ## The ordinary look and every skin of the weapon: worn, bought, or closed with its price.
@@ -1572,6 +1601,9 @@ func _skin_pic(id: String, c: Vector2, r: float, col := Color.WHITE) -> void:
 func _d_goals() -> void:
 	_title(Words.t("ЗАДАНИЯ"))
 	var meta: RefCounted = main.meta
+	if goal_tab == 4:
+		_d_ranks()
+		return
 	if goal_tab == 0:
 		for i in range(meta.s.tasks.size()):
 			var t: Dictionary = meta.s.tasks[i]
@@ -1646,6 +1678,44 @@ func _d_goals() -> void:
 			_reward(meta.d.gifts[i], r.position + Vector2(82, 226), 25)
 		if not ready:
 			ui._text(Words.t("Следующий подарок завтра"), Vector2(640, 590), 26, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## The tables of the best: ten names each, and the own place under them.
+func _d_ranks() -> void:
+	var a: Dictionary = main.account.ranks
+	if not a.get("boards") is Dictionary:
+		ui._frame("panel", Rect2(290, 220, 700, 320))
+		var why := Words.t("Загружаю") + ".".repeat(int(ui._t * 2.0) % 4)
+		if a.has("error"):
+			why = Words.t("Войди в аккаунт, чтобы соревноваться") if a.error == "door" else Words.t("Нет связи. Загляни позже")
+		ui._fit(why, Vector2(640, 350), 30, 620, Color.WHITE)
+		return
+	var boards: Array = main.meta.d.ranks.boards
+	for k in range(boards.size()):
+		var bd: Dictionary = boards[k]
+		var t: Dictionary = a.boards.get(bd.id, {})
+		var r := Rect2(32 + k * 409, 158, 398, 424)
+		ui._frame("panel", r)
+		ui._icon(bd.icon, r.position + Vector2(50, 44), 25)
+		ui._text(bd.name, r.position + Vector2(84, 46), 25, GOLD)
+		ui._text(Words.t("за неделю") if bd.id != "tower" else Words.t("за всё время"), r.position + Vector2(84, 68), 16, DIM)
+		var list: Array = t.get("list", [])
+		for i in range(mini(list.size(), 10)):
+			var y := r.position.y + 100 + i * 29.0
+			var mine := int(list[i][2]) == 1
+			var tone: Color = [Color(1.0, 0.82, 0.28), Color(0.82, 0.88, 0.96), Color(0.93, 0.62, 0.36)][i] if i < 3 else Color(0.66, 0.6, 0.84)
+			if mine:
+				ui._pill(Rect2(r.position.x + 18, y - 21, 362, 28), Color(0.45, 0.24, 0.85, 0.75), 10.0)
+			ui._text(str(i + 1), Vector2(r.position.x + 44, y), 21, tone, HORIZONTAL_ALIGNMENT_CENTER)
+			ui._text(String(list[i][0]).left(16), Vector2(r.position.x + 68, y), 20, Color.WHITE)
+			ui._text(str(int(list[i][1])), Vector2(r.position.x + 370, y), 21, tone, HORIZONTAL_ALIGNMENT_RIGHT)
+		if list.is_empty():
+			ui._para(Words.t("Пока никого. Стань первым!"), Rect2(r.position + Vector2(40, 180), Vector2(318, 90)), 24, Color.WHITE, true)
+		var place := int(t.get("place", 0))
+		var foot := Words.t("Ты ещё не играл") if place == 0 else Words.t("Ты: %d место из %d") % [place, int(t.get("all", 0))]
+		ui._fit(foot, r.position + Vector2(199, 402), 20, 350, GOLD if place > 0 else DIM)
+	var pay: Array = main.meta.d.ranks.prizes
+	ui._fit(Words.t("В понедельник кристаллы за место: 1 — %d, до %d — %d, до %d — %d") % [int(pay[0][1]), int(pay[1][0]), int(pay[1][1]), int(pay[2][0]), int(pay[2][1])], Vector2(760, 622), 21, 940, DIM)
 
 
 # ---------------------------------------------------------------- bestiary

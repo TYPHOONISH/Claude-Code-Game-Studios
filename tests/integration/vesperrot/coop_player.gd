@@ -17,6 +17,7 @@ var saved := 0
 var most_apart := 0.0
 var seen_mate := false
 var fell := false
+var shown := {}                 # moves of the great ones seen on this phone
 
 
 func _initialize() -> void:
@@ -61,6 +62,7 @@ func _process(dt: float) -> bool:
 				log_("together with %s, level %d" % [c.mate_name(), c.mate.level])
 				g._set_mode("coop")
 				g.loadout = ["rifle", "katana", "grenade"]
+				g.meta.d.coop.boss_hp = 12.0        # long enough to see his moves
 				g.mode = "loadout"
 				g.launch()
 				step = 2
@@ -81,7 +83,7 @@ func _process(dt: float) -> bool:
 func _play(_dt: float) -> bool:
 	var c: Node = g.coop
 	if g.mode in ["win", "over"]:
-		log_("RESULT %s wave %d kills %d saved %d apart %.2f froze %.1f tally %s mate %s head %s" % [g.mode, g.wave, g.kills, saved, most_apart, froze, JSON.stringify(c.tally), seen_mate, g.result.get("head", "")])
+		log_("RESULT %s wave %d kills %d saved %d apart %.2f froze %.1f tally %s mate %s moves %s head %s" % [g.mode, g.wave, g.kills, saved, most_apart, froze, JSON.stringify(c.tally), seen_mate, " ".join(shown.keys()), g.result.get("head", "")])
 		c.flush()
 		step = 4
 		t = 227.0
@@ -100,6 +102,9 @@ func _play(_dt: float) -> bool:
 		quit()
 		return true
 	var m: Dictionary = c.mate
+	for e in g.enemies:
+		if e.has("move"):
+			shown[e.move.k] = true
 	if m.has("node"):
 		seen_mate = seen_mate or absf(m.x - 13.0) > 1.0
 	if t - said > 10.0:

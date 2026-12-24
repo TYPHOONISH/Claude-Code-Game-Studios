@@ -347,15 +347,15 @@
    "hp": {
     "name": "Закалка",
     "icon": "maxhp",
-    "max": 3,
-    "step": 10,
+    "max": 5,
+    "step": 6,
     "text": "+%d к здоровью"
    },
    "heal": {
     "name": "Полевой врач",
     "icon": "medkit",
-    "max": 3,
-    "step": 20,
+    "max": 5,
+    "step": 12,
     "text": "аптечки лечат на %d%% больше"
    },
    "regen": {
@@ -375,57 +375,57 @@
    "dmg": {
     "name": "Твёрдая рука",
     "icon": "damage",
-    "max": 3,
-    "step": 5,
+    "max": 5,
+    "step": 3,
     "text": "+%d%% урона"
    },
    "reload": {
     "name": "Быстрые пальцы",
     "icon": "mags",
-    "max": 3,
-    "step": 8,
+    "max": 5,
+    "step": 5,
     "text": "перезарядка быстрее на %d%%"
    },
    "ammo": {
     "name": "Запасливый",
     "icon": "arms",
-    "max": 2,
-    "step": 20,
+    "max": 4,
+    "step": 10,
     "text": "+%d%% патронов"
    },
    "crit": {
     "name": "Точно в лоб",
     "icon": "crit",
-    "max": 3,
-    "step": 5,
+    "max": 5,
+    "step": 3,
     "text": "%d%% шанс двойного урона"
    },
    "speed": {
     "name": "Лёгкий шаг",
     "icon": "speed",
-    "max": 3,
-    "step": 4,
+    "max": 4,
+    "step": 3,
     "text": "+%d%% к скорости"
    },
    "dash": {
     "name": "Рывок",
     "icon": "dash",
-    "max": 3,
-    "step": 10,
+    "max": 5,
+    "step": 6,
     "text": "рывок готов на %d%% раньше"
    },
    "combo": {
     "name": "Кураж",
     "icon": "combo",
-    "max": 2,
-    "step": 5,
+    "max": 4,
+    "step": 2,
     "text": "комбо держится дольше на 0,%d с"
    },
    "rage": {
     "name": "Багровый гнев",
     "icon": "rage",
-    "max": 3,
-    "step": 25,
+    "max": 5,
+    "step": 15,
     "text": "ярость копится на %d%% быстрее"
    }
   }
@@ -545,6 +545,14 @@
     "text": "+%d%%",
     "step": 8
    }
+  ]
+ },
+ "ranks": {
+  "prizes": [[1, 40], [3, 25], [10, 12], [100, 5]],
+  "boards": [
+   {"id": "wave", "name": "Рогалик", "icon": "horde"},
+   {"id": "timed", "name": "На время", "icon": "hourglass"},
+   {"id": "tower", "name": "Башня", "icon": "king"}
   ]
  },
  "gifts": [

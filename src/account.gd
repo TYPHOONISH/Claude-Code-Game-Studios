@@ -9,6 +9,9 @@ var main: Node3D
 var nick := ""                  # "" = nobody has signed in
 var _wait := 0.0
 var _gift := {}
+var ranked := false             # are there tables of the best to look at?
+var ranks := {}                 # the last answer about them: {week, boards, last} or {error}
+var _asked := false
 
 
 ## True when the page has the door in it.
@@ -47,7 +50,8 @@ static func safe(text: String) -> bool:
 
 
 func _ready() -> void:
-	set_process(here())
+	ranked = here()
+	set_process(ranked)
 
 
 func _process(dt: float) -> void:
@@ -63,6 +67,12 @@ func _process(dt: float) -> void:
 		if got != "":
 			var d: Variant = JSON.parse_string(got)
 			_gift = d if d is Dictionary else {}
+	if _asked:
+		var tables := str(JavaScriptBridge.eval("window.__gate.top()", true))
+		if tables != "":
+			_asked = false
+			var a: Variant = JSON.parse_string(tables)
+			take_ranks(a if a is Dictionary else {"error": "net"})
 	if not _gift.is_empty() and main.mode in main.MENUS:      # never in the middle of a fight
 		var g := _gift
 		_gift = {}
@@ -90,6 +100,31 @@ func settle(g: Dictionary) -> void:
 func changed(text: String) -> void:
 	if here():
 		JavaScriptBridge.eval("window.__gate.put(%s)" % JSON.stringify(text), true)
+
+
+## Hands in the best results of the week and asks for the tables.
+func ask_ranks() -> void:
+	if not here() or _asked:
+		return
+	_asked = true
+	JavaScriptBridge.eval("window.__gate.ask(%s)" % JSON.stringify(JSON.stringify(main.meta.results(main.day))), true)
+
+
+## The tables have come: a place in those of last week is paid once.
+func take_ranks(a: Dictionary) -> void:
+	if a.has("error") and ranks.has("boards"):            # the old ones are better than none
+		return
+	ranks = a
+	if not a.get("last") is Dictionary or int(main.meta.s.board_paid) >= int(a.get("week", 0)):
+		return
+	var pay := 0
+	for id in a.last:
+		pay += main.meta.prize(int(a.last[id]))
+	if pay > 0:
+		main.meta.s.board_paid = int(a.week)
+		var said: String = main.grant({"gems": pay})
+		if main.mode in main.MENUS:
+			main.ui.screens.say(Words.t("Итоги недели: %s") % said, true, "reward")
 
 
 ## The language picked in the settings: the page speaks it too and remembers it for the next start.

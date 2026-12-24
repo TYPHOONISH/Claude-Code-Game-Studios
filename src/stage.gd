@@ -37,11 +37,29 @@ func begin() -> void:
 
 ## How strong everybody is on this stage: multipliers of health and of damage.
 func hp(wave: int) -> float:
-	return float(m.get("hp", 1.0)) * (1.0 + float(m.get("grow", 0.0)) * (wave - 1))
+	return float(m.get("hp", 1.0)) * _bend(2) * (1.0 + float(m.get("grow", 0.0)) * (wave - 1))
 
 
 func dmg() -> float:
-	return float(m.get("dmg", 1.0))
+	return float(m.get("dmg", 1.0)) * _bend(1)
+
+
+## Seconds between two who come: a part of the usual. A road to be walked (escape, escort) keeps its own.
+func pace() -> float:
+	return float(m.get("pace", 1.0)) * (1.0 if m.has("rule") else _bend(3))
+
+
+func _bend(what: int) -> float:
+	return bend(main.tuning.curve, main.cur_mission, what) if main.game_mode == "campaign" else 1.0
+
+
+## How the strength of stage `i` is bent so that the story grows harder evenly. `curve` holds lines of
+## [stage, blows, health, seconds between two who come], measured with tools/play_campaign.gd.
+static func bend(curve: Array, i: int, what: int) -> float:
+	for k in range(1, curve.size()):
+		if i <= int(curve[k][0]):
+			return lerpf(curve[k - 1][what], curve[k][what], inverse_lerp(curve[k - 1][0], curve[k][0], i))
+	return float(curve.back()[what])
 
 
 ## The same stage in the nightmare: `n` is tuning.json, nightmare.

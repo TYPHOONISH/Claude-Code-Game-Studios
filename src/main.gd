@@ -323,6 +323,7 @@ func _read(cf: ConfigFile) -> void:
 
 ## Today's tasks, and the season: rewards left in the old one are handed out.
 func _new_day() -> void:
+	_settle()
 	meta.new_day(day, is_owned)
 	arena.new_day(day)
 	for r in meta.new_season(day):
@@ -603,13 +604,55 @@ func upgrade_cost(id: String) -> int:
 	return int(c[mini(upgrade_level(id), c.size() - 1)])
 
 
+## Locations of the story gone through to the end.
+func places_done() -> int:
+	return meta.d.chapters.filter(func(c: Dictionary) -> bool: return c.has("missions") and won(c.missions.back())).size()
+
+
+## How far something with `top` levels can be raised after `done` locations: the last level opens in the last one.
+func cap_after(done: int, top: int) -> int:
+	var caps: Array = tuning.armory.caps
+	return clampi(int(round(float(caps[mini(done, caps.size() - 1)]) * top / float(caps.back()))), 2, top)
+
+
+## The highest level of a weapon and of the armour that can be bought by now, however full the purse is.
+func upgrade_cap() -> int:
+	return cap_after(places_done(), int(tuning.armory.max_level))
+
+
+## The location to finish for the level after `lv` of something with `top` levels, "" when it is open already.
+func cap_place(lv: int, top: int) -> String:
+	var done := places_done()
+	if lv < cap_after(done, top) or lv >= top:
+		return ""
+	while cap_after(done, top) <= lv:
+		done += 1
+	return meta.d.chapters.filter(func(c: Dictionary) -> bool: return c.has("missions"))[done - 1].name
+
+
+## A save from the days when points and levels came too fast: the points are given back to be spent anew, and what was
+## paid above the present cap returns as coins.
+func _settle() -> void:
+	if int(meta.s.econ) >= 2:
+		return
+	meta.s.econ = 2
+	meta.s.skills = {}
+	for id in upgrades.keys():
+		var big: bool = String(id).begins_with("ab_")
+		var costs: Array = gear.d.level.costs if big else tuning.armory.costs
+		var cap := cap_after(places_done(), int(gear.d.level.max)) - 1 if big else upgrade_cap()
+		while int(upgrades[id]) > cap:
+			upgrades[id] = int(upgrades[id]) - 1
+			total_coins += int(costs[mini(int(upgrades[id]), costs.size() - 1)])
+
+
 ## A blueprint pays for this upgrade instead of coins: only for the dear ones, so none is wasted.
 func by_plan(id: String) -> bool:
 	return int(meta.s.plans) > 0 and upgrade_level(id) >= int(tuning.armory.plan_from)
 
 
 func buy_upgrade(id: String) -> bool:
-	if upgrade_level(id) >= int(tuning.armory.max_level):
+	if upgrade_level(id) >= upgrade_cap():
 		return false
 	if by_plan(id):
 		meta.s.plans -= 1
@@ -878,6 +921,7 @@ func _finish_mode(win: bool) -> void:
 		"rogue":
 			rogue_best = maxi(rogue_best, wave)
 			meta.best("rogue", wave)
+			meta.note("wave", wave, day)
 			line = Words.t("Дошёл до волны %d") % wave
 			rec = Words.t("Рекорд: волна %d") % rogue_best
 		"bosses":
@@ -891,6 +935,7 @@ func _finish_mode(win: bool) -> void:
 			head = Words.t("ВРЕМЯ ВЫШЛО") if win else head
 			g = int(coins * float(meta.d.timed.coin_frac))
 			meta.best("timed", kills)
+			meta.note("timed", kills, day)
 			line = Words.t("Убито за бой: %d") % kills
 			rec = Words.t("Рекорд: %d") % meta.stat("timed")
 		"daily":
@@ -963,6 +1008,8 @@ func _finish_mode(win: bool) -> void:
 		result.names = [Words.t("Ты"), coop.mate_name()]
 	coop.finish()
 	_write_save()
+	if game_mode in ["rogue", "timed", "tower"]:
+		account.ask_ranks()
 	sfx.play("win" if win else "lose")
 	mode = "win" if win else "over"
 	end_t = 0.0
@@ -2425,7 +2472,7 @@ func _wave_update(dt: float) -> void:
 			spawn_t -= dt
 			if not queue.is_empty() and spawn_t <= 0.0 and enemies.size() < int(stage.m.get("crowd", tuning.max_alive)):
 				_spawn(queue.pop_back())
-				spawn_t = float(tuning.spawn_interval) * (float(meta.d.timed.spawn_mult) if game_mode == "timed" else float(stage.m.get("pace", 1.0)))
+				spawn_t = float(tuning.spawn_interval) * (float(meta.d.timed.spawn_mult) if game_mode == "timed" else stage.pace())
 			if queue.is_empty() and enemies.is_empty():
 				if is_last_wave():
 					_win()
@@ -2482,7 +2529,7 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 	var theirs: bool = coop.landing              # already counted on the phone of the one who hit
 	if not theirs:
 		d *= meta.hunt_mult(e.kind, weapon)
-	d *= stage.trait_v(e, "armor") * omens.wound(e) * moves.wound(e) * gear.wound() * coop.cross(e, theirs, how)
+	d *= stage.trait_v(e, "armor") * omens.wound(e) * (1.0 if theirs else moves.wound(e) * gear.wound()) * coop.cross(e, theirs, how)
 	if not coop.guest():
 		d = elements.strike(e, how, weapon, d)
 		if e.hp <= 0.0:                          # the steam it let out was too much for it
@@ -3298,7 +3345,10 @@ static func gems_text(n: int) -> String:
 
 ## XP needed to climb from `level` to the next one (tuning.xp).
 func xp_for_level(level: int) -> int:
-	return int(round(float(tuning.xp.level_base) * pow(float(tuning.xp.level_growth), level - 1)))
+	var first: Array = tuning.xp.level_first
+	if level <= first.size():
+		return int(first[level - 1])
+	return int(tuning.xp.level_base) + int(tuning.xp.level_step) * (level - first.size() - 1)
 
 
 ## The player level for a total XP: {level, into (XP inside the level), need (XP for the next)}.

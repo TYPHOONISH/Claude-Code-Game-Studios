@@ -39,6 +39,19 @@ const ask = async (what, body = {}, token = "", head = {}) => {
 	ok(pre.status === 204 && pre.headers.get("Access-Control-Allow-Origin") === itch && /Authorization/.test(pre.headers.get("Access-Control-Allow-Headers")), "the page on itch.io may ask");
 	ok((await ask("me", {}, a.token, { Origin: itch })).nick === nick, "and gets an answer");
 	for (const o of ["https://itch.zone.evil.example", "http://html.itch.zone", "https://evilitch.zone"]) ok((await ask("me", {}, a.token, { Origin: o })).status === 403, "not itch.io: " + o);
+	// the tables of the best
+	const week = Math.floor((Math.floor(Date.now() / 864e5) + 3) / 7), other = race.find((x) => x.status === 200);
+	ok((await ask("top", {})).status === 401, "the tables are for those who are signed in");
+	const t1 = await ask("top", { week, wave: 390, timed: 9, tower: 1990 }, a.token);
+	ok(t1.status === 200 && t1.week === week && t1.boards.wave.n === 390 && t1.boards.wave.place >= 1 && t1.boards.tower.n === 1990, "results are taken");
+	ok(t1.boards.wave.list.some((r) => r[0] === nick && r[1] === 390 && r[2] === 1), "and stand in the table");
+	const t2 = await ask("top", { week, wave: 391, timed: 9, tower: 5 }, other.token);
+	ok(t2.boards.wave.place < (await ask("top", { week, wave: 3 }, a.token)).boards.wave.place, "a better one stands higher, a worse one changes nothing");
+	ok(t2.boards.timed.place === t1.boards.timed.place + 1, "of two equal ones the first stands higher");
+	const t3 = await ask("top", { week: week - 5, wave: 399, timed: 1e9, tower: "9" }, a.token);
+	ok(t3.boards.wave.n === 390 && t3.boards.timed.n === 9 && t3.boards.tower.n === 1990, "an old week and impossible numbers are not taken");
+	ok((await ask("top", { week: week - 1, wave: 7 }, a.token)).last.wave >= 1, "a place of last week");
+	ok(!JSON.stringify(t2).includes("@") && !JSON.stringify(t2).includes(a.id), "neither mail nor id of others is shown");
 	ok((await ask("pass", { pass: "wrong", fresh: "new-pass-1" }, a.token)).status === 403, "a new password needs the old one");
 	ok((await ask("pass", { pass, fresh: "new-pass-1" }, a.token)).status === 200, "new password");
 	ok((await ask("me", {}, b.token)).status === 401 && (await ask("me", {}, a.token)).status === 200, "the other phones are signed out");

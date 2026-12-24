@@ -2,6 +2,7 @@
 ## dodged; the numbers are in assets/data/tuning.json, "boss_moves". Charge: runs through the hero, then stands out of
 ## breath and takes more. Rain: things fall into marked rings. Wave: runs along the ground both ways, a dash carries over
 ## it. Call: helpers come, and until they are dead a shield holds most of the harm off.
+## In a fight for two the host chooses the moves and tells the other phone; both show them, each hurts its own hero.
 extends RefCounted
 
 const Words := preload("res://src/words.gd")
@@ -24,15 +25,17 @@ func begin() -> void:
 	told.clear()
 
 
-## The moves of this enemy, in the order he makes them; empty for the crowd. A fight for two goes without.
+## The moves of this enemy, in the order he makes them; empty for the crowd.
 func of(e: Dictionary) -> Array:
-	if main.coop.active() or not (e.get("marked", false) or main.is_boss(e.kind)) or main.tuning[e.kind].has("rain_dmg"):
+	if not (e.get("marked", false) or main.is_boss(e.kind)) or main.tuning[e.kind].has("rain_dmg"):
 		return []
 	var d: Dictionary = main.tuning[e.kind]
 	var sets: Dictionary = _d().sets
 	if main.game_mode == "campaign" and main.cur_mission % 20 == 19 and main.cur_mission > int(_d().simple):
 		return sets.finale
 	var out: Array = sets.boss if main.is_boss(e.kind) else sets.big if d.get("big", false) else sets.ranged if float(d.get("range", 0.0)) > 0.0 else sets.fast
+	if main.game_mode == "coop":
+		return out.slice(0, mini(out.size(), 1 + int(main.coop.level) / 2))
 	return out.slice(0, 1) if main.game_mode == "campaign" and main.cur_mission <= int(_d().simple) else out
 
 
@@ -48,7 +51,7 @@ func act(e: Dictionary, dx: float, dt: float) -> bool:
 	if not e.has("next"):
 		e.next = float(_d().first)
 	e.next -= dt
-	if e.next > 0.0 or e.slam > 0.0 or e.hop > 0.0 or e.volley > 0 or not main.in_view(e.x):
+	if e.next > 0.0 or e.slam > 0.0 or e.hop > 0.0 or e.volley > 0 or not _seen(e.x):
 		return false
 	var list := of(e)
 	if list.is_empty():
@@ -61,11 +64,17 @@ func act(e: Dictionary, dx: float, dt: float) -> bool:
 	return true
 
 
+## Is there a hero to see him? In a fight for two the partner may be far from the host.
+func _seen(x: float) -> bool:
+	return main.in_view(x) or (main.coop.active() and not main.coop.mate.down and absf(x - float(main.coop.mate.x)) < 8.0)
+
+
 ## Begins move `k` towards `dir`.
 func start(e: Dictionary, k: String, dir: float) -> void:
 	var warn := float(_d()[k].warn)
 	e.move = {"k": k, "t": warn, "full": warn, "dir": dir, "way": 0.0, "hit": false}
 	e.moving = false
+	main.coop.tell(["move", e.get("id", 0), k, dir, snappedf(e.x, 0.01)])
 	main.sfx.play("roar" if k != "rain" else "rage", 1.25, -4.0)
 	if not told.has(k):
 		told[k] = true
@@ -84,27 +93,53 @@ func _run(e: Dictionary, dt: float) -> void:
 		"charge":
 			_charge(e, m, d, dt)
 			return
-		"rain":
+		"rain" when not main.coop.guest():          # the host says where
+			var aims: Array = [main.hero_x]
+			if main.coop.active() and not main.coop.mate.down:
+				aims.append(main.coop.mate.x)
+			var xs: Array = []
 			var n := int(d.count) + (1 if e.phase2 else 0)
 			for i in range(n):                       # one on the hero, the others beside him with room in between
-				var side := float((i + 1) / 2) * (1.0 if i % 2 == 0 else -1.0)
-				var t := float(d.fall) + float(d.step) * i
-				falls.append({"x": clampf(main.hero_x + side * float(d.gap), main.left_edge, main.lane + main.CAM_OVER), "t": t, "full": t, "r": float(d.r), "spin": main.rng.randf() * TAU})
+				var q := i / aims.size()
+				var side := float((q + 1) / 2) * (1.0 if q % 2 == 0 else -1.0)
+				xs.append(snappedf(clampf(float(aims[i % aims.size()]) + side * float(d.gap), main.left_edge, main.lane + main.CAM_OVER), 0.01))
+			drop(xs)
+			main.coop.tell(["falls", xs])
 		"wave":
 			for dir in [1.0, -1.0]:
 				waves.append({"x": e.x + dir * 0.8, "dir": dir, "way": 0.0, "hit": false, "dust": 0.0})
 			main.fxl.slam(e.x, 1.6)
 			main.sfx.play("boom", 0.8)
 			main.shake = maxf(main.shake, 0.6)
-		"call":
+		"call" when not main.coop.guest():
 			e.guard = float(d.time)
 			e.kin = []
 			var kinds: Array = main._run_kinds().filter(func(k: String) -> bool: return not main.is_big(k) and k != "survivor" and k != "foe")
 			for i in range(int(d.count)):
 				main._spawn(kinds[main.rng.randi() % kinds.size()] if not kinds.is_empty() else "walker")
 				e.kin.append(main.enemies.back())
+			main.coop.tell(["guard", e.get("id", 0), e.kin.map(func(k: Dictionary) -> int: return int(k.get("id", 0)))])
 	e.atk = 0.4
 	e.erase("move")
+
+
+## Things begin to fall at `xs`, one after another.
+func drop(xs: Array) -> void:
+	var d: Dictionary = _d().rain
+	for i in range(xs.size()):
+		var t := float(d.fall) + float(d.step) * i
+		falls.append({"x": float(xs[i]), "t": t, "full": t, "r": float(d.r), "spin": main.rng.randf() * TAU})
+
+
+## Guest: goes on with a move the host has begun. True: he is where the move has him, not where the host last said.
+func follow(e: Dictionary, dt: float) -> bool:
+	if e.get("weak", 0.0) > 0.0:
+		e.weak -= dt
+	if not e.has("move"):
+		return false
+	_run(e, dt)
+	e.nx = e.x
+	return true
 
 
 func _charge(e: Dictionary, m: Dictionary, d: Dictionary, dt: float) -> void:

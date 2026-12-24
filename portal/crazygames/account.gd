@@ -5,6 +5,8 @@ const Portal := preload("res://src/portal.gd")
 
 var main: Node3D
 var nick := ""
+var ranked := false                                           # no tables of the best without our own accounts
+var ranks := {}
 
 
 static func here() -> bool:
@@ -28,4 +30,8 @@ func speak(what: String) -> void:
 
 
 func open() -> void:
+	pass
+
+
+func ask_ranks() -> void:
 	pass

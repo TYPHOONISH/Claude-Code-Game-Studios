@@ -47,17 +47,15 @@ func power(i: int) -> void:
 	g.meta.s.ability = "mech"                       # until the robot is there: the newest one
 	g.owned.minigun = i > 45
 	g.owned.plasma = i > 30
-	var lv := minf(1.0, float(i) / 479.0 * 1.3) * float(g.tuning.armory.max_level)
+	var lv := float(g.upgrade_cap())
 	g.loadout = ["rifle" if i <= 30 else "plasma", "shotgun" if i <= 45 else "minigun", "katana"]
 	for id in g.loadout + ["armor"]:
 		g.upgrades[id] = int(lv)
 		if id != "armor":
 			g.upgrades[id + "/mag"] = int(lv * 0.6)
 			g.upgrades[id + "/rate"] = int(lv * 0.5)
-	for b in g.meta.d.skills.branches:              # skills come with levels
-		for n in range(4):
-			g.meta.s.skills[b.nodes[n]] = int(float(g.meta.d.skills.nodes[b.nodes[n]].max) * clampf(float(i) / 150.0 * 1.6 - n * 0.2, 0.0, 1.0))
-	g.meta.s.skills.wind = 0
+	g.total_xp = i * 850                            # what a stage brought on the average in "career"
+	_learn()
 
 
 const MENU := 40.0        # s between two fights: results, upgrades, the choice of weapons
@@ -71,12 +69,14 @@ func _career(loud: bool) -> void:
 	g.upgrades.clear()
 	g.meta.s.skills.clear()
 	g.total_xp = 0
+	g.stars_best.clear()
 	g.loadout = ["rifle", "shotgun", "katana"]
 	var hours := 0.0
 	var fights := 0.0
 	var list: Array = g.tuning.missions
 	var tries_ch := 0
 	var time_ch := 0.0
+	var left_ch := 0.0                              # health left after a won fight
 	for i in range(list.size()):
 		var story: Dictionary = g.meta.story
 		for sid in [list[i].id, story.after.get(list[i].id, "")]:
@@ -96,6 +96,8 @@ func _career(loud: bool) -> void:
 			if loud:
 				print("  %d %s try %d win=%d time=%.0f hp=%.2f purse=%.0f" % [i, list[i].id, k, r[0], r[1], r[4], purse])
 			if r[0] > 0.0:
+				g.stars_best[list[i].id] = 2
+				left_ch += r[4]
 				break
 		tries_ch += k
 		if k >= 4:
@@ -104,7 +106,8 @@ func _career(loud: bool) -> void:
 			print("STUCK at ", list[i].id)
 			break
 		if i % 20 == 19:
-			print("CHAPTER %-10s fights=%.2f avg=%.0fs total=%.1fh spent=%d level=%d gun=%d armor=%d" % [list[i].id, tries_ch / 20.0, time_ch / tries_ch, hours / 3600.0, spent, g.level(), g.upgrade_level(g.loadout[0]), g.upgrade_level("armor")])
+			print("CHAPTER %-10s fights=%.2f avg=%.0fs total=%.1fh spent=%d level=%d gun=%d armor=%d hp=%.2f purse=%.0f" % [list[i].id, tries_ch / 20.0, time_ch / tries_ch, hours / 3600.0, spent, g.level(), g.upgrade_level(g.loadout[0]), g.upgrade_level("armor"), left_ch / 20.0, purse])
+			left_ch = 0.0
 			tries_ch = 0
 			time_ch = 0.0
 	print("WHOLE %.1f h, fights alone %.1f h" % [hours / 3600.0, fights / 3600.0])
@@ -122,7 +125,7 @@ func _shopping() -> void:
 		var best := ""
 		var cost := 1e9
 		for id in [g.loadout[0], "armor", g.loadout[1], g.loadout[0] + "/rate", g.loadout[1] + "/rate", "armor/mag", g.loadout[0] + "/mag"]:
-			if g.upgrade_level(id) < int(g.tuning.armory.max_level) and g.upgrade_cost(id) < cost:
+			if g.upgrade_level(id) < g.upgrade_cap() and g.upgrade_cost(id) < cost:
 				best = id
 				cost = g.upgrade_cost(id)
 		if best == "" or purse < cost:
@@ -130,6 +133,10 @@ func _shopping() -> void:
 		purse -= cost
 		spent += int(cost)
 		g.upgrades[best] = g.upgrade_level(best) + 1
+	_learn()
+
+
+func _learn() -> void:
 	for id in ["hp", "dmg", "speed", "heal", "reload", "dash", "regen", "ammo", "crit", "combo", "rage"]:
 		while g.meta.learn(id, g.level()):
 			pass

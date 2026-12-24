@@ -98,9 +98,14 @@ func full(id: String) -> bool:
 	return level(id) >= int(d.level.max)
 
 
+## The location to finish for the next level, "" when it can be bought now.
+func waits(id: String) -> String:
+	return main.cap_place(level(id), int(d.level.max))
+
+
 ## Pays for the next level. False when it is not open, at its top, or too dear.
 func train(id: String) -> bool:
-	if not has(id) or full(id) or main.total_coins < cost(id):
+	if not has(id) or full(id) or waits(id) != "" or main.total_coins < cost(id):
 		return false
 	main.total_coins -= cost(id)
 	main.upgrades["ab_" + id] = level(id)

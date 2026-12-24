@@ -8,7 +8,7 @@ const KEEP = 25000;                                   // ms a broken line keeps 
 const KEEP_ALONE = 240000;                            // the same while nobody has come yet: he is in another app, sending the link
 const ASLEEP = 14000;                                 // ms without a sign of life of one who looks for a partner
 const MAX = 24000;                                    // the longest message, characters
-const ASKS = ["join", "in", "me", "save", "out", "pass", "forget"];
+const ASKS = ["join", "in", "me", "save", "top", "out", "pass", "forget"];
 const BODY_MAX = 260000;
 const PER_SECOND = 90;                                // a player who sends more is cut off
 
@@ -239,7 +239,12 @@ const MAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,180}\.[^\s@<>"'.]{2,24}$/;
 const ROUNDS = 3;                                     // times 100000, the most one call of PBKDF2 may take here
 const SESSION = 180 * 86400;                          // s a phone stays signed in without being used
 const SAVE_MAX = 200000;
-const TRIES = { login: [8, 900], ip: [40, 900], join: [10, 3600] };    // [how many, in how many seconds]
+const TRIES = { login: [8, 900], ip: [40, 900], join: [10, 3600], top: [60, 600] };    // [how many, in how many seconds]
+
+/** The tables of the best: the most a number can honestly be, and whether it starts anew every Monday (UTC). */
+const BOARDS = { wave: { most: 400, weekly: true }, timed: { most: 1500, weekly: true }, tower: { most: 2000, weekly: false } };
+const ROWS = 10;
+const KEEP_WEEKS = 3;
 
 const enc = new TextEncoder();
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -274,6 +279,8 @@ export class Players extends DurableObject {
 		this.sql.exec("CREATE TABLE IF NOT EXISTS tries (who TEXT NOT NULL, at INTEGER NOT NULL)");
 		this.sql.exec("CREATE INDEX IF NOT EXISTS tries_who ON tries (who, at)");
 		this.sql.exec("CREATE INDEX IF NOT EXISTS sessions_player ON sessions (player)");
+		this.sql.exec("CREATE TABLE IF NOT EXISTS best (board TEXT NOT NULL, week INTEGER NOT NULL, player TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (board, week, player))");
+		this.sql.exec("CREATE INDEX IF NOT EXISTS best_order ON best (board, week, n DESC, at)");
 	}
 
 	one(query, ...args) { return this.sql.exec(query, ...args).toArray()[0]; }
@@ -300,6 +307,34 @@ export class Players extends DurableObject {
 	admin(p) { return String(this.env.ADMINS || "").toLowerCase().split(",").map((m) => m.trim()).includes(p.mail); }
 
 	card(p) { return { id: p.id, nick: p.nick, mail: p.mail, save: p.save, rev: p.rev, admin: this.admin(p) }; }
+
+	/** Which place a player has in a table, 0 when none. */
+	place(board, week, id) {
+		const mine = this.one("SELECT n, at FROM best WHERE board = ? AND week = ? AND player = ?", board, week, id);
+		if (!mine) return { place: 0, n: 0 };
+		const ahead = this.one("SELECT COUNT(*) AS k FROM best WHERE board = ? AND week = ? AND (n > ? OR n = ? AND (at < ? OR at = ? AND player < ?))", board, week, mine.n, mine.n, mine.at, mine.at, id).k;
+		return { place: ahead + 1, n: mine.n };
+	}
+
+	/** Takes the results a phone has ({week, wave, timed, tower}) and answers with the tables and the places of last week. */
+	top(p, sent) {
+		const week = Math.floor((Math.floor(now() / 86400) + 3) / 7);
+		const theirs = Number.isInteger(sent.week) && Math.abs(sent.week - week) <= 1 ? sent.week : 0;     // Monday comes at different hours
+		const boards = {}, last = {};
+		for (const [id, b] of Object.entries(BOARDS)) {
+			const n = sent[id], at = b.weekly ? week : 0, to = b.weekly ? theirs : 0;
+			if (Number.isInteger(n) && n > 0 && n <= b.most && (to || !b.weekly))
+				this.sql.exec("INSERT INTO best VALUES (?, ?, ?, ?, ?) ON CONFLICT (board, week, player) DO UPDATE SET n = excluded.n, at = excluded.at WHERE excluded.n > best.n", id, to, p.id, n, Date.now());
+			boards[id] = {
+				list: this.sql.exec("SELECT players.nick, best.n, best.player = ? AS me FROM best JOIN players ON players.id = best.player WHERE board = ? AND week = ? ORDER BY n DESC, at, best.player LIMIT ?", p.id, id, at, ROWS).toArray().map((r) => [r.nick, r.n, r.me]),
+				all: this.one("SELECT COUNT(*) AS k FROM best WHERE board = ? AND week = ?", id, at).k,
+				...this.place(id, at, p.id),
+			};
+			if (b.weekly) last[id] = this.place(id, week - 1, p.id).place;
+		}
+		this.sql.exec("DELETE FROM best WHERE week > 0 AND week < ?", week - KEEP_WEEKS);
+		return { week, boards, last };
+	}
 
 	/** [status, answer] for a request of the page. */
 	async ask(what, body, token, ip) {
@@ -344,6 +379,10 @@ export class Players extends DurableObject {
 			this.sql.exec("UPDATE players SET save = ?, rev = rev + 1, seen = ? WHERE id = ?", save, now(), p.id);
 			return [200, { rev: p.rev + 1 }];
 		}
+		if (what === "top") {
+			if (!this.may("top", p.id)) return [429, { error: "often" }];
+			return [200, this.top(p, body)];
+		}
 		if (what === "out") {
 			this.sql.exec("DELETE FROM sessions WHERE key = ?", key);
 			return [200, {}];
@@ -359,6 +398,7 @@ export class Players extends DurableObject {
 			return [200, {}];
 		}
 		this.sql.exec("DELETE FROM sessions WHERE player = ?", p.id);                    // forget
+		this.sql.exec("DELETE FROM best WHERE player = ?", p.id);
 		this.sql.exec("DELETE FROM players WHERE id = ?", p.id);
 		return [200, {}];
 	}

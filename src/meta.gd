@@ -31,7 +31,7 @@ func fresh() -> Dictionary:
 		"gift_day": 0, "gift_n": 0, "task_day": 0, "tasks": [], "feats": {}, "scenes": {}, "heroes": {"vesper": true}, "hero": "vesper",
 		"pass_xp": 0, "pass_free": {}, "pass_gold": {}, "gold": false, "vip": false, "vip_day": 0, "daily_day": 0, "chest_day": 0, "bought": {},
 		"tower": 0, "week_no": 0, "event_pts": 0, "pacts": [], "pact_chest": false, "seen_day": 0, "away": 0,
-		"season": 0, "plans": 0, "boost": 0, "ability": "", "told": {}, "sale_week": 0, "won_day": {}}
+		"econ": 0, "board": {}, "board_paid": 0, "season": 0, "plans": 0, "boost": 0, "ability": "", "told": {}, "sale_week": 0, "won_day": {}}
 
 
 ## Takes a saved state; keys a newer version added keep their first values.
@@ -116,6 +116,30 @@ func hunt_mult(kind: String, weapon: String) -> float:
 		if b.id == kind and b.weak == weapon and r >= 2:
 			m *= float(d.weak_mult)
 	return m
+
+
+# ---------------------------------------------------------------- the tables of the best
+## Remembers a result of this week for table `id`.
+func note(id: String, n: int, day: int) -> void:
+	if int(s.board.get("week", 0)) != week(day):
+		s.board = {"week": week(day)}
+	s.board[id] = maxi(int(s.board.get(id, 0)), n)
+
+
+## What the server is told: {week, wave, timed, tower}.
+func results(day: int) -> Dictionary:
+	var out := {"week": week(day), "tower": int(s.tower)}
+	if int(s.board.get("week", 0)) >= week(day) - 1 and not s.board.is_empty():
+		out.merge(s.board, true)
+	return out
+
+
+## Crystals for a place in a table of last week, 0 when it is not among those that are paid.
+func prize(place: int) -> int:
+	for p in d.ranks.prizes:
+		if place > 0 and place <= int(p[0]):
+			return int(p[1])
+	return 0
 
 
 # ---------------------------------------------------------------- skills

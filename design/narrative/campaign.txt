@@ -12,17 +12,17 @@ w | Касса закрыта | Ticket Office Closed | Кассир всё ещ�
 s | Технический перерыв | Maintenance Break | Лиса чинит свет. Продержись, пока темно. | Fox is fixing the lights. Hold out in the dark. | mod=dark
 =metro_train
 c | Предохранители | Fuses | Собери предохранители: без них поезд не тронется. | Collect the fuses: the train will not move without them. | place=train
-r | Тамбур | The Vestibule | Двери закроются через минуту. Успей расчистить. | The doors close in a minute. Clear the way in time. | place=train
+t | Через вагоны | Car by Car | Выход открыт только в седьмом вагоне. Иди насквозь. | Only the seventh car has an open door. Walk right through. |
 m | Контролёр | The Inspector | Он проверяет билеты с самой первой ночи. | He has been checking tickets since the first night. | foe=sieve boss=КОНТРОЛЁР/THE INSPECTOR place=train
 w | Депо | The Depot | Сорок пустых вагонов. Ну, почти пустых. | Forty empty cars. Well, almost empty. | place=train
 k | Час пик | Rush Hour | Толпа как в понедельник утром. Только голоднее. | A crowd like Monday morning, only hungrier. |
-s | Аварийный свет | Emergency Lights | Красные лампы горят, пока есть заряд. Держись под ними. | The red lamps glow while there is charge. Stay under them. |
+s | Без остановок | Express | Поезд не остановится две минуты. Выйти некуда, держись. | The train will not stop for two minutes. Nowhere to get off, so hold on. |
 =siege
 d | Медпункт | First Aid Post | За баррикадой люди. Живые. Не пусти никого к ним. | There are people behind the barricade. Living ones. Let nothing reach them. |
 =purge
-c | Ящик машиниста | The Driver's Box | Ключи от тоннеля разбросаны по платформе. | The tunnel keys are scattered on the platform. |
+c | Ящик машиниста | The Driver's Box | Ключи от тоннеля разбросаны у пустого состава. | The tunnel keys are scattered beside an empty train. |
 w | Служебный тоннель | Service Tunnel | Тут не ходят поезда. Тут ходят другие. | Trains don't run here. Others do. | place=train mod=dark
-r | Последний поезд | The Last Train | Он отходит по расписанию. Впервые за неделю. | It leaves on schedule, for the first time in a week. |
+t | Последний поезд | The Last Train | Девять вагонов до выхода. Встречный идёт совсем рядом. | Nine cars to the exit. The oncoming train runs very close. |
 m | Дежурная | The Attendant | Тридцать лет она просила не стоять у края. | For thirty years she asked people to stand clear. | foe=granny boss=ДЕЖУРНАЯ/THE ATTENDANT
 k | Эскалатор | The Escalator | Они едут снизу. Без остановок. | They are riding up from below, non-stop. |
 b | Конечная | End of the Line | На путях стоит кто-то большой. Поезд ему по пояс. | Someone big stands on the rails. The train reaches his waist. | boss=МАШИНИСТ/THE DRIVER place=train

@@ -13,6 +13,9 @@ func _initialize() -> void:
 		var w: Node2D = Place.new()
 		get_root().add_child(w)
 		w.setup(key)
+		if w.car != null:                                # the inside of a train has a front layer of its own
+			w.car.walker = -99.0
+			get_root().add_child(w.car)
 		for x in [4.5, 15.0]:
 			if x > 5.0:                                  # the second picture shows the train of the place, too
 				for t in w.trains:
@@ -26,6 +29,8 @@ func _initialize() -> void:
 			if arg.has("thumbs") and x < 5.0:
 				im.resize(640, 360, Image.INTERPOLATE_LANCZOS)
 				im.save_webp("res://assets/world/thumb_%s.webp" % key, true, 0.86)
+		if w.car != null:
+			w.car.queue_free()
 		w.queue_free()
 		await process_frame
 	quit()

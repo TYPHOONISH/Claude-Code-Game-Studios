@@ -4,6 +4,7 @@
 ## Lamps, muzzle flashes and explosions light the surfaces; wet spots of the floor mirror what stands on it.
 extends "res://src/living_picture.gd"
 
+const TrainCar := preload("res://src/train_car.gd")
 const ART := "res://assets/world/"
 const EYE := 12.0              # camera distance from the fight
 const HIGH := 7.2              # visible height at z = 0, same as the flat camera
@@ -111,6 +112,9 @@ var spots := {}                # prop picture -> [[x, z, w, h], ...]
 var sharp := 1.0               # picture size of the 3D view, and what else src/quality.gd saves on slow phones
 var fine := true
 var gone := Vector2.ZERO       # how far the ground under a moving place has gone (world units)
+var go := 1.0                  # how fast a riding place rides, share of its usual speed
+var car: TrainCar              # what a train is made of inside, when this place is one
+var exit_x := INF              # a door out of the train; set before setup()
 var trains := {}               # picture -> {cars, w, x, dir, on}: the trains of this place
 var _rush: Array = []          # layers that rush past: [material, width, height, share of the speed]
 var _twins: Array[MeshInstance3D] = []   # reflections under the floor
@@ -315,7 +319,13 @@ func _build() -> void:
 		var s: Dictionary = spec_.sky
 		var w: float = float(s.h) * _size(s.tex).aspect()
 		sky = _put(_card(w * 3.0, s.h, Rect2(-1, 0, 3, 1)), s.tex, Vector3(0, s.y, -38.0), -128, false, false, {"kind": 2.0})
-	_put(_plane(0.0, 6.0, far, spec_.floor.tile, false), spec_.floor.tex, Vector3.ZERO, -40, true, false, {"kind": 1.0})
+	if spec_.has("cars"):
+		_layer(spec_.behind, false)
+		car = TrainCar.new()
+		car.exit_x = exit_x
+		car.build(self)
+	else:
+		_put(_plane(0.0, 6.0, far, spec_.floor.tile, false), spec_.floor.tex, Vector3.ZERO, -40, true, false, {"kind": 1.0})
 	var on_wall: Array = []                       # [left x, width, height, z, mirrored]
 	if spec_.has("wall"):
 		var wl: Dictionary = spec_.wall
@@ -440,7 +450,7 @@ func _make_train(d: Dictionary) -> void:
 	var w: float = float(d.h) * _size(d.tex).aspect()
 	var cars: Array = []
 	for i in range(int(d.cars)):
-		cars.append(_put(_card(w, d.h), d.tex, Vector3(-999.0, float(d.get("y", 0.0)), d.z), 40 if float(d.z) > -2.0 else 0, true, false, {"half": 1e6}))
+		cars.append(_put(_card(w, d.h), d.tex, Vector3(-999.0, float(d.get("y", 0.0)), d.z), 40 if float(d.z) > -2.0 else (-75 if spec_.has("cars") else 0), true, false, {"half": 1e6}))
 	trains[d.tex] = {"cars": cars, "w": w, "x": -999.0, "dir": 1.0, "on": false, "len": w * cars.size(), "z": float(d.z), "h": float(d.h)}
 
 
@@ -548,8 +558,8 @@ func _process(dt: float) -> void:
 
 ## The place rides on: what stands outside goes by, its lamps with it.
 func _go(dt: float) -> void:
-	gone += Vector2(spec_.move[0], spec_.move[1]) * dt
-	rumble = float(spec_.get("rattle", 0.0))
+	gone += Vector2(spec_.move[0], spec_.move[1]) * dt * go
+	rumble = float(spec_.get("rattle", 0.0)) * go
 	for r in _rush:
 		(r[0] as ShaderMaterial).set_shader_parameter("slide", Vector2(fposmod(gone.x * r[3] / r[1], 2.0), fposmod(gone.y * r[3] / r[2], 2.0)))
 	if spec_.has("behind"):
@@ -639,10 +649,17 @@ func _live(a: Dictionary, dt: float) -> void:
 			_step(a, dt)
 		"train":                                     # goes by behind everybody
 			var tr: Dictionary = trains[a.d.tex]
+			if car != null:                          # it comes whenever he steps out between two carriages
+				var gap := TrainCar.gap_near(spec_.cars, car.walker)
+				a["rest"] = float(a.get("rest", 0.0)) - dt
+				if absf(car.walker - gap) < 1.7 and a.t <= 0.0 and (a.rest <= 0.0 or a.get("gap", INF) != gap) and go > 0.5:
+					a.t = dt * 0.5
+					a["gap"] = gap
+					a["rest"] = 16.0
 			if a.t > 0.0:
 				if a.t - dt <= 0.0:
 					heard.emit("train")
-					a["dir"] = 1.0 if _rng.randf() < 0.5 else -1.0
+					a["dir"] = float(a.d.get("dir", 1.0 if _rng.randf() < 0.5 else -1.0))
 					a["x"] = cx - float(a.dir) * 22.0
 				a["x"] = float(a.x) + float(a.dir) * float(a.d.speed) * dt
 				train_at(a.d.tex, a.x, a.dir)
@@ -785,7 +802,7 @@ func _draw_light() -> void:
 		match a.k:
 			"shafts":                                    # dusty light falling from the lamps to the floor
 				for l in _near:
-					if l.p.y < 2.5 or _hidden(l.p):
+					if l.p.y < 2.5 or l.kind == "pulse" or _hidden(l.p):
 						continue
 					var top := at(l.p)
 					var foot := at(Vector3(l.p.x, 0.0, l.p.z + 0.6))

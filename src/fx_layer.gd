@@ -404,7 +404,7 @@ func _draw_stage() -> void:
 			ground.draw_set_transform(at(e.x, 0.0), 0.0, Vector2(1.0, 0.25))
 			ground.draw_arc(Vector2.ZERO, 0.75 * U * size, 0.0, TAU, 40, Color(g, 0.9), 7.0)
 			ground.draw_set_transform(Vector2.ZERO)
-	if main.goal == "reach":
+	if main.goal == "reach" and main.rule() != "ride":
 		var t := HeroCast.picture(STAGE + "plane.png")
 		var x: float = main.finish_x()
 		var fly: Vector2 = main.plane_at()

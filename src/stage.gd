@@ -66,6 +66,7 @@ static func task(s: Dictionary) -> String:
 	var n := int(s.get("target", 0))
 	match s.get("rule", ""):
 		"escape": return Words.t("Дойди до самолёта: %d м") % n
+		"ride": return Words.t("Пройди поезд насквозь и выйди: %d м") % n
 		"escort": return Words.t("Доведи Алису до самолёта: %d м") % n
 		"defend": return Words.t("Защити людей: волн %d") % s.waves.size()
 	match s.get("goal", "waves"):
@@ -83,6 +84,7 @@ static func task(s: Dictionary) -> String:
 static func call_out(s: Dictionary) -> String:
 	match s.get("rule", ""):
 		"escape": return Words.t("ПРОРВИСЬ К САМОЛЁТУ!")
+		"ride": return Words.t("ВЫБЕРИСЬ ИЗ ПОЕЗДА!")
 		"escort": return Words.t("БЕРЕГИ АЛИСУ!")
 		"defend": return Words.t("ЗАЩИТИ ЛЮДЕЙ!")
 	match s.get("goal", "waves"):
@@ -95,7 +97,7 @@ static func call_out(s: Dictionary) -> String:
 ## The icon of its kind.
 static func icon(s: Dictionary) -> String:
 	if s.has("rule"):
-		return {"escape": "dash", "escort": "medkit", "defend": "armor"}[s.rule]
+		return {"escape": "dash", "escort": "medkit", "defend": "armor", "ride": "dash"}[s.rule]
 	if s.has("foe"):
 		return "crit"
 	if s.has("boss_name"):

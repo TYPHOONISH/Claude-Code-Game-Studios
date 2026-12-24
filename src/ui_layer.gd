@@ -805,18 +805,23 @@ func _draw_road() -> void:
 	var u := clampf((main.hero_x - 5.0) / full, 0.0, 1.0)
 	var bar := Rect2(474, 62, 332, 30)
 	_gauge(bar, u, Color(0.3, 0.85, 0.5))
-	for i in range(1, int(full / 20.0) + 1):
-		_pill(Rect2(bar.position.x + 10 + (bar.size.x - 20) * i * 20.0 / full, 70, 3, 14), Color(1, 1, 1, 0.45))
-	var plane := HeroCast.picture("res://assets/sprites/stage/plane.png")
-	var ph := 46.0
-	draw_texture_rect(plane, Rect2(bar.end.x + 2, 77 - ph * 0.62 + 2.0 * sin(_t * 3.0), ph * plane.get_width() / plane.get_height(), ph), false)
+	var ride: bool = main.rule() == "ride"
+	var marks: Array = range(1, int(full / 20.0) + 1).map(func(i: int) -> float: return i * 20.0)
+	if ride:                                     # the gangways between the carriages
+		var cars: Dictionary = main.Place3D.places()[main.bg].cars
+		marks = range(int(main.carriage()[1]) - 1).map(func(i: int) -> float: return float(cars.first) + i * (float(cars.len) + float(cars.gap)) - 5.0)
+	for m in marks:
+		_pill(Rect2(bar.position.x + 10 + (bar.size.x - 20) * m / full, 70, 3, 14), Color(1, 1, 1, 0.45))
+	var aim := HeroCast.picture("res://assets/sprites/stage/%s.png" % ("door" if ride else "plane"))
+	var ph := 58.0 if ride else 46.0
+	draw_texture_rect(aim, Rect2(bar.end.x + 2, 77 - ph * 0.5 if ride else 77 - ph * 0.62 + 2.0 * sin(_t * 3.0), ph * aim.get_width() / aim.get_height(), ph), false)
 	_face(my_face(), Vector2(bar.position.x + 10 + (bar.size.x - 20) * u, 77), 21.0)
 	var left: int = main.metres_left()
 	if main.lift_t >= 0.0:
-		_banner(Words.t("ВЗЛЁТ!"), Color(0.5, 1.0, 0.65), 76, 2.8 - main.lift_t, main.lift_t)
+		_banner(Words.t("СТАНЦИЯ!") if ride else Words.t("ВЗЛЁТ!"), Color(0.5, 1.0, 0.65), 76, (2.4 if ride else 2.8) - main.lift_t, main.lift_t)
 		return
 	_push(Vector2(640, 128), 1.0 + (0.08 * absf(sin(_t * 6.0)) if left <= 20 else 0.0))
-	_text(Words.t("%d м") % left if left > 0 else Words.t("В САМОЛЁТ!"), Vector2(640, 134), 36, Color(0.5, 1.0, 0.65) if left <= 20 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(Words.t("%d м") % left if left > 0 else (Words.t("НА ВЫХОД!") if ride else Words.t("В САМОЛЁТ!")), Vector2(640, 134), 36, Color(0.5, 1.0, 0.65) if left <= 20 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	_pop()
 
 

@@ -249,7 +249,8 @@
    "pumpkins": ["scarecrow", "coffin", "granny", "bride"],
    "sewer": ["ratman", "toad", "hound", "diver"],
    "base": ["burner", "sapper", "medic", "soldier"],
-   "roof": ["burner", "hound", "soldier", "bride"]
+   "roof": ["burner", "hound", "soldier", "bride"],
+   "carriage": ["ticket", "trackman"]
   }
  },
  "minigun": {

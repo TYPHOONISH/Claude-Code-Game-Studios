@@ -65,12 +65,12 @@ WAY = {
     "base3": "port port dispatch port port port port port port dispatch antenna antenna port port port port antenna antenna port port",
     "base4": "launchpad hangar launchpad launchpad barricade launchpad hangar hangar launchpad launchpad launchpad launchpad launchpad launchpad launchpad launchpad hangar launchpad hangar launchpad"}
 SPOKEN = [("depot", "депо"), ("crypt", "склеп|крипт"), ("pumps", "насос|вентил|шлюз|фильтр"), ("yard", " двор|^двор|подъезд|качел|детск")]
-INDOORS = tuple(p for p, v in PLACES.items() if v[1] != 1) + ("icestation", "icecave", "core", "cleanstation", "greenhouse", "studio", "platform", "train", "lab", "sewer", "depot", "flooded", "dispatch", "crypt", "chapel", "pumps", "roots", "mall", "hangar", "hospital")
+INDOORS = tuple(p for p, v in PLACES.items() if v[1] != 1) + ("icestation", "icecave", "core", "cleanstation", "greenhouse", "studio", "platform", "train", "carriage", "lab", "sewer", "depot", "flooded", "dispatch", "crypt", "chapel", "pumps", "roots", "mall", "hangar", "hospital")
 
 
 # the second places of every location (tools/places_extra.py): which stage of the chapter, counted from 0, stands where
 MORE = {
-    "metro": {1: "ringhall", 5: "tracks", 8: "depot", 9: "ringhall", 10: "tracks", 12: "ringhall", 13: "trainroof", 14: "platform", 15: "tracks", 16: "trainroof", 17: "platform", 18: "ringhall", 19: "tracks"},
+    "metro": {1: "ringhall", 4: "carriage", 5: "tracks", 6: "carriage", 7: "carriage", 8: "depot", 9: "ringhall", 10: "carriage", 12: "ringhall", 13: "trainroof", 14: "train", 15: "tracks", 16: "carriage", 17: "platform", 18: "ringhall", 19: "tracks"},
     "cemetery": {1: "angels", 5: "angels", 9: "catacombs", 11: "angels", 14: "angels", 16: "catacombs", 18: "catacombs", 19: "angels"},
     "city": {2: "highway", 6: "cinema", 7: "highway", 8: "street", 15: "highway", 16: "cinema", 18: "highway", 19: "cinema"},
     "lab": {2: "capsules", 6: "capsules", 9: "capsules", 10: "lab", 12: "reactor", 14: "capsules", 15: "reactor", 17: "capsules", 19: "reactor"},
@@ -193,7 +193,7 @@ def parse():
 
 def build(chapters, keys):
     out, n = [], sum(len(c["rows"]) for c in chapters)
-    level = dict(escape=0, escort=0, defend=0)
+    level = dict(escape=0, escort=0, defend=0, ride=0)
     for c in chapters:
         assert len(c["rows"]) == STAGES, (c["id"], len(c["rows"]))
         for pos, row in enumerate(c["rows"]):
@@ -250,6 +250,10 @@ def build(chapters, keys):
                 level[rule] += 1
                 s.update(rule=rule, goal="reach", level=level[rule], target=(100 if kind == "e" else 80) + min(96, 12 * (level[rule] - 1)))
                 s.update(level=min(5, level[rule]), hp=round(s["hp"] * 0.94, 3), dmg=round(s["dmg"] * 0.75, 3))      # nowhere to hide on the road
+            elif kind == "t":                                    # through a train; the length ends in the middle of a carriage
+                level["ride"] += 1
+                s.update(rule="ride", goal="reach", level=level["ride"], target=108 + 36 * (level["ride"] - 1))
+                s.update(hp=round(s["hp"] * 0.94, 3), dmg=round(s["dmg"] * 0.8, 3))
             elif kind == "m":
                 s.update(foe=row["foe"], boss_name=row["boss"], waves=waves(5 + round(4 * u ** 0.8), budget))
                 last = crowd(rng, c["id"], pos, budget * 0.7, s["place"], 1)

@@ -244,6 +244,19 @@ func _show(s: String) -> void:
 			g.enemies.back().x = 15.5 + q * 1.3
 		g.mode = "play"
 		return
+	if s.begins_with("car"):                      # inside the metro train: car:<x>, car_out:<seconds since the door>
+		g._set_mission(range(g.tuning.missions.size()).filter(func(i: int) -> bool: return g.tuning.missions[i].id == "metro_07")[0])
+		g._start_run()
+		g.hero_x = float(s.get_slice(":", 1)) if s.begins_with("car:") else g.finish_x()
+		if s.begins_with("car_out"):
+			g.lift_t = float(s.get_slice(":", 1))
+		else:
+			for q in range(3):
+				g._spawn(["walker", "ticket", "runner"][q])
+				g.enemies.back().x = g.hero_x + 3.0 + q * 1.4
+		g.cam.position.x = g.cam_goal()
+		g.mode = "play"
+		return
 	if s in ["escape", "escape_end", "lift", "escort", "defend"] or s.begins_with("gore"):
 		g.meta.s.set.adult = s.begins_with("gore")
 		if s.begins_with("gore"):

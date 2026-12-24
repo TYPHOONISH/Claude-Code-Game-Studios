@@ -795,6 +795,37 @@ func _test_modes(g: Node3D) -> void:
 	check(g.mode == "over", "then the run is over")
 
 
+## Through the moving metro train: carriages, the oncoming train between them, the door at the end.
+func _test_ride(g: Node3D) -> void:
+	var cars: Dictionary = g.Place3D.places().carriage.cars
+	var rides: Array = g.tuning.missions.filter(func(m: Dictionary) -> bool: return m.get("rule", "") == "ride")
+	check(rides.size() >= 2, "several stages lead through a train")
+	for m in rides:
+		var out: float = float(m.target) + 3.0
+		check(absf(g.Place3D.TrainCar.middle_near(cars, out) - out) < 0.01, "the way out of %s is in the middle of a carriage" % m.id)
+	g._set_mission(g.mission_index(rides[0].id))
+	g._start_run()
+	check(g.bg_pic.car != null and is_equal_approx(g.bg_pic.car.exit_x, g.finish_x()), "the door to the station is where the way ends")
+	check(g.carriage() == [1, 7], "it starts in the first of seven carriages")
+	g.hero_x = float(cars.first)
+	g.hp = 9999.0
+	for i in range(4):
+		g.step(1.0 / 60.0)
+		g.bg_pic._process(1.0 / 60.0)
+	check(g.carriage()[0] == 2, "past the gangway he is in the second")
+	g.hero_x = g.finish_x() - 5.0
+	g.step(1.0 / 60.0)
+	check(g.bg_pic.go < 0.5, "the train slows down before the station")
+	g.hero_x = g.finish_x()
+	g.step(1.0 / 60.0)
+	check(g.lift_t >= 0.0 and g.bg_pic.go < 0.05, "and stands when he is at the door")
+	for i in range(200):
+		g.step(1.0 / 60.0)
+	check(g.mode == "win", "and he gets out")
+	g._start_run()
+	check(g.bg_pic.go == 1.0 and g.bg_pic.car.open == 0.0, "another try starts in a moving train with the door shut")
+
+
 ## The road to the plane, the survivor and the camp.
 func _test_journeys(g: Node3D) -> void:
 	g._set_mode("escape")
@@ -809,6 +840,7 @@ func _test_journeys(g: Node3D) -> void:
 	for i in range(200):
 		g.step(1.0 / 60.0)
 	check(g.mode == "win", "and the escape is won")
+	_test_ride(g)
 	g._set_mode("escort")
 	g._start_run()
 	check(not g.friend.is_empty() and g.friend.hp > 0.0, "a survivor walks with the hero")

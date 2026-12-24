@@ -50,6 +50,7 @@ var friend := {}                # the survivor walking with the hero {node, x, h
 var camp := {}                  # what is defended {x (its right side), hp, hpmax, flash}
 var lift_t := -1.0              # s since everybody boarded the plane
 var trip_t := 0.0               # s until the next enemy of a journey
+var ride_car := 0               # the carriage called out last
 var trip_next := 0.0            # metres walked at which the next ambush springs
 var blasts: Array = []          # gas cylinders about to go off {x, t, r, dmg}
 var hero: Node3D
@@ -138,6 +139,7 @@ var bg := ""                # the mission's place (assets/data/world.json)
 var _sky := ""               # its weather, for building it once more
 var bg_pic: Place3D         # the 3D place behind the fight
 var bg_layer: CanvasLayer
+var near_layer: CanvasLayer    # what stands between the player and the fight
 var menu_layer: CanvasLayer
 var menu_pics := {}         # title and missions screens -> living picture
 var fxl: FxLayer            # sparks, brass, blood, bullets, pickups
@@ -721,7 +723,7 @@ func rule() -> String:
 
 ## Numbers of the journey being played (assets/data/meta.json).
 func trip() -> Dictionary:
-	return meta.d[rule() if rule() in ["escape", "escort"] else "escape"]
+	return meta.d[rule() if rule() in ["escape", "escort", "ride"] else "escape"]
 
 
 ## Health and damage of everybody on the furthest stage of the story open to this player.
@@ -1066,6 +1068,7 @@ func _build_world() -> void:
 	front.layer = 0
 	add_child(front)
 	front.add_child(air[1])
+	near_layer = front
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = CAM_SIZE
@@ -1095,6 +1098,8 @@ func _build_background(place: String, sky := "") -> void:
 	bg = place
 	_sky = sky
 	if bg_pic != null:
+		if bg_pic.car != null:
+			bg_pic.car.queue_free()
 		bg_pic.queue_free()
 	bg_pic = Place3D.new()
 	lane = goal_target + 8.0 if goal == "reach" else WORLD_W
@@ -1104,7 +1109,12 @@ func _build_background(place: String, sky := "") -> void:
 	for a in air:
 		a.set_kind(sky)
 	bg_pic.snow = float(air[0].spec.get("snow", 0.0))
+	if rule() == "ride":
+		bg_pic.exit_x = finish_x()
 	bg_pic.setup(place)
+	if bg_pic.car != null:
+		near_layer.add_child(bg_pic.car)
+		near_layer.move_child(bg_pic.car, 0)
 	bg_pic.modulate = Color.WHITE.lerp(Color(String(air[0].spec.get("tint", "#ffffff"))), float(Place3D.places()[place].get("air", 1.0)))
 	bg_layer.move_child(air[0], -1)
 	if quality != null:
@@ -1115,6 +1125,8 @@ func _build_background(place: String, sky := "") -> void:
 ## Lines the canvases up with the camera and picks the living picture of the current screen.
 func _place_pictures() -> void:
 	var vs := get_viewport().get_visible_rect().size
+	if bg_pic.car != null:
+		bg_pic.car.walker = hero_x
 	bg_pic.look(cam.position.x, cam.position.y)
 	fxl.follow(cam.position.x, cam.position.y, CAM_SIZE)
 	for a in air:
@@ -1298,6 +1310,10 @@ func _start_run() -> void:
 	lift_t = -1.0
 	trip_t = 2.5
 	trip_next = 18.0
+	ride_car = 0
+	bg_pic.go = 1.0
+	if bg_pic.car != null:
+		bg_pic.car.open = 0.0
 	hero.visible = true
 	_place_guests()
 	inv = 0.0
@@ -1392,7 +1408,7 @@ func _add_shadow(node: Node3D, width: float) -> void:
 ## Where the camera wants to be for the hero's place.
 func cam_goal() -> float:
 	var ahead := 2.2 if goal == "reach" else (1.5 if not camp.is_empty() else 0.0)      # the way matters more than what is behind
-	if lift_t >= 0.0:                            # the picture follows the plane a little way
+	if lift_t >= 0.0 and rule() != "ride":       # the picture follows the plane a little way
 		return hero_x + ahead + minf(5.0, 2.0 + plane_at().x * 0.6)
 	return clampf(hero_x + ahead, cam_half_w() + left_edge, lane - cam_half_w() + CAM_OVER)
 
@@ -3054,6 +3070,8 @@ func _trip_update(dt: float) -> void:
 	var done := clampf((hero_x - 5.0) / maxf(1.0, finish_x() - 5.0), 0.0, 1.0)
 	phase = "fight"
 	wave = 1 + int(done * 3.99)
+	if rule() == "ride":
+		_ride_update()
 	for e in enemies.duplicate():                # those left far behind give up
 		if e.x < left_edge - 9.0:
 			e.node.queue_free()
@@ -3076,6 +3094,10 @@ func _trip_update(dt: float) -> void:
 		if not friend.is_empty() and friend.x < finish_x() - 4.0:
 			return
 		lift_t = 0.0
+		if rule() == "ride":
+			sfx.play("level")
+			sfx.play("chest", 0.6)
+			return
 		hero.visible = false
 		if not friend.is_empty():
 			friend.node.visible = false
@@ -3091,12 +3113,48 @@ func _trip_kind(done: float) -> String:
 	return list[rng.randi() % list.size()]
 
 
+## The carriage he has reached, 1 for the first, and how many there are on this way.
+func carriage() -> Array:
+	var cars: Dictionary = Place3D.places()[bg].cars
+	return [1 + Place3D.TrainCar.passed(cars, hero_x), 1 + Place3D.TrainCar.passed(cars, finish_x())]
+
+
+## Walking through the train: every new carriage is called out, and near the last door the train slows down.
+func _ride_update() -> void:
+	var now := carriage()
+	if now[0] != ride_car:
+		ride_car = now[0]
+		if ride_car > 1:
+			_floater(hero_x, 4.2, Words.t("ВАГОН %d ИЗ %d") % now, Color(1.0, 0.85, 0.4))
+			sfx.play("wave", 1.3)
+	bg_pic.go = minf(bg_pic.go, clampf((finish_x() - hero_x) / float(trip().brake), 0.0, 1.0))
+
+
+## The train stands, the door slides open and he steps out into the light.
+func _step_out(dt: float) -> void:
+	bg_pic.go = 0.0
+	if bg_pic.car != null:
+		bg_pic.car.open = smoothstep(0.0, 1.0, lift_t / 0.7)
+	hero.visible = lift_t < 1.1
+	shake = 0.0
+	_fx_update(dt)
+	_sync_nodes(dt)
+	hero.visible = lift_t < 1.1
+	if lift_t >= 1.1 and lift_t - dt < 1.1:
+		fxl.sparkle(hero_x, 1.2, Color(1.0, 0.85, 0.4))
+	if lift_t > 2.4:
+		_win()
+
+
 ## The plane rolls, lifts off and the run is won.
 func _lift_update(dt: float) -> void:
 	lift_t += dt
 	moving = false
 	for e in enemies:
 		e.moving = false
+	if rule() == "ride":
+		_step_out(dt)
+		return
 	shake = maxf(shake, 0.25 * clampf(1.5 - absf(lift_t - 1.0), 0.0, 1.0))
 	if fmod(lift_t, 0.08) < dt:
 		fxl.dust(finish_x() + plane_at().x + 2.0, 1.0, 3.0)

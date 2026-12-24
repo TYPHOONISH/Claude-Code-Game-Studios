@@ -17,6 +17,7 @@
  "bosses": {
   "places": [
    "platform",
+   "carriage",
    "cemetery",
    "street",
    "pumpkins",
@@ -81,6 +82,7 @@
   "places": [
    "platform",
    "train",
+   "carriage",
    "cemetery",
    "street",
    "pumpkins",
@@ -2409,6 +2411,46 @@
    ]
   ]
  },
+ "ride": {
+  "length": 108,
+  "step": 36,
+  "ambush": 18,
+  "every": [
+   1.7,
+   0.95
+  ],
+  "behind": 0.35,
+  "brake": 15,
+  "places": [
+   "carriage"
+  ],
+  "crowd": [
+   [
+    "walker",
+    "ticket",
+    "hound"
+   ],
+   [
+    "walker",
+    "runner",
+    "ticket",
+    "sieve"
+   ],
+   [
+    "runner",
+    "ticket",
+    "trackman",
+    "spitter"
+   ],
+   [
+    "runner",
+    "hooded",
+    "trackman",
+    "ticket",
+    "granny"
+   ]
+  ]
+ },
  "escort": {
   "length": 80,
   "step": 10,
@@ -2506,6 +2548,7 @@
   "site": "vesperrot.romabraslavsk.workers.dev",
   "places": [
    "platform",
+   "carriage",
    "street",
    "checkpoint",
    "yard",

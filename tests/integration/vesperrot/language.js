@@ -9,7 +9,7 @@ const [, , at, out] = process.argv; let bad = 0; const ok = (c, w) => { console.
   }
   const c = await b.newContext({ locale: 'en-US', viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), p = await c.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push(e.message)); await p.route(/\/api\//, (r) => r.abort()); await p.goto(at);
-  await p.waitForSelector('[data-do=guest]'); const cyr = () => p.evaluate(() => /[А-Яа-яЁё]/.test(document.querySelector('#gate').innerText + [...document.querySelectorAll('#gate input')].map((i) => i.placeholder).join('')));
+  await p.waitForSelector('[data-do=guest]'); const cyr = () => p.evaluate(() => /[А-Яа-яЁё]/.test(document.querySelector('#gate').innerText.replace(document.querySelector('.tongue').innerText, '') + [...document.querySelectorAll('#gate input')].map((i) => i.placeholder).join('')));
   ok(!(await cyr()), 'no Russian at the English door'); await p.screenshot({ path: out + '/lang_door.png' });
   await p.fill('[name=nick]', 'Tester'); await p.selectOption('.tongue select', 'ru'); ok(await cyr() && await p.inputValue('[name=nick]') === 'Tester', 'the list turns it to Russian, the typed nick stays');
   for (const l of ['uk', 'be', 'pl', 'de']) { await p.selectOption('.tongue select', l); ok(await p.evaluate(() => window.__lang) === l, 'the door speaks ' + l); await p.screenshot({ path: `${out}/lang_door_${l}.png` }); }

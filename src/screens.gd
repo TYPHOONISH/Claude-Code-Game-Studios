@@ -968,7 +968,6 @@ func _a_settings() -> void:
 			tongues = false
 			main.speak(id)
 			main.account.speak(id)
-			say(Words.ALL[id])
 	if ui.consume("account"):
 		main.account.open()
 	if ui.consume("how"):

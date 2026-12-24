@@ -681,7 +681,7 @@ func _mate_shot(id: String) -> void:
 	var mz := Vector2(mate.x + mate.face * g.muzzle.x, g.muzzle.y)
 	var look: String = mate.art if String(mate.art).get_slice("_", 0) == id else id
 	main.fxl.flash(mz.x, mz.y, float(mate.face), id, look)
-	main.sfx.play({"pistol": "shot"}.get(id, id), 0.94, -5.0)
+	main.shot_voice(id, look, 0.94, -5.0)
 	if p.has("chain"):
 		main.elements.chain(mz.x, mz.y, float(mate.face), id, look, true)
 		return
@@ -696,5 +696,5 @@ func _mate_slash() -> void:
 		return
 	mate.slash = main.SLASH_TIME
 	mate.node.blade_up = not mate.node.blade_up
-	main.sfx.play("slash", 0.95, -5.0)
+	main.shot_voice("katana", str(mate.art), 0.95, -5.0)
 	main._arc_fx(mate.x, mate.face, mate.node.blade_up, str(mate.art))

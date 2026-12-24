@@ -1,4 +1,5 @@
 {
+ "voices": {"hero": 0.8, "vesper": 0.8, "lisa": 1.35, "mefody": 0.62, "grom": 0.55, "yuki": 1.5, "boss": 0.42, "third": 0.5},
  "admin": {"coins": 1000000, "gems": 1000000},
  "_note": "Everything around the fight: modes, modifiers, skills, weapon axes, goals and rewards. Read by src/meta.gd. Numbers follow design/gdd/vesperrot-next-systems.md.",
  "bosses": {
@@ -1643,7 +1644,7 @@
    "tall": 1.0
   },
   {
-   "id": "lisa",
+   "holds": "pistol", "id": "lisa",
    "name": "Лиса",
    "look": "lisa",
    "face": "lisa",
@@ -1659,7 +1660,7 @@
    "tall": 0.95
   },
   {
-   "id": "mefody",
+   "holds": "shotgun", "id": "mefody",
    "name": "Дед Мефодий",
    "look": "mefody",
    "face": "mefody",
@@ -1675,7 +1676,7 @@
    "tall": 1.0
   },
   {
-   "id": "grom",
+   "holds": "minigun", "id": "grom",
    "name": "Гром",
    "look": "grom",
    "face": "grom",
@@ -1691,7 +1692,7 @@
    "after": "checkpoint"
   },
   {
-   "id": "yuki",
+   "holds": "plasma", "id": "yuki",
    "name": "Юки",
    "look": "yuki",
    "face": "yuki",

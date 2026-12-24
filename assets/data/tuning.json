@@ -261,7 +261,7 @@
    "pass": true
   },
   "hero_frost": {
-   "item": "hero",
+   "holds": "pistol", "item": "hero",
    "name": "Иней",
    "look": "frost",
    "glow": "#58b8ff",
@@ -282,7 +282,7 @@
    "pass": true
   },
   "hero_blood": {
-   "item": "hero",
+   "holds": "flamer", "item": "hero",
    "name": "Пламя",
    "look": "fire",
    "glow": "#ff6a1e",
@@ -302,7 +302,7 @@
    "usd": 3.99
   },
   "hero_night": {
-   "item": "hero",
+   "holds": "minigun", "item": "hero",
    "name": "Кракен",
    "look": "kraken",
    "glow": "#9a4bff",
@@ -335,7 +335,7 @@
    "usd": 2.99
   },
   "hero_neon": {
-   "item": "hero",
+   "holds": "tesla", "item": "hero",
    "name": "Неон",
    "look": "volt",
    "glow": "#ff3ad0",
@@ -354,7 +354,7 @@
    "usd": 3.99
   },
   "hero_toxic": {
-   "item": "hero",
+   "holds": "shotgun", "item": "hero",
    "name": "Мох",
    "look": "moss",
    "glow": "#6ad03a",
@@ -374,7 +374,7 @@
    "usd": 2.99
   },
   "hero_gold": {
-   "item": "hero",
+   "holds": "plasma", "item": "hero",
    "name": "Сёгун",
    "look": "shogun",
    "glow": "#ffc23a",
@@ -445,7 +445,7 @@
    "pass": true
   },
   "grom_bear": {
-   "item": "hero",
+   "holds": "minigun", "item": "hero",
    "who": "grom",
    "name": "Белый медведь",
    "look": "bear",
@@ -467,7 +467,7 @@
    "pass": true
   },
   "yuki_kitsune": {
-   "item": "hero",
+   "holds": "plasma", "item": "hero",
    "who": "yuki",
    "name": "Кицунэ",
    "look": "kitsune",

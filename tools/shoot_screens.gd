@@ -174,6 +174,8 @@ func _show(s: String) -> void:
 		g.ui.screens.show.look(s.split(":")[1], "pass", [])
 		g.ui.screens.show.on_hero = true
 		g.ui.screens.show.doing = s.split(":")[2]
+		g.ui.screens.show._burst = -0.7
+		g.ui.screens.show._shot = 0.62 if "katana" in s else 0.0
 		return
 	if s.begins_with("show_"):
 		var h: RefCounted = g.ui.screens.show

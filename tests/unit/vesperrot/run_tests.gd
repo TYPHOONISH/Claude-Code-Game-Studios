@@ -519,6 +519,7 @@ func _test_economy(g: Node3D) -> void:
 		check(g.ui.sum(q[0]) == q[1], "%d is written %s, not %s" % [q[0], q[1], g.ui.sum(q[0])])
 	for q in [[1347, "1,35к"], [9999, "10к"], [999999, "1М"], [1500, "1,5к"]]:
 		check(g.ui.sum(q[0], true) == q[1], "a price of %d is written %s, not %s" % [q[0], q[1], g.ui.sum(q[0], true)])
+	_voices(g)
 	_joints()
 	_moved()
 	check(not g.armory_act("rifle_gold") and g.total_coins == 99999, "coins do not buy a skin")
@@ -1209,3 +1210,20 @@ func _moved() -> void:
 	g._move_skins()
 	check(g.is_owned("shotgun_kitty") and g.skin.get("shotgun", "") == "shotgun_kitty" and not g.skin.has("rifle"), "a skin that moved to another weapon stays with its owner")
 	g.free()
+
+
+## Every painted weapon has a voice and a shot of its own, and every sound the game asks for by name exists.
+func _voices(g: Node) -> void:
+	var heard := {}
+	for id: String in g.tuning.skins:
+		if g.tuning.skins[id].item == "hero":
+			continue
+		var v: String = g.Shots.style(id).get("voice", "")
+		check(v != "" and g.sfx.has(v) and not heard.has(v), id + " has a voice of its own")
+		heard[v] = true
+	for k in g.sfx.LATER:
+		check(g.sfx.has(k), "the sound " + k + " is there")
+	for p in g.Place3D.places():
+		check(p == "_note" or FileAccess.file_exists("res://assets/audio/%s.ogg" % g.Place3D.places()[p].sound), "the place %s can be heard" % p)
+	for who in g.meta.story.names:
+		check(g.meta.d.voices.has(who), who + " speaks")

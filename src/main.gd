@@ -71,6 +71,7 @@ var kills := 0
 var coins := 0
 var bark_t := 0.0          # seconds until the hero may speak again
 var low_hp_said := false
+var heart_t := 0.0             # s until the next heartbeat of a hero near death
 var gems := 0              # blue crystals found this run
 var total_gems := 0        # saved wallet
 var admin := false         # the owner of the game is signed in; only the server can say so
@@ -104,6 +105,7 @@ var radio_t := 0.0
 var scene_id := ""         # cutscene on the screen
 var scene_i := 0
 var scene_t := 0.0
+var _heard := "title"          # the menu whose page has been turned
 var scene_then := Callable()
 var seed_run := 0          # tests fix the dice with this
 var rogue := false          # endless mode: generated waves, a perk after each wave
@@ -445,6 +447,7 @@ func armory_act(id: String) -> bool:
 			skin.erase(it)
 		else:
 			skin[it] = id
+		sfx.play("wear")
 		_write_save()
 		if tuning.skins[id].item == "hero":
 			_apply_hero_skin()
@@ -760,6 +763,7 @@ func play_scene(id: String, then: Callable) -> void:
 func scene_next(skip := false) -> void:
 	scene_i += 1
 	scene_t = 0.0
+	sfx.play("page", 1.2)
 	if skip or scene_i >= meta.story.scenes[scene_id].lines.size():
 		meta.s.scenes[scene_id] = true
 		if scene_id == "end":
@@ -962,6 +966,9 @@ func _finish(win: bool) -> void:
 	sfx.play("win" if win else "lose")
 	if xr.ups > 0:
 		sfx.later(1.6, "level")
+	for k in range(3):                           # as the stars come up on the screen
+		if [win, hp_ok, combo_ok][k]:
+			sfx.later(0.42 + k * 0.3, "star", 0.9 + 0.14 * k)
 	result = {"win": win, "stars": n, "gain": gain, "gems": gems, "xp": xr.xp, "level_up": xr.ups, "hp_ok": hp_ok, "combo_ok": combo_ok}
 	mode = "win" if win else "over"
 	end_t = 0.0
@@ -1156,6 +1163,7 @@ func _make_hero() -> Node3D:
 ## Pictures the fight will want besides the enemies: the hero with every weapon he carries, and the materials of effects.
 func _run_things() -> Array:
 	var list: Array = gun.sheets_for(loadout.map(func(w: String) -> String: return art_for(w)).filter(func(a: String) -> bool: return a != "")) if gun != null else []
+	sfx.ready_for(loadout.map(func(w: String) -> String: return String(Shots.style(skin.get(w, w)).get("voice", ""))))
 	for f in ["mist", "bits", "ice", "lava", "volt", "crystal"]:
 		list.append(Shots.DIR + f + ".webp")
 	return list
@@ -1401,6 +1409,7 @@ func _spawn(kind: String) -> void:
 		elif game_mode == "coop":
 			hmul *= float(meta.d.coop.boss_hp)
 		buzz(80)
+		sfx.play("horn")
 		if kind == "boss":
 			_bark("boss", true)
 		else:
@@ -1548,6 +1557,11 @@ func step(dt: float) -> void:
 		return
 	if mode in MENUS or mode in ["loadout", "perk"]:
 		scene_t += dt
+		if mode != _heard and mode != "scene":
+			sfx.play("page")
+		_heard = mode
+		if mode == "scene":
+			ui.screens.speak(dt)
 		_menu_update()
 		_sync_nodes(dt)
 		return
@@ -1604,6 +1618,10 @@ func step(dt: float) -> void:
 	if not low_hp_said and hp > 0.0 and hp < hp_max * float(tuning.barks.low_hp_frac):
 		low_hp_said = true
 		_bark("low_hp", true)
+	heart_t -= dt
+	if heart_t <= 0.0 and hp > 0.0 and hp < hp_max * 0.35:           # as long as the edges of the screen pulse red
+		heart_t = 0.92
+		sfx.play("heart")
 	if combo > 0:
 		combo_t -= dt
 		if combo_t <= 0.0:
@@ -1725,7 +1743,7 @@ func go_wild() -> bool:
 	rage = 0.0
 	rage_t = float(meta.d.rage.time)
 	shake = maxf(shake, 0.7)
-	sfx.play("roar", 1.35)
+	sfx.play("rage")
 	buzz(120)
 	_floater(hero_x, 3.8, Words.t("ЯРОСТЬ!"), Color(1.0, 0.45, 0.2))
 	return true
@@ -1814,7 +1832,7 @@ func _shoot(id: String) -> void:
 	coop.tell(["shot", id])
 	if ammo[id] > 0:
 		ammo[id] -= 1
-	sfx.play({"pistol": "shot"}.get(id, id))
+	shot_voice(id, look)
 	_dress_gun()
 	gun.aim_now()
 	gun.solve()                                  # the barrel is level before the first round leaves it
@@ -1822,7 +1840,6 @@ func _shoot(id: String) -> void:
 	var mz := Vector2(hero_x + hero_face * gun.muzzle.x, gun.muzzle.y)
 	fxl.flash(mz.x, mz.y, float(hero_face), id, look)
 	bg_pic.flare(mz.x, mz.y, Color(Shots.style(look).get("glow", "#ffbf59")), 8.5, 3.4 if id == "shotgun" else 1.9)
-	_shot_sound(look, 0.0)
 	if id == "shotgun":
 		shake = maxf(shake, 0.3)
 		bg_pic.startle()
@@ -1843,11 +1860,10 @@ func _shoot(id: String) -> void:
 			"pierce": int(p.get("pierce", 1)), "hit": []})
 
 
-## The voice of a dressed weapon over its shot (assets/data/shots.json).
-func _shot_sound(look: String, db: float) -> void:
-	var s: Array = Shots.style(look).get("sound", [])
-	if not s.is_empty():
-		sfx.play(s[0], s[1], db - 3.0)
+## The shot of a weapon: a painted one has a voice of its own (assets/data/shots.json).
+func shot_voice(id: String, look: String, pitch := 1.0, db := 0.0) -> void:
+	var own: String = Shots.style(look).get("voice", "")
+	sfx.play(own if own != "" and sfx.has(own) else "slash" if id == "katana" else {"pistol": "shot"}.get(id, id), pitch, db)
 
 
 ## Rounds the magazine of `id` could take now.
@@ -1958,13 +1974,12 @@ func _slash() -> void:
 	slash_fx = SLASH_TIME
 	coop.tell(["slash"])
 	gun.blade_up = not gun.blade_up              # cuts go down and up in turn
-	sfx.play("slash")
+	shot_voice("katana", skin.get("katana", "katana"))
 	var target := _nearest_enemy()
 	if not target.is_empty() and absf(target.x - hero_x) < far + 1.0:
 		hero_face = 1 if target.x >= hero_x else -1
 	shake = maxf(shake, 0.25)
 	var look: String = skin.get("katana", "katana")
-	_shot_sound(look, -2.0)
 	elements.knock(hero_x - float(k.behind) * hero_face, hero_x + far * hero_face, float(k.dmg))
 	for e in enemies.duplicate():                # a broken coffin adds an enemy while we count
 		var dx: float = (e.x - hero_x) * hero_face
@@ -2039,6 +2054,8 @@ func _nades_update(dt: float) -> void:
 		g.x += g.vx * dt
 		g.y = maxf(0.2, g.y + g.vy * dt)
 		if g.y <= 0.2:
+			if g.vy < -2.0:
+				sfx.play("tink", 1.0 + 0.1 * rng_fx.randf())
 			g.vx *= 0.9
 			g.vy = 0.0
 		if g.t <= 0.0:
@@ -2256,6 +2273,7 @@ func _wave_update(dt: float) -> void:
 					if not say.is_empty():
 						radio = say
 						radio_t = 5.0
+						sfx.play("radio")
 				phase = "fight"
 				spawn_t = 0.3
 		"fight":
@@ -2394,6 +2412,8 @@ func _killed(e: Dictionary, how: String, weapon: String) -> void:
 		rage = minf(1.0, rage + float(meta.d.rage.per_big if is_big(e.kind) else meta.d.rage.per_kill) * float(meta.hero().get("rage", 1.0)) * (1.0 + meta.skill("rage") / 100.0))
 	combo_t = float(tuning.combo_window) + int(perks.get("combo", 0)) + meta.skill("combo") / 10.0
 	best_combo = maxi(best_combo, combo)
+	if combo % 10 == 0:
+		sfx.play("combo", minf(1.9, 0.9 + combo * 0.01))
 	if combo == int(tuning.barks.combo_at):
 		_bark("combo")
 	_drop_loot(e)
@@ -2930,6 +2950,7 @@ func _trip_update(dt: float) -> void:
 		if not friend.is_empty():
 			friend.node.visible = false
 		sfx.play("level")
+		sfx.play("engine")
 		fxl.sparkle(finish_x() + 1.0, 1.2, Color(1.0, 0.85, 0.4))
 
 
@@ -3094,4 +3115,5 @@ func _bark(kind: String, force := false) -> void:
 	if lines.is_empty():
 		return
 	bark_t = float(tuning.barks.cooldown)
+	sfx.play("talk", float(meta.d.voices.get(meta.hero().id, 1.0)))
 	_floater(hero_x, 3.6, String(lines[rng.randi() % lines.size()]), Color(1.0, 1.0, 0.85))

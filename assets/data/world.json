@@ -1127,7 +1127,7 @@
   ]
  },
  "lab": {
-  "sound": "amb_metro",
+  "sound": "amb_hall",
   "ambient": "#9aa8ae",
   "fog": [
    "#241418",
@@ -1364,7 +1364,7 @@
   ]
  },
  "sewer": {
-  "sound": "amb_metro",
+  "sound": "amb_water",
   "ambient": "#7f9a94",
   "fog": [
    "#0e2a28",
@@ -1852,7 +1852,7 @@
   ]
  },
  "roof": {
-  "sound": "amb_night",
+  "sound": "amb_wind",
   "ambient": "#a08aa0",
   "fog": [
    "#4a1838",

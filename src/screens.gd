@@ -31,6 +31,7 @@ var diary_page := 0
 var ask := {}                   # an open question {text, yes, ok}
 var note := ""                  # a line about the last action
 var note_t := 0.0
+var _talk_t := 0.0
 var show: RefCounted            # the season pass and the showroom (src/showroom.gd)
 var invited := false            # the link of a friend was followed
 var digits := ""                # the room number being typed
@@ -51,10 +52,22 @@ func held_art(id: String) -> String:
 	return id if sd.is_empty() or not sd.has("accent") else String(sd.item)
 
 
-func say(s: String, ok := true) -> void:
+func say(s: String, ok := true, sound := "") -> void:
 	note = s
 	note_t = 2.6
-	main.sfx.play("buy" if ok else "deny")
+	main.sfx.play(sound if sound != "" else "buy" if ok else "deny")
+
+
+## The murmur of whoever speaks while the letters of the line appear.
+func speak(dt: float) -> void:
+	_talk_t -= dt
+	var who := String(_line().get("who", ""))
+	if who == "" or _talk_t > 0.0 or main.scene_t > _line_time() or main.scene_t < 0.05:
+		return
+	_talk_t = 0.085
+	if String(_line().text).substr(int(main.scene_t * 42.0), 1) in [" ", ".", ",", "…", "—", "\n"]:
+		return
+	main.sfx.play("talk", float(main.meta.d.voices.get(who, 1.0)))
 
 
 func _b(x: float, y: float, w: float, h: float, label := "", kind := "grey", more := {}) -> Dictionary:
@@ -498,7 +511,7 @@ func _a_map() -> void:
 		var words: String = Words.t("С возвращением, охотник!\n\nМы придержали для тебя: %d монет, %d кр. и ускоритель на %d боя.") % [back_gift.coins, back_gift.gems, back_gift.boost]
 		ask = {"text": words, "ok": Words.t("ЗАБРАТЬ"), "only": true, "yes": func() -> void:
 			main.meta.s.away = 0
-			say(main.grant(back_gift))
+			say(main.grant(back_gift), true, "reward")
 			main._write_save()}
 		return
 	for i in range(main.meta.d.chapters.size()):
@@ -653,24 +666,23 @@ func _a_goals() -> void:
 			var p: Dictionary = main.arena.take_pact(i)
 			if not p.is_empty():
 				main.meta.s.pass_xp += 150
-				say(main.grant(p))
+				say(main.grant(p), true, "reward")
 	if ui.consume("chest"):
 		var box: Dictionary = main.arena.take_chest()
 		if not box.is_empty():
-			main.sfx.play("win")
-			say(main.grant(box))
+			say(main.grant(box), true, "chest")
 	for i in range(3):
 		if ui.consume("task%d" % i):
 			var t: Dictionary = main.meta.take_task(i)
 			if not t.is_empty():
 				main.meta.s.pass_xp += 60
-				say(main.grant(t))
+				say(main.grant(t), true, "reward")
 	var list: Array = main.meta.d.feats
 	for i in range(list.size()):
 		if ui.consume("feat%d" % i):
 			var f: Dictionary = main.meta.take_feat(i)
 			if not f.is_empty():
-				say(main.grant({"gems": f.gems}))
+				say(main.grant({"gems": f.gems}), true, "reward")
 	var pages := (list.size() + 5) / 6
 	if ui.consume("gprev"):
 		goal_page = (goal_page + pages - 1) % pages
@@ -679,7 +691,7 @@ func _a_goals() -> void:
 	if ui.consume("gift"):
 		var g: Dictionary = main.meta.take_gift(main.day)
 		if not g.is_empty():
-			say(main.grant(g))
+			say(main.grant(g), true, "reward")
 
 
 func _a_bestiary() -> void:
@@ -811,7 +823,7 @@ func _buy(g: Dictionary) -> void:
 		main.meta.s.chest_day = main.day
 		var c: Array = main.meta.d.shop.chest
 		var twice := 2 if main.meta.vip(main.day) else 1
-		say(Words.t("Сундук: ") + main.grant({"coins": randi_range(int(c[0]), int(c[1])) * twice, "gems": int(main.meta.d.shop.chest_gems) * twice}))
+		say(Words.t("Сундук: ") + main.grant({"coins": randi_range(int(c[0]), int(c[1])) * twice, "gems": int(main.meta.d.shop.chest_gems) * twice}), true, "chest")
 	elif g.id == "offer":
 		buy_skin(offer(), offer_price(offer()))
 	elif g.id == "sale":
@@ -822,11 +834,11 @@ func _buy(g: Dictionary) -> void:
 		ask = {"text": Words.t("Скин «%s» за %d кристаллов?") % [main.tuning.skins[id].name, sale_price(id)], "ok": Words.t("КУПИТЬ"), "yes": func() -> void:
 			if _spend({"gems": sale_price(id)}):
 				main.meta.s.sale_week = main.meta.week(main.day)
-				say(main.grant({"skin": id}))}
+				say(main.grant({"skin": id}), true, "reward")}
 	elif g.has("usd"):
 		_pay(g)
 	elif _spend(g.cost):
-		say(main.grant(g.give))
+		say(main.grant(g.give), true, "reward")
 	else:
 		say(Words.t("Не хватает кристаллов"), false)
 

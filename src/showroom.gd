@@ -38,6 +38,9 @@ var idle_t := 9.0               # s since the finger last turned it
 var _cast: Node3D
 var _cast_key := ""
 var _shot := 0.0
+var _burst := 0.0
+var _count := 0                 # shots so far: the pieces take turns
+var _fly: Array = []            # rounds in the air on the stage
 var _solid: SubViewport         # the stand on which weapons turn
 
 
@@ -170,17 +173,28 @@ func _hero(look: String, weapon: String, foot: Vector2, h: float, what: String, 
 	var shine := 0.0
 	if what in ["fire", "blade"] and weapon.begins_with("katana") or what == "blade":
 		var u := fmod(_shot, 0.95) / 0.42
+		if fmod(_shot, 0.95) < dt + 0.0001:
+			main.shot_voice("katana", weapon if weapon.begins_with("katana") else "katana", 1.0, -3.0)
 		_cast.blade_up = fmod(_shot, 1.9) > 0.95
 		_cast.cut = clampf(u, 0.0, 1.0)
 	elif what == "fire":
-		var every: float = {"shotgun": 0.85, "pistol": 0.4, "minigun": 0.09, "plasma": 0.5}.get(weapon.get_slice("_", 0), 0.13)
-		if _shot > every:
+		var gun := weapon.get_slice("_", 0)
+		var every := maxf(0.07, float(main.tuning[gun].rate))
+		_burst += dt
+		var pause := every < 0.2 and fmod(_burst, 2.1) > 1.2      # quick guns speak in bursts
+		if _shot > every and not pause:
 			_shot = 0.0
 			_cast.fired()
-		shine = maxf(0.0, 1.0 - _shot / 0.07)
+			_cast.solve()
+			main.shot_voice(gun, weapon, 1.0, -4.0)
+			_let_fly(gun, weapon, foot, h / float(main.tuning.hero.height))
+		shine = maxf(0.0, 1.0 - _shot / 0.07) if not gun in ["flamer", "tesla"] else 0.0
 	else:
 		_cast.cut = 1.0
+	var half := int(_cast.phase * 2.0)
 	_cast.tick(dt, what == "run", 3.75 * dt if what == "run" else 0.0)
+	if what == "run" and int(_cast.phase * 2.0) != half:
+		main.sfx.play("step", 1.0, -8.0)
 	var s: float = h / float(main.tuning.hero.height)
 	ui.draw_texture_rect(ui.Living.puff(), Rect2(foot + Vector2(-h * 0.34, -h * 0.05), Vector2(h * 0.68, h * 0.1)), false, Color(0, 0, 0, 0.7))
 	for p in _cast.pictures():
@@ -190,11 +204,104 @@ func _hero(look: String, weapon: String, foot: Vector2, h: float, what: String, 
 		ui.draw_set_transform_matrix(ui._base() * Transform2D(Vector2(m.basis.x.x, -m.basis.x.y) * s, Vector2(-m.basis.y.x, m.basis.y.y) * s, foot + Vector2(m.origin.x, -m.origin.y) * s))
 		ui.draw_texture_rect_region(p[0], Rect2(0, 0, 1, 1), p[1])
 	ui._pop()
+	var st: Dictionary = main.Shots.style(weapon)
+	var glow := Color(st.get("glow", "#ffbf45"))
 	if shine > 0.0:
 		var at: Vector2 = foot + Vector2(_cast.muzzle.x, -_cast.muzzle.y) * s
-		var c := Color(0.95, 0.35, 1.0) if weapon.begins_with("plasma") else Color(1.0, 0.72, 0.25)
-		ui.draw_texture_rect(ui.Living.soft_dot(), Rect2(at - Vector2(70, 46), Vector2(180, 92)), false, Color(c, shine))
-		ui.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -9), at + Vector2(96, 0), at + Vector2(0, 9)]), Color(1.0, 0.95, 0.75, shine))
+		ui.draw_texture_rect(ui.Living.soft_dot(), Rect2(at - Vector2(80, 60), Vector2(190, 120)), false, Color(glow, shine))
+		var star := PackedVector2Array()              # a ragged flash in the colour of the weapon
+		for i in range(10):
+			star.append(at + Vector2(16, 0) + Vector2.from_angle(TAU * i / 10.0) * Vector2(1.7, 1.0) * ((34.0 if i % 2 == 0 else 12.0) * (0.6 + 0.4 * shine)))
+		ui.draw_colored_polygon(star, Color(glow.lerp(Color.WHITE, 0.65), shine))
+	var u2 := fmod(_shot, 0.95) / 0.42
+	if (what == "blade" or what == "fire" and weapon.begins_with("katana")) and u2 > 0.2 and u2 < 1.1:
+		_swish(foot + Vector2(h * 0.12, -h * 0.5), h * 0.62, (u2 - 0.2) / 0.9, _cast.blade_up, Color(st.get("glow", "#ff4a4a")))
+	_fly_draw(dt)
+
+
+## One pull of the trigger on the stage: what leaves the barrel looks like what this weapon shoots in a fight.
+func _let_fly(gun: String, weapon: String, foot: Vector2, s: float) -> void:
+	var st: Dictionary = main.Shots.style(weapon)
+	var at: Vector2 = foot + Vector2(_cast.muzzle.x, -_cast.muzzle.y) * s
+	var mist: Array = st.get("mist", ["#ff8a1a", "#ffd27a"])
+	if gun == "tesla":
+		_fly.append({"kind": "arc", "at": at, "t": 0.0, "life": 0.2, "seed": randi() % 1000, "col": Color(st.glow)})
+		return
+	var bits: Array = st.get("bits", [])
+	var n := 5 if gun == "shotgun" else 1
+	for i in range(n):
+		var up := randf_range(-0.03, 0.03) + ((i - 2) * 0.09 if n > 1 else 0.0)
+		var f := {"kind": "round", "at": at, "v": Vector2(1500.0, 1500.0 * up), "t": 0.0, "life": 0.5, "col": Color(st.get("glow", "#ffbf45")), "mist": Color(mist[i % mist.size()]), "bit": -1, "size": 26.0, "turn": randf() * TAU, "spin": 0.0}
+		if gun == "flamer":
+			f.merge({"kind": "puff", "v": Vector2(randf_range(520, 700), randf_range(-70, 50)), "life": 0.55, "size": 54.0}, true)
+		elif gun == "plasma":
+			f.merge({"kind": "orb", "v": Vector2(900, 0), "life": 0.7, "size": 30.0 if weapon == "plasma" else 44.0}, true)
+		elif not bits.is_empty():
+			f.merge({"v": Vector2(1000.0, 1000.0 * up), "life": 0.7, "bit": int(bits[(_count + i) % bits.size()]), "size": 46.0 if gun in ["pistol", "shotgun"] else 40.0, "spin": randf_range(6.0, 11.0)}, true)
+		_fly.append(f)
+	_count += 1
+
+
+## Everything that is in the air on the stage; it is gone before it reaches the board on the right.
+func _fly_draw(dt: float) -> void:
+	var keep: Array = []
+	for f in _fly:
+		f.t += dt
+		if f.t >= f.life or f.kind != "arc" and f.at.x > 880.0:
+			continue
+		keep.append(f)
+		if f.kind == "arc":
+			for k in range(3):
+				var p := PackedVector2Array([f.at])
+				for i in range(1, 9):
+					p.append(f.at + Vector2(i * 34.0, sin(f.seed * 1.7 + i * 12.9 + k * 4.1 + int(f.t * 40.0) * 7.7) * 30.0 * minf(1.0, i * 0.5)))
+				ui.draw_polyline(p, Color(f.col, 0.5 * (1.0 - f.t / f.life)), 12.0 - k * 3.0)
+				ui.draw_polyline(p, Color(1, 1, 1, 1.0 - f.t / f.life), 3.0)
+			continue
+		f.at += f.v * dt
+		var a: float = minf(1.0, (880.0 - f.at.x) / 90.0) * minf(1.0, (f.life - f.t) * 6.0)
+		var z: float = f.size
+		if f.kind == "puff":
+			z *= 0.6 + 2.6 * f.t / f.life
+			ui.draw_texture_rect(ui.Living.puff(), Rect2(f.at - Vector2(z, z) * 0.5, Vector2(z, z)), false, Color(f.mist.lerp(Color(0.25, 0.08, 0.08), f.t / f.life), a * 0.75))
+			ui.draw_texture_rect(ui.Living.soft_dot(), Rect2(f.at - Vector2(z, z) * 0.35, Vector2(z, z) * 0.7), false, Color(1.0, 0.85, 0.45, a * (1.0 - f.t / f.life)))
+			continue
+		for i in range(5):                             # the trail
+			var q := z * (0.95 - i * 0.13)
+			ui.draw_texture_rect(ui.Living.soft_dot(), Rect2(f.at - f.v * 0.013 * i - Vector2(q, q) * 0.5, Vector2(q, q)), false, Color(f.mist, a * (0.55 - i * 0.1)))
+		if f.bit >= 0:
+			ui.draw_set_transform_matrix(ui._base() * Transform2D(f.turn + f.t * f.spin if not f.bit in [6, 14] else 0.0, f.at))
+			ui.draw_texture_rect(main.Shots.bit(f.bit), Rect2(-Vector2(z, z) * 0.5, Vector2(z, z)), false, Color(1, 1, 1, a))
+			ui._pop()
+		elif f.kind == "orb":
+			ui.draw_circle(f.at, z * 0.42, Color(f.col, a))
+			ui.draw_circle(f.at, z * 0.24, Color(1, 1, 1, a))
+		else:
+			ui.draw_line(f.at - f.v * 0.035, f.at, Color(f.col, a), 7.0)
+			ui.draw_line(f.at - f.v * 0.02, f.at, Color(1.0, 0.97, 0.85, a), 3.5)
+	_fly = keep
+
+
+## The wide bright trail of a sword.
+func _swish(c: Vector2, r: float, u: float, up: bool, col: Color) -> void:
+	var from := -1.9
+	var to := 0.95
+	if up:
+		from = 1.0
+		to = -1.9
+	var head := lerpf(from, to, minf(1.0, u * 1.7))
+	var tail := lerpf(from, to, clampf(u * 1.7 - 0.75, 0.0, 1.0))
+	if absf(head - tail) < 0.05:
+		return
+	var a := clampf((1.0 - u) * 2.2, 0.0, 1.0)
+	for i in range(14):
+		var p := lerpf(tail, head, i / 14.0)
+		var q := lerpf(tail, head, (i + 1) / 14.0)
+		var w0 := i / 14.0
+		var w1 := (i + 1) / 14.0
+		for ring in [[0.34, col, 0.55], [0.09, Color.WHITE, 0.9]]:
+			var pts := PackedVector2Array([c + Vector2.from_angle(p) * r, c + Vector2.from_angle(q) * r, c + Vector2.from_angle(q) * r * (1.0 - ring[0] * w1), c + Vector2.from_angle(p) * r * (1.0 - ring[0] * w0 - 0.002)])
+			ui.draw_colored_polygon(pts, Color(ring[1], a * ring[2] * w1))
 
 
 ## A soft stage light in the colour of the thing shown.
@@ -517,7 +624,7 @@ func draw_show() -> void:
 			ui._text(Words.t("Поверни пальцем"), Vector2(mid.x, 606), 19, Color(1, 1, 1, clampf(sin(ui._t * 2.0) * 0.3 + 0.5, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		ui._oval(Vector2(mid.x, 580), Vector2(230, 34), Color(g, 0.8))
-		var weapon := "rifle"
+		var weapon: String = main.tuning.skins.get(id, main.meta.hero(id) if worn else {}).get("holds", "rifle")
 		if not worn:
 			weapon = screens.held_art(id)
 		_hero(_look(), weapon, Vector2(mid.x, 582), 410.0, doing, dt)

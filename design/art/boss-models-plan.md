@@ -104,3 +104,10 @@ body of its own that is met nowhere among the ordinary enemies. To be drawn as s
 
 Stages with a boss but without a name of his: [(1, 'metro_platform'), (5, 'metro_train'), (21, 'cemetery'), (41, 'checkpoint'), (50, 'halloween'), (61, 'lab_gate'), (101, 'base_yard')].
 Bosses of the other modes (arena, boss rush, endless, defence, two players) take bodies from this table too.
+
+## Also to be drawn on 2026-12-25 (user: "everything you added or updated now")
+- Expedition: icon of the mode (instead of the map icon), a map background of its own, one icon per kind of place (fight, strong
+  enemy, trader, campfire, stash, meeting, master), a picture for each of the 8 meetings, the trader in full height, icons of all
+  trophies, curses and legends that borrow another icon now, a card frame per grade.
+- Lobby: a background (hideout with three places to stand), an empty place with a plus, the icon of the lobby.
+- Tower: 30 places, the picture of the tower for climbing, the top reward.

@@ -205,7 +205,27 @@ func tick(dt: float) -> void:
 		_collect(dt)
 
 
+## In a shared fight the leader says where the things lie and how many are found.
+func told(n: int, lies: Array) -> void:
+	if n > got:
+		_found(relic_x, n)
+	relics.clear()
+	for q in lies:
+		if q is Array and q.size() >= 2:
+			relic_x = float(q[0])
+			relics.append({"x": relic_x, "t": float(q[1])})
+
+
+func _found(x: float, n: int) -> void:
+	got = n
+	main.fxl.sparkle(x, 1.0, Color(0.5, 1.0, 1.0))
+	main.sfx.play("level")
+	main._floater(x, 3.2, "%d/%d" % [got, main.goal_target], Color(0.6, 1.0, 1.0))
+
+
 func _collect(dt: float) -> void:
+	if main.coop.guest():
+		return
 	var c: Dictionary = main.tuning.collect
 	if relics.is_empty() and got < main.goal_target:
 		var x := relic_x
@@ -216,14 +236,11 @@ func _collect(dt: float) -> void:
 		relic_x = x
 		relics.append({"x": x, "t": 0.0})
 	for r in relics.duplicate():
-		if absf(main.hero_x - r.x) < float(c.reach):
+		if absf(main.hero_x - r.x) < float(c.reach) and not main.coop.down or main.coop.standing().any(func(m: Dictionary) -> bool: return absf(m.x - r.x) < float(c.reach)):
 			r.t += dt
 			if r.t >= float(c.time):
 				relics.erase(r)
-				got += 1
-				main.fxl.sparkle(r.x, 1.0, Color(0.5, 1.0, 1.0))
-				main.sfx.play("level")
-				main._floater(r.x, 3.2, "%d/%d" % [got, main.goal_target], Color(0.6, 1.0, 1.0))
+				_found(r.x, got + 1)
 		else:
 			r.t = maxf(0.0, r.t - dt * 0.5)
 

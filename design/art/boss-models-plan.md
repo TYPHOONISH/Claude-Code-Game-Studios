@@ -110,4 +110,6 @@ Bosses of the other modes (arena, boss rush, endless, defence, two players) take
   enemy, trader, campfire, stash, meeting, master), a picture for each of the 8 meetings, the trader in full height, icons of all
   trophies, curses and legends that borrow another icon now, a card frame per grade.
 - Lobby: a background (hideout with three places to stand), an empty place with a plus, the icon of the lobby.
+- Friends and profile: icons of friends (two faces), add a friend, invitation, link, search for a partner, profile; a background of
+  the profile window; now they borrow the T-shirt, the gift, the target and the hand.
 - Tower: 30 places, the picture of the tower for climbing, the top reward.

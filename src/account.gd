@@ -12,6 +12,10 @@ var _gift := {}
 var ranked := false             # are there tables of the best to look at?
 var ranks := {}                 # the last answer about them: {week, boards, last} or {error}
 var _asked := false
+var pals := {}                  # friends: {list, asks, sent, calls}, as the server told last
+var bid := ""                   # who is to be called as soon as my lobby has a number
+var _pal_t := 6.0               # s until the server hears of me again
+var _heard := {}                # invitations and requests already shown
 
 
 ## True when the page has the door in it.
@@ -73,6 +77,7 @@ func _process(dt: float) -> void:
 			_asked = false
 			var a: Variant = JSON.parse_string(tables)
 			take_ranks(a if a is Dictionary else {"error": "net"})
+	_friends()
 	if not _gift.is_empty() and main.mode in main.MENUS:      # never in the middle of a fight
 		var g := _gift
 		_gift = {}
@@ -131,6 +136,89 @@ func take_ranks(a: Dictionary) -> void:
 func speak(what: String) -> void:
 	if here():
 		JavaScriptBridge.eval("window.__gate.speak(%s)" % JSON.stringify(what), true)
+
+
+# ---------------------------------------------------------------- friends
+## Is somebody signed in who can have friends?
+func signed() -> bool:
+	return ranked and nick != ""
+
+
+## Asks for the news of the friends right away.
+func look() -> void:
+	_pal_t = 0.0
+
+
+## What I am doing, for the friends: menu, lobby or fight.
+func doing() -> String:
+	return "fight" if main.mode in ["play", "pause", "perk"] else "lobby" if main.coop.on() else "menu"
+
+
+## Does one thing with the player `who` (server/worker.js, pals) and tells the server that I am here.
+func pal(what := "", who := "", room := "") -> void:
+	if not signed():
+		return
+	_pal_t = 12.0 if main.mode in ["friends", "coop"] else 45.0
+	JavaScriptBridge.eval("window.__gate.pal(%s)" % JSON.stringify(JSON.stringify({"face": main.ui.my_face(), "level": main.level(), "doing": doing(), "do": what, "who": who, "room": room})), true)
+
+
+## The window of the page where a nick can be typed.
+func add_pal() -> void:
+	if signed():
+		JavaScriptBridge.eval("window.__gate.add()", true)
+
+
+func _friends() -> void:
+	if not signed():
+		return
+	_pal_t -= EVERY
+	if _pal_t <= 0.0:
+		pal()
+	if bid != "" and main.coop.on() and main.coop.code.length() == 5:
+		pal("call", bid, main.coop.code)
+		bid = ""
+	var said := str(JavaScriptBridge.eval("window.__gate.pals()", true))
+	if said != "":
+		var a: Variant = JSON.parse_string(said)
+		if a is Dictionary:
+			take_pals(a)
+	if main.mode in main.MENUS and main.mode != "scene":
+		invite()
+
+
+## The news of the friends have come.
+func take_pals(a: Dictionary) -> void:
+	if not a.get("list") is Array:
+		return
+	pals = a
+	var word: String = {"asked": Words.t("Запрос отправлен"), "friends": Words.t("Теперь вы друзья"), "nobody": Words.t("Такого ника нет"), "self": Words.t("Это твой собственный ник"),
+		"already": Words.t("Вы уже друзья"), "full": Words.t("Друзей уже слишком много"), "often": Words.t("Слишком часто. Подожди немного"), "called": Words.t("Друг получит приглашение")}.get(String(a.get("said", "")), "")
+	if word != "" and main.mode in main.MENUS:
+		main.ui.screens.say(word, a.said in ["asked", "friends", "called"], "level" if a.said == "friends" else "")
+	for f in a.get("asks", []):
+		if not _heard.has("ask " + String(f.nick)):
+			_heard["ask " + String(f.nick)] = true
+			if word == "" and main.mode in main.MENUS:
+				main.ui.screens.say(Words.t("%s хочет дружить") % f.nick, true, "level")
+
+
+## Shows the invitation of a friend into his lobby, one at a time.
+func invite() -> void:
+	var list: Array = pals.get("calls", [])
+	if list.is_empty() or not main.ui.screens.ask.is_empty():
+		return
+	var c: Dictionary = list.pop_front()
+	pal("heard", String(c.nick))
+	var room := String(c.room)
+	if main.coop.on() and main.coop.code == room:
+		return
+	main.buzz(120)
+	main.sfx.play("level")
+	main.ui.screens.ask = {"text": Words.t("%s зовёт тебя в своё лобби") % c.nick, "ok": Words.t("ВОЙТИ"), "yes": func() -> void:
+		main.ui.screens.lobby.sheet = ""
+		main.ui.screens._go("coop")
+		main.ui.screens.back_to = "map"
+		main.coop.open(room)}
 
 
 ## The window with the account.

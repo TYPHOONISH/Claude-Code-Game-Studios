@@ -42,6 +42,15 @@
     "Old password": ["Старий пароль", "Стары пароль", "Stare hasło", "Altes Passwort"],
     "New password, 8+ characters": ["Новий пароль, від 8 символів", "Новы пароль, ад 8 сімвалаў", "Nowe hasło, min. 8 znaków", "Neues Passwort, ab 8 Zeichen"],
     "CHANGE": ["ЗМІНИТИ", "ЗМЯНІЦЬ", "ZMIEŃ", "ÄNDERN"],
+    "Friend's nickname": ["Нік друга", "Нік сябра", "Nick znajomego", "Nickname des Freundes"],
+    "ADD FRIEND": ["ДОДАТИ ДРУГА", "ДАДАЦЬ СЯБРА", "DODAJ ZNAJOMEGO", "FREUND HINZUFÜGEN"],
+    "Request sent. You will be friends once it is accepted": ["Запит надіслано. Ви станете друзями, коли його приймуть", "Запыт адпраўлены. Вы станеце сябрамі, калі яго прымуць", "Zaproszenie wysłane. Będziecie znajomymi, gdy je przyjmie", "Anfrage gesendet. Ihr seid Freunde, sobald sie angenommen wird"],
+    "You are friends now": ["Тепер ви друзі", "Цяпер вы сябры", "Jesteście znajomymi", "Ihr seid jetzt Freunde"],
+    "There is no such nickname": ["Такого ніка немає", "Такога ніка няма", "Nie ma takiego nicku", "Diesen Nickname gibt es nicht"],
+    "This is your own nickname": ["Це твій власний нік", "Гэта твой уласны нік", "To twój własny nick", "Das ist dein eigener Nickname"],
+    "You are friends already": ["Ви вже друзі", "Вы ўжо сябры", "Już jesteście znajomymi", "Ihr seid schon Freunde"],
+    "Too many friends": ["Забагато друзів", "Занадта шмат сяброў", "Za dużo znajomych", "Zu viele Freunde"],
+    "Too many requests. Wait an hour": ["Забагато запитів. Зачекай годину", "Занадта шмат запытаў. Пачакай гадзіну", "Za dużo zaproszeń. Poczekaj godzinę", "Zu viele Anfragen. Warte eine Stunde"],
     "BACK": ["НАЗАД", "НАЗАД", "WSTECZ", "ZURÜCK"],
     "The account and all progress will be gone forever.": ["Акаунт і весь прогрес зникнуть назавжди.", "Акаўнт і ўвесь прагрэс знікнуць назаўсёды.", "Konto i cały postęp znikną na zawsze.", "Das Konto und der ganze Fortschritt sind dann für immer weg."],
     "DELETE FOREVER": ["ВИДАЛИТИ НАЗАВЖДИ", "ВЫДАЛІЦЬ НАЗАЎСЁДЫ", "USUŃ NA ZAWSZE", "FÜR IMMER LÖSCHEN"],
@@ -126,6 +135,8 @@
       <button class="alt" data-do="forget">${T('УДАЛИТЬ АККАУНТ', 'DELETE ACCOUNT')}</button><button class="alt" data-do="close">${T('ЗАКРЫТЬ', 'CLOSE')}</button></div><div class="say"></div>`,
     fresh: () => `<form>${field('pass', 'password', T('Старый пароль', 'Old password'), 'current-password', 'wide withe')}${field('fresh', 'password', T('Новый пароль, от 8 символов', 'New password, 8+ characters'), 'new-password', 'wide withe')}
       <div class="say" role="alert"></div><button class="go">${T('СМЕНИТЬ', 'CHANGE')}</button><button type="button" class="alt back" data-do="me">${T('НАЗАД', 'BACK')}</button></form>`,
+    pal: () => `<form>${field('who', 'text', T('Ник друга', "Friend's nickname"), 'off', 'wide')}
+      <div class="say" role="alert"></div><button class="go">${T('ДОБАВИТЬ ДРУГА', 'ADD FRIEND')}</button><button type="button" class="alt back" data-do="close">${T('ЗАКРЫТЬ', 'CLOSE')}</button></form>`,
     forget: () => `<form><div class="say">${T('Аккаунт и весь прогресс исчезнут навсегда.', 'The account and all progress will be gone forever.')}</div>${field('pass', 'password', T('Пароль', 'Password'), 'current-password', 'wide withe')}
       <button class="go">${T('УДАЛИТЬ НАВСЕГДА', 'DELETE FOREVER')}</button><button type="button" class="alt back" data-do="me">${T('НАЗАД', 'BACK')}</button></form>`,
   };
@@ -187,6 +198,17 @@
     if (go.disabled) return;
     go.disabled = true;
     tell(T('Секунду…', 'One moment…'), true);
+    if (was === 'pal') {
+      const said = await friend({ ...me, do: 'add', who: v.who });
+      go.disabled = false;
+      if (view !== was) return;
+      const good = said === 'asked' || said === 'friends';
+      tell({ asked: T('Запрос отправлен. Вы станете друзьями, когда его примут', 'Request sent. You will be friends once it is accepted'), friends: T('Теперь вы друзья', 'You are friends now'),
+        nobody: T('Такого ника нет', 'There is no such nickname'), self: T('Это твой собственный ник', 'This is your own nickname'), already: T('Вы уже друзья', 'You are friends already'),
+        full: T('Друзей уже слишком много', 'Too many friends'), often: T('Слишком много запросов. Подожди час', 'Too many requests. Wait an hour') }[said] || SAID().net, good);
+      if (good) form.reset();
+      return;
+    }
     const r = await api(was === 'fresh' ? 'pass' : was, v, acc && acc.token);
     go.disabled = false;
     if (view !== was) return;
@@ -230,7 +252,20 @@
     if (!seen && !acc) { guest = true; offerGuest(); }
   }
   let top = '';                         // the tables of the best the game has not taken yet
+  let pals = '';                        // the news of the friends the game has not taken yet
+  let me = {};                          // what the game last said about itself: {face, level, doing}
+  async function friend(body) {         // one word about the friends; the newest list goes to the game, except for what the window here has said itself
+    if (!acc || !acc.token) return '';
+    const who = acc.id, r = await api('pals', body, acc.token);
+    if (r.status === 401) leave();
+    if (r.status !== 200 || !acc || acc.id !== who) return '';
+    pals = JSON.stringify({ ...r, said: view === 'pal' ? '' : r.said });
+    return r.said;
+  }
   window.__gate = {
+    pal(what) { const b = JSON.parse(what); me = { face: b.face, level: b.level, doing: b.doing }; if (!b.do) { delete b.do; delete b.who; delete b.room; } friend(b); },
+    pals() { const p = pals; pals = ''; return p; },
+    add() { if (acc) open('pal'); },
     async ask(mine) {                   // hands in the results of this phone and brings the tables
       if (!acc || !acc.token) { top = JSON.stringify({ error: 'door' }); return; }
       const who = acc.id, r = await api('top', JSON.parse(mine), acc.token);

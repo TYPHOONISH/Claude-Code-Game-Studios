@@ -4,7 +4,7 @@ extends SceneTree
 const Words := preload("res://src/words.gd")
 var SCREENS := ["title", "map", "place0", "place2", "place4", "armory", "weapon", "wskins", "wskins_locked", "hero_pass", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop0", "shop1", "shop2", "settings", "ask",
 	"scene_intro", "scene_metro_platform", "scene_lab_heart", "loadout", "howto", "trail_map", "trail_start", "trail_trophy", "trail_shop", "trail_event", "trail_fire", "trail_said", "trail_clear", "trail_quit", "perk", "win", "over", "win_mode", "pause", "radio", "bg0", "bg1", "bg4", "bg6", "bg8", "bg10", "bg0r", "bg4r", "bg10r",
-	"pass_end", "pass_mid", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "coop_seek", "coop_again", "coop_cut", "coop_say", "coop_tally", "ability", "duo_lisa", "duo_mefody", "duo_grom", "duo_yuki", "duo_grom+grom_bear", "duo_yuki+yuki_kitsune", "scene_meet_grom", "scene_meet_yuki", "heroes_grom", "gallery", "gallery2", "scene_roof_third", "place_sewer", "place_base", "map2", "act2", "modes", "goals3", "goals4", "horde", "comeback", "load", "hit", "collect", "clock", "marked", "tower_win", "event", "champs", "bg130", "bg150", "bg170", "bg200", "bg225", "flamer", "tesla", "bg12", "bg15", "bg17", "night", "night_off", "map3", "map4", "act4", "tongues", "kit1", "kit2", "kit3", "kit4", "bag", "book0", "book1", "book2", "book3", "feats1", "feats2", "feats3", "feats4"]
+	"pass_end", "pass_mid", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "coop_seek", "coop_again", "coop_plus", "coop_code", "coop_three", "friends", "friends_out", "map_lobby", "coop_cut", "coop_say", "coop_tally", "ability", "duo_lisa", "duo_mefody", "duo_grom", "duo_yuki", "duo_grom+grom_bear", "duo_yuki+yuki_kitsune", "scene_meet_grom", "scene_meet_yuki", "heroes_grom", "gallery", "gallery2", "scene_roof_third", "place_sewer", "place_base", "map2", "act2", "modes", "goals3", "goals4", "horde", "comeback", "load", "hit", "collect", "clock", "marked", "tower_win", "event", "champs", "bg130", "bg150", "bg170", "bg200", "bg225", "flamer", "tesla", "bg12", "bg15", "bg17", "night", "night_off", "map3", "map4", "act4", "tongues", "kit1", "kit2", "kit3", "kit4", "bag", "book0", "book1", "book2", "book3", "feats1", "feats2", "feats3", "feats4"]
 var g: Node3D
 var i := -1
 var t := 9.0
@@ -259,21 +259,42 @@ func _show(s: String) -> void:
 			h.yaw_v = 1.9
 			h.idle_t = -9.0
 		return
-	if s.begins_with("coop_") or s.begins_with("duo_"):
+	if s in ["friends", "friends_out", "coop_plus"]:
+		_pals("" if s == "friends_out" else "VesperFan")
+	if s.begins_with("friends"):
+		g.ui.screens.lobby.open_friends()
+		return
+	if s.begins_with("coop_") or s.begins_with("duo_") or s == "map_lobby":
 		var c: Node = g.coop
+		c.leave()
 		c.code = "48215"
 		c.host = true
+		c.seat = 0
+		c.lead = 0
 		c.note = ""
-		c.state = {"coop_off": c.OFF, "coop_wait": c.WAITING, "coop_seek": c.SEEK, "coop_again": c.AGAIN}.get(s, c.READY)
-		if c.mate.has("node"):
-			c.mate.node.queue_free()
-		c.mate = {"hero": s.substr(4).get_slice("+", 0) if s.begins_with("duo_") else "lisa", "skin": s.get_slice("+", 1) if "+" in s else "", "level": 9, "reached": 1}
-		c.ready_mate = true
-		g.ui.screens.digits = "482"
-		g.mode = "coop"
-		if s in ["coop_off", "coop_wait", "coop_ready", "coop_seek", "coop_again"]:
+		c.what = "horde" if s in ["coop_three", "coop_tally"] else "bosses" if s != "coop_wait" else "story"
+		c.nth = 7
+		c.state = {"coop_off": c.OFF, "coop_wait": c.WAITING, "coop_plus": c.WAITING, "coop_code": c.WAITING, "coop_seek": c.SEEK, "coop_again": c.AGAIN}.get(s, c.READY)
+		if c.state == c.READY:
+			c._got({"sys": "come", "seat": 1})
+			c._got({"f": 1, "e": [["me", s.substr(4).get_slice("+", 0) if s.begins_with("duo_") else "lisa", s.get_slice("+", 1) if "+" in s else "", 9, "Alisa_77", false]]})
+			c.mates[1].ready = s != "coop_ready"
+			if s in ["coop_three", "map_lobby", "coop_tally", "coop_down", "coop_say"]:
+				c._got({"sys": "come", "seat": 2})
+				c._got({"f": 2, "e": [["me", "grom", "", 14, "Bogdan", false]]})
+		g.ui.screens.lobby.sheet = {"coop_plus": "plus", "coop_code": "code"}.get(s, "")
+		g.ui.screens.lobby.digits = "482"
+		g.mode = "map" if s == "map_lobby" else "coop"
+		if s in ["coop_off", "coop_wait", "coop_ready", "coop_seek", "coop_again", "coop_plus", "coop_code", "coop_three", "map_lobby"]:
 			return
-		c.start()
+		c.place = "platform"
+		c.start(c.mates.keys() + [0])
+		if c.mates.has(2):
+			c.mates[2].tx = 5.6
+			c.mates[2].x = 5.6
+			c.mates[2].hp = 88.0
+		for pl in c.mates.values():
+			pl.hush = -60.0
 		var pal: Dictionary = c.mate
 		g.hero_x = 9.0
 		pal.tx = {"coop_away": 25.0}.get(s, 12.2)
@@ -281,17 +302,16 @@ func _show(s: String) -> void:
 		pal.aim = true
 		pal.art = "shotgun"
 		pal.hp = 62.0
-		c.away = false
 		if s == "coop_cut":
-			c.away = true
+			pal.away = true
 			g.mode = "play"
 			return
 		if s == "coop_say":
 			c.saying = true
-			c.said = {"me": ["КО МНЕ!", 9.0], "mate": ["ПРИКРОЮ!", 9.0]}
-			c._seat_mech(false)
+			c.said = {0: ["КО МНЕ!", 9.0], 1: ["ПРИКРОЮ!", 9.0], 2: ["Я ПУСТОЙ!", 9.0]}
+			c._seat_mech(pal, false)
 		if s == "coop_tally":
-			c.tally = {"me": {"kills": 61, "dmg": 8450.0, "saves": 1}, "mate": {"kills": 48, "dmg": 9120.0, "saves": 2}}
+			c.tally = {0: {"kills": 61, "dmg": 8450.0, "saves": 1}, 1: {"kills": 48, "dmg": 9120.0, "saves": 2}, 2: {"kills": 33, "dmg": 5120.0, "saves": 0}}
 			g.kills = 109
 			g.mode = "play"
 			g._finish(true)
@@ -404,3 +424,13 @@ func _show(s: String) -> void:
 		g.ui.screens.item = "rifle"
 		if s == "perk":
 			g.perk_choices = ["dmg", "speed", "heal"]
+
+
+## Friends for the pictures: one of each kind.
+func _pals(me: String) -> void:
+	var a: Node = g.account
+	a.ranked = true
+	a.nick = me
+	a.pals = {"asks": [{"nick": "Night_Owl", "face": "yuki", "level": 4}], "sent": ["Shadow"], "calls": [], "list": [
+		{"nick": "Alisa_77", "face": "lisa", "level": 9, "ago": 5, "doing": "lobby"}, {"nick": "Bogdan", "face": "grom", "level": 14, "ago": 3, "doing": "fight"},
+		{"nick": "Tymko", "face": "vesper", "level": 21, "ago": 8, "doing": "menu"}, {"nick": "Zlata", "face": "yuki", "level": 6, "ago": 780, "doing": ""}, {"nick": "Mykola_the_Great", "face": "mefody", "level": 3, "ago": 190000, "doing": ""}]}

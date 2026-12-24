@@ -36,7 +36,7 @@ const CAMPAIGN_PATH := "res://assets/data/campaign.json"
 const Account := preload("res://src/account.gd")
 const Packs := preload("res://src/packs.gd")
 var packs: Packs
-const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "abilities", "preview", "shop", "settings", "scene", "coop", "trail"]
+const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "abilities", "preview", "shop", "settings", "scene", "coop", "friends", "trail"]
 
 var tuning: Dictionary = {}
 var rng := RandomNumberGenerator.new()
@@ -47,7 +47,7 @@ var ui: Control
 
 var lane := WORLD_W              # length of this run's lane; the journeys are longer
 var left_edge := -CAM_OVER      # the picture's left end; on a journey it follows and nobody walks back
-var coop: Node                  # the second player (src/coop.gd)
+var coop: Coop                  # the lobby and the others in a shared fight (src/coop.gd)
 var account: Node            # who plays, and the progress on the server
 var friend := {}                # the survivor walking with the hero {node, x, hp, hpmax, face, px, flash, cry}
 var camp := {}                  # what is defended {x (its right side), hp, hpmax, flash}
@@ -740,6 +740,9 @@ func _set_mode(id: String) -> void:
 	var place := ""
 	var pick := RandomNumberGenerator.new()
 	pick.randomize()
+	if id == "coop":
+		_set_stage(coop.stage())
+		return
 	if id in ["tower", "event"]:
 		_set_stage(arena.tower_floor(int(meta.s.tower) + 1) if id == "tower" else arena.event_stage(day))
 		return
@@ -763,10 +766,6 @@ func _set_mode(id: String) -> void:
 			bg = place
 			for n in range(mini(int(meta.d.defend.waves) + mode_level(id) / 3, 8)):
 				cur_waves.append(made_wave(n + mini(mode_level(id), 6)))
-		"coop":
-			place = coop.place if coop.place != "" else meta.d.coop.places[0]
-			bg = place
-			cur_waves = coop.waves()
 		"daily":
 			var t := trial()
 			goal = "kills"
@@ -885,9 +884,9 @@ func scene_next(skip := false) -> void:
 
 ## From the equipment screen into the fight: the mission's scene first, then the how-to on the first run.
 func launch() -> void:
-	if game_mode == "coop":
+	if game_mode == "coop":                      # from the weapons back into the lobby
 		mode = "coop"
-		coop.ready_up()
+		ui.screens.lobby.ready()
 		return
 	var id: String = tuning.missions[cur_mission].id
 	if game_mode == "campaign" and meta.scene_new(id):
@@ -908,11 +907,10 @@ func set_out() -> void:
 
 ## Leaves the results: the scene that follows a won mission, then the screen asked for.
 func leave_results(next: bool) -> void:
-	if game_mode == "coop":
-		coop.leave()
-		mode = "map"
-		return
 	var then := func() -> void:
+		if game_mode == "coop":                      # the lobby waits, on the screen or behind the map
+			mode = "map" if next else "coop"
+			return
 		if game_mode == "campaign" and next and cur_mission + 1 < tuning.missions.size() and can_play(cur_mission + 1):
 			_set_mission(cur_mission + 1)
 			mod = ""
@@ -920,8 +918,8 @@ func leave_results(next: bool) -> void:
 		else:
 			mode = "map" if next else "missions"
 		show_chapter(tuning.missions[cur_mission].id)
-	var id: String = meta.story.after.get(tuning.missions[cur_mission].id, "")
-	if game_mode == "campaign" and result.get("win", false) and meta.scene_new(id):
+	var id: String = meta.story.after.get(coop.mission() if game_mode == "coop" else tuning.missions[cur_mission].id, "")
+	if (game_mode == "campaign" or game_mode == "coop" and id != "") and result.get("win", false) and meta.scene_new(id):
 		play_scene(id, then)
 	else:
 		then.call()
@@ -950,7 +948,19 @@ func _finish_mode(win: bool) -> void:
 	var head := Words.t("ТЫ ПАЛ")
 	var line := ""
 	var rec := ""
-	match game_mode:
+	var shared := game_mode == "coop"
+	match coop.what if shared else game_mode:
+		"story":
+			var id := coop.mission()
+			head = Words.t("МИССИЯ ПРОЙДЕНА") if win else Words.t("ВРЕМЯ ВЫШЛО") if stage.late else head
+			line = String(coop.about().name)
+			g = coins if win else int(coins * float(tuning.death_coin_frac))
+			rec = Words.t("Упал друг? Встань рядом, и он поднимется") if not win else ""
+			if win and not won(id):
+				stars_best[id] = 1
+				_front = -1
+				extra = int(tuning.stars.gems)
+				rec = Words.t("Миссия засчитана каждому из вас")
 		"rogue":
 			g = coins
 			head = Words.t("ТЫ ВЫБРАЛСЯ!") if win else head
@@ -969,8 +979,9 @@ func _finish_mode(win: bool) -> void:
 		"timed":
 			head = Words.t("ВРЕМЯ ВЫШЛО") if win else head
 			g = int(coins * float(meta.d.timed.coin_frac))
-			meta.best("timed", kills)
-			meta.note("timed", kills, day)
+			if not shared:                       # the tables are for those who did it alone
+				meta.best("timed", kills)
+				meta.note("timed", kills, day)
 			line = Words.t("Убито за бой: %d") % kills
 			rec = Words.t("Рекорд: %d") % meta.stat("timed")
 		"daily":
@@ -985,12 +996,12 @@ func _finish_mode(win: bool) -> void:
 					extra = int(meta.d.daily.gems)
 					rec = Words.t("Награда дня: +%d монет и +%d кр.") % [int(meta.d.daily.coins), extra]
 		"tower":
-			var n := int(meta.s.tower) + 1
+			var n: int = coop.level if shared else int(meta.s.tower) + 1
 			g = int(coins * float(tuning.death_coin_frac)) if not win else coins
 			head = Words.t("ЭТАЖ %d ПРОЙДЕН") % n if win else Words.t("ВРЕМЯ ВЫШЛО") if stage.late else head
 			line = Words.t("Башня, этаж %d") % n
 			rec = Words.t("Рекорд: этаж %d") % int(meta.s.tower)
-			if win:
+			if win and n == int(meta.s.tower) + 1:
 				var pay := arena.tower_pay(n)
 				meta.s.tower = n
 				meta.best("tower", n)
@@ -1010,9 +1021,9 @@ func _finish_mode(win: bool) -> void:
 				won_now.append(grant(r))
 			var next := arena.event_next()
 			rec = Words.t("Награда: %s") % ", ".join(won_now) if not won_now.is_empty() else (Words.t("До награды осталось: %d") % (int(next.at) - int(meta.s.event_pts)) if not next.is_empty() else Words.t("Все награды недели получены"))
-		"coop":
-			var alone: bool = not coop.active()
-			head = (Words.t("ТЫ ВЫЖИЛ!") if alone else Words.t("ОБА ВЫЖИЛИ!")) if win else Words.t("ТЫ ПАЛ") if alone else Words.t("ОБА ПАЛИ")
+		"horde":
+			var many: int = coop.crew().size()
+			head = [Words.t("ТЫ ВЫЖИЛ!"), Words.t("ОБА ВЫЖИЛИ!"), Words.t("ВСЕ ВЫЖИЛИ!")][mini(many, 2)] if win else [Words.t("ТЫ ПАЛ"), Words.t("ОБА ПАЛИ"), Words.t("ВСЕ ПАЛИ")][mini(many, 2)]
 			line = Words.t("Уровень %d пройден") % coop.level if win else Words.t("Волна %d из %d") % [wave, cur_waves.size()]
 			rec = Words.t("Упал друг? Встань рядом, и он поднимется") if not win else ""
 			if win:
@@ -1032,6 +1043,11 @@ func _finish_mode(win: bool) -> void:
 				extra = int(meta.d[game_mode].gems) if meta.first_win(game_mode, day) else 0
 				meta.best(game_mode, lv)
 				rec = Words.t("Первая победа дня: +%d кр. Дальше уровень %d") % [extra, lv + 1] if extra > 0 else Words.t("Дальше уровень %d") % (lv + 1)
+	if shared and win and coop.what != "horde":
+		meta.add("shared")
+		if meta.first_win("coop", day):
+			extra += int(meta.d.coop.gems)
+			rec = Words.t("Первая победа дня: +%d кр.") % int(meta.d.coop.gems)
 	g = int(g * _bonus())
 	gems += extra
 	total_coins += g
@@ -1040,11 +1056,10 @@ func _finish_mode(win: bool) -> void:
 	result = {"win": win, "rogue": true, "wave": wave, "gain": g, "gems": gems, "xp": xr.xp, "level_up": xr.ups, "head": head, "line": line, "rec": rec}
 	if game_mode == "coop" and coop.active():
 		result.tally = coop.tally
-		result.faces = [ui.my_face(), coop.mate_face()]
-		result.names = [Words.t("Ты"), coop.mate_name()]
+		result.table = coop.table()
 	coop.finish()
 	_write_save()
-	if game_mode in ["rogue", "timed", "tower"]:
+	if game_mode in ["rogue", "timed", "tower"] or shared and coop.what == "tower":
 		account.ask_ranks()
 	sfx.play("win" if win else "lose")
 	mode = "win" if win else "over"
@@ -1470,7 +1485,7 @@ func _wave_queue(n: int) -> Array:
 		if not is_boss(kind):
 			many = int(ceil(many * mod_v("count", 1.0)))
 		if game_mode == "coop" and not is_boss(kind):
-			many = int(ceil(many * float(meta.d.coop.count)))
+			many = int(ceil(many * coop.count()))
 		for i in many:
 			q.append(kind)
 	if n > 1 or endless():                       # a mixed crowd; the big one comes last
@@ -1525,7 +1540,7 @@ func cam_goal() -> float:
 ## A point past the edge of the picture, wherever the hero stands: the view is taken both as it is
 ## and as it will be once the camera has caught up, and the whole width of the body stays outside.
 func off_screen(left: bool, height: float) -> float:
-	var eyes := [cam.position.x, cam_goal()] + ([coop.eye()] if coop.active() else [])
+	var eyes := [cam.position.x, cam_goal()] + coop.eyes()
 	var out := cam_half_w() + maxf(1.8, height * 0.55)
 	if edge_gap(left) < 4.0:                     # at the edge of the map nobody jumps out right beside him
 		out += 1.6
@@ -1538,7 +1553,7 @@ func edge_gap(left: bool) -> float:
 
 
 func in_view(x: float) -> bool:
-	return absf(x - cam.position.x) < cam_half_w() - 0.7 or coop.active() and absf(x - coop.eye()) < cam_half_w() - 0.7
+	return absf(x - cam.position.x) < cam_half_w() - 0.7 or coop.eyes().any(func(eye: float) -> bool: return absf(x - eye) < cam_half_w() - 0.7)
 
 
 func _spawn(kind: String) -> void:
@@ -1560,8 +1575,6 @@ func _spawn(kind: String) -> void:
 		hmul = stage.hp(wave)
 	elif game_mode in ["escape", "escort", "defend"]:
 		hmul = 1.0 + 0.08 * mini(mode_level(game_mode) - 1, 15)
-	elif game_mode == "coop":
-		hmul = float(meta.d.coop.hp) + 0.08 * mini(coop.level - 1, 15)
 	var h: float = float(d.height)
 	if is_boss(kind):
 		if not stage.m.is_empty():
@@ -1570,8 +1583,6 @@ func _spawn(kind: String) -> void:
 			hmul *= 1.0 + 0.12 * (wave - 1)
 		elif game_mode == "defend":
 			hmul *= 0.7
-		elif game_mode == "coop":
-			hmul *= float(meta.d.coop.boss_hp)
 		buzz(80)
 		sfx.play("horn")
 		if kind == "boss":
@@ -1590,11 +1601,11 @@ func _spawn(kind: String) -> void:
 		sfx.play("roar", 1.15)
 		_floater(x, 4.4, Words.t(stage.m.boss_name), Color(1.0, 0.75, 0.3))
 	var e := _put_enemy(kind, x, h, tone, float(d.hp) * hmul)
-	coop.spawned(e, h)
-	if not stage.m.is_empty() and game_mode != "coop":
+	if not stage.m.is_empty():
 		stage.crown(e, marked)
 		if e.get("trait", "") != "":
 			e.node.scale.y = float(tuning.champions.height)
+	coop.spawned(e, h)
 
 
 ## Stands an enemy on the lane.
@@ -1764,13 +1775,13 @@ func step(dt: float) -> void:
 				leave_results(true)
 			elif ui.consume("retry"):
 				if game_mode == "coop":
-					mode = "loadout" if coop.state == Coop.READY else "coop"
+					leave_results(false)
 				else:
 					if game_mode == "tower":         # the next floor, or the same one again
 						_set_mode("tower")
 					set_out()
 			elif ui.consume("menu"):
-				leave_results(false)
+				leave_results(game_mode == "coop")
 		_sync_nodes(dt)
 		return
 	if ui.consume("pause"):
@@ -1781,7 +1792,7 @@ func step(dt: float) -> void:
 	for i in range(meta.d.coop.phrases.size()):
 		if ui.consume("say%d" % i):
 			coop.say(i)
-	if coop.frozen():                            # one of the two is cut off: both wait
+	if coop.frozen():                            # one of us is cut off: all wait
 		_sync_nodes(0.0)
 		return
 	if fall_t > 0.0:                             # the hero goes down before the results
@@ -1831,10 +1842,10 @@ func step(dt: float) -> void:
 		if combo_t <= 0.0:
 			combo = 0
 	stage.tick(dt)
-	if hp > 0.0 and ((goal == "survive" and play_time >= goal_target) or (goal == "kills" and kills >= goal_target) or stage.done()):
+	if not coop.guest() and (hp > 0.0 or not coop.standing().is_empty()) and ((goal == "survive" and play_time >= goal_target) or (goal == "kills" and kills >= goal_target) or stage.done()):
 		_win()
 		return
-	if stage.timed_out():
+	if not coop.guest() and stage.timed_out():
 		_finish(false)
 		_sync_nodes(dt)
 		return
@@ -2604,7 +2615,7 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 	var theirs: bool = coop.landing              # already counted on the phone of the one who hit
 	if not theirs:
 		d *= meta.hunt_mult(e.kind, weapon)
-	d *= stage.trait_v(e, "armor") * omens.wound(e) * (1.0 if theirs else moves.wound(e) * gear.wound()) * coop.cross(e, theirs, how)
+	d *= coop.cross(e, theirs, how) * (1.0 if theirs else stage.trait_v(e, "armor") * omens.wound(e) * moves.wound(e) * gear.wound() * coop.even())
 	if not coop.guest():
 		d = elements.strike(e, how, weapon, d)
 		if e.hp <= 0.0:                          # the steam it let out was too much for it
@@ -2628,13 +2639,13 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 		coop.tell(["hit", e.id, snappedf(d, 0.1), how, weapon])
 		e.hp = maxf(0.5, e.hp - d)
 	else:
-		coop.count(theirs, minf(d, e.hp), e.hp > 0.0 and e.hp <= d)
+		coop.score(theirs, minf(d, e.hp), e.hp > 0.0 and e.hp <= d)
 		e.hp -= d
 	var soft := how in ["burn", "fire"]          # flames gnaw, they do not strike
 	if not soft or e.hp <= 0.0:
 		e.flash = 0.08
 		var push := 0.04 if is_big(e.kind) else 0.15      # the giants hardly budge
-		e.x = clampf(e.x + float(sign(e.x - (coop.mate.x if theirs else hero_x))) * push, minf(e.x, left_edge), maxf(e.x, lane + CAM_OVER))
+		e.x = clampf(e.x + float(sign(e.x - (coop.lander.get("x", hero_x) if theirs else hero_x))) * push, minf(e.x, left_edge), maxf(e.x, lane + CAM_OVER))
 		_blood(e.x, 1.2 if not is_boss(e.kind) else 2.2, 5 if e.hp > 0.0 else 14)
 	# quick hits add up in one number instead of piling up
 	var num: Dictionary = e.get("num", {})
@@ -2906,7 +2917,7 @@ func _spits_update(dt: float) -> void:
 		sp.x += sp.v * dt
 		sp.age += dt
 		sp.life -= dt
-		if coop.active() and not coop.mate.down and not coop.mate.dash and absf(sp.x - coop.mate.x) < 0.4:
+		if coop.standing().any(func(m: Dictionary) -> bool: return not m.dash and absf(sp.x - m.x) < 0.4):
 			sp.life = 0.0                        # his phone counts what it did to him
 		elif absf(sp.x - hero_x) < 0.45 and inv <= 0.0 and dash_t <= 0.0 and not coop.down:
 			_hurt(sp.dmg)
@@ -3009,7 +3020,7 @@ func _enemies_update(dt: float) -> void:
 			e.atk = 0.4
 			coop.tell(["attack", e.id])
 			match prey[1]:
-				"mate": coop.tell(["hurt", float(d.dmg), e.kind, snappedf(e.x, 0.1)])
+				"mate": coop.wound(prey, float(d.dmg), e)
 				"hero":
 					_hurt(float(d.dmg))
 					elements.sting(d, e.x)

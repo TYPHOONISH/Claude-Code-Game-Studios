@@ -64,9 +64,9 @@ func act(e: Dictionary, dx: float, dt: float) -> bool:
 	return true
 
 
-## Is there a hero to see him? In a fight for two the partner may be far from the host.
+## Is there a hero to see him? In a shared fight a mate may be far from the leader.
 func _seen(x: float) -> bool:
-	return main.in_view(x) or (main.coop.active() and not main.coop.mate.down and absf(x - float(main.coop.mate.x)) < 8.0)
+	return main.in_view(x) or main.coop.standing().any(func(m: Dictionary) -> bool: return absf(x - float(m.x)) < 8.0)
 
 
 ## Begins move `k` towards `dir`.
@@ -95,8 +95,8 @@ func _run(e: Dictionary, dt: float) -> void:
 			return
 		"rain" when not main.coop.guest():          # the host says where
 			var aims: Array = [main.hero_x]
-			if main.coop.active() and not main.coop.mate.down:
-				aims.append(main.coop.mate.x)
+			for q in main.coop.standing():
+				aims.append(q.x)
 			var xs: Array = []
 			var n := int(d.count) + (1 if e.phase2 else 0)
 			for i in range(n):                       # one on the hero, the others beside him with room in between

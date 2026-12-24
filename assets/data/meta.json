@@ -2555,12 +2555,13 @@
  "coop": {
   "site": "vesperrot.romabraslavsk.workers.dev",
   "lag": [0.12, 0.35],
-  "card": {
-   "name": "Вдвоём",
-   "sub": "Бой на двоих по сети",
-   "icon": "skins",
-   "place": "carriage",
-   "about": "Позови друга по номеру комнаты или найди напарника. Упал один, второй его поднимет."
+  "modes": {
+   "story": {"name": "Сюжет", "sub": "Миссии истории вместе", "icon": "map", "place": "platform"},
+   "horde": {"name": "Волны", "sub": "Пять волн, в последней босс", "icon": "horde", "place": "carriage"},
+   "tower": {"name": "Башня", "sub": "Этаж за этажом", "icon": "badge", "place": "tower"},
+   "bosses": {"name": "Охота на боссов", "sub": "Шесть схваток подряд", "icon": "king", "place": "base"},
+   "timed": {"name": "На время", "sub": "Продержитесь 90 секунд", "icon": "hourglass", "place": "cemetery"},
+   "event": {"name": "Событие недели", "sub": "Очки идут каждому", "icon": "calendar", "place": "fair"}
   },
   "places": [
    "platform",
@@ -2579,9 +2580,11 @@
   ],
   "waves": 5,
   "harder": 6,
-  "count": 1.4,
-  "hp": 1.15,
-  "boss_hp": 1.2,
+  "count": [1.0, 1.4, 1.8],
+  "pace": [1.0, 0.72, 0.55],
+  "target": [1.0, 1.4, 1.8],
+  "hp": [1.0, 1.15, 1.3],
+  "boss_hp": [1.0, 1.2, 1.4],
   "coins": 150,
   "gems": 4,
   "max_hit": 3000,
@@ -2621,10 +2624,9 @@
   "modes": [
    "rogue",
    "tower",
-   "coop",
+   "bosses",
    "daily",
    "event",
-   "bosses",
    "timed",
    "escape",
    "escort",

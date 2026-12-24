@@ -75,7 +75,7 @@ func _layout() -> Dictionary:
 		var next: bool = main.mode == "win" and main.game_mode == "campaign"
 		if next:
 			L["next"] = {"rect": Rect2(830, 594, 320, 92), "label": Words.t("ДАЛЬШЕ"), "kind": "gold", "ic": "play", "col": Color.WHITE}
-		L["retry"] = {"rect": Rect2(130 if next else 300, 594, 320, 92), "label": Words.t("ВЫШЕ") if main.game_mode == "tower" and main.result.get("win", false) else Words.t("ЕЩЁ РАЗ"), "kind": "grey" if next else "red", "col": Color.WHITE}
+		L["retry"] = {"rect": Rect2(130 if next else 300, 594, 320, 92), "label": Words.t("В ЛОББИ") if main.game_mode == "coop" else Words.t("ВЫШЕ") if main.game_mode == "tower" and main.result.get("win", false) else Words.t("ЕЩЁ РАЗ"), "kind": "grey" if next else "red", "col": Color.WHITE}
 		L["menu"] = {"rect": Rect2(480 if next else 660, 594, 320, 92), "label": Words.t("МИССИИ") if main.game_mode != "coop" else Words.t("НА КАРТУ"), "col": Color.WHITE}
 		return L
 	if main.mode == "loadout":
@@ -84,7 +84,7 @@ func _layout() -> Dictionary:
 		for id in main.ITEM_NAMES:
 			L["pick_" + id] = {"rect": Rect2(50.0 + (i % 5) * 238.0, 195.0 + (i / 5) * 170.0, 228, 150), "label": Words.t(main.ITEM_NAMES[id]), "col": Color(0.55, 0.55, 0.65), "item": id}
 			i += 1
-		L["go"] = {"rect": Rect2(440, 590, 400, 90), "label": Words.t("В БОЙ"), "col": Color(0.88, 0.14, 0.18)}
+		L["go"] = {"rect": Rect2(440, 590, 400, 90), "label": Words.t("В БОЙ") if main.game_mode != "coop" else Words.t("ГОТОВ") if not main.coop.mates.is_empty() else Words.t("В ЛОББИ"), "col": Color(0.88, 0.14, 0.18)}
 		var ab: String = main.gear.chosen()
 		if ab != "":                                 # a tap takes the next one
 			L["ability"] = {"rect": Rect2(276, 596, 148, 80), "label": "", "kind": "violet", "col": Color.WHITE, "ability": ab}
@@ -854,8 +854,12 @@ func _draw_road() -> void:
 
 ## Health of those who are being protected.
 func _draw_wards() -> void:
-	if main.coop.active() and main.coop.mate.has("node"):
-		_draw_mate()
+	if main.coop.active():
+		var row := 0
+		for m in main.coop.crew():
+			if m.has("node"):
+				_draw_mate(m, row)
+				row += 1
 	if not main.friend.is_empty():
 		var f: float = main.friend.hp / main.friend.hpmax
 		_sx = -_ox * 0.85
@@ -1017,6 +1021,13 @@ func _fit(s: String, c: Vector2, size: int, room: float, col: Color) -> void:
 	_text(s, c, size, col, HORIZONTAL_ALIGNMENT_CENTER)
 
 
+## The same, from the left end.
+func _fit_left(s: String, at: Vector2, size: int, room: float, col: Color) -> void:
+	while size > 9 and font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+		size -= 1
+	_text(s, at, size, col)
+
+
 ## Text wrapped into a box, in the plain font that reads better in long lines.
 func _para(s: String, rc: Rect2, size: int, col: Color, middle := false) -> void:
 	var f := ThemeDB.fallback_font
@@ -1118,35 +1129,38 @@ func _draw_loadout() -> void:
 		_fit(Words.t("%s · награда +%d%%") % [m.about, int(float(m.reward) * 100.0)], Vector2(640, 556), 22, 1100, Color(0.85, 0.7, 1.0))
 
 
-## The other player: his health under my own, an arrow when he is out of the picture, a call when he lies.
-func _draw_mate() -> void:
-	var m: Dictionary = main.coop.mate
+## Another player: his health under my own, an arrow when he is out of the picture, a call when he lies.
+func _draw_mate(m: Dictionary, row: int) -> void:
+	var c := Vector2(140 + row * 262, 100)
 	var f: float = clampf(m.hp / m.hpmax, 0.0, 1.0)
 	_sx = -_ox * 0.85
 	_pop()
 	var tin: bool = m.has("mech_body")
 	if tin:                                           # he sits in the robot: its armour
 		f = clampf(m.mech_body.hp, 0.0, 1.0)
-	_gauge(Rect2(148, 78, 226, 44), f, Color(0.2, 0.45, 1.0) if tin else Color(0.25, 0.75, 0.95) if f > 0.35 else Color(1.0, 0.3, 0.2))
-	_face(main.coop.mate_face(), Vector2(140, 100), 27.0, Color(0.55, 0.55, 0.6) if m.down else Color.WHITE)
-	_text(Words.t("НЕТ СВЯЗИ") if main.coop.silence > 1.5 or main.coop.away else main.coop.mate_name().to_upper() if not m.down else Words.t("УПАЛ"), Vector2(180, 107), 18, Color.WHITE)
+	_gauge(Rect2(c.x + 8, 78, 226, 44), f, Color(0.2, 0.45, 1.0) if tin else Color(0.25, 0.75, 0.95) if f > 0.35 else Color(1.0, 0.3, 0.2))
+	_face(main.coop.face_of(m), c, 27.0, Color(0.55, 0.55, 0.6) if m.down else Color.WHITE)
+	_text(Words.t("НЕТ СВЯЗИ") if m.hush > 1.5 or m.away else main.coop.name_of(m).to_upper() if not m.down else Words.t("УПАЛ"), Vector2(c.x + 40, 107), 18, Color.WHITE)
 	_sx = 0.0
 	_pop()
 	var at: Vector2 = (main.cam.unproject_position(Vector3(m.x, 2.5 if m.down else 3.1, 0.0)) - _at) / _k
 	for who in main.coop.said:
-		var x: float = main.hero_x if who == "me" else float(m.x)
-		var high := 3.4 if not (main.gear.riding() if who == "me" else tin) else 5.0
+		var mine: bool = who == main.coop.seat
+		if not mine and who != m.seat or mine and row > 0:
+			continue
+		var x: float = main.hero_x if mine else float(m.x)
+		var high := 3.4 if not (main.gear.riding() if mine else tin) else 5.0
 		_bubble((main.cam.unproject_position(Vector3(x, high, 0.0)) - _at) / _k, main.coop.said[who][0], clampf(main.coop.said[who][1] * 4.0, 0.0, 1.0))
 	var lo := -_ox + 60.0
 	var hi := 1280.0 + _ox - 60.0
 	if at.x < lo or at.x > hi:                        # out of the picture: his face at the edge
-		var c := Vector2(clampf(at.x, lo, hi), 330)
+		c = Vector2(clampf(at.x, lo, hi), 330 + row * 84)
 		var way := -1.0 if at.x < lo else 1.0
-		_face(main.coop.mate_face(), c, 34.0, Color(1.0, 0.5, 0.5) if m.down else Color.WHITE)
+		_face(main.coop.face_of(m), c, 34.0, Color(1.0, 0.5, 0.5) if m.down else Color.WHITE)
 		_arrow(c + Vector2(way * 50.0, 0), 15.0, way)
 	elif m.down:
 		_ring_call(at, m.help, Words.t("ОТБЕЙ ОТ ЗОМБИ!") if main.gnawed(m.x) else Words.t("ПОДНИМИ!"))
-	if main.coop.down:
+	if main.coop.down and row == 0:
 		var me: Vector2 = (main.cam.unproject_position(Vector3(main.hero_x, 2.5, 0.0)) - _at) / _k
 		_ring_call(me, main.coop.help, Words.t("ОТСТРЕЛИВАЙСЯ!") if main.gnawed(main.hero_x) else Words.t("ЖДИ НАПАРНИКА"))
 
@@ -1175,19 +1189,30 @@ func _draw_cut() -> void:
 ## Who did what in a shared fight; the better one wears the crown.
 func _draw_tally(c: Vector2) -> void:
 	var t: Dictionary = main.result.tally
-	var score := func(q: Dictionary) -> float: return float(q.dmg) / maxf(1.0, float(t.me.dmg) + float(t.mate.dmg)) + 0.02 * float(q.kills) / maxf(1.0, main.kills) + 0.1 * float(q.saves)
-	var mine: bool = score.call(t.me) >= score.call(t.mate)
-	for k in range(2):
-		var q: Dictionary = t.me if k == 0 else t.mate
-		var x := c.x - 340.0 + k * 350.0
-		var best: bool = mine == (k == 0)
-		_pill(Rect2(x, c.y - 47, 330, 88), Color(0.07, 0.04, 0.16, 0.85), 20.0, 3.0, Color(1.0, 0.82, 0.23) if best else Color(0.42, 0.34, 0.72))
-		_face(main.result.faces[k], Vector2(x + 50, c.y - 3), 34.0)
+	var who: Array = main.result.table
+	var all := 0.0
+	for q in t.values():
+		all += float(q.dmg)
+	var score := func(s: int) -> float:
+		var q: Dictionary = t.get(s, {"kills": 0, "dmg": 0.0, "saves": 0})
+		return float(q.dmg) / maxf(1.0, all) + 0.02 * float(q.kills) / maxf(1.0, main.kills) + 0.1 * float(q.saves)
+	var top: float = who.map(func(r: Array) -> float: return score.call(r[0])).max()
+	var w := 330.0 if who.size() < 3 else 240.0
+	var starred := false
+	for k in range(who.size()):
+		var q: Dictionary = t.get(who[k][0], {"kills": 0, "dmg": 0.0, "saves": 0})
+		var x := c.x + (k - (who.size() - 1) * 0.5) * (w + 14.0) - w * 0.5
+		var best: bool = not starred and score.call(who[k][0]) >= top
+		starred = starred or best
+		var mid := x + w * 0.5 + 39.0
+		var room := w - 96.0
+		_pill(Rect2(x, c.y - 47, w, 88), Color(0.07, 0.04, 0.16, 0.85), 20.0, 3.0, Color(1.0, 0.82, 0.23) if best else Color(0.42, 0.34, 0.72))
+		_face(who[k][1], Vector2(x + 44, c.y - 3), 31.0)
 		if best:
-			_star(Vector2(x + 50, c.y - 42), 14, true)
-		_fit(String(main.result.names[k]).to_upper(), Vector2(x + 210, c.y - 22), 19, 220, Color.WHITE)
-		_fit(Words.t("Убито %d · урон %d") % [int(q.kills), int(q.dmg)], Vector2(x + 210, c.y + 5), 19, 224, Color(0.5, 0.9, 0.88))
-		_fit(Words.t("Спас друга: %d") % int(q.saves), Vector2(x + 210, c.y + 30), 17, 224, Color(1, 1, 1, 0.75))
+			_star(Vector2(x + 44, c.y - 42), 14, true)
+		_fit(String(who[k][2]).to_upper(), Vector2(mid, c.y - 22), 19, room, Color.WHITE)
+		_fit(Words.t("Убито %d · урон %d") % [int(q.kills), int(q.dmg)], Vector2(mid, c.y + 5), 19, room, Color(0.5, 0.9, 0.88))
+		_fit(Words.t("Спас друга: %d") % int(q.saves), Vector2(mid, c.y + 30), 17, room, Color(1, 1, 1, 0.75))
 
 
 func _ring_call(c: Vector2, part: float, s: String) -> void:

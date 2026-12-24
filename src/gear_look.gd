@@ -48,7 +48,7 @@ func ground(c: CanvasItem, _clock: float) -> void:
 			_ring(c, q.x, 1.3, BLUE, 1.0 - q.fall / g.DROP)
 		else:
 			_shade(c, q.x, 1.9 if q.kind == "turret" else 1.1, 0.6 if q.kind == "turret" else 0.3)
-	for m in [g.mech, main.coop.mate.get("mech_body", {})]:
+	for m in [g.mech] + main.coop.crew().map(func(q: Dictionary) -> Dictionary: return q.get("mech_body", {})):
 		if m.get("phase", "") == "fall":
 			_ring(c, m.get("px", main.hero_x), 2.4, BLUE, 1.0 - clampf(m.pt / g.DROP, 0.0, 1.0))
 
@@ -90,7 +90,7 @@ func light(c: CanvasItem, clock: float) -> void:
 		dot.call(_at(r.x, r.y), 60.0, Color(1.0, 0.6, 0.2, 0.7))
 	for q in g.things:
 		dot.call(_at(q.x, 1.72 if q.kind == "turret" else float(q.y)), 34.0 + 8.0 * sin(clock * 6.0), Color(BLUE, 0.6))
-	for m in [g.mech, main.coop.mate.get("mech_body", {})]:
+	for m in [g.mech] + main.coop.crew().map(func(q: Dictionary) -> Dictionary: return q.get("mech_body", {})):
 		if m.get("phase", "") == "fall":                              # the jets that slow it down
 			for i in [-0.8, 0.9]:
 				dot.call(_at(m.get("px", main.hero_x) + i, maxf(0.0, m.pt) / g.DROP * 13.0), 130.0, Color(0.4, 0.8, 1.0, 0.9))

@@ -1,5 +1,5 @@
-## One of the two players of tests/integration/vesperrot/coop.sh: enters the room, plays by himself and reports.
-## usage: godot --headless -s this -- <host|guest> <file with the room code> [leave|cut|find]   (cut: his line breaks twice; find: strangers, brought together by the server)
+## One of the two or three players of tests/integration/vesperrot/coop.sh: enters the room, plays by himself and reports.
+## usage: PLAN=horde,story TEAM=3 godot --headless -s this -- <host|guest|third> <file with the room code> [leave|cut|find]   (cut: his line breaks twice; find: strangers, brought together by the server)
 extends SceneTree
 
 var g: Node3D
@@ -17,6 +17,9 @@ var saved := 0
 var most_apart := 0.0
 var seen_mate := false
 var fell := false
+var plan := Array((OS.get_environment("PLAN") if OS.get_environment("PLAN") != "" else "horde").split(","))      # the fights one after another, back in the lobby in between
+var team := maxi(2, int(OS.get_environment("TEAM")))
+var began := 0.0
 var shown := {}                 # moves of the great ones seen on this phone
 
 
@@ -45,7 +48,7 @@ func _process(dt: float) -> bool:
 				return false
 			if finds:
 				c.seek()
-			elif who == "guest":
+			elif who != "host":
 				g.meta.s.hero = "lisa" if g.meta.s.has("hero") else ""
 				if not FileAccess.file_exists(paper):
 					return false
@@ -58,23 +61,29 @@ func _process(dt: float) -> bool:
 				var f := FileAccess.open(paper, FileAccess.WRITE)
 				f.store_string(c.code)
 				f.close()
-			if c.state == c.READY and c.mate.has("hero"):
-				log_("together with %s, level %d" % [c.mate_name(), c.mate.level])
+			if c.state == c.READY and c.mates.size() == team - 1 and c.mates.values().all(func(m: Dictionary) -> bool: return m.has("hero") and not m.busy):
+				log_("seat %d of %d, together with %s" % [c.seat, team, ", ".join(c.mates.values().map(func(m: Dictionary) -> String: return "%s (level %d)" % [c.name_of(m), m.level]))])
 				g._set_mode("coop")
 				g.loadout = ["rifle", "katana", "grenade"]
-				g.meta.d.coop.boss_hp = 12.0        # long enough to see his moves
-				g.mode = "loadout"
-				g.launch()
+				g.mode = "coop"
+				began = t
 				step = 2
 		2:
+			if c.host and c.what != plan[0]:                    # the leader of this test chooses, the others must see it
+				c.pick(plan[0])
+			if c.what == plan[0] and not c.ready_me and not c.playing and t > began + 2.0 and not c.fetching():
+				c.set_ready(true)
 			if g.mode == "play" and c.active():
-				log_("the fight is on in %s, waves %d" % [g.bg_name if "bg_name" in g else c.place, g.cur_waves.size()])
+				log_("the fight is on: %s %d in %s, waves %d" % [c.what, c.nth, g.stage.m.place, g.cur_waves.size()])
+				began = t
 				for w in ["rifle", "katana"]:
-					g.tuning[w].dmg = float(g.tuning[w].dmg) * 4.0
+					if not g.has_meta("strong"):
+						g.tuning[w].dmg = float(g.tuning[w].dmg) * 4.0
+				g.set_meta("strong", true)
 				step = 3
 		3:
 			_play(dt)
-	if t > 230.0 or (c.state == c.OFF and step > 0 and step < 3):
+	if t > float(OS.get_environment("LIMIT") if OS.get_environment("LIMIT") != "" else "230") or (c.state == c.OFF and step > 0 and step < 3):
 		log_("ends in step %d, mode %s, note %s" % [step, g.mode, c.note])
 		return true
 	return false
@@ -83,10 +92,20 @@ func _process(dt: float) -> bool:
 func _play(_dt: float) -> bool:
 	var c: Node = g.coop
 	if g.mode in ["win", "over"]:
+		var sum: Array = g.result.get("table", []).map(func(r: Array) -> String: return "%d %s" % [r[0], r[2]])
+		log_("RESULT %s" % " / ".join(sum))
 		log_("RESULT %s wave %d kills %d saved %d apart %.2f froze %.1f tally %s mate %s moves %s head %s" % [g.mode, g.wave, g.kills, saved, most_apart, froze, JSON.stringify(c.tally), seen_mate, " ".join(shown.keys()), g.result.get("head", "")])
 		c.flush()
-		step = 4
-		t = 227.0
+		plan.pop_front()
+		if plan.is_empty():
+			step = 4
+			t = 9999.0
+			return true
+		g.leave_results(false)
+		log_("back in the %s, state %d, mates %d" % ["lobby" if g.mode == "coop" else g.mode, c.state, c.mates.size()])
+		began = t
+		fell = false
+		step = 1
 		return true
 	if g.mode != "play":
 		return false
@@ -102,6 +121,9 @@ func _play(_dt: float) -> bool:
 		quit()
 		return true
 	var m: Dictionary = c.mate
+	for q in c.crew():
+		if q.get("down", false):
+			m = q
 	for e in g.enemies:
 		if e.has("move"):
 			shown[e.move.k] = true
@@ -122,12 +144,12 @@ func _play(_dt: float) -> bool:
 		log_("DOWN" if c.down else "UP with hp %d" % g.hp)
 	if c.down:
 		return false
-	if who == "guest" and not fell and t > 18.0 and not quits:
+	if who == "guest" and not fell and t > began + 12.0 and not quits:
 		fell = true
 		g.hp = 0.0
 		return false
 	if m.get("down", false):                      # goes to the friend
-		g.hero_x = move_toward(g.hero_x, m.x, 0.1)
+		g.hero_x = move_toward(g.hero_x, float(m.x), 0.1)
 	g.hp = maxf(g.hp, 30.0)
 	var e: Dictionary = g._nearest_enemy()
 	if not e.is_empty():

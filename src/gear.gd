@@ -317,9 +317,9 @@ func drive(dt: float) -> void:
 
 
 ## A blue charge from the cannon of a robot at x: its barrels fire in turn.
-func blue(x: float, face: int, fake: bool) -> void:
+func blue(x: float, face: int, fake: bool, who := {}) -> void:
 	var a: Dictionary = d.list.mech
-	var body: Node3D = mech.get("node") if not fake else main.coop.mate.get("mech_body", {}).get("node")
+	var body: Node3D = mech.get("node") if not fake else who.get("mech_body", {}).get("node")
 	if body == null:
 		return
 	var tip: Vector2 = body.fire()
@@ -527,8 +527,8 @@ func _thing_update(q: Dictionary, dt: float) -> void:
 		main.sfx.play("boom", 1.4, -8.0)
 		return
 	if q.kind == "drone":
-		var who: float = main.coop.mate.get("x", main.hero_x) if q.fake else main.hero_x
-		var side: float = float(main.coop.mate.get("face", 1)) if q.fake else float(main.hero_face)
+		var who: float = q.get("who", {}).get("x", main.hero_x)
+		var side: float = float(q.get("who", {}).get("face", main.hero_face))
 		q.x = lerpf(q.x, who - side * 0.9, 1.0 - exp(-dt * 4.0))
 		q.y = 3.55 + 0.14 * sin(q.t * 3.1)
 		if not q.fake and main.hp > 0.0 and not main.coop.down:

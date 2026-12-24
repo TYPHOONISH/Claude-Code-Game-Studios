@@ -894,17 +894,24 @@ func _test_quick_tap(g: Node3D) -> void:
 ## Two players without a server: the messages of the other phone are fed in by hand.
 func _test_coop(g: Node3D) -> void:
 	var c: Node = g.coop
+	_test_lobby(g)
 	c.host = false
+	c.seat = 0
+	c.lead = 1
+	c._lead = 1
 	c.state = c.READY
-	c._got({"e": [["me", "lisa", "", 7], ["ready", 4, []], ["go", g.meta.d.coop.places[0], 3]]})
+	c.mate = {"hero": "vesper", "skin": "", "level": 1, "nick": ""}
+	var go := {"what": "horde", "nth": -1, "place": g.meta.d.coop.places[0], "level": 3, "power": 1.0, "date": g.day, "crew": [0, 1]}
+	g.mode = "coop"
+	c._got({"f": 1, "e": [["me", "lisa", "", 7], ["go", go]]})
 	check(g.mode == "play" and c.guest(), "the word of the host starts the fight")
 	check(g.cur_waves.size() == int(g.meta.d.coop.waves) and g.cur_waves[-1].has("boss"), "the shared fight ends with the boss")
-	check(c.mate.has("node") and c.mate_name() == "Лиса", "the mate stands on the lane")
-	c._got({"e": [["spawn", 1, "walker", 15.0, 3.0, "ffffffff", 50.0]], "w": [1, 1, 0.5, 3, 2.0, [[1, 14.0, 0.5, -1, 1, 0.0, 0, 0]]]})
+	check(c.mate.has("node") and c.name_of(c.mate) == "Лиса", "the mate stands on the lane")
+	c._got({"f": 1, "e": [["spawn", 1, "walker", 15.0, 3.0, "ffffffff", 50.0]], "w": [1, 1, 0.5, 3, 2.0, [[1, 14.0, 0.5, -1, 1, 0.0, 0, 0]]]})
 	check(g.enemies.size() == 1 and g.enemies[0].nx == 14.0 and g.enemies[0].hp == 25.0, "the crowd of the host is shown")
 	g._damage(g.enemies[0], 9999.0, "bullet", "rifle")
-	check(g.enemies[0].hp > 0.0 and c._out.any(func(e: Array) -> bool: return e[0] == "hit"), "the guest reports a hit and kills nobody")
-	c._got({"e": [["die", 1, "bullet", "rifle"]]})
+	check(g.enemies[0].hp > 0.0 and c._out.any(func(e: Array) -> bool: return e[0] == "@" and e[1] == 1 and e[2] == "hit"), "the guest reports a hit and kills nobody")
+	c._got({"f": 1, "e": [["die", 1, "bullet", "rifle"]]})
 	check(g.enemies[0].hp <= 0.0 and g.kills == 1, "the host says who dies")
 	for late in [0.0, 0.1, 0.2]:                 # words come late and in bunches: the mate still runs at his own pace
 		var rng := RandomNumberGenerator.new()
@@ -922,9 +929,9 @@ func _test_coop(g: Node3D) -> void:
 		for f in range(470):
 			while not post.is_empty() and post[0][0] <= f / 60.0:
 				var w: Array = post.pop_front()
-				c._mate_state([w[2], 1, 1, 0, "pistol", "00000000", -1.0, 0, 60, 120, 0, 0.0, 0, -1, w[1]])
+				c._mate_state(c.mate, [w[2], 1, 1, 0, "pistol", "00000000", -1.0, 0, 60, 120, 0, 0.0, 0, -1, w[1]])
 			var from: float = c.mate.x
-			c._trace(1.0 / 60.0)
+			c._trace(c.mate, 1.0 / 60.0)
 			hops += int(c.mate.dash)
 			if f > 90:
 				top = maxf(top, (c.mate.x - from) * 60.0)
@@ -933,7 +940,7 @@ func _test_coop(g: Node3D) -> void:
 		print("mate, words up to %.1f s late: pace %.1f..%.1f" % [late, low, top])
 		check(top < 3.75 * 1.25 and low >= 0.0 and hops == 0, "the mate runs evenly, words up to %.1f s late" % late)
 	c.mate.path = []
-	c._got({"s": [g.hero_x + 0.5, -1, 0, 1, "shotgun", "00000000", -1.0, 0, 60, 120, 0, 0.0, 0]})
+	c._got({"f": 1, "s": [g.hero_x + 0.5, -1, 0, 1, "shotgun", "00000000", -1.0, 0, 60, 120, 0, 0.0, 0]})
 	c.mate.x = c.mate.tx
 	g.hp = 0.0
 	g.step(0.016)
@@ -955,10 +962,12 @@ func _test_coop(g: Node3D) -> void:
 	for i in range(200):
 		c.down_update(0.016)
 	check(not c.down and g.hp > 0.0 and g.gun.fallen < 0.0, "the mate helps him up")
-	for bad in [{}, {"e": 5}, {"e": [[], 3, ["go"], ["hit", 1], ["spawn", 2, "none", 1, 1, "x", 1], ["shot", "bomb"], ["hurt"]]}, {"s": [1, 2]}, {"s": "x"}, {"w": [1, 2, 3, 4, 5, 6]}, {"w": [1, 9, 0, -5, 0, [[1], 7, ["x", 1, 1, 1, 1, 1, 1, 1]]]}, {"sys": 4}]:
+	for bad in [{}, {"f": 1, "e": 5}, {"f": 1, "e": [[], 3, ["go"], ["hit", 1], ["spawn", 2, "none", 1, 1, "x", 1], ["shot", "bomb"], ["hurt"]]}, {"f": 1, "s": [1, 2]}, {"f": 1, "s": "x"}, {"f": 1, "w": [1, 2, 3, 4, 5, 6]}, {"f": 1, "w": [1, 9, 0, -5, 0, [[1], 7, ["x", 1, 1, 1, 1, 1, 1, 1]]]}, {"sys": 4}]:
 		c._got(bad)
 	check(g.mode == "play" and g.enemies.size() <= 1, "nonsense from the line changes nothing")
 	c.host = true
+	c.lead = 0
+	c.lander = c.mate
 	c.mate.down = true
 	for i in range(3):
 		g._put_enemy("walker", c.mate.x + 2.0 + i, 2.4, Color.WHITE, 50.0)
@@ -971,29 +980,30 @@ func _test_coop(g: Node3D) -> void:
 	var both: Dictionary = g._put_enemy("walker", 9.0, 2.4, Color.WHITE, 500.0)
 	check(c.cross(both, false, "bullet") == 1.0 and c.cross(both, true, "bullet") > 1.0, "two who hit the same one hit harder")
 	g._damage(both, 100.0, "bullet", "rifle")
-	check(c.tally.me.dmg > 0.0, "what each has done is counted")
-	c._got({"e": [["mech", "in", 900], ["thing", "turret", 9.0, 5.0], ["bombs", 9.0], ["dome", 9.0, 3.0], ["stasis", 1.0], ["blue"], ["rocket", 12.0], ["say", 1], ["care", 10.0]]})
-	check(c.mate.has("mech_body") and g.gear.things.size() == 1 and g.gear.bombs.size() > 3 and c.said.has("mate"), "the abilities of the mate are seen here")
+	check(c.tally[0].dmg > 0.0, "what each has done is counted")
+	c._got({"f": 1, "e": [["mech", "in", 900], ["thing", "turret", 9.0, 5.0], ["bombs", 9.0], ["dome", 9.0, 3.0], ["stasis", 1.0], ["blue"], ["rocket", 12.0], ["say", 1], ["care", 10.0]]})
+	check(c.mate.has("mech_body") and g.gear.things.size() == 1 and g.gear.bombs.size() > 3 and c.said.has(1), "the abilities of the mate are seen here")
 	c.sync(0.016)
 	check(not c.mate.node.visible, "and he sits in his robot")
-	c._got({"s": [9.0, -1, 0, 1, "shotgun", "00000000", -1.0, 0, 60, 120, 0, 0.0, 0, -1]})
+	c._got({"f": 1, "s": [9.0, -1, 0, 1, "shotgun", "00000000", -1.0, 0, 60, 120, 0, 0.0, 0, -1]})
 	check(not c.mate.has("mech_body"), "until it is gone")
 	g.gear.clear()
-	c._got({"sys": "lost"})
+	c._got({"sys": "lost", "seat": 1})
 	var when: float = g.play_time
 	g.step(0.05)
 	check(c.active() and c.frozen() and g.play_time == when, "a broken line stops the fight")
-	c._got({"sys": "back"})
+	c._got({"sys": "back", "seat": 1})
 	check(not c.frozen() and c._out.any(func(e: Array) -> bool: return e[0] == "here"), "and it goes on when he is back")
 	c.host = false
-	c._got({"e": [["all", [[7, "walker", 12.0, 2.4, "ffffffff", 50.0], ["x"], 3]]]})
+	c.lead = 1
+	c._got({"f": 1, "e": [["all", [[7, "walker", 12.0, 2.4, "ffffffff", 50.0], ["x"], 3]]]})
 	check(g.enemies.size() == 1 and g.enemies[0].id == 7, "whoever was away gets the whole crowd again")
 	for q in range(c.LONE + 2):
-		c._got({"w": [1, 1, 1.0, 0, 1.0, []]})
+		c._got({"f": 1, "w": [1, 1, 1.0, 0, 1.0, []]})
 	check(g.enemies.is_empty(), "whom the host no longer knows is not left behind")
-	c._got({"e": [["spawn", 70, "boss", g.hero_x + 3.0, 4.0, "ffffffff", 900.0], ["spawn", 71, "walker", 15.0, 2.4, "ffffffff", 50.0]]})
+	c._got({"f": 1, "e": [["spawn", 70, "boss", g.hero_x + 3.0, 4.0, "ffffffff", 900.0], ["spawn", 71, "walker", 15.0, 2.4, "ffffffff", 50.0]]})
 	var great: Dictionary = c._enemy(70)
-	c._got({"e": [["move", 70, "charge", -1.0, g.hero_x + 3.0], ["move", 70, "x", 1.0, 1.0], ["falls", ["a"]], ["falls", 3], ["falls", [1.0, 2.5]], ["guard", 70, [71, 99]]]})
+	c._got({"f": 1, "e": [["move", 70, "charge", -1.0, g.hero_x + 3.0], ["move", 70, "x", 1.0, 1.0], ["falls", ["a"]], ["falls", 3], ["falls", [1.0, 2.5]], ["guard", 70, [71, 99]]]})
 	check(great.has("move") and g.moves.falls.size() == 2 and great.kin.size() == 1, "the moves of the great one reach the other phone, nonsense does not")
 	check(g.moves.wound(great) < 1.0, "his shield holds here too")
 	g.hp = 100.0
@@ -1004,7 +1014,7 @@ func _test_coop(g: Node3D) -> void:
 		c.follow(0.02)
 	check(g.hp < 100.0 and great.x < stood, "and his charge hurts the hero of this phone")
 	g.moves.begin()
-	c._got({"sys": "gone"})
+	c._got({"sys": "gone", "seat": 1, "lead": 0})
 	check(not c.active() and g.mode == "play" and c.host, "a mate who left leaves the fight running")
 	c.leave()
 	c.note = ""
@@ -1014,6 +1024,80 @@ func _test_coop(g: Node3D) -> void:
 	g.enemies.clear()
 	g.dying.clear()
 	g._set_mission(0)
+	g.mode = "title"
+
+
+## The lobby: three places, a mode all agree on, and what each mode makes of the fight.
+func _test_lobby(g: Node3D) -> void:
+	var c: Node = g.coop
+	var L: RefCounted = g.ui.screens.lobby
+	c._got({"sys": "in", "seat": 0, "lead": 0, "here": [], "away": []})
+	check(c.state == c.WAITING and c.host and c.on() and not c.active(), "alone in the lobby")
+	g.mode = "coop"
+	check(g.ui._layout().has("plus0") and g.ui._layout().has("plus2") and g.ui._layout().ready.off, "two free places, nobody to be ready with")
+	c._got({"sys": "come", "seat": 1})
+	c._got({"sys": "come", "seat": 2})
+	c._got({"f": 1, "e": [["me", "lisa", "", 7, "Ann", false]]})
+	c._got({"f": 2, "e": [["me", "grom", "", 9, "Bob", false]]})
+	check(c.state == c.READY and c.mates.size() == 2 and not g.ui._layout().has("plus0") and not g.ui._layout().has("plus2"), "both places are taken")
+	check(L.place_of(0).nick == "Ann" and L.place_of(2).nick == "Bob" and L.place_of(1).has("me"), "I stand in the middle")
+	c._out.clear()
+	c._got({"f": 2, "e": [["pick", "tower", -1]]})
+	check(c.what == "tower" and c._out.has(["pick", "tower", -1]), "anybody may choose, the leader repeats it for all")
+	c._got({"f": 2, "e": [["pick", "nonsense", -1], ["pick", "story", 99999]]})
+	check(c.what == "story" and c.nth < g.tuning.missions.size(), "nonsense is not chosen")
+	c.pick("story")
+	check(c.nth >= 0 and not g.tuning.missions[c.nth].has("rule") and c.nth <= c.front(), "a mission that all may play")
+	c.place = ""
+	for w in g.meta.d.coop.modes:                    # the weapons can be chosen before the first fight
+		c.pick(w)
+		g._set_mode("coop")
+		check(g.stage.m.place != "" and float(g.stage.m.hp) > 0.0, "the stage is there before the first fight: " + w)
+	g.mode = "coop"
+	for w in g.meta.d.coop.modes:
+		c.pick(w)
+		var s: Dictionary = c.about()
+		check(s.name != "" and s.sub != "" and FileAccess.file_exists("res://assets/world/thumb_%s.webp" % s.place) and FileAccess.file_exists("res://assets/sprites/icons/%s.png" % s.icon), "the lobby tells about " + w)
+	var acts: Array = g.Packs.data().acts.keys() + g.Packs.data().foes.keys()
+	for w in g.meta.d.coop.modes:
+		g.mode = "coop"
+		c.pick(w)
+		for m in [1, 2]:
+			c._got({"f": m, "e": [["ready", true, c.what, c.nth, {"horde": 1, "front": 0, "tower": 1}, acts]]})
+		check(not c.playing and c.mates[1].ready, "it waits for me: " + w)
+		c.set_ready(true)
+		c._wish = false
+		c.ready_me = true
+		c._try_start()
+		check(c.playing and g.mode == "play" and c.crew().size() == 2 and g.game_mode == "coop", "all are ready, the fight begins: " + w)
+		check(g.stage.m.hp >= 1.3 and g.stage.m.has("waves"), "three meet a tougher crowd: " + w)
+		for i in range(400):
+			g.hp = g.hp_max
+			for m in c.crew():
+				m.hush = 0.0
+			g.step(0.02)
+		check(not g.enemies.is_empty() and g.enemies[0].has("id"), "and somebody comes: " + w)
+		var had := int(g.stars_best.get(c.mission(), 0))
+		g._finish(true)
+		check(g.mode == "win" and not c.playing and c.state == c.READY and g.result.table.size() == 3 and g.result.head != "" and g.result.line != "", "it ends and the lobby stays: " + w)
+		if w == "story":
+			check(had > 0 or int(g.stars_best.get(c.mission(), 0)) == 1, "the mission counts for everybody")
+		for q in g.enemies + g.dying:
+			if q is Dictionary and q.has("node") and is_instance_valid(q.node):
+				q.node.queue_free()
+		g.enemies.clear()
+		g.dying.clear()
+	c._out.clear()
+	c.tell(["shot", "rifle"])
+	check(c._out.is_empty(), "a fight of my own is nobody's business")
+	c._got({"sys": "gone", "seat": 1, "lead": 0})
+	check(c.mates.size() == 1 and L.place_of(0).nick == "Bob", "one left, one stays")
+	c.leave()
+	check(L.seen({"doing": "menu"}) == "в сети" and L.seen({"doing": "", "ago": 300}) == "в сети 5 мин назад" and L.seen({"doing": "", "ago": 7300}) == "в сети 2 ч назад" and L.seen({"doing": "", "ago": 200000}) == "в сети 2 дн. назад", "when a friend was seen")
+	var a: Node = g.account
+	a.pals = {"asks": [{"nick": "New", "face": "hero", "level": 2}], "sent": ["Shy"], "calls": [], "list": [{"nick": "Old", "face": "hero", "level": 3, "ago": 90000, "doing": ""}, {"nick": "Now", "face": "lisa", "level": 5, "ago": 3, "doing": "menu"}]}
+	check(L.rows().map(func(f: Dictionary) -> String: return f.nick) == ["New", "Now", "Old", "Shy"], "who asks comes first, then who is here")
+	a.pals = {}
 	g.mode = "title"
 
 
@@ -1076,14 +1160,11 @@ func _test_cards(g: Node3D) -> void:
 		check(s.act_now() == n and g.ui._layout().has("act") == (n < 4) and g.ui._layout().has("act_back") == (n > 1), "act %d has its map" % n)
 		check(g.meta.d.chapters.filter(func(c: Dictionary) -> bool: return int(c.act) == n).size() == 6, "and six locations")
 	s.open_place(true)
-	check(s.cards(s.chapter()).size() == 10, "ten modes")
+	check(s.cards(s.chapter()).size() == 9, "nine modes")
 	var tabs: Dictionary = g.ui._layout()
-	check(tabs.card_2.rect.get_area() > tabs.card_3.rect.get_area() * 4.0 and s.cards(s.chapter()).slice(0, 3).map(func(k: Dictionary) -> String: return k.mode) == ["rogue", "tower", "coop"], "three of them are the main ones")
-	for i in range(10):
+	check(tabs.card_2.rect.get_area() > tabs.card_3.rect.get_area() * 4.0 and s.cards(s.chapter()).slice(0, 3).map(func(k: Dictionary) -> String: return k.mode) == ["rogue", "tower", "bosses"], "three of them are the main ones")
+	for i in range(9):
 		check(g.ui.whole().encloses(tabs["card_%d" % i].rect) and not tabs["card_%d" % i].rect.intersects(tabs.start.rect) and not tabs["card_%d" % i].rect.intersects(tabs.back.rect), "mode %d lies whole on the screen" % i)
-	s._begin(s.cards(s.chapter())[2])
-	check(g.mode == "coop", "the big card opens the room for two")
-	s.open_place(true)
 	for k in s.cards(s.chapter()):
 		check(k.name != "" and k.sub != "" and k.about != "" and k.icon != "", "a card of the mode %s tells everything" % k.mode)
 		check(FileAccess.file_exists("res://assets/sprites/icons/" + k.icon + ".png"), "icon " + k.icon)

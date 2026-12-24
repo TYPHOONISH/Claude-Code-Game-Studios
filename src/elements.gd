@@ -282,8 +282,9 @@ func sting(d: Dictionary, from: float) -> void:
 
 
 func _bite(e: Dictionary, dmg: float) -> void:
-	match main.prey_of(e)[1]:
-		"mate": main.coop.tell(["hurt", dmg, e.kind, snappedf(e.x, 0.1)])
+	var who: Array = main.prey_of(e)
+	match who[1]:
+		"mate": main.coop.wound(who, dmg, e)
 		"hero":
 			main._hurt(dmg)
 			sting(main.tuning[e.kind], e.x)

@@ -1,14 +1,15 @@
-// Vesperrot: serves the game files, keeps the players' accounts with their progress, and joins two players in a room.
+// Vesperrot: serves the game files, keeps the players' accounts with their progress, and joins up to three players in a room.
 // The room only passes messages between them, the fight itself is counted on the phones (src/coop.gd).
 import { DurableObject } from "cloudflare:workers";
 
-const CODE = /^\d{5,6}$/;                            // five digits for friends, six for two who were brought together
+const CODE = /^\d{5}$/;
+const SEATS = 3;
 const KEY = /^[0-9a-f]{8,40}$/;
-const KEEP = 25000;                                   // ms a broken line keeps its seat in a room for two
+const KEEP = 25000;                                   // ms a broken line keeps its seat among others
 const KEEP_ALONE = 240000;                            // the same while nobody has come yet: he is in another app, sending the link
 const ASLEEP = 14000;                                 // ms without a sign of life of one who looks for a partner
 const MAX = 24000;                                    // the longest message, characters
-const ASKS = ["join", "in", "me", "save", "top", "out", "pass", "forget"];
+const ASKS = ["join", "in", "me", "save", "top", "out", "pass", "forget", "pals"];
 const BODY_MAX = 260000;
 const PER_SECOND = 90;                                // a player who sends more is cut off
 
@@ -75,9 +76,10 @@ export default {
 };
 
 /**
- * A room for two. A line that breaks by itself keeps its seat for a while: whoever comes back with the same key sits
- * down again and the other one only waits; "bye" gives the seat up at once. The room named "find" brings two strangers
- * together: both get the number of a room of their own.
+ * A room for up to three. Everybody has a seat with a number and one of them leads: his phone moves the enemies. A line
+ * that breaks by itself keeps its seat for a while: whoever comes back with the same key sits down again and the others
+ * only wait; "bye" gives the seat up at once. When the leader leaves, the lowest seat leads on. The room named "find"
+ * brings two strangers together: both get the number of a room of their own.
  */
 export class Room extends DurableObject {
 	constructor(ctx, env) {
@@ -86,7 +88,7 @@ export class Room extends DurableObject {
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
 	}
 
-	/** What is written on a line: {key, host, pair, at, left}. */
+	/** What is written on a line: {key, seat, at, left}. */
 	who(ws) { return ws.deserializeAttachment() || {}; }
 	mark(ws, more) { ws.serializeAttachment({ ...this.who(ws), ...more }); }
 	seated() { return this.ctx.getWebSockets("in").filter((w) => w.readyState === 1 && !this.who(w).left); }
@@ -119,39 +121,36 @@ export class Room extends DurableObject {
 		const pair = new WebSocketPair();
 		if (ask.get("find") === "1") return this.meet(pair, key);
 		const held = await this.held();
-		const met = (await this.ctx.storage.get("met")) === true;
 		const here = this.seated();
 		const old = key && here.find((w) => this.who(w).key === key);
 		const kept = key && held.find((h) => h.key === key);
+		const others = here.filter((w) => w !== old);
+		const seats = [...others.map((w) => this.who(w).seat), ...held.filter((h) => h.key !== key).map((h) => h.seat)];
 		if (old || kept) {                                // back again; the old line may not know yet that it is dead
-			const host = (old ? this.who(old) : kept).host;
+			const seat = (old ? this.who(old) : kept).seat;
 			if (old) {
 				this.mark(old, { left: true });
 				try { old.close(4002, "again"); } catch {}
 			}
 			await this.hold(held.filter((h) => h.key !== key));
-			const other = here.find((w) => w !== old);
-			const answer = this.sit(pair, { key, host });
-			this.send(pair[1], { sys: "in", host, back: true, met });
-			if (other && met) for (const w of [other, pair[1]]) this.send(w, { sys: "back" });
-			else if (other) await this.both(other, pair[1]);
+			const answer = this.sit(pair, { key, seat });
+			this.send(pair[1], { sys: "in", seat, lead: await this.lead(), here: seats, away: seats.filter((n) => !others.some((w) => this.who(w).seat === n)), back: true });
+			for (const w of others) this.send(w, { sys: "back", seat });
 			return answer;
 		}
-		const host = ask.get("make") === "1", friendly = ask.get("pair") === "1";
-		const many = here.length + held.length;
-		if (host && many && !friendly) return this.refuse(pair, "taken");
-		if (!host && !many && !friendly) return this.refuse(pair, "none");
-		if (many > 1) return this.refuse(pair, "full");
-		const answer = this.sit(pair, { key, host });
-		this.send(pair[1], { sys: "in", host });
-		if (here.length) await this.both(here[0], pair[1]);
+		const make = ask.get("make") === "1", friendly = ask.get("pair") === "1";
+		if (make && seats.length && !friendly) return this.refuse(pair, "taken");
+		if (!make && !seats.length && !friendly) return this.refuse(pair, "none");
+		if (seats.length >= SEATS) return this.refuse(pair, "full");
+		const seat = [...Array(SEATS).keys()].find((n) => !seats.includes(n));
+		if (!seats.length) await this.ctx.storage.put("lead", seat);
+		const answer = this.sit(pair, { key, seat });
+		this.send(pair[1], { sys: "in", seat, lead: await this.lead(), here: seats, away: held.map((h) => h.seat) });
+		for (const w of others) this.send(w, { sys: "come", seat });
 		return answer;
 	}
 
-	async both(a, b) {
-		await this.ctx.storage.put("met", true);
-		for (const w of [a, b]) this.send(w, { sys: "both" });
-	}
+	async lead() { return (await this.ctx.storage.get("lead")) || 0; }
 
 	/** Two who look for somebody to play with. */
 	meet(pair, key) {
@@ -168,7 +167,7 @@ export class Room extends DurableObject {
 			this.send(pair[1], { sys: "seek" });
 			return answer;
 		}
-		const code = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+		const code = String(10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000);
 		for (const w of [awake[0], pair[1]]) {
 			this.send(w, { sys: "meet", code, make: w === awake[0] });
 			this.mark(w, { left: true });                  // the phone hangs up itself
@@ -202,12 +201,12 @@ export class Room extends DurableObject {
 		try { ws.close(); } catch {}
 		const card = this.who(ws);
 		if (card.left) return;
-		if (!card.key || card.host === undefined) return this.gone(ws);
 		this.mark(ws, { left: true });
-		const met = (await this.ctx.storage.get("met")) === true;
+		if (!card.key || card.seat === undefined) return this.empty(card.seat);
+		const others = this.seated().filter((w) => w !== ws);
 		const held = (await this.held()).filter((h) => h.key !== card.key);
-		await this.hold([...held, { key: card.key, host: card.host, until: Date.now() + (met ? KEEP : KEEP_ALONE) }]);
-		for (const w of this.seated()) if (w !== ws && met) this.send(w, { sys: "lost" });
+		await this.hold([...held, { key: card.key, seat: card.seat, until: Date.now() + (others.length || held.length ? KEEP : KEEP_ALONE) }]);
+		for (const w of others) this.send(w, { sys: "lost", seat: card.seat });
 	}
 
 	/** Left for good. */
@@ -215,14 +214,18 @@ export class Room extends DurableObject {
 		this.rate.delete(ws);
 		if (this.who(ws).left) return;
 		this.mark(ws, { left: true });
-		await this.empty(ws);
+		await this.empty(this.who(ws).seat);
 	}
 
-	/** A seat is free again: whoever still sits hears of it. */
-	async empty(but) {
-		const left = this.seated().filter((w) => w !== but);
-		await this.ctx.storage.delete("met");
-		for (const w of left) this.send(w, { sys: "gone" });
+	/** A seat is free again: the others hear of it, and who leads from now on. */
+	async empty(seat) {
+		if (seat === undefined) return;                   // he only looked for a partner
+		const here = this.seated(), held = await this.held();
+		const seats = [...here.map((w) => this.who(w).seat), ...held.map((h) => h.seat)].sort();
+		if (seats.length && !seats.includes(await this.lead())) await this.ctx.storage.put("lead", here.length ? Math.min(...here.map((w) => this.who(w).seat)) : seats[0]);
+		if (!seats.length) await this.ctx.storage.delete("lead");
+		const lead = await this.lead();
+		for (const w of here) this.send(w, { sys: "gone", seat, lead });
 	}
 
 	/** Those who were waited for in vain. */
@@ -230,7 +233,7 @@ export class Room extends DurableObject {
 		const all = (await this.ctx.storage.get("held")) || [];
 		const still = all.filter((h) => h.until > Date.now());
 		await this.hold(still);
-		if (still.length < all.length) await this.empty(null);
+		for (const h of all) if (!still.includes(h)) await this.empty(h.seat);
 	}
 }
 
@@ -239,12 +242,17 @@ const MAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,180}\.[^\s@<>"'.]{2,24}$/;
 const ROUNDS = 3;                                     // times 100000, the most one call of PBKDF2 may take here
 const SESSION = 180 * 86400;                          // s a phone stays signed in without being used
 const SAVE_MAX = 200000;
-const TRIES = { login: [8, 900], ip: [40, 900], join: [10, 3600], top: [60, 600] };    // [how many, in how many seconds]
+const TRIES = { login: [8, 900], ip: [40, 900], join: [10, 3600], top: [60, 600], pal: [20, 3600], call: [40, 600] };    // [how many, in how many seconds]
 
 /** The tables of the best: the most a number can honestly be, and whether it starts anew every Monday (UTC). */
 const BOARDS = { wave: { most: 400, weekly: true }, timed: { most: 1500, weekly: true }, tower: { most: 2000, weekly: false } };
 const ROWS = 10;
 const KEEP_WEEKS = 3;
+
+const PALS = 60;                                      // friends one can have
+const AWAKE = 80;                                     // s since the last word of a phone that still counts as playing now
+const CALL = 150;                                     // s an invitation into a lobby is good for
+const DOING = ["menu", "lobby", "fight"];
 
 const enc = new TextEncoder();
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -280,6 +288,10 @@ export class Players extends DurableObject {
 		this.sql.exec("CREATE INDEX IF NOT EXISTS tries_who ON tries (who, at)");
 		this.sql.exec("CREATE INDEX IF NOT EXISTS sessions_player ON sessions (player)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS best (board TEXT NOT NULL, week INTEGER NOT NULL, player TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (board, week, player))");
+		this.sql.exec("CREATE TABLE IF NOT EXISTS pals (a TEXT NOT NULL, b TEXT NOT NULL, ok INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY (a, b))");    // a asked b
+		this.sql.exec("CREATE INDEX IF NOT EXISTS pals_b ON pals (b)");
+		this.sql.exec("CREATE TABLE IF NOT EXISTS live (player TEXT PRIMARY KEY, at INTEGER NOT NULL, face TEXT NOT NULL, level INTEGER NOT NULL, doing TEXT NOT NULL)");
+		this.sql.exec("CREATE TABLE IF NOT EXISTS calls (a TEXT NOT NULL, b TEXT NOT NULL, room TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b))");
 		this.sql.exec("CREATE INDEX IF NOT EXISTS best_order ON best (board, week, n DESC, at)");
 	}
 
@@ -336,6 +348,64 @@ export class Players extends DurableObject {
 		return { week, boards, last };
 	}
 
+	/** What two are to each other: undefined, or the row of who asked whom. */
+	bond(a, b) { return this.one("SELECT * FROM pals WHERE a = ? AND b = ? OR a = ? AND b = ?", a, b, b, a); }
+
+	/**
+	 * Friends: a phone says that it is awake ({face, level, doing}), may do one thing with the player `who`
+	 * (add, yes, no, drop, call into `room`, heard = the invitation was seen) and gets the whole list back.
+	 * Others are known by the nickname only.
+	 */
+	pals(p, body) {
+		const str = (k) => (typeof body[k] === "string" ? body[k] : "");
+		const t = now();
+		let said = "";
+		if (DOING.includes(body.doing))
+			this.sql.exec("INSERT INTO live VALUES (?, ?, ?, ?, ?) ON CONFLICT (player) DO UPDATE SET at = excluded.at, face = excluded.face, level = excluded.level, doing = excluded.doing",
+				p.id, t, /^[a-z0-9_]{1,24}$/.test(str("face")) ? str("face") : "hero", Number.isInteger(body.level) ? Math.min(999, Math.max(1, body.level)) : 1, body.doing);
+		if (str("do")) {
+			const q = this.one("SELECT id, nick FROM players WHERE nick_key = ?", str("who").normalize("NFKC").trim().replace(/ +/g, " ").toLowerCase());
+			const bond = q && this.bond(p.id, q.id);
+			switch (str("do")) {
+				case "add":
+					if (!this.may("pal", p.id)) said = "often";
+					else if (!q) said = "nobody";
+					else if (q.id === p.id) said = "self";
+					else if (bond && bond.ok) said = "already";
+					else if (this.one("SELECT COUNT(*) AS n FROM pals WHERE a = ? OR b = ? AND ok = 1", p.id, p.id).n >= PALS) said = "full";
+					else if (bond && bond.b === p.id) { this.sql.exec("UPDATE pals SET ok = 1, at = ? WHERE a = ? AND b = ?", t, q.id, p.id); said = "friends"; }
+					else { if (!bond) this.sql.exec("INSERT INTO pals VALUES (?, ?, 0, ?)", p.id, q.id, t); said = "asked"; }
+					break;
+				case "yes":
+					if (bond && !bond.ok && bond.b === p.id) { this.sql.exec("UPDATE pals SET ok = 1, at = ? WHERE a = ? AND b = ?", t, q.id, p.id); said = "friends"; }
+					break;
+				case "no": case "drop":
+					if (bond) {
+						this.sql.exec("DELETE FROM pals WHERE a = ? AND b = ?", bond.a, bond.b);
+						this.sql.exec("DELETE FROM calls WHERE a = ? AND b = ? OR a = ? AND b = ?", p.id, q.id, q.id, p.id);
+					}
+					break;
+				case "call":
+					if (!bond || !bond.ok || !CODE.test(str("room"))) said = "nobody";
+					else if (!this.may("call", p.id)) said = "often";
+					else { this.sql.exec("INSERT OR REPLACE INTO calls VALUES (?, ?, ?, ?)", p.id, q.id, str("room"), t); said = "called"; }
+					break;
+				case "heard":
+					if (q) this.sql.exec("DELETE FROM calls WHERE a = ? AND b = ?", q.id, p.id);
+			}
+		}
+		const rows = this.sql.exec(`SELECT players.nick, players.seen, pals.ok, pals.a = ?1 AS mine, live.at, live.face, live.level, live.doing FROM pals
+			JOIN players ON players.id = CASE WHEN pals.a = ?1 THEN pals.b ELSE pals.a END LEFT JOIN live ON live.player = players.id WHERE pals.a = ?1 OR pals.b = ?1 LIMIT 300`, p.id).toArray();
+		const face = (r) => ({ nick: r.nick, face: r.face || "hero", level: r.level || 1 });
+		return {
+			said,
+			list: rows.filter((r) => r.ok).map((r) => ({ ...face(r), ago: Math.max(0, t - Math.max(r.seen, r.at || 0)), doing: r.at && t - r.at < AWAKE ? r.doing : "" })),
+			asks: rows.filter((r) => !r.ok && !r.mine).map(face),
+			sent: rows.filter((r) => !r.ok && r.mine).map((r) => r.nick),
+			calls: this.sql.exec("SELECT players.nick, calls.room, live.face FROM calls JOIN players ON players.id = calls.a LEFT JOIN live ON live.player = calls.a WHERE calls.b = ? AND calls.at > ?", p.id, t - CALL).toArray(),
+		};
+	}
+
 	/** [status, answer] for a request of the page. */
 	async ask(what, body, token, ip) {
 		const str = (k) => (typeof body[k] === "string" ? body[k] : "");
@@ -383,6 +453,7 @@ export class Players extends DurableObject {
 			if (!this.may("top", p.id)) return [429, { error: "often" }];
 			return [200, this.top(p, body)];
 		}
+		if (what === "pals") return [200, this.pals(p, body)];
 		if (what === "out") {
 			this.sql.exec("DELETE FROM sessions WHERE key = ?", key);
 			return [200, {}];
@@ -399,6 +470,9 @@ export class Players extends DurableObject {
 		}
 		this.sql.exec("DELETE FROM sessions WHERE player = ?", p.id);                    // forget
 		this.sql.exec("DELETE FROM best WHERE player = ?", p.id);
+		this.sql.exec("DELETE FROM pals WHERE a = ? OR b = ?", p.id, p.id);
+		this.sql.exec("DELETE FROM calls WHERE a = ? OR b = ?", p.id, p.id);
+		this.sql.exec("DELETE FROM live WHERE player = ?", p.id);
 		this.sql.exec("DELETE FROM players WHERE id = ?", p.id);
 		return [200, {}];
 	}

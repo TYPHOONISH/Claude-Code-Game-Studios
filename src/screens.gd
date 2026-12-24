@@ -933,15 +933,33 @@ func draw() -> void:
 	if m != "scene" and not (m == "heroes" and gallery >= 0):
 		_chrome()
 	if note_t > 0.0 and note != "":
-		var a := clampf(note_t * 3.0, 0.0, 1.0)
-		var w: float = ui.font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 90.0
-		ui._frame("slot_on", Rect2(640 - w * 0.5, 318, w, 74), Color(1, 1, 1, a))
-		ui._text(note, Vector2(640, 366), 28, Color(GOLD, a), HORIZONTAL_ALIGNMENT_CENTER)
+		_note()
 	if not ask.is_empty():
 		ui._veil(0.75)
 		ui._frame("panel", Rect2(300, 180, 680, 370))
 		ui._para(ask.text, Rect2(350, 226, 580, 190), 27, Color.WHITE, true)
 		_buttons(["yes", "no"])
+
+
+## What has just been bought or won: it slides into the empty corner right of the purse and covers nothing.
+func _note() -> void:
+	var a := clampf(note_t * 3.0, 0.0, 1.0)
+	var come := clampf((2.6 - note_t) * 5.0, 0.0, 1.0)
+	var from := 884.0
+	var room: float = 1280.0 + ui._ox * 0.8 - from
+	var y := 8.0
+	if main.mode == "map":                           # that corner belongs to the acts and the settings there
+		from = 640.0 - 210.0
+		room = 420.0
+		y = 70.0
+	var wide: float = ui.font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	var w := minf(room, wide + 60.0)
+	var r := Rect2(from + (room - w) * 0.5, y - 80.0 * pow(1.0 - come, 2.0), w, 62)
+	ui._frame("slot_on", r, Color(1, 1, 1, a))
+	if wide <= (room - 50.0) * 1.35:
+		ui._fit(note, r.get_center() + Vector2(0, 8), 22, room - 50.0, Color(GOLD, a))
+	else:                                            # a long one in two lines
+		ui._para(note, Rect2(r.position + Vector2(24, 8), r.size - Vector2(48, 16)), 19, Color(GOLD, a), true)
 
 
 ## Draws the named buttons of the layout (or all that are not drawn by hand).
@@ -1491,6 +1509,7 @@ func _d_goals() -> void:
 			if p.got:
 				ui._icon("done", r.position + Vector2(1040, 48), 30)
 		var box := Rect2(280, 560, 940, 90)
+		var wait: bool = not main.arena.chest_ready()
 		ui._frame("slot_on" if main.arena.chest_ready() else "slot", box)
 		ui._icon("gift", box.position + Vector2(56, 45), 30 + (3.0 * sin(ui._t * 4.0) if main.arena.chest_ready() else 0.0))
 		ui._text(Words.t("Сундук недели"), box.position + Vector2(100, 40), 23, Color.WHITE)
@@ -1498,9 +1517,9 @@ func _d_goals() -> void:
 		var inside: Dictionary = main.arena.d.chest
 		for q in range(3):
 			var what: String = ["coins", "gems", "plans"][q]
-			_reward({what: inside[what]}, box.position + Vector2(410 + q * 110, 54), 24)
-		if not main.arena.chest_ready():
-			ui._text(Words.t("Новые контракты через %d дн.") % main.arena.event_left(main.day), Vector2(1060, 612), 19, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+			_reward({what: inside[what]}, box.position + Vector2((396 if wait else 420) + q * 96, 54), 22)
+		if wait:
+			ui._para(Words.t("Новые контракты через %d дн.") % main.arena.event_left(main.day), Rect2(1010, 582, 180, 52), 17, DIM, true)
 	else:
 		var here: int = meta.gift_index(main.day)
 		var ready: bool = meta.gift_ready(main.day)
@@ -1532,7 +1551,7 @@ func _d_bestiary() -> void:
 		ui._frame("slot_on" if beast == i else "slot", r)
 		var head: Texture2D = ui._bg_tex(HEADS + id + ".png")
 		ui.draw_texture_rect(head, Rect2(r.position + Vector2(5, 26), Vector2(78, 78)), false, Color.WHITE if rank > 0 else Color(0.05, 0.03, 0.11))
-		ui._fit(list[i].name if rank > 0 else "?", Vector2(r.get_center().x, r.position.y + 130), 17, 74, Color.WHITE)
+		ui._fit(list[i].name if rank > 0 else "?", Vector2(r.get_center().x, r.position.y + 130), 17, 66, Color.WHITE)
 		for q in range(3):
 			ui._star(r.position + Vector2(22 + q * 22, 150), 8, q < rank)
 		ui._pop()
@@ -1623,6 +1642,7 @@ func _d_shop() -> void:
 		var nm: String = g.name
 		var about: String = g.get("about", "")
 		var price := [usd(g.get("usd", 0.0)), "", true]
+		var tagged: bool = g.has("tag") and not gone
 		var pic: String = g.get("skin", offer() if g.id == "offer" else (sale() if g.id == "sale" else ""))
 		if pic != "":
 			nm = Words.t("«%s»") % main.tuning.skins[pic].name
@@ -1644,13 +1664,13 @@ func _d_shop() -> void:
 			if t.get_height() > 1.45 * t.get_width():
 				ui._crop(t, Rect2(r.position + Vector2(13, 13), Vector2(r.size.x - 26, 116)), 0.7, 20.0, 0.24)
 			else:
-				var q := minf(190.0 / t.get_width(), 108.0 / t.get_height())
-				ui.draw_texture_rect(t, Rect2(Vector2(mid, y + 74) - t.get_size() * q * 0.5, t.get_size() * q), false)
+				var q := minf(190.0 / t.get_width(), (90.0 if tagged else 108.0) / t.get_height())
+				ui.draw_texture_rect(t, Rect2(Vector2(mid, y + (86 if tagged else 74)) - t.get_size() * q * 0.5, t.get_size() * q), false)
 		else:
-			ui._icon(g.icon, Vector2(mid, y + 74 + (4.0 * sin(ui._t * 3.0) if g.id == "chest" and not gone else 0.0)), 46)
-		if g.has("tag") and not gone:
-			ui._pill(Rect2(r.position.x + 34, y - 8, r.size.x - 68, 30), Color(0.9, 0.13, 0.26), 999.0, 3.0, Color(0.05, 0.02, 0.1))
-			ui._text(g.tag, Vector2(mid, y + 14), 17, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+			ui._icon(g.icon, Vector2(mid, y + (87 if tagged else 74) + (3.0 * sin(ui._t * 3.0) if g.id == "chest" and not gone else 0.0)), 42 if tagged else 46)
+		if tagged:
+			ui._pill(Rect2(r.position.x + 44, y + 11, r.size.x - 88, 28), Color(0.9, 0.13, 0.26), 999.0, 3.0, Color(0.05, 0.02, 0.1))
+			ui._fit(g.tag, Vector2(mid, y + 31), 17, r.size.x - 116, Color.WHITE)
 		if g.id == "sale" and pic == "":
 			about = Words.t("по выходным и праздникам")
 		ui._fit(nm, Vector2(mid, low + 154), 23, r.size.x - 34, Color.WHITE)

@@ -419,7 +419,7 @@ func draw_pass() -> void:
 		ui._crop(big, inner, 0.5, 26.0, 0.12)
 	_shade(inner, 26.0, 250.0)
 	var whose: String = main.meta.hero(main.tuning.skins[p.main].get("who", "vesper")).name
-	ui._fit(Words.t("ГЛАВНЫЙ ПРИЗ · СКИН ") + whose.to_upper(), Vector2(mid, 494), 19, inner.size.x - 40, GOLD)
+	ui._fit(Words.t("ГЛАВНЫЙ ПРИЗ · СКИН ") + whose.to_upper(), Vector2(mid, 494), 19, inner.size.x - 64, GOLD)
 	ui._fit(_name(p.main), Vector2(mid, 534), 36, 270, Color.WHITE)
 	ui._frame("violet", Rect2(346, 10, 240, 64))
 	ui._fit(Words.t("ПРОПУСК"), Vector2(466, 52), 32, 172, Color.WHITE)

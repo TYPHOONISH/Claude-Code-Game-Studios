@@ -353,6 +353,8 @@ const BOX_PAD := 10.0
 
 ## A rounded frame, button or bar stretched over `rc`; its corners keep their shape and shrink only in small boxes.
 func _frame(kind: String, rc: Rect2, tint := Color.WHITE) -> void:
+	if audit_on:
+		audit.append(["box", kind, rc])
 	var tex := _bg_tex(FRAMES + kind + ".png")
 	var side: Vector2 = CORNER[kind]
 	var k := minf(1.0, minf(rc.size.x / side.x, rc.size.y / side.y) * 0.5)
@@ -373,16 +375,23 @@ func _frame(kind: String, rc: Rect2, tint := Color.WHITE) -> void:
 
 ## A round medallion of radius `rad`.
 func _disc(kind: String, c: Vector2, rad: float, tint := Color.WHITE) -> void:
+	if audit_on:
+		audit.append(["disc", kind, Rect2(c - Vector2(rad, rad), Vector2(rad, rad) * 2.0)])
 	var h := Vector2.ONE * rad * 70.0 / 60.0
 	draw_texture_rect(_bg_tex(FRAMES + kind + ".png"), Rect2(c - h, h * 2.0), false, tint)
 
 
 var _flat := StyleBoxFlat.new()
+## What was drawn in the last frame, for the check that words and icons keep inside their frames: [kind, name, rect].
+var audit_on := false
+var audit: Array = []
 
 ## A plain rounded shape, by default as round as it can be; `edge` px of outline, `glow` px of light round it.
 func _pill(rc: Rect2, col: Color, radius := 999.0, edge := 0.0, edge_col := Color.WHITE, glow := 0.0) -> void:
 	if rc.size.x <= 0.0 or rc.size.y <= 0.0:
 		return
+	if audit_on and rc.size.y >= 24.0:
+		audit.append(["box", "pill", rc])
 	_flat.bg_color = col
 	_flat.set_corner_radius_all(int(minf(radius, minf(rc.size.x, rc.size.y) * 0.5)))
 	_flat.corner_detail = 10
@@ -489,8 +498,35 @@ func _face(who: String, c: Vector2, r: float, tint := Color.WHITE) -> void:
 	draw_arc(c, r, 0.0, TAU, 40, Color(0.96, 0.9, 0.92), 3.5)
 
 
+## Words and icons that stick out of the frame they lie in, by more than `slack` px: ["text", name, frame, how far].
+func spills(slack := 1.0) -> Array:
+	var out: Array = []
+	for i in range(audit.size()):
+		var a: Array = audit[i]
+		if a[0] != "text" and a[0] != "icon" or a[2].size.x < 2.0:
+			continue
+		for j in range(i - 1, -1, -1):                 # the frame on top of which it lies
+			var b: Array = audit[j]
+			if b[0] in ["text", "icon"] or not b[2].has_point(a[2].get_center()):
+				continue
+			var q: Rect2 = b[2]
+			var far := maxf(maxf(q.position.x - a[2].position.x, a[2].end.x - q.end.x), maxf(q.position.y - a[2].position.y, a[2].end.y - q.end.y))
+			if b[0] == "disc":                         # the ring is a circle: the corners of the word count
+				var rad := q.size.x * 0.5
+				far = -rad
+				for c: Vector2 in [a[2].position, a[2].end, Vector2(a[2].position.x, a[2].end.y), Vector2(a[2].end.x, a[2].position.y)]:
+					far = maxf(far, (c - q.get_center()).length() - rad * (0.86 if a[0] == "text" else 1.1))
+			var edge := 0.0 if b[0] == "disc" else minf(5.0, q.size.x * 0.1) if b[1] == "pill" else minf(12.0, q.size.x * 0.1)
+			if maxf(q.position.x + edge - a[2].position.x, a[2].end.x - q.end.x + edge) > slack or far > slack:
+				out.append([a[0], a[1], b[1], snappedf(far, 0.1), a[2]])
+			break
+	return out
+
+
 ## An icon from the generated set, `r` = half its height.
 func _icon(id: String, c: Vector2, r: float, col := Color.WHITE) -> void:
+	if audit_on:
+		audit.append(["icon", id, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)])
 	draw_texture_rect(_bg_tex(ICONS + id + ".png"), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
 
 
@@ -502,10 +538,10 @@ func _shield(c: Vector2, r: float) -> void:
 	_icon("armor", c, r * 1.15)
 
 
-func _spinning_coin(c: Vector2, r: float) -> void:
-	var t: Texture2D = _bg_tex("res://assets/sprites/props/coin.png")
-	var w := absf(cos(_t * 2.4)) * r + 1.5
-	draw_texture_rect(t, Rect2(c - Vector2(w, r), Vector2(w * 2.0, r * 2.0)), false)
+func _coin(c: Vector2, r: float) -> void:
+	if audit_on:
+		audit.append(["icon", "coin", Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)])
+	draw_texture_rect(_bg_tex("res://assets/sprites/props/coin.png"), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false)
 
 
 func _text(s: String, pos: Vector2, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, _unused := -1.0) -> void:
@@ -520,6 +556,10 @@ func _text(s: String, pos: Vector2, size: int, col: Color, align := HORIZONTAL_A
 		x = pos.x - 2000.0
 		w = 2000.0
 	var p := Vector2(x, pos.y)
+	if audit_on:
+		var wide := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var from := pos.x - (0.0 if align == HORIZONTAL_ALIGNMENT_LEFT else wide * 0.5 if align == HORIZONTAL_ALIGNMENT_CENTER else wide)
+		audit.append(["text", s, Rect2(from, pos.y - size * 0.72, wide, size * 0.72)])
 	draw_string_outline(f, p, s, align, w, size, maxi(4, size / 5), Color(0.04, 0.02, 0.03))
 	draw_string(f, p, s, align, w, size, col)
 
@@ -538,6 +578,7 @@ func _draw() -> void:
 
 
 func _draw_screen() -> void:
+	audit.clear()
 	_sx = 0.0
 	_fit_view()
 	draw_set_transform_matrix(_base())
@@ -561,7 +602,7 @@ func _draw_screen() -> void:
 	var jig := Vector2(sin(_t * 70.0), cos(_t * 57.0)) * 5.0 * _hurt
 	_face(my_face(), Vector2(50, 50) + jig, 39.0, Color.WHITE.lerp(Color(1.0, 0.35, 0.35), _hurt))
 	_text("HP %d" % ceili(maxf(main.hp, 0.0)), Vector2(100, 46), 22, Color.WHITE)
-	_spinning_coin(Vector2(36, 104), 15.0)
+	_coin(Vector2(36, 104), 15.0)
 	_push(Vector2(60, 104), 1.0 + 0.35 * _coin_pop)
 	_text(sum(main.coins), Vector2(56, 112), 26, Color(1.0, 0.82, 0.23))
 	_pop()
@@ -658,8 +699,8 @@ func _draw_screen() -> void:
 		if b.has("arrow"):
 			_arrow(b.c, b.r * 0.42, b.arrow, fade)
 		elif b.has("icon"):
-			_icon(b.icon, b.c + Vector2(0, -b.r * 0.16), b.r * 0.56, Color(1, 1, 1, fade) if n != "rage" or main.rage >= 1.0 or main.rage_t > 0.0 else Color(0.5, 0.55, 0.6, fade))
-			_text(b.label, b.c + Vector2(0, b.r * 0.68), int(b.r * 0.3), Color(1, 1, 1, fade), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+			_icon(b.icon, b.c + Vector2(0, -b.r * 0.2), b.r * 0.47, Color(1, 1, 1, fade) if n != "rage" or main.rage >= 1.0 or main.rage_t > 0.0 else Color(0.5, 0.55, 0.6, fade))
+			_fit(b.label, b.c + Vector2(0, b.r * 0.52), int(b.r * 0.3), b.r * 1.12, Color(1, 1, 1, fade))
 		else:
 			_text(b.label, b.c + Vector2(0, 10), int(b.r * 0.42), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if n == "dash" and main.dash_cd > 0.0:       # the ring fills up again
@@ -673,7 +714,7 @@ func _draw_screen() -> void:
 			var u: float = 1.0 - main.reload_t / main.reload_d
 			draw_arc(b.c, b.r - 8, -PI * 0.5, -PI * 0.5 + TAU * u, 48, Color(1.0, 0.82, 0.23), 10.0)
 		_pop()
-	if not touch_seen and main.mode == "play":
+	if not touch_seen and main.mode == "play" and main.radio_t <= 0.0:
 		if not DisplayServer.is_touchscreen_available():
 			_text(Words.t("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты"), Vector2(640, 158), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 
@@ -758,10 +799,10 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 	var mid := r.get_center().x
 	if item != "" and main.mode == "loadout":
 		var open: bool = main.is_owned(item)
-		_pic(item, r.position + Vector2(r.size.x * 0.5, 40), Vector2(150, 56), Color.WHITE if open else Color(0.44, 0.54, 0.56), r.position.x)
+		_pic(item, r.position + Vector2(r.size.x * 0.5, 45), Vector2(146, 50), Color.WHITE if open else Color(0.44, 0.54, 0.56), r.position.x)
 		_push(r.get_center(), zoom)
-		_text(b.label, Vector2(mid, r.position.y + 92), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		_text(Words.t("ВЗЯТО") if chosen else sub, Vector2(mid, r.position.y + 124), 20 if chosen else 16, Color(1.0, 0.82, 0.23) if chosen else Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		_fit(b.label, Vector2(mid, r.position.y + 96), 28, r.size.x - 44.0, Color.WHITE)
+		_fit(Words.t("ВЗЯТО") if chosen else sub, Vector2(mid, r.position.y + 124), 20 if chosen else 16, r.size.x - 66.0, Color(1.0, 0.82, 0.23) if chosen else Color(1, 1, 1, 0.75))
 	elif item != "":
 		_pic(item, r.position + Vector2(r.size.x * 0.5, 34), Vector2(128, 42), Color.WHITE, r.position.x)
 		_push(r.get_center(), zoom)
@@ -769,10 +810,10 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 	elif b.has("arrow"):
 		_arrow(r.get_center(), r.size.y * 0.3, b.arrow)
 	elif b.has("icon"):
-		_icon(b.icon, r.get_center(), r.size.y * 0.34)
+		_icon(b.icon, r.get_center(), r.size.y * 0.27)
 	else:
 		var ic: String = b.get("ic", BUTTON_ICONS.get(n, ""))
-		var room := r.size.x - 34.0 - (minf(r.size.y * 0.3, 26.0) * 2.0 + 6.0 if ic != "" else 0.0)
+		var room := r.size.x - minf(76.0, r.size.x * 0.3) - (minf(r.size.y * 0.3, 26.0) * 2.0 + 6.0 if ic != "" else 0.0)
 		while big > 13 and font.get_string_size(b.label, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > room:
 			big -= 1
 		if ic != "":                                 # the icon and the words are centred together
@@ -841,7 +882,7 @@ func _maybe(path: String) -> Texture2D:
 
 ## One centred line that shrinks until it fits into `room` px.
 func _fit(s: String, c: Vector2, size: int, room: float, col: Color) -> void:
-	while size > 11 and font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+	while size > 9 and font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
 		size -= 1
 	_text(s, c, size, col, HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -855,6 +896,8 @@ func _para(s: String, rc: Rect2, size: int, col: Color, middle := false) -> void
 	var p := rc.position + Vector2(0, f.get_ascent(size))
 	draw_multiline_string_outline(f, p, s, al, rc.size.x, size, -1, 5, Color(0.02, 0.03, 0.04))
 	draw_multiline_string(f, p, s, al, rc.size.x, size, -1, col)
+	if audit_on:
+		audit.append(["text", s, Rect2(rc.position, Vector2(rc.size.x, f.get_multiline_string_size(s, al, rc.size.x, size).y))])
 
 
 ## A dark rounded plate with a glowing edge: the names on the world map.
@@ -1182,12 +1225,12 @@ static func sum(n: int, up := false) -> String:
 
 
 func _wallet(y: float, money_x: float) -> void:
-	for q in [[0.0, 132.0], [150.0, 112.0]]:
-		_pill(Rect2(money_x + q[0] - 8.0, y + 6, q[1], 36), Color(0.1, 0.06, 0.2, 0.92), 999.0, 3.0, Color(0.42, 0.34, 0.72))
-	_spinning_coin(Vector2(money_x, y + 24), 21.0)
-	_text(sum(main.total_coins), Vector2(money_x + 28, y + 33), 24, Color(1.0, 0.82, 0.23))
-	_gem(Vector2(money_x + 150, y + 24), 18)
-	_text(sum(main.total_gems), Vector2(money_x + 178, y + 33), 24, Color(0.45, 0.8, 1.0))
+	for q in [[0.0, 134.0], [142.0, 124.0]]:         # the coin and the crystals sit inside their pills
+		_pill(Rect2(money_x + q[0] - 8.0, y + 1, q[1], 46), Color(0.1, 0.06, 0.2, 0.92), 999.0, 3.0, Color(0.42, 0.34, 0.72))
+	_coin(Vector2(money_x + 16, y + 24), 16.0)
+	_fit(sum(main.total_coins), Vector2(money_x + 76, y + 33), 24, 76, Color(1.0, 0.82, 0.23))
+	_gem(Vector2(money_x + 158, y + 24), 12)
+	_fit(sum(main.total_gems), Vector2(money_x + 212, y + 33), 24, 68, Color(0.45, 0.8, 1.0))
 
 
 ## "+XP" and a level-up line on a results screen, centred on c.

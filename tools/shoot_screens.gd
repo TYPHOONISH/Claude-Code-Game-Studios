@@ -19,9 +19,12 @@ func _initialize() -> void:
 
 func _process(dt: float) -> bool:
 	t += dt
+	g.ui.audit_on = true
 	if t < 1.5:
 		return false
 	if i >= 0 and not skip:
+		for q in g.ui.spills():
+			print("SPILL ", SCREENS[i], " ", q)
 		root.get_texture().get_image().save_jpg("%s/%s.jpg" % [dir, SCREENS[i]], 0.9)
 	i += 1
 	t = 0.0
@@ -287,6 +290,11 @@ func _show(s: String) -> void:
 		g.mode = "shop"
 		g.admin = true
 		g.ui.screens._pay({"id": "vip", "name": Words.t("VIP на 30 дней"), "usd": 2.99})
+	elif s.begins_with("note_"):                     # what a purchase says, on every kind of screen
+		g.mode = {"note_map": "map", "note_shop": "shop", "note_armory": "armory", "note_heroes": "heroes", "note_long": "pass"}[s]
+		g.ui.screens.shop_tab = 1
+		g.ui.screens.say(Words.t("Сундук: ") + "+350 монет, +12 кристаллов, чертёж x3" if s == "note_long" else Words.t("Куплено!"))
+		g.ui.screens.note_t = 3.6
 	elif s == "win_mode":
 		g.game_mode = "bosses"
 		g.result.merge({"rogue": true, "head": Words.t("КОРОЛИ ПАЛИ"), "line": Words.t("Схваток выиграно: %d из %d") % [6, 6], "rec": Words.t("Рекорд: %d") % 6})

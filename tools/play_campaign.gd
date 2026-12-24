@@ -54,7 +54,7 @@ func power(i: int) -> void:
 		if id != "armor":
 			g.upgrades[id + "/mag"] = int(lv * 0.6)
 			g.upgrades[id + "/rate"] = int(lv * 0.5)
-	g.total_xp = i * 850                            # what a stage brought on the average in "career"
+	g.total_xp = i * (850 + i)                    # what a stage brought on the average in "career"
 	_learn()
 
 

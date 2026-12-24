@@ -1257,10 +1257,10 @@ func _test_growth(g: Node3D) -> void:
 	var most := 0
 	for id in g.meta.d.skills.nodes:
 		most += int(g.meta.d.skills.nodes[id].max)
-	var stage := 850                             # XP of a stage on the average, tools/play_campaign.gd career
-	check(g.level_info(20 * stage).level - 1 <= most / 8, "the first location gives a few points, not all")
-	check(g.level_info(120 * stage).level - 1 <= most / 2, "half of the skills are left for the later acts")
-	check(g.level_info(480 * stage).level - 1 >= most, "the whole story is enough for every skill")
+	# XP of a stage on the average grows with the crowd: 850, 1050, 1300 (tools/play_campaign.gd career)
+	check(g.level_info(20 * 850).level - 1 <= most / 8, "the first location gives a few points, not all")
+	check(g.level_info(120 * 1050).level - 1 <= most / 2, "half of the skills are left for the later acts")
+	check(g.level_info(480 * 1300).level - 1 >= most, "the whole story is enough for every skill")
 	# a save from before gives the points back and pays out what is above the cap
 	var was := [g.upgrades, g.total_coins, g.meta.s.skills, g.stars_best]
 	g.upgrades = {"rifle": 5, "armor/mag": 1, "ab_mech": 6}

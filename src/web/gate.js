@@ -10,11 +10,58 @@
     get(k) { try { return JSON.parse(localStorage.getItem('vesperrot.' + k)); } catch (e) { return null; } },
     set(k, v) { try { v === null ? localStorage.removeItem('vesperrot.' + k) : localStorage.setItem('vesperrot.' + k, JSON.stringify(v)); } catch (e) {} },
   };
-  // the language: the one picked before, else Russian for the phones that speak it or a neighbouring language, English for the rest
-  let lang = box.get('lang') || (/^(ru|uk|be|kk)/i.test(navigator.language || '') ? 'ru' : 'en');
-  const T = (ru, en) => (lang === 'en' ? en : ru);
+  // the language: the one picked before, else the one of the phone; English where the game does not speak it
+  const NAMES = { ru: 'Русский', en: 'English', uk: 'Українська', be: 'Беларуская', pl: 'Polski', de: 'Deutsch' };
+  const MORE = ['uk', 'be', 'pl', 'de'];
+  const BOOK = {                          // by the English phrase, in the order of MORE
+    "Nickname: 3 to 16 letters or digits": ["Нік: від 3 до 16 літер або цифр", "Нік: ад 3 да 16 літар або лічбаў", "Nick: od 3 do 16 liter lub cyfr", "Nickname: 3 bis 16 Buchstaben oder Ziffern"],
+    "Check the e-mail: it looks wrong": ["Перевір пошту: схоже на помилку", "Праверы пошту: падобна на памылку", "Sprawdź e-mail: wygląda na błędny", "Prüfe die E-Mail: Sie sieht falsch aus"],
+    "Password: 8 characters or more": ["Пароль: від 8 символів", "Пароль: ад 8 сімвалаў", "Hasło: co najmniej 8 znaków", "Passwort: mindestens 8 Zeichen"],
+    "This nickname is taken, try another": ["Цей нік уже зайнято, придумай інший", "Гэты нік ужо заняты, прыдумай іншы", "Ten nick jest zajęty, wymyśl inny", "Dieser Nickname ist vergeben, nimm einen anderen"],
+    "This e-mail already has an account. Tap \"Sign in\"": ["На цю пошту акаунт уже є. Натисни «Вхід»", "На гэтую пошту акаўнт ужо ёсць. Націсні «Уваход»", "Ten e-mail ma już konto. Naciśnij „Logowanie”", "Diese E-Mail hat schon ein Konto. Tippe auf „Anmelden“"],
+    "Wrong password, nickname or e-mail": ["Неправильний пароль, нік або пошта", "Няправільны пароль, нік або пошта", "Złe hasło, nick lub e-mail", "Falsches Passwort, falscher Nickname oder falsche E-Mail"],
+    "Too many attempts. Wait 15 minutes": ["Забагато спроб. Зачекай 15 хвилин", "Занадта шмат спроб. Пачакай 15 хвілін", "Za dużo prób. Poczekaj 15 minut", "Zu viele Versuche. Warte 15 Minuten"],
+    "No connection to the server. Check your internet": ["Нема зв'язку із сервером. Перевір інтернет", "Няма сувязі з серверам. Праверы інтэрнэт", "Brak połączenia z serwerem. Sprawdź internet", "Keine Verbindung zum Server. Prüfe dein Internet"],
+    "Please sign in again": ["Потрібно увійти ще раз", "Трэба ўвайсці яшчэ раз", "Zaloguj się ponownie", "Bitte melde dich neu an"],
+    "show": ["показати", "паказаць", "pokaż", "zeigen"],
+    "hide": ["сховати", "схаваць", "ukryj", "verbergen"],
+    "Nickname": ["Нік", "Нік", "Nick", "Nickname"],
+    "E-mail": ["Пошта", "Пошта", "E-mail", "E-Mail"],
+    "Password, 8+ characters": ["Пароль, від 8 символів", "Пароль, ад 8 сімвалаў", "Hasło, min. 8 znaków", "Passwort, ab 8 Zeichen"],
+    "CREATE ACCOUNT": ["СТВОРИТИ АКАУНТ", "СТВАРЫЦЬ АКАЎНТ", "ZAŁÓŻ KONTO", "KONTO ERSTELLEN"],
+    "By signing up you agree to the ": ["Реєструючись, ти погоджуєшся з ", "Рэгіструючыся, ты згаджаешся з ", "Rejestrując się, akceptujesz ", "Mit der Registrierung akzeptierst du die "],
+    "privacy policy": ["політикою конфіденційності", "палітыкай прыватнасці", "politykę prywatności", "Datenschutzerklärung"],
+    "E-mail or nickname": ["Пошта або нік", "Пошта або нік", "E-mail lub nick", "E-Mail oder Nickname"],
+    "Password": ["Пароль", "Пароль", "Hasło", "Passwort"],
+    "SIGN IN": ["ВХІД", "УВАХОД", "LOGOWANIE", "ANMELDEN"],
+    "SIGN UP": ["РЕЄСТРАЦІЯ", "РЭГІСТРАЦЫЯ", "REJESTRACJA", "REGISTRIEREN"],
+    "NEW PASSWORD": ["ЗМІНИТИ ПАРОЛЬ", "ЗМЯНІЦЬ ПАРОЛЬ", "ZMIEŃ HASŁO", "NEUES PASSWORT"],
+    "SIGN OUT": ["ВИЙТИ", "ВЫЙСЦІ", "WYLOGUJ", "ABMELDEN"],
+    "DELETE ACCOUNT": ["ВИДАЛИТИ АКАУНТ", "ВЫДАЛІЦЬ АКАЎНТ", "USUŃ KONTO", "KONTO LÖSCHEN"],
+    "CLOSE": ["ЗАКРИТИ", "ЗАКРЫЦЬ", "ZAMKNIJ", "SCHLIESSEN"],
+    "Old password": ["Старий пароль", "Стары пароль", "Stare hasło", "Altes Passwort"],
+    "New password, 8+ characters": ["Новий пароль, від 8 символів", "Новы пароль, ад 8 сімвалаў", "Nowe hasło, min. 8 znaków", "Neues Passwort, ab 8 Zeichen"],
+    "CHANGE": ["ЗМІНИТИ", "ЗМЯНІЦЬ", "ZMIEŃ", "ÄNDERN"],
+    "BACK": ["НАЗАД", "НАЗАД", "WSTECZ", "ZURÜCK"],
+    "The account and all progress will be gone forever.": ["Акаунт і весь прогрес зникнуть назавжди.", "Акаўнт і ўвесь прагрэс знікнуць назаўсёды.", "Konto i cały postęp znikną na zawsze.", "Das Konto und der ganze Fortschritt sind dann für immer weg."],
+    "DELETE FOREVER": ["ВИДАЛИТИ НАЗАВЖДИ", "ВЫДАЛІЦЬ НАЗАЎСЁДЫ", "USUŃ NA ZAWSZE", "FÜR IMMER LÖSCHEN"],
+    "Sign in": ["Вхід у гру", "Уваход у гульню", "Logowanie do gry", "Anmeldung"],
+    " · progress not sent yet": [" · прогрес ще не надіслано", " · прагрэс яшчэ не адпраўлены", " · postęp jeszcze niewysłany", " · Fortschritt noch nicht gesendet"],
+    " · progress is on the server": [" · прогрес на сервері", " · прагрэс на серверы", " · postęp jest na serwerze", " · Fortschritt ist auf dem Server"],
+    "PLAY WITHOUT AN ACCOUNT": ["ГРАТИ БЕЗ ВХОДУ", "ГУЛЯЦЬ БЕЗ УВАХОДУ", "GRAJ BEZ KONTA", "OHNE KONTO SPIELEN"],
+    "The server is unavailable right now": ["Сервер зараз недоступний", "Сервер зараз недаступны", "Serwer jest teraz niedostępny", "Der Server ist gerade nicht erreichbar"],
+    "Saving…": ["Зберігаю…", "Захоўваю…", "Zapisuję…", "Speichere …"],
+    "The latest progress was not sent: no connection. Tap \"Sign out\" again to leave anyway": ["Останній прогрес не надіслано: нема зв'язку. Натисни «Вийти» ще раз, якщо все одно", "Апошні прагрэс не адпраўлены: няма сувязі. Націсні «Выйсці» яшчэ раз, калі ўсё роўна", "Ostatni postęp nie został wysłany: brak połączenia. Naciśnij „Wyloguj” jeszcze raz, by mimo to wyjść", "Der letzte Fortschritt wurde nicht gesendet: keine Verbindung. Tippe noch einmal auf „Abmelden“, um trotzdem zu gehen"],
+    "One moment…": ["Секунду…", "Секунду…", "Chwileczkę…", "Einen Moment …"],
+    "Wrong password": ["Неправильний пароль", "Няправільны пароль", "Złe hasło", "Falsches Passwort"],
+    "The server did not answer, try again": ["Сервер не відповів, спробуй ще раз", "Сервер не адказаў, паспрабуй яшчэ раз", "Serwer nie odpowiedział, spróbuj ponownie", "Der Server antwortet nicht, versuch es noch einmal"],
+    "Password changed": ["Пароль змінено", "Пароль зменены", "Hasło zmienione", "Passwort geändert"],
+  };
+  const phone = (navigator.languages || [navigator.language || '']).map((l) => l.slice(0, 2).toLowerCase()).map((l) => (l === 'kk' ? 'ru' : l)).find((l) => NAMES[l]) || 'en';
+  let lang = NAMES[box.get('lang')] ? box.get('lang') : phone;
+  const T = (ru, en) => { const at = MORE.indexOf(lang); return lang === 'ru' ? ru : at >= 0 && BOOK[en] ? BOOK[en][at] : at === 0 || at === 1 ? ru : en; };
   function speak(what) {
-    lang = what === 'en' ? 'en' : 'ru';
+    lang = NAMES[what] ? what : 'en';
     window.__lang = document.documentElement.lang = lang;       // src/account.gd looks at it
   }
   speak(lang);
@@ -90,7 +137,7 @@
     const door = name === 'join' || name === 'in';
     root.className = 'on' + (door ? '' : ' over');
     root.replaceChildren(el(`<div class="hall"><section class="card" role="dialog" aria-label="${T('Вход в игру', 'Sign in')}"><div class="in">
-      ${door ? `<div class="tabs"><button data-do="join">${T('РЕГИСТРАЦИЯ', 'SIGN UP')}</button><button data-do="in">${T('ВХОД', 'SIGN IN')}</button><button data-do="tongue" class="tongue" aria-label="${T('English', 'Русский')}">${T('EN', 'RU')}</button></div>` : ''}${VIEWS[name]()}</div></section></div>`));
+      ${door ? `<div class="tabs"><button data-do="join">${T('РЕГИСТРАЦИЯ', 'SIGN UP')}</button><button data-do="in">${T('ВХОД', 'SIGN IN')}</button><label class="tongue"><b>${lang.toUpperCase()}</b><select aria-label="Language">${Object.keys(NAMES).map((l) => `<option value="${l}"${l === lang ? ' selected' : ''}>${NAMES[l]}</option>`).join('')}</select></label></div>` : ''}${VIEWS[name]()}</div></section></div>`));
     if (door) $(`[data-do=${name}]`).classList.add('now');
     if (name === 'me') {
       $('.who b').textContent = acc.nick;
@@ -109,11 +156,6 @@
 
   const DO = {
     join: () => open('join'), in: () => open('in'), me: () => open('me'), fresh: () => open('fresh'), forget: () => open('forget'), close,
-    tongue() {
-      const had = [...root.querySelectorAll('input')].map((i) => [i.name, i.value]);
-      speak(T('en', 'ru')); box.set('lang', lang); open(view);
-      for (const [n, v] of had) $(`[name=${n}]`).value = v;
-    },
     guest() { gift = { guest: true }; close(); },
     async out() {
       tell(T('Сохраняю…', 'Saving…'), true);
@@ -132,7 +174,13 @@
       i.type = hid ? 'text' : 'password'; b.textContent = hid ? T('скрыть', 'hide') : T('показать', 'show'); i.focus();
     } else if (b.dataset.do) DO[b.dataset.do]();
   });
-  root.addEventListener('input', (e) => { e.target.classList.remove('bad'); if (view !== 'forget') tell(''); });
+  root.addEventListener('change', (e) => {
+    if (!e.target.closest('.tongue')) return;
+    const had = [...root.querySelectorAll('input')].map((i) => [i.name, i.value]);
+    speak(e.target.value); box.set('lang', lang); open(view);
+    for (const [n, v] of had) $(`[name=${n}]`).value = v;
+  });
+  root.addEventListener('input', (e) => { if (e.target.tagName !== 'INPUT') return; e.target.classList.remove('bad'); if (view !== 'forget') tell(''); });
   root.addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.target, go = form.querySelector('.go'), v = Object.fromEntries(new FormData(form)), was = view;

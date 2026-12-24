@@ -497,6 +497,7 @@ func _card(k: String, b: Dictionary, tier: int) -> void:
 		var pic := art(sort)
 		if pic != null:
 			var q := minf(170.0 / pic.get_width(), 124.0 / pic.get_height())
+			ui._note_in("pic", pic, Rect2(c - pic.get_size() * q * 0.5, pic.get_size() * q))
 			ui.draw_texture_rect(pic, Rect2(c - pic.get_size() * q * 0.5, pic.get_size() * q), false)
 		else:
 			ui._icon({"gems": "gem", "coins": "coins", "plans": "wrench", "boost": "rate"}[sort], c, 46)

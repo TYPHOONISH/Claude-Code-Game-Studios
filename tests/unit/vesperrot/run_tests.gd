@@ -1317,7 +1317,10 @@ func _test_account(g: Node3D) -> void:
 
 ## Every phrase of the code and the data has its English, with the same numbers in it, and the language changes at once.
 func _test_words(g: Node3D) -> void:
-	var en: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/en.json"))
+	var books := {}
+	for l: String in g.Words.ALL:
+		if l != "ru":
+			books[l] = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/%s.json" % l))
 	var ru := RegEx.create_from_string("[А-Яа-яЁё]")
 	var lit := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"|#.*")
 	var slot := RegEx.create_from_string("%[0-9.]*[ds%]|%\\.[0-9]f")
@@ -1332,22 +1335,37 @@ func _test_words(g: Node3D) -> void:
 					break
 				if ru.search(m.get_string(1)):
 					said[m.get_string(1).c_unescape()] = f
-	for own in ["РУССКИЙ", "Язык: русский"]:              # said in the language they name
+	for own in g.Words.ALL.values():                     # said in the language they name
 		said.erase(own)
 	for f in ["meta", "story", "tuning", "campaign", "arena"]:
 		_phrases(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/%s.json" % f)), f, ru, said)
 	check(said.size() > 700, "the phrases are found: %d" % said.size())
-	for p in said:
-		var t := String(en.get(p, ""))
-		var a := slot.search_all(p).map(func(m: RegExMatch) -> String: return m.get_string())
-		var b := slot.search_all(t).map(func(m: RegExMatch) -> String: return m.get_string())
-		check(t != "" and ru.search(t) == null and a == b, "%s: English for «%s»" % [said[p], p])
+	var alien := {"uk": RegEx.create_from_string("[ЁёЪъЫыЭэЎў]"), "be": RegEx.create_from_string("[ИиЩщЪъЇїЄєҐґ]")}      # letters this language does not have
+	for l: String in books:
+		var wrong := []
+		for p in said:
+			var t := String(books[l].get(p, ""))
+			var a := slot.search_all(p).map(func(m: RegExMatch) -> String: return m.get_string())
+			var b := slot.search_all(t).map(func(m: RegExMatch) -> String: return m.get_string())
+			if t == "" or (alien.get(l, ru) as RegEx).search(t) != null or a != b:
+				wrong.append("%s «%s»" % [said[p], p])
+		check(wrong.is_empty(), "%s has every phrase, %d do not fit: %s" % [l, wrong.size(), wrong.slice(0, 5)])
 	var was: Dictionary = g.meta.s.duplicate(true)
 	g.speak("en")
 	var left := {}
 	_phrases([g.tuning, g.meta.d, g.meta.story], "data", ru, left)
 	check(left.is_empty() and g.gems_text(1) == "+1 crystal" and g.gems_text(3) == "+3 crystals", "the game speaks English: %s" % [left.keys().slice(0, 3)])
+	check(g.gems_text(21) == "+21 crystals", "21 crystals in English")
 	check(g.meta.s == was, "the progress stays")
+	var feat := {}
+	for f in g.meta.d.feats:
+		feat[f.id] = int(f.n)
+	check(feat.book == g.meta.story.beasts.size() and feat.stars3 == g.tuning.missions.size() * 3, "the feats for everything ask for everything there is")
+	for l: Array in [["uk", "Веспер", "+21 кристал"], ["be", "Веспер", "+21 крышталь"], ["pl", "Vesper", "+21 kryształów"], ["de", "Vesper", "+21 Kristalle"]]:
+		g.speak(l[0])
+		check(g.meta.d.heroes[0].name == l[1] and g.gems_text(21) == l[2], "%s: %s, %s" % [l[0], g.meta.d.heroes[0].name, g.gems_text(21)])
+	g.speak("xx")
+	check(g.Words.lang == "en", "an unknown language is English")
 	g.speak("ru")
 	check(g.meta.d.heroes[0].name == "Веспер" and g.gems_text(3) == "+3 кристалла", "and Russian again")
 

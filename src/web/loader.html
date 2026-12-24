@@ -31,8 +31,10 @@ body.turned #status{right:auto;bottom:auto;left:100%;width:var(--long);height:va
 // first picture is drawn (window.__ready, called by src/main.gd). The engine's own bar goes on underneath, unseen.
 (function () {
   const all = document.getElementById('status'), bar = document.getElementById('status-progress'), goo = all.querySelector('.goo'), said = document.querySelector('#share span');
-  let ru = true; try { ru = (localStorage.getItem('vesperrot.lang') || '').includes('ru') || !localStorage.getItem('vesperrot.lang') && /^(ru|uk|be|kk)/i.test(navigator.language); } catch (e) {}
-  document.querySelector('#share small').textContent = ru ? 'Мертвецы просыпаются…' : 'The dead are waking up…';
+  const SAY = { ru: 'Мертвецы просыпаются…', en: 'The dead are waking up…', uk: 'Мерці прокидаються…', be: 'Мерцвякі прачынаюцца…', pl: 'Umarli się budzą…', de: 'Die Toten erwachen …' };
+  let own = ''; try { own = JSON.parse(localStorage.getItem('vesperrot.lang')) || ''; } catch (e) {}
+  own = [own, ...(navigator.languages || [navigator.language || ''])].map((l) => l.slice(0, 2).toLowerCase()).map((l) => (l === 'kk' ? 'ru' : l)).find((l) => SAY[l]) || 'en';
+  document.querySelector('#share small').textContent = SAY[own];
   let now = 0, over = false;
   const size = () => { all.style.setProperty('--long', innerHeight + 'px'); all.style.setProperty('--short', innerWidth + 'px'); };
   const step = () => {

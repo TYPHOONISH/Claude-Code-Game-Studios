@@ -56,7 +56,7 @@ func _process(dt: float) -> void:
 		return
 	_wait = EVERY
 	var said := str(JavaScriptBridge.eval("window.__lang", true))      # changed at the door
-	if said in ["ru", "en"] and said != Words.lang and main.mode in main.MENUS:
+	if Words.ALL.has(said) and said != Words.lang and main.mode in main.MENUS:
 		main.speak(said)
 	if _gift.is_empty():
 		var got := str(JavaScriptBridge.eval("window.__gate.take()", true))

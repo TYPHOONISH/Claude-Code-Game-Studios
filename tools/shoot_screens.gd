@@ -4,7 +4,7 @@ extends SceneTree
 const Words := preload("res://src/words.gd")
 var SCREENS := ["title", "map", "place0", "place2", "place4", "armory", "weapon", "wskins", "wskins_locked", "hero_pass", "heroes", "skills", "goals0", "goals1", "goals2", "bestiary", "diary", "pass", "shop0", "shop1", "shop2", "settings", "ask",
 	"scene_intro", "scene_metro_platform", "scene_lab_heart", "loadout", "howto", "perk", "win", "over", "win_mode", "pause", "radio", "bg0", "bg1", "bg4", "bg6", "bg8", "bg10", "bg0r", "bg4r", "bg10r",
-	"pass_end", "pass_mid", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "coop_seek", "coop_again", "coop_cut", "coop_say", "coop_tally", "ability", "duo_lisa", "duo_mefody", "duo_grom", "duo_yuki", "duo_grom+grom_bear", "duo_yuki+yuki_kitsune", "scene_meet_grom", "scene_meet_yuki", "heroes_grom", "gallery", "gallery2", "scene_roof_third", "place_sewer", "place_base", "map2", "act2", "modes", "goals3", "comeback", "load", "hit", "collect", "clock", "marked", "tower_win", "event", "champs", "bg130", "bg150", "bg170", "bg200", "bg225", "flamer", "tesla", "bg12", "bg15", "bg17", "night", "night_off", "map3", "map4", "act4"]
+	"pass_end", "pass_mid", "show_skin", "show_skin_run", "show_skin_cut", "show_gun", "show_gun_turn", "show_gun_back", "show_gun_edge", "show_gun_shot", "show_gun_kat", "show_gun_hero", "escape", "escape_end", "lift", "escort", "defend", "gore", "gore:runner", "gore:spitter", "gore:krasnukh", "gore:gasman", "gore:granny", "win_escape", "coop_off", "coop_wait", "coop_ready", "coop_fight", "coop_down", "coop_away", "coop_seek", "coop_again", "coop_cut", "coop_say", "coop_tally", "ability", "duo_lisa", "duo_mefody", "duo_grom", "duo_yuki", "duo_grom+grom_bear", "duo_yuki+yuki_kitsune", "scene_meet_grom", "scene_meet_yuki", "heroes_grom", "gallery", "gallery2", "scene_roof_third", "place_sewer", "place_base", "map2", "act2", "modes", "goals3", "comeback", "load", "hit", "collect", "clock", "marked", "tower_win", "event", "champs", "bg130", "bg150", "bg170", "bg200", "bg225", "flamer", "tesla", "bg12", "bg15", "bg17", "night", "night_off", "map3", "map4", "act4", "tongues", "kit1", "kit2", "kit3", "kit4", "bag", "book0", "book1", "book2", "book3", "feats1", "feats2", "feats3", "feats4"]
 var g: Node3D
 var i := -1
 var t := 9.0
@@ -121,6 +121,35 @@ func _show(s: String) -> void:
 		g._set_mode("tower")
 		g.result.merge({"rogue": true, "head": Words.t("ЭТАЖ %d ПРОЙДЕН") % 12, "line": Words.t("Башня, этаж %d") % 12, "rec": Words.t("Награда этажа: +%d монет") % 90})
 		g.mode = "win"
+		return
+	if s.begins_with("kit") or s == "bag":           # every weapon once in the hands and in the pockets, the big buttons on
+		var all: Array = g.ITEM_NAMES.keys().filter(func(x: String) -> bool: return x != "armor")
+		for x in all:
+			g.owned[x] = true
+		if s == "bag":
+			g.loadout = ["cryo", "katana", "grenade"]
+			g.mode = "loadout"
+			return
+		g.loadout = [["katana", "grenade", "cryo"], ["flamer", "katana", "minigun"], ["plasma", "tesla", "shotgun"], ["shotgun", "rifle", "katana"]][num - 1]
+		m.s.set.big = num % 2 == 0
+		g._set_mission(num * 30)
+		g._start_run()
+		g.mode = "play"
+		g.sel = g.loadout[0]
+		return
+	if s == "tongues":
+		g.mode = "settings"
+		g.ui.screens.tongues = true
+		return
+	g.ui.screens.tongues = false
+	if s.begins_with("book") or s.begins_with("feats"):      # the other pages of the bestiary and of the feats
+		g.mode = "bestiary" if s.begins_with("book") else "goals"
+		g.ui.screens.beast_page = num
+		g.ui.screens.beast = num * 18 + 4
+		g.ui.screens.goal_tab = 1
+		g.ui.screens.goal_page = num
+		for b in m.story.beasts:
+			m.s.seen[b.id] = 40
 		return
 	if s in ["load", "hit", "collect", "clock", "marked", "event", "champs", "flamer", "tesla"]:
 		var want := {"collect": "collect", "clock": "limit", "marked": "foe"}

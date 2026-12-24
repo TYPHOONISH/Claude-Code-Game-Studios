@@ -523,6 +523,7 @@ func _pic(id: String, c: Vector2, box: Vector2, col := Color.WHITE, seed_t := 0.
 	var fit := Vector2(sz.y, sz.x) if turned else sz
 	var k := minf(box.x / fit.x, box.y / fit.y)
 	var sway := 0.05 * sin(_t * 1.7 + seed_t)
+	_note(id, tex, Transform2D(-PI / 2.0 if turned else 0.0, Vector2(k, k), 0.0, c))
 	draw_set_transform_matrix(_base() * Transform2D(0.0, c + Vector2(0, 2.5 * sin(_t * 2.1 + seed_t))) * Transform2D((-PI / 2.0 if turned else 0.0) + sway, Vector2(k, k), 0.0, Vector2.ZERO))
 	draw_texture(tex, -sz * 0.5, col)
 	_pop()
@@ -536,9 +537,30 @@ func _face(who: String, c: Vector2, r: float, tint := Color.WHITE) -> void:
 		var v := Vector2.from_angle(i * TAU / 40.0)
 		pts.append(c + v * r)
 		uvs.append(Vector2(0.5, 0.5) + v * 0.5)
+	if audit_on:
+		audit.append(["icon", who, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)])
 	draw_colored_polygon(pts, tint, uvs, _bg_tex(FACES + who + ".png"))
 	draw_arc(c, r, 0.0, TAU, 40, Color(0.04, 0.02, 0.03), 7.0)
 	draw_arc(c, r, 0.0, TAU, 40, Color(0.96, 0.9, 0.92), 3.5)
+
+
+var _seen_part := {}
+
+## Writes down what a picture drawn about the middle of `at` really covers, its clear margins left out (only for the check).
+func _note(id: String, tex: Texture2D, at: Transform2D) -> void:
+	if not audit_on:
+		return
+	if not _seen_part.has(tex):
+		var im := tex.get_image()
+		if im.is_compressed():
+			im.decompress()
+		_seen_part[tex] = Rect2(im.get_used_rect())
+	audit.append(["icon", id, at * Rect2(_seen_part[tex].position - tex.get_size() * 0.5, _seen_part[tex].size)])
+
+
+## The same for a picture laid over `rc`.
+func _note_in(id: String, tex: Texture2D, rc: Rect2) -> void:
+	_note(id, tex, Transform2D(0.0, rc.size / tex.get_size(), 0.0, rc.get_center()))
 
 
 ## Words and icons that stick out of the frame they lie in, by more than `slack` px: ["text", name, frame, how far].
@@ -560,6 +582,8 @@ func spills(slack := 1.0) -> Array:
 				for c: Vector2 in [a[2].position, a[2].end, Vector2(a[2].position.x, a[2].end.y), Vector2(a[2].end.x, a[2].position.y)]:
 					far = maxf(far, (c - q.get_center()).length() - rad * (0.86 if a[0] == "text" else 1.1))
 			var edge := 0.0 if b[0] == "disc" else minf(5.0, q.size.x * 0.1) if b[1] == "pill" else minf(12.0, q.size.x * 0.1)
+			if a[0] == "icon" and b[0] == "box" and b[1] != "pill":      # a picture also keeps off the rim above and below
+				far = maxf(far, maxf(q.position.y - a[2].position.y, a[2].end.y - q.end.y) + minf(8.0, q.size.y * 0.1))
 			if maxf(q.position.x + edge - a[2].position.x, a[2].end.x - q.end.x + edge) > slack or far > slack:
 				out.append([a[0], a[1], b[1], snappedf(far, 0.1), a[2]])
 			break
@@ -568,8 +592,7 @@ func spills(slack := 1.0) -> Array:
 
 ## An icon from the generated set, `r` = half its height.
 func _icon(id: String, c: Vector2, r: float, col := Color.WHITE) -> void:
-	if audit_on:
-		audit.append(["icon", id, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)])
+	_note(id, _bg_tex(ICONS + id + ".png"), Transform2D(0.0, Vector2(r, r) * 2.0 / _bg_tex(ICONS + id + ".png").get_size(), 0.0, c))
 	draw_texture_rect(_bg_tex(ICONS + id + ".png"), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
 
 
@@ -889,7 +912,7 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 		_fit(b.label, Vector2(mid, r.position.y + 96), 28, r.size.x - 44.0, Color.WHITE)
 		_fit(Words.t("ВЗЯТО") if chosen else sub, Vector2(mid, r.position.y + 124), 20 if chosen else 16, r.size.x - 66.0, Color(1.0, 0.82, 0.23) if chosen else Color(1, 1, 1, 0.75))
 	elif item != "":
-		_pic(item, r.position + Vector2(r.size.x * 0.5, 34), Vector2(128, 42), Color.WHITE, r.position.x)
+		_pic(item, r.position + Vector2(r.size.x * 0.5, 34 if sub != "" else r.size.y * 0.5), Vector2(118, 42), Color.WHITE, r.position.x)
 		_push(r.get_center(), zoom)
 		_text(sub, Vector2(r.end.x - 20, r.end.y - 16), 17, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
 	elif b.has("arrow"):
@@ -1055,13 +1078,17 @@ func _thumb(place: String, rc: Rect2, i := 0) -> void:
 var _cast := {}
 
 ## An enemy walking on the spot, `h` px tall, feet at `foot`; face -1 looks left.
-func _walker(kind: String, foot: Vector2, h: float, face := 1.0, col := Color.WHITE) -> void:
+func _walker(kind: String, foot: Vector2, h: float, face := 1.0, col := Color.WHITE, room := 9999.0) -> void:
 	if _cast.is_empty():
 		_cast = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/cast_enemies.json"))
 	var d: Dictionary = _cast[kind]
 	var f: Dictionary = d.walk[int(_t * 9.0) % d.walk.size()]
 	var k: float = h / float(d.tall)
 	var src := Rect2(f.rect[0], f.rect[1], f.rect[2], f.rect[3])
+	var reach: float = d.walk.reduce(func(a: float, w: Dictionary) -> float: return maxf(a, maxf(w.at[0], w.rect[2] - w.at[0])), 1.0)
+	if reach * k * 2.0 > room:                       # a long one is drawn smaller, all its steps alike
+		k = room * 0.5 / reach
+		foot.y -= (h - k * float(d.tall)) * 0.4
 	draw_set_transform_matrix(_base() * Transform2D(0.0, foot) * Transform2D(0.0, Vector2(k * face, k), 0.0, Vector2.ZERO))
 	draw_texture_rect_region(_bg_tex(main.EnemyCast.file(kind, "walk")), Rect2(-Vector2(f.at[0], f.at[1]), src.size), src, col)
 	_pop()
@@ -1279,7 +1306,7 @@ func _draw_howto() -> void:
 	]
 	for k in range(lines.size()):
 		_text(lines[k][0], Vector2(300, 198 + k * 62), 30, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
-		_text(lines[k][1], Vector2(330, 198 + k * 62), 24, Color.WHITE)
+		_text(lines[k][1], Vector2(330, 198 + k * 62), mini(24, int(24.0 * 890.0 / font.get_string_size(lines[k][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)), Color.WHITE)
 	var L := _layout()
 	for n in L:
 		_draw_rect_button(n, L[n], _down.get(n, false))
@@ -1306,8 +1333,9 @@ func _draw_weapon_slot() -> void:
 	if main.gear.riding():
 		_icon("ab_mech", r.get_center(), 40.0)
 		return
-	_pic(main.sel, r.get_center() + Vector2(-3.0 * _bang, -12), Vector2(116, 52))
-	if not main.clip.has(main.sel):
+	var counted: bool = main.clip.has(main.sel)
+	_pic(main.sel, r.get_center() + Vector2(-3.0 * _bang, -12 if counted else 0), Vector2(116, 52 if counted else 66))
+	if not counted:
 		return
 	var a: int = main.ammo.get(main.sel, -1)
 	var c: int = main.clip[main.sel]

@@ -419,9 +419,16 @@ func _l_shop(L: Dictionary) -> void:
 		L["shop%d" % i] = {"rect": Rect2(640 - row * w * 0.5 + 4 + (i % row) * w, 158 + (i / row) * 244, w - 8, 234 if shop_tab != 1 else 440), "label": "", "col": Color.WHITE, "good": list[i]}
 
 
+var tongues := false              # the languages are shown in place of the settings
+
 const ROWS := [["music", "Музыка", "music"], ["sound", "Звуки", "sound"], ["vibro", "Вибрация", "vibro"], ["shake", "Тряска экрана", "hard"], ["numbers", "Цифры урона", "crit"], ["adult", "Режим 18+", "blood"], ["big", "Крупные кнопки", "hand"]]
 
 func _l_settings(L: Dictionary) -> void:
+	if tongues:
+		for i in range(Words.ALL.size()):
+			var id: String = Words.ALL.keys()[i]
+			L["lang_" + id] = _b(190 + (i % 2) * 460, 176 + (i / 2) * 140, 440, 112, Words.ALL[id], "gold" if id == Words.lang else "violet", {"size": 34})
+		return
 	for i in range(ROWS.size()):
 		var x := 60.0 + (i % 2) * 600.0
 		var y := 112.0 + (i / 2) * 86.0
@@ -433,7 +440,7 @@ func _l_settings(L: Dictionary) -> void:
 			L["set_" + ROWS[i][0]] = _b(x + 360, y, 194, 74, Words.t("ВКЛ") if on else Words.t("ВЫКЛ"), "gold" if on else "grey", {"size": 26})
 	L["full"] = _b(660, 370, 554 if back_to == "pause" else 336, 74, Words.t("ВО ВЕСЬ ЭКРАН"), "violet", {"ic": "aim", "size": 24})
 	if back_to != "pause":
-		L["lang"] = _b(1010, 370, 204, 74, "ENGLISH" if Words.lang == "ru" else "РУССКИЙ", "gold", {"size": 24})
+		L["lang"] = _b(1010, 370, 204, 74, Words.ALL[Words.lang], "gold", {"size": 22})
 	var known: bool = back_to != "pause" and main.account.here()
 	L["how"] = _b(660, 456, 554, 74, Words.t("КАК ИГРАТЬ"), "grey", {"ic": "book", "size": 24})
 	L["gfx"] = _b(340, 456, 274, 74, Words.t(main.Quality.label(int(main.meta.s.set.gfx))), "violet", {"size": 26})
@@ -450,6 +457,7 @@ func _go(to: String) -> void:
 	if main.mode in ["title", "map"]:
 		back_to = main.mode
 	main.mode = to
+	tongues = false
 	note_t = 0.0
 	if to == "pass":
 		show.open_pass()
@@ -478,6 +486,9 @@ func act() -> void:
 		main.mode = "title"
 		return
 	if ui.consume("back"):
+		if tongues:
+			tongues = false
+			return
 		if main.mode == "heroes" and gallery >= 0:
 			gallery = -1
 			return
@@ -948,9 +959,14 @@ func _a_settings() -> void:
 	if ui.consume("full"):
 		ui.go_full()
 	if ui.consume("lang"):
-		main.speak("en" if Words.lang == "ru" else "ru")
-		main.account.speak(Words.lang)
-		say("Язык: русский" if Words.lang == "ru" else "Language: English")
+		tongues = true
+		return
+	for id: String in Words.ALL:
+		if ui.consume("lang_" + id):
+			tongues = false
+			main.speak(id)
+			main.account.speak(id)
+			say(Words.ALL[id])
 	if ui.consume("account"):
 		main.account.open()
 	if ui.consume("how"):
@@ -1649,7 +1665,8 @@ func _d_bestiary() -> void:
 		ui._push(r.get_center(), maxf(0.01, ui._enter(0.02 * (i % BEASTS))) * ui._btn_scale(n))
 		ui._frame("slot_on" if beast == i else "slot", r)
 		var head: Texture2D = ui._bg_tex(HEADS + id + ".png")
-		ui.draw_texture_rect(head, Rect2(r.position + Vector2(5, 26), Vector2(78, 78)), false, Color.WHITE if rank > 0 else Color(0.05, 0.03, 0.11))
+		ui._note_in("pic", head, Rect2(r.position + Vector2(10, 31), Vector2(68, 68)))
+		ui.draw_texture_rect(head, Rect2(r.position + Vector2(10, 31), Vector2(68, 68)), false, Color.WHITE if rank > 0 else Color(0.05, 0.03, 0.11))
 		ui._fit(list[i].name if rank > 0 else "?", Vector2(r.get_center().x, r.position.y + 130), 17, 66, Color.WHITE)
 		for q in range(3):
 			ui._star(r.position + Vector2(22 + q * 22, 150), 8, q < rank)
@@ -1668,8 +1685,9 @@ func _d_bestiary() -> void:
 	var tn: Dictionary = main.tuning[b.id]
 	ui.Living.spot(ui, Vector2(730, 262), 124, Color(0.55, 0.08, 0.12, 0.28))
 	if main.packs.missing(main.Packs.of_foes([b.id])).is_empty():
-		ui._walker(b.id, Vector2(730, 384), 240.0)
+		ui._walker(b.id, Vector2(730, 384), 240.0, 1.0, Color.WHITE, 270.0)
 	else:                                            # its pictures are still being downloaded
+		ui._note_in("pic", ui._bg_tex(HEADS + String(b.id) + ".png"), Rect2(640, 200, 180, 180))
 		ui.draw_texture_rect(ui._bg_tex(HEADS + String(b.id) + ".png"), Rect2(640, 200, 180, 180), false)
 	ui._text(b.name, Vector2(880, 158), 38, GOLD)
 	ui._text(Words.t("Водится: ") + b.home, Vector2(880, 190), 18, DIM)
@@ -1768,6 +1786,7 @@ func _d_shop() -> void:
 				ui._crop(t, Rect2(r.position + Vector2(13, 13), Vector2(r.size.x - 26, 116)), 0.7, 20.0, 0.24)
 			else:
 				var q := minf(190.0 / t.get_width(), (90.0 if tagged else 108.0) / t.get_height())
+				ui._note_in("pic", t, Rect2(Vector2(mid, y + (86 if tagged else 74)) - t.get_size() * q * 0.5, t.get_size() * q))
 				ui.draw_texture_rect(t, Rect2(Vector2(mid, y + (86 if tagged else 74)) - t.get_size() * q * 0.5, t.get_size() * q), false)
 		else:
 			ui._icon(g.icon, Vector2(mid, y + (87 if tagged else 74) + (3.0 * sin(ui._t * 3.0) if g.id == "chest" and not gone else 0.0)), 42 if tagged else 46)
@@ -1934,6 +1953,8 @@ func _d_settings() -> void:
 	ui._frame("violet", Rect2(346 if back_to != "pause" else 510, 10, 260 if back_to == "pause" else 240, 64))
 	ui._fit(Words.t("НАСТРОЙКИ"), Vector2(466 if back_to != "pause" else 640, 52), 32, 172, Color.WHITE)
 	ui._frame("panel", Rect2(24, 94, 1232, 546))
+	if tongues:
+		return
 	for i in range(ROWS.size()):
 		var x := 60.0 + (i % 2) * 600.0
 		var y := 112.0 + (i / 2) * 86.0

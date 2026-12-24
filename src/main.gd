@@ -1018,7 +1018,7 @@ func _load_tuning() -> Dictionary:
 	return Words.tell(data)
 
 
-## Changes the language at once, "ru" or "en". Only in the menus: a fight keeps the data it began with.
+## Changes the language at once, one of Words.ALL. Only in the menus: a fight keeps the data it began with.
 func speak(what: String) -> void:
 	Words.speak(what)
 	tuning = _load_tuning()
@@ -3258,10 +3258,7 @@ func _drop_gems(e: Dictionary) -> void:
 
 ## "+1 кристалл", "+3 кристалла", "+12 кристаллов".
 static func gems_text(n: int) -> String:
-	var word := Words.t("кристаллов")
-	if n % 100 < 11 or n % 100 > 14:
-		word = Words.t("кристалл") if n % 10 == 1 else (Words.t("кристалла") if n % 10 in [2, 3, 4] else word)
-	return "+%d %s" % [n, word]
+	return "+%d %s" % [n, Words.count(n, "кристалл", "кристалла", "кристаллов")]
 
 
 ## XP needed to climb from `level` to the next one (tuning.xp).

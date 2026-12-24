@@ -25,6 +25,7 @@ const Shots := preload("res://src/shots.gd")
 const Elements := preload("res://src/elements.gd")
 const Gear := preload("res://src/gear.gd")
 const Omens := preload("res://src/omens.gd")
+const BossMoves := preload("res://src/boss_moves.gd")
 const Coop := preload("res://src/coop.gd")
 const Stage := preload("res://src/stage.gd")
 const Arena := preload("res://src/arena.gd")
@@ -164,6 +165,7 @@ var arena: Arena              # the Tower, the event of the week, contracts
 var arena_on := false        # the cards show the modes, not a location
 var air: Array = []          # two sheets of weather: behind the fighters and before them
 var omens: Omens            # what the act does to a fight: icicles, the Voice, the beam of the dawn
+var moves := BossMoves.new()
 var gear: Gear               # the big abilities: the robot, the turret, the strike...
 var elements: Elements      # fire, frost, lightning, the tricks of the new monsters, barrels
 var slash_cd := 0.0
@@ -218,6 +220,7 @@ func _ready() -> void:
 	stage = Stage.new(self)
 	omens = Omens.new()
 	omens.main = self
+	moves.main = self
 	elements = Elements.new()
 	elements.main = self
 	gear = Gear.new()
@@ -1327,6 +1330,7 @@ func _start_run() -> void:
 	left_edge = -CAM_OVER
 	elements.place_barrels()
 	omens.begin(cur_mission / 120 + 1)
+	moves.begin()
 	lift_t = -1.0
 	trip_t = 2.5
 	trip_next = 18.0
@@ -1722,6 +1726,7 @@ func step(dt: float) -> void:
 	elements.tick(dt)
 	gear.tick(dt)
 	omens.tick(dt)
+	moves.tick(dt)
 	_enemies_update(dt)
 	_friend_update(dt)
 	_blasts_update(dt)
@@ -2477,7 +2482,7 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 	var theirs: bool = coop.landing              # already counted on the phone of the one who hit
 	if not theirs:
 		d *= meta.hunt_mult(e.kind, weapon)
-	d *= stage.trait_v(e, "armor") * omens.wound(e) * gear.wound() * coop.cross(e, theirs, how)
+	d *= stage.trait_v(e, "armor") * omens.wound(e) * moves.wound(e) * gear.wound() * coop.cross(e, theirs, how)
 	if not coop.guest():
 		d = elements.strike(e, how, weapon, d)
 		if e.hp <= 0.0:                          # the steam it let out was too much for it
@@ -2824,6 +2829,8 @@ func _enemies_update(dt: float) -> void:
 			continue
 		var prey := prey_of(e)
 		var dx: float = prey[0] - e.x
+		if moves.act(e, dx, dt):                 # a great one's own move
+			continue
 		if e.hop <= 0.0:
 			e.face = 1 if dx >= 0.0 else -1
 		if d.has("rain_dmg"):
@@ -2919,6 +2926,7 @@ func _animate_enemy(e: Dictionary, dt: float) -> void:
 	else:
 		var near: bool = absf(prey_of(e)[0] - e.x) < maxf(float(d.reach) * 1.15, float(d.get("range", 0.0)))
 		wind = smoothstep(0.0, 1.0, 1.0 - e.cd / WINDUP) if near and e.cd < WINDUP else 0.0
+	wind = maxf(wind, moves.rise(e))
 	if e.flash > e.lit:
 		rig.hurt = 1.0
 	e.lit = e.flash

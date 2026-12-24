@@ -2862,5 +2862,10 @@
  "СТАНЦИЯ!": "THE STATION!",
  "НА ВЫХОД!": "TO THE DOOR!",
  "Выход открыт только в седьмом вагоне. Иди насквозь.": "Only the seventh car has an open door. Walk right through.",
- "Девять вагонов до выхода. Встречный идёт совсем рядом.": "Nine cars to the exit. The oncoming train runs very close."
+ "Девять вагонов до выхода. Встречный идёт совсем рядом.": "Nine cars to the exit. The oncoming train runs very close.",
+ "ТАРАН! РЫВОК!": "CHARGE! DASH!",
+ "ВЫЙДИ ИЗ КРУГА!": "GET OUT OF THE RING!",
+ "ВОЛНА! РЫВОК!": "SHOCKWAVE! DASH!",
+ "ЩИТ! СНАЧАЛА СВИТА": "SHIELD! HELPERS FIRST",
+ "МОМЕНТ! БЕЙ!": "NOW! HIT!"
 }

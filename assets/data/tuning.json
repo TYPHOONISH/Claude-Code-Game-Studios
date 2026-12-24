@@ -938,6 +938,15 @@
   "reach": 0.95,
   "time": 1.6
  },
+ "boss_moves": {
+  "_note": "src/boss_moves.gd. first, every: s to a move; rage: that wait in the second half of his life; simple: up to this stage (from 0) a great one knows only the first move of his set; sets: by the kind of body, finale: the last stage of a place.",
+  "first": 3.5, "every": [5.5, 8.0], "rage": 0.7, "simple": 19,
+  "sets": {"boss": ["wave", "charge", "rain"], "big": ["wave", "rain"], "ranged": ["rain", "call"], "fast": ["charge", "call"], "finale": ["wave", "rain", "charge", "call"]},
+  "charge": {"warn": 0.95, "speed": 15.0, "reach": 10.0, "touch": 1.2, "dmg": 13, "tired": 1.9, "wound": 1.7},
+  "rain": {"warn": 0.55, "fall": 1.05, "step": 0.13, "count": 4, "gap": 2.3, "r": 0.85, "dmg": 10, "tones": [["#7a6257", "#e0b48a"], ["#4f9fd6", "#d8f4ff"], ["#3f9c86", "#c5ffe9"], ["#8e2c3c", "#ff9a5c"]]},
+  "wave": {"warn": 0.75, "speed": 7.5, "reach": 9.0, "half": 0.5, "dmg": 11},
+  "call": {"warn": 0.6, "count": 2, "guard": 0.4, "time": 8.0}
+ },
  "omens": {
   "acts": {"2": "icicles", "3": "voice", "4": "beam"},
   "icicles": {"first": 9.0, "every": [9.0, 14.0], "count": [3, 5], "warn": 1.25, "r": 0.8, "dmg": 9, "foe": 55, "freeze": 1.6},

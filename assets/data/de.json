@@ -2862,5 +2862,10 @@
  "СТАНЦИЯ!": "STATION!",
  "НА ВЫХОД!": "ZUM AUSGANG!",
  "Выход открыт только в седьмом вагоне. Иди насквозь.": "Der Ausgang ist nur im siebten Waggon offen. Geh hindurch.",
- "Девять вагонов до выхода. Встречный идёт совсем рядом.": "Neun Waggons bis zum Ausgang. Der Gegenzug fährt dicht vorbei."
+ "Девять вагонов до выхода. Встречный идёт совсем рядом.": "Neun Waggons bis zum Ausgang. Der Gegenzug fährt dicht vorbei.",
+ "ТАРАН! РЫВОК!": "RAMME! SPRINT!",
+ "ВЫЙДИ ИЗ КРУГА!": "RAUS AUS DEM KREIS!",
+ "ВОЛНА! РЫВОК!": "DRUCKWELLE! SPRINT!",
+ "ЩИТ! СНАЧАЛА СВИТА": "SCHILD! ERST DIE HELFER",
+ "МОМЕНТ! БЕЙ!": "JETZT! DRAUF!"
 }

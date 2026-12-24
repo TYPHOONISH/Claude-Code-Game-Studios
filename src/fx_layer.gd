@@ -465,6 +465,7 @@ func _draw_ground() -> void:
 			Living.spot(ground, Vector2(9.0 * m.s, 5.0), 4.0 * m.s * grow, Color(m.c, 0.85 * a))
 			ground.draw_set_transform(Vector2.ZERO)
 	main.omens.draw_on(ground, self, U, clock)
+	main.moves.draw_on(ground, self, U, clock)
 	gear.main = main
 	gear.ground(ground, clock)
 	for f in main.elements.falls:                # where a crystal will come down
@@ -508,6 +509,7 @@ func _draw() -> void:
 			var sq := 1.0 + 0.06 * sin(l.t * 5.0)
 			_spr(tex, at(l.x, 0.42 + 0.08 * sin(l.t * 3.0)), 0.06 * sin(l.t * 2.0), Vector2(grow * sq, grow / sq) * 0.95)
 	main.omens.draw_over(self, self, U, clock)
+	main.moves.draw_over(self, self, U, clock)
 	gear.main = main
 	gear.over(self, clock)
 	for s in main.spits:                             # painted things on their way: a pizza box, a snowball, a hook

@@ -48,6 +48,7 @@ func _initialize() -> void:
 	_test_acts(game)
 	_test_packs(game)
 	_test_quality(game)
+	_test_boss_moves(game)
 	_test_loading(game)
 	_test_nightmare(game)
 	_test_reload(game)
@@ -1138,6 +1139,63 @@ func _test_quality(g: Node3D) -> void:
 	g.meta.s.set.gfx = 0
 	g.meta.s.set.gfx_auto = 0
 	q.apply()
+
+
+## The great ones warn before every move, a dash saves the hero, and a charge leaves them open.
+func _test_boss_moves(g: Node3D) -> void:
+	var was: int = g.cur_mission
+	g._set_mission(59)
+	g._start_run()
+	g.mode = "play"
+	var m: RefCounted = g.moves
+	var d: Dictionary = g.tuning.boss_moves
+	for k in ["charge", "rain", "wave", "call"]:
+		for safe in [false, true]:
+			for e in g.enemies:
+				e.node.queue_free()
+			g.enemies.clear()
+			m.begin()
+			g.hero_x = 10.0
+			g.cam.position.x = g.cam_goal()
+			g._spawn("boss")
+			var e: Dictionary = g.enemies.back()
+			e.x = 13.5
+			g.hp = 100.0
+			g.inv = 0.0
+			m.start(e, k, -1.0)
+			var early := false
+			for i in range(170):
+				g.inv = 0.0
+				g.dash_t = 0.1 if safe else 0.0
+				if e.has("move"):
+					m.act(e, g.hero_x - e.x, 0.02)
+				m.tick(0.02)
+				early = early or g.hp < 100.0 and i * 0.02 < 0.5
+			check(not early, "%s: the hero has half a second to answer" % k)
+			if k == "call":
+				check(e.guard > 0.0 and m.wound(e) < 1.0, "a shield while the helpers live")
+				for f in e.kin:
+					f.hp = 0.0
+				m.tick(0.02)
+				check(m.wound(e) == 1.0, "and none without them")
+			else:
+				check((g.hp == 100.0) == safe, "%s: only a dash saves him" % k)
+			if k == "charge":
+				check(m.wound(e) > 1.0, "after a charge he stands open")
+	g.dash_t = 0.0
+	var great: Dictionary = g.enemies[0]
+	check(m.of(great).size() == d.sets.finale.size(), "the last one of a place knows every move")
+	g._spawn("walker")
+	check(m.of(g.enemies.back()).is_empty(), "the crowd knows none")
+	for id in d.sets:
+		for k in d.sets[id]:
+			check(d.has(k) and m.TIPS.has(k), "%s: move %s is known" % [id, k])
+	for e in g.enemies:
+		e.node.queue_free()
+	g.enemies.clear()
+	m.begin()
+	g._set_mission(was)
+	g.mode = "title"
 
 
 ## A finished location opens as a nightmare: stronger, with stars of its own, and the story's progress stays as it was.

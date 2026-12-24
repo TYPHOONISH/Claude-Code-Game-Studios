@@ -25,7 +25,7 @@ SPEC = {
 # Skins from the CONCEPT ART folder: grip placed at the same fraction of the picture as the base weapon.
 SKINS = {
     "rifle_kraken":   ("1796984930204-7i69ul.png", "rifle"),
-    "rifle_kitty":    ("1796984930822-9esvts.png", "rifle"),
+    "shotgun_kitty":    ("1796984930822-9esvts.png", "rifle"),
     "plasma_abyss":   ("1796984931529-jeipbu.png", "plasma"),
     "shotgun_bolt":   ("1796984932350-mqp2wr.png", "shotgun"),
     "katana_abyss":   ("1796984932791-by3176.png", "katana"),

@@ -384,7 +384,7 @@ func _card(k: String, b: Dictionary, tier: int) -> void:
 			ui.draw_texture_rect(pic, Rect2(c - pic.get_size() * q * 0.5, pic.get_size() * q), false)
 		else:
 			ui._icon({"gems": "gem", "coins": "coins", "plans": "wrench", "boost": "rate"}[sort], c, 46)
-		ui._fit({"gems": "%d", "coins": "%d", "plans": Words.t("ЧЕРТЁЖ x%d"), "boost": Words.t("x2 НА %d БОЯ")}[sort] % int(rw[sort]), Vector2(c.x, r.end.y - 26), 32 if sort in ["gems", "coins"] else 23, inner.size.x - 20, Color(0.6, 0.86, 1.0) if sort == "gems" else GOLD)
+		ui._fit(ui.sum(int(rw[sort])) if sort in ["gems", "coins"] else {"plans": Words.t("ЧЕРТЁЖ x%d"), "boost": Words.t("x2 НА %d БОЯ")}[sort] % int(rw[sort]), Vector2(c.x, r.end.y - 26), 32 if sort in ["gems", "coins"] else 23, inner.size.x - 20, Color(0.6, 0.86, 1.0) if sort == "gems" else GOLD)
 	if got:
 		ui._pill(inner, Color(0.04, 0.02, 0.1, 0.62), 24.0)
 		ui._icon("done", c, 34)
@@ -443,7 +443,7 @@ func layout_show(L: Dictionary) -> void:
 		for i in range(ACTS.size()):
 			if ACTS[i][0] == "blade" and not worn:
 				continue
-			L["do_" + ACTS[i][0]] = screens._b(940, 250 + i * 74, 280, 66, Words.t(ACTS[i][1]), "violet" if doing == ACTS[i][0] else "grey", {"size": 23})
+			L["do_" + ACTS[i][0]] = screens._b(940, 250 + i * 74, 280, 66, Words.t("РУБИТ" if ACTS[i][0] == "fire" and item().begins_with("katana") else ACTS[i][1]), "violet" if doing == ACTS[i][0] else "grey", {"size": 23})
 	var st := _state()
 	if st[0] != "":
 		L["wear"] = screens._b(930, 634, 310, 80, (Words.t("КУПИТЬ  ") if st[0].begins_with("$") else "") + st[0], "gold" if st[2] else "grey", {"ic": st[1], "size": 26, "off": not st[2]})

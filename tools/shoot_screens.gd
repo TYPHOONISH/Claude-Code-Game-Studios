@@ -168,6 +168,13 @@ func _show(s: String) -> void:
 		g.mode = "pass"
 		g.ui.screens.show.scroll = g.ui.screens.show.reach()
 		return
+	if s.begins_with("hold:"):                                # hold:<skin>:<idle|run|fire>: a skin in the hands of the hero, a full purse above
+		g.total_coins = 1000154
+		g.total_gems = 100000
+		g.ui.screens.show.look(s.split(":")[1], "pass", [])
+		g.ui.screens.show.on_hero = true
+		g.ui.screens.show.doing = s.split(":")[2]
+		return
 	if s.begins_with("show_"):
 		var h: RefCounted = g.ui.screens.show
 		h.look("hero_night" if s.begins_with("show_skin") else "rifle_kraken", "pass", h.prizes())

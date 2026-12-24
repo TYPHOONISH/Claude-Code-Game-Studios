@@ -21,8 +21,9 @@
   "plasma_abyss": {
    "pink": true
   },
-  "rifle_kitty": {
-   "pink": true
+  "shotgun_kitty": {
+   "pink": true,
+   "pouch": true
   },
   "minigun_octo": {
    "at": {
@@ -30,7 +31,8 @@
      158,
      346
     ]
-   }
+   },
+   "pink": true
   },
   "katana_abyss": {
    "pink": true,
@@ -154,7 +156,18 @@
    ]
   },
   "blade_long": 1.55,
-  "blade_wide": 1.22
+  "blade_wide": 1.22,
+  "katana_blood": {
+   "pink": true
+  },
+  "rifle_kraken": {
+   "pink": true,
+   "pouch": true
+  },
+  "shotgun_bolt": {
+   "pink": true,
+   "pouch": true
+  }
  },
  "toy": {
   "rifle": {

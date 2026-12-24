@@ -268,13 +268,13 @@ func _l_weapon(L: Dictionary) -> void:
 			L["wskin%d" % i] = {"rect": Rect2(524 + (i % 2) * 364, 100 + (i / 2) * 224, 356, 216), "label": "", "col": Color.WHITE, "wskin": skins[i]}
 		return
 	if not main.is_owned(item):
-		L["buy"] = _b(700, 380, 400, 90, Words.t("КУПИТЬ: %d") % int(main.tuning[item].cost), "gold", {"ic": "coin", "off": main.total_coins < int(main.tuning[item].cost)})
+		L["buy"] = _b(700, 380, 400, 90, Words.t("КУПИТЬ: %s") % ui.sum(int(main.tuning[item].cost), true), "gold", {"ic": "coin", "off": main.total_coins < int(main.tuning[item].cost)})
 		return
 	for n in range(3):
 		var id: String = item + axes()[n].id
 		var full: bool = main.upgrade_level(id) >= int(main.tuning.armory.max_level)
 		var plan: bool = main.by_plan(id)
-		L["axis%d" % n] = _b(1010, 156 + n * 122, 218, 78, Words.t("МАКС") if full else (Words.t("ЧЕРТЁЖ") if plan else str(main.upgrade_cost(id))), "gold", {"off": full or not plan and main.total_coins < main.upgrade_cost(id), "ic": "" if full else ("wrench" if plan else "coin"), "size": 24 if plan else 28})
+		L["axis%d" % n] = _b(1010, 156 + n * 122, 218, 78, Words.t("МАКС") if full else (Words.t("ЧЕРТЁЖ") if plan else ui.sum(main.upgrade_cost(id), true)), "gold", {"off": full or not plan and main.total_coins < main.upgrade_cost(id), "ic": "" if full else ("wrench" if plan else "coin"), "size": 24 if plan else 28})
 
 
 ## Colour of the little bar `z` (0..4) at level `lv`: gold for the first five levels, then blue, then crimson over it.
@@ -320,7 +320,7 @@ func _l_skills(L: Dictionary) -> void:
 			var id: String = br[b].nodes[n]
 			L["node_" + id] = {"rect": Rect2(230 + n * 158, 132 + b * 168, 112, 112), "label": "", "col": Color(br[b].color), "node": id}
 	L["learn"] = _b(900, 450, 340, 84, Words.t("ИЗУЧИТЬ"), "gold", {"off": main.meta.points_left(main.level()) <= 0 or not main.meta.skill_open(node_sel) or main.meta.rank(node_sel) >= int(main.meta.d.skills.nodes[node_sel].max)})
-	L["respec"] = _b(900, 556, 340, 66, Words.t("СБРОСИТЬ: %d") % int(main.meta.d.skills.respec), "grey", {"ic": "retry", "size": 22, "off": main.total_coins < int(main.meta.d.skills.respec) or main.meta.s.skills.is_empty()})
+	L["respec"] = _b(900, 556, 340, 66, Words.t("СБРОСИТЬ: %s") % ui.sum(int(main.meta.d.skills.respec), true), "grey", {"ic": "retry", "size": 22, "off": main.total_coins < int(main.meta.d.skills.respec) or main.meta.s.skills.is_empty()})
 
 
 func _l_goals(L: Dictionary) -> void:
@@ -1164,7 +1164,7 @@ func _d_armory() -> void:
 			ui._lock(r.position + Vector2(r.size.x - 34, 34), 13)
 		ui._fit(Words.t("Броня") if id == "armor" else Words.t(main.ITEM_NAMES[id]), Vector2(mid, r.position.y + 158), 26, r.size.x - 30, Color.WHITE)
 		if not have:
-			_price(str(int(main.tuning[id].cost)), "coin", Vector2(mid, r.position.y + 212), 25, GOLD if main.total_coins >= int(main.tuning[id].cost) else Color(1, 1, 1, 0.5))
+			_price(ui.sum(int(main.tuning[id].cost), true), "coin", Vector2(mid, r.position.y + 212), 25, GOLD if main.total_coins >= int(main.tuning[id].cost) else Color(1, 1, 1, 0.5))
 		else:
 			item = id if main.mode == "armory" else item
 			for q in range(3):                   # the three upgrades at a glance
@@ -1324,7 +1324,7 @@ func _d_heroes() -> void:
 		ui._push(r.get_center(), maxf(0.01, ui._enter(0.04 * k)) * ui._btn_scale(n))
 		k += 1
 		ui._frame("slot_on" if hero_sel == h.id else "slot", r)
-		_portrait(h.face, Rect2(r.position + Vector2(16, 18), Vector2(r.size.x - 32, 134)), Color.WHITE if has and ready else Color(0.25, 0.32, 0.36))
+		_portrait("card_" + h.id, Rect2(r.position + Vector2(16, 18), Vector2(r.size.x - 32, 134)), Color.WHITE if has and ready else Color(0.25, 0.32, 0.36))
 		ui._pill(Rect2(r.position.x + 12, r.position.y + 148, r.size.x - 24, 40), Color(0.05, 0.02, 0.12, 0.75))
 		ui._fit(h.name, Vector2(r.get_center().x, r.position.y + 175), 22, r.size.x - 40, Color.WHITE)
 		if main.meta.s.hero == h.id:
@@ -1410,12 +1410,12 @@ func _reward(r: Dictionary, c: Vector2, size := 24) -> void:
 	elif r.has("plans") or r.has("boost"):
 		_price("x%d" % int(r.get("plans", r.get("boost", 0))), "wrench" if r.has("plans") else "rate", c, size, Color(0.6, 1.0, 0.8))
 	elif r.has("gems") and r.has("coins"):
-		_price(str(int(r.coins)), "coin", c - Vector2(0, size * 0.6), size, GOLD)
-		_price(str(int(r.gems)), "gem", c + Vector2(0, size * 0.8), size, Color(0.45, 0.8, 1.0))
+		_price(ui.sum(int(r.coins)), "coin", c - Vector2(0, size * 0.6), size, GOLD)
+		_price(ui.sum(int(r.gems)), "gem", c + Vector2(0, size * 0.8), size, Color(0.45, 0.8, 1.0))
 	elif r.has("gems"):
-		_price(str(int(r.gems)), "gem", c, size, Color(0.45, 0.8, 1.0))
+		_price(ui.sum(int(r.gems)), "gem", c, size, Color(0.45, 0.8, 1.0))
 	else:
-		_price(str(int(r.get("coins", 0))), "coin", c, size, GOLD)
+		_price(ui.sum(int(r.get("coins", 0))), "coin", c, size, GOLD)
 
 
 func _skin_pic(id: String, c: Vector2, r: float, col := Color.WHITE) -> void:
@@ -1621,9 +1621,9 @@ func _d_shop() -> void:
 			price[0] = usd(offer_price(pic))
 			about = Words.t("вместо ") + usd(main.tuning.skins[pic].usd)
 		elif g.id == "sale" and pic != "":
-			price = [str(sale_price(pic)), "gem", true]
+			price = [ui.sum(sale_price(pic), true), "gem", true]
 		elif g.has("cost"):
-			price = [str(int(g.cost.get("gems", 0))), "gem", true]
+			price = [ui.sum(int(g.cost.get("gems", 0)), true), "gem", true]
 		if pic != "":
 			_skin_card(pic, win, k)
 			ui._push(r.get_center(), ui._btn_scale(n))
@@ -1764,8 +1764,8 @@ func _d_coop() -> void:
 			ui._fit((c.note + ". " if c.note != "" else "") + Words.t("Ждём напарника") + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 400), 28, 620, Color.WHITE)
 			ui._fit(Words.t("Не закрывай игру, пока он не войдёт"), Vector2(640, 442), 21, 620, DIM)
 		main.Coop.READY:
-			_seat(me.face, me.name, Words.t("К БОЮ!") if c.ready_me else Words.t("собирается"), 190, c.ready_me, false)
-			_seat(c._hero(c.mate.get("hero", "vesper")).face, c.mate_name(), Words.t("К БОЮ!") if c.ready_mate else Words.t("уровень %d") % int(c.mate.get("level", 1)), 710, c.ready_mate, true)
+			_seat("card_" + me.id, me.name, Words.t("К БОЮ!") if c.ready_me else Words.t("собирается"), 190, c.ready_me, false)
+			_seat("card_" + c._hero(c.mate.get("hero", "vesper")).id, c.mate_name(), Words.t("К БОЮ!") if c.ready_mate else Words.t("уровень %d") % int(c.mate.get("level", 1)), 710, c.ready_mate, true)
 			ui._text("+", Vector2(640, 356), 74, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 			if c.ready_me:
 				ui._fit(Words.t("Ждём, пока напарник возьмёт оружие") + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 600), 28, 800, Color.WHITE)

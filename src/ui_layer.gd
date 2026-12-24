@@ -563,11 +563,11 @@ func _draw_screen() -> void:
 	_text("HP %d" % ceili(maxf(main.hp, 0.0)), Vector2(100, 46), 22, Color.WHITE)
 	_spinning_coin(Vector2(36, 104), 15.0)
 	_push(Vector2(60, 104), 1.0 + 0.35 * _coin_pop)
-	_text("%d" % main.coins, Vector2(56, 112), 26, Color(1.0, 0.82, 0.23))
+	_text(sum(main.coins), Vector2(56, 112), 26, Color(1.0, 0.82, 0.23))
 	_pop()
 	_icon("skull", Vector2(37, 147), 18)
 	_gem(Vector2(35, 190), 12)
-	_text("%d" % main.gems, Vector2(56, 198), 24, Color(0.45, 0.8, 1.0))
+	_text(sum(main.gems), Vector2(56, 198), 24, Color(0.45, 0.8, 1.0))
 	var kl := "%d/%d" % [main.kills, main.goal_target] if main.goal == "kills" and not main.rogue else "%d" % main.kills
 	_text(kl, Vector2(66, 156), 26, Color.WHITE)
 	if main.combo > 1:
@@ -1160,13 +1160,34 @@ func _top_bar(y: float, money_x := 980.0, level := true) -> void:
 	_text("%d / %d XP" % [li.into, li.need], Vector2(204, y + 30), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 
 
+## A sum of coins or crystals in three digits at most: 950, 1к, 8,83к, 100к, 1М. `up`: a price, never shown smaller than it is.
+static func sum(n: int, up := false) -> String:
+	if absi(n) < 1000:
+		return str(n)
+	var unit := 1000
+	var mark := Words.t("к")
+	for next in [[1000000, Words.t("М")], [1000000000, Words.t("Б")]]:
+		# 999 600 as a price is already 1М
+		if absi(n) >= next[0] or up and absi(n) > next[0] - next[0] / 1000:
+			unit = next[0]
+			mark = next[1]
+	var whole := absi(n) / unit
+	var step := unit / (100 if whole < 10 else 10 if whole < 100 else 1)     # what one unit of the last digit is worth
+	var steps := (absi(n) + (step - 1 if up else 0)) / step
+	var per := unit / step
+	var s := str(steps / per)
+	if steps % per != 0:
+		s += Words.t(",") + str(steps % per).pad_zeros(str(per).length() - 1).rstrip("0")
+	return ("-" if n < 0 else "") + s + mark
+
+
 func _wallet(y: float, money_x: float) -> void:
 	for q in [[0.0, 132.0], [150.0, 112.0]]:
 		_pill(Rect2(money_x + q[0] - 8.0, y + 6, q[1], 36), Color(0.1, 0.06, 0.2, 0.92), 999.0, 3.0, Color(0.42, 0.34, 0.72))
 	_spinning_coin(Vector2(money_x, y + 24), 21.0)
-	_text("%d" % main.total_coins, Vector2(money_x + 28, y + 33), 24, Color(1.0, 0.82, 0.23))
+	_text(sum(main.total_coins), Vector2(money_x + 28, y + 33), 24, Color(1.0, 0.82, 0.23))
 	_gem(Vector2(money_x + 150, y + 24), 18)
-	_text("%d" % main.total_gems, Vector2(money_x + 178, y + 33), 24, Color(0.45, 0.8, 1.0))
+	_text(sum(main.total_gems), Vector2(money_x + 178, y + 33), 24, Color(0.45, 0.8, 1.0))
 
 
 ## "+XP" and a level-up line on a results screen, centred on c.

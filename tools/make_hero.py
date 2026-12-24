@@ -31,6 +31,9 @@ def key(path, pink=False):
     dist = np.abs(a - bg).max(2)
     pure = ndimage.sum(dist < 40, lab, range(1, n + 1)) / np.maximum(size, 1)
     hard = np.isin(lab, [i + 1 for i in range(n) if size[i] > 4000 or (size[i] > (20 if pink else 5) and pure[i] > (0.55 if pink else -1))])
+    if pink:                                                  # what is shut inside a purple weapon is paint, unless it is a real gap
+        out = np.unique(lab[[0, -1]]).tolist() + np.unique(lab[:, [0, -1]]).tolist()
+        hard &= np.isin(lab, [i + 1 for i in range(n) if i + 1 in out or (size[i] > 90 and pure[i] > 0.8)])
     near = ndimage.binary_dilation(hard, iterations=4)
     al = np.ones(k.shape)
     al[near] = np.clip(1 - (k[near] - 8) / 190, 0, 1)
@@ -58,6 +61,24 @@ def figures(a, count, corners=False):
     mid = (min(f[2] for f in out) + max(f[3] for f in out)) / 2
     out.sort(key=lambda f: ((f[2] + f[3]) / 2 > mid, f[1]))
     return [(f[1], f[2]) for f in out] if corners else [f[0] for f in out]
+
+
+def base_of(name, fixes):
+    """The sheet of the plain weapon a weapon skin was painted over; "" for the plain weapons themselves."""
+    over = fixes.get("hunter", {}).get(name, {}).get("over", name.split("_")[0])
+    return over if over != name else ""
+
+
+def pouch(f, q, b, t):
+    """The cartridges on the belt belong to the coat, whose picture lies under this one: they stay as on the plain sheet."""
+    f = f.copy()
+    for y in range(-26, 44):
+        for x in range(-104, -36):
+            sx, sy, dx, dy = round(t[0]) + x, round(t[1]) + y, round(q[0]) + x, round(q[1]) + y
+            if 0 <= dx < f.shape[1] and 0 <= dy < f.shape[0]:
+                inside = 0 <= sx < b.shape[1] and 0 <= sy < b.shape[0]
+                f[dy, dx] = b[sy, sx] if inside else 0
+    return f
 
 
 def carry(sheet, name, blades):
@@ -191,23 +212,26 @@ def build(look, fixes):
     for n in names:
         lower = n in LOWER
         fix = (fixes["hunter"] if look == "hunter" else fixes).get(n, {})
-        sheet = key(SRC + "%s_%s.webp" % (look, n), fix.get("pink", look in ("kraken", "volt")))
+        sheet = key(SRC + "%s_%s.webp" % (look, n), fix.get("pink", look in ("kraken", "volt") or n == "plasma"))
         figs = figures(sheet, LOWER.get(n, UPPER))
         pts = [fix.get("at", {}).get(str(i)) or buckle(f, not lower) for i, f in enumerate(figs)]
-        if look not in ("hunter", "toy"):                     # painted over the hunter's sheet: the buckle is where the hunter's is
-            base = key(SRC + "hunter_%s.webp" % n)
+        plain = base_of(n, fixes) if look == "hunter" and not lower else n
+        if look != "toy" and plain and (look != "hunter" or not lower):       # painted over the hunter's sheet: the buckle is where the hunter's is
+            base = key(SRC + "hunter_%s.webp" % plain, fixes["hunter"].get(plain, {}).get("pink", plain == "plasma"))
             old, mine = figures(base, LOWER.get(n, UPPER), True), figures(sheet, LOWER.get(n, UPPER), True)
-            was = [fixes["hunter"].get(n, {}).get("at", {}).get(str(i)) or buckle(f, not lower) for i, f in enumerate(figures(base, LOWER.get(n, UPPER)))]
+            was = [fixes["hunter"].get(plain, {}).get("at", {}).get(str(i)) or buckle(f, not lower) for i, f in enumerate(figures(base, LOWER.get(n, UPPER)))]
             there = [(w[0] + o[0] - m[0], w[1] + o[1] - m[1]) for w, o, m in zip(was, old, mine)]
             for i, (q, t) in enumerate(zip(pts, there)):
                 if str(i) not in fix.get("at", {}) and (not q or np.hypot((q[0] - t[0]) * (0.15 if lower else 1), q[1] - t[1]) > STRAY):
                     print("  %s_%s %d: buckle %s, taken from the hunter %s" % (look, n, i, q and tuple(round(v) for v in q), tuple(round(v) for v in t)))
                     pts[i] = t
+        if fix.get("pouch"):
+            figs = [pouch(f, q, b, t) for f, q, b, t in zip(figs, pts, figures(base, UPPER), was)]
         tall = [f.shape[0] - q[1] if lower else q[1] for f, q in zip(figs, pts) if q]
         k = (LOW / max(tall) if lower else UP / np.median(tall)) * fix.get("scale", 1.0)
         assert all(pts), "%s: no buckle in %s" % (n, [i for i, q in enumerate(pts) if not q])
-        if look != "hunter" and "blade" in fixes["hunter"].get(n, {}):
-            fix["blade"] = carry(sheet, n, fixes["hunter"][n]["blade"])
+        if "blade" not in fix and "blade" in fixes["hunter"].get(plain or n, {}):
+            fix["blade"] = carry(sheet, plain or n, fixes["hunter"][plain or n]["blade"])
         if "blade" in fix:
             figs, pts = zip(*[longer(f, q, b, fixes["hunter"]["blade_long"], fixes["hunter"]["blade_wide"]) for f, q, b in zip(figs, pts, fix["blade"])])
         cells = []
@@ -256,9 +280,29 @@ def faces(look):
     Image.fromarray((out.clip(0, 1) * 255).astype(np.uint8)).save(os.path.join(ROOT, "assets/ui/avatars/%s.png" % ("hero" if look == "hunter" else look)))
 
 
+HEROES = {"hunter": "vesper", "lisa": "lisa", "mefody": "mefody", "grom": "grom", "yuki": "yuki"}
+
+
+def card(look):
+    """The hero as he is in the game, down to the belt, for the small cards: assets/ui/story/card_<hero>.webp."""
+    d = json.load(open(os.path.join(ROOT, "assets/data/cast_%s.json" % look)))["sheets"]
+    out = Image.new("RGBA", (700, 900))
+    for sheet in ("stand", "pistol"):
+        f = d[sheet][0]
+        x, y, w, h = f["rect"]
+        part = Image.open(os.path.join(ROOT, "assets/sprites/cast/%s/%s.png" % (look, sheet))).convert("RGBA").crop((x, y, x + w, y + h))
+        full = Image.new("RGBA", out.size)
+        full.paste(part, (round(300 - f["at"][0]), round(500 - f["at"][1])))
+        out = Image.alpha_composite(out, full)
+    x0, y0, x1, _ = out.getbbox()
+    out.crop((x0, y0, x1, 516)).save(os.path.join(ROOT, "assets/ui/story/card_%s.webp" % HEROES[look]), quality=88)
+
+
 if __name__ == "__main__":
     fx = json.load(open(SRC + "hero_fixes.json")) if os.path.exists(SRC + "hero_fixes.json") else {}
     for l in sys.argv[1:] or ["hunter"]:
         build(l, {**fx.get(l, {}), "hunter": fx["hunter"]})
         if l in GLOW:
             faces(l)
+        if l in HEROES:
+            card(l)

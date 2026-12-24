@@ -2,7 +2,7 @@
 ## xvfb-run godot --path . -s tools/preview_hero.gd -- <out dir> [weapon[:skin] ...]
 ## One sheet per weapon: idle, 4 walk frames, aim, shot | 7 frames of the reload (or of both cuts).
 extends SceneTree
-const ALL := ["pistol", "rifle", "shotgun", "minigun", "plasma", "katana", "rifle:rifle_kraken", "rifle:rifle_kitty",
+const ALL := ["pistol", "rifle", "shotgun", "minigun", "plasma", "katana", "rifle:rifle_kraken", "shotgun:shotgun_kitty",
 	"shotgun:shotgun_bolt", "minigun:minigun_octo", "plasma:plasma_abyss"]
 const CELL := Vector2i(430, 400)
 var g: Node3D

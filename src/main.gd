@@ -265,6 +265,7 @@ func _read(cf: ConfigFile) -> void:
 	rogue_best = int(cf.get_value("progress", "rogue_best", 0))
 	owned = cf.get_value("progress", "owned", {})
 	skin = cf.get_value("progress", "skin", {})
+	_move_skins()
 	muted = cf.get_value("settings", "muted", false)
 	tutorial_done = cf.get_value("settings", "tutorial_done", false)
 	music_on = cf.get_value("settings", "music", true)
@@ -300,6 +301,19 @@ func crown() -> void:
 		total_gems = maxi(total_gems, int(meta.d.admin.gems))
 
 
+## A skin that an update gave to another weapon goes on being the player's.
+func _move_skins() -> void:
+	for was: String in tuning.moved_skins:
+		var now: String = tuning.moved_skins[was]
+		if owned.has(was):
+			owned[now] = owned[was]
+			owned.erase(was)
+		for it: String in skin.keys():
+			if skin[it] == was:
+				skin.erase(it)
+				skin[tuning.skins[now].item] = now
+
+
 ## Forgets everything and starts from the first day.
 func wipe() -> void:
 	total_coins = 0
@@ -330,6 +344,7 @@ func apply_settings() -> void:
 
 
 func _write_save() -> void:
+	crown()
 	var cf := cf_of()
 	_keep(cf)
 	account.changed(cf.encode_to_text())

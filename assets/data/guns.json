@@ -5,7 +5,7 @@
   "mag": [[152,82],[186,82],[190,126],[156,130]]},
  "rifle_kraken": {"src": "sprites/weapons/rifle_kraken", "hands": 2, "scale": 1.08, "grip": [90,112], "fore": [188,84], "muzzle": [318,54], "eject": [146,61], "reload": "mag", "round": "round_rifle", "case": "case_rifle",
   "mag": [[139,103],[173,90],[196,133],[150,150]]},
- "rifle_kitty": {"src": "sprites/weapons/rifle_kitty", "hands": 2, "scale": 1.08, "grip": [90,114], "fore": [198,97], "muzzle": [318,51], "eject": [140,62], "reload": "shells", "port": [150,92], "round": "round_rifle", "case": "case_rifle"},
+ "shotgun_kitty": {"src": "sprites/weapons/shotgun_kitty", "hands": 2, "scale": 1.12, "grip": [90,114], "fore": [198,97], "muzzle": [318,51], "eject": [140,62], "reload": "shells", "port": [150,92], "round": "shell", "case": "shell_case"},
  "shotgun": {"src": "sprites/hero/w_shotgun", "hands": 2, "scale": 1.12, "grip": [87,103], "fore": [192,85], "muzzle": [298,38], "eject": [141,51], "reload": "shells", "port": [135,78], "round": "shell", "case": "shell_case",
   "pump": [[174,60],[242,46],[247,84],[178,92]]},
  "shotgun_bolt": {"src": "sprites/weapons/shotgun_bolt", "hands": 2, "scale": 1.12, "grip": [83,106], "fore": [190,88], "muzzle": [298,42], "eject": [141,54], "reload": "shells", "port": [133,80], "round": "shell", "case": "shell_case",

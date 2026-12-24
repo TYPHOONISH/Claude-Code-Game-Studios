@@ -515,6 +515,12 @@ func _test_economy(g: Node3D) -> void:
 		check(float(sd.usd) > 0.0 and not sd.has("cost") and not sd.has("gems"), id + " is sold for dollars only")
 	g.total_coins = 99999
 	g.total_gems = 99999
+	for q in [[950, "950"], [1000, "1к"], [2000, "2к"], [8839, "8,83к"], [12000, "12к"], [100000, "100к"], [1000154, "1М"], [2500000, "2,5М"], [999999, "999к"], [-1500, "-1,5к"]]:
+		check(g.ui.sum(q[0]) == q[1], "%d is written %s, not %s" % [q[0], q[1], g.ui.sum(q[0])])
+	for q in [[1347, "1,35к"], [9999, "10к"], [999999, "1М"], [1500, "1,5к"]]:
+		check(g.ui.sum(q[0], true) == q[1], "a price of %d is written %s, not %s" % [q[0], q[1], g.ui.sum(q[0], true)])
+	_joints()
+	_moved()
 	check(not g.armory_act("rifle_gold") and g.total_coins == 99999, "coins do not buy a skin")
 	for good in g.meta.d.shop.items:
 		check(not (good.get("give", {}).has("gems") and good.has("cost")), good.id + ": crystals are never sold for game money")
@@ -525,7 +531,8 @@ func _test_economy(g: Node3D) -> void:
 	scr.ask.yes.call()
 	scr.ask = {}
 	g.admin = false
-	check(g.is_owned("rifle_gold") and g.total_gems == 99999, "and is given after the consent, crystals untouched")
+	check(g.is_owned("rifle_gold") and g.total_gems == int(g.meta.d.admin.gems), "and is given after the consent; the owner's purse is full again after every save")
+	g.total_gems = 99999
 	var m: RefCounted = g.meta
 	var keep: int = g.day
 	var friday: int = m.day_of("2027-02-05")
@@ -1172,3 +1179,33 @@ func _phrases(x: Variant, from: String, ru: RegEx, out: Dictionary) -> void:
 	elif x is Dictionary:
 		for k in x:
 			_phrases(x[k], from, ru, out)
+
+
+## The upper body sits on the hips in every pose of every weapon: a belt found in the wrong place tears the figure in two.
+func _joints() -> void:
+	for f in DirAccess.get_files_at("res://assets/data"):
+		if not f.begins_with("cast_") or not f.ends_with(".json") or f == "cast_toy.json":
+			continue
+		var sheets: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/" + f)) as Dictionary).get("sheets", {})
+		for n: String in sheets:
+			var plain := n.split("_")[0]
+			if n in ["legs", "stand", "down"]:
+				continue
+			for i in range(sheets[n].size()):
+				var a: Array = sheets[n][i].at
+				if not n.contains("katana"):                 # a sword reaches out behind the back, the rest do not
+					check(a[0] > 70.0 and a[0] < 210.0, "%s %s %d: the belt is at %d" % [f, n, i, a[0]])
+				if n != plain and not n.contains("katana"):
+					check(absf(a[0] - sheets[plain][i].at[0]) < 45.0, "%s %s %d stands like the plain weapon" % [f, n, i])
+				check(absf(a[1] - sheets[plain][i].at[1]) < 60.0, "%s %s %d is as tall as with the plain weapon" % [f, n, i])
+
+
+## A skin given to another weapon in an update is still owned and worn.
+func _moved() -> void:
+	var g: Node = load("res://src/main.gd").new()
+	g.tuning = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/tuning.json"))
+	g.owned = {"rifle_kitty": true}
+	g.skin = {"rifle": "rifle_kitty"}
+	g._move_skins()
+	check(g.is_owned("shotgun_kitty") and g.skin.get("shotgun", "") == "shotgun_kitty" and not g.skin.has("rifle"), "a skin that moved to another weapon stays with its owner")
+	g.free()

@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dukjojsh4mcfh"
-path="res://.godot/imported/rifle_kitty.png-819a1a31a1679830ad0221c18075cb09.ctex"
+uid="uid://cfiemweryepbb"
+path="res://.godot/imported/shotgun_kitty.webp-7a167e783291e2efebdeafdd8f62f78a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/cast/hunter/rifle_kitty.png"
-dest_files=["res://.godot/imported/rifle_kitty.png-819a1a31a1679830ad0221c18075cb09.ctex"]
+source_file="res://assets/ui/art/shotgun_kitty.webp"
+dest_files=["res://.godot/imported/shotgun_kitty.webp-7a167e783291e2efebdeafdd8f62f78a.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.75
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

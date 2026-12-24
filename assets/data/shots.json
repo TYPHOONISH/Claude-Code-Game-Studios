@@ -3,7 +3,7 @@
  "pistol_ice": {"shape": "shard", "tex": "ice", "long": 0.78, "wide": 0.26, "spin": 7, "glow": "#7fe0ff", "mist": ["#1c6cff", "#9af4ff"], "bits": [0, 1], "coat": "ice", "end": "shatter", "sound": ["ice", 1.0]},
  "rifle_gold": {"shape": "comet", "tex": "lava", "long": 0.74, "wide": 0.3, "spin": 9, "glow": "#ff9a2a", "mist": ["#ff3a0a", "#ffc83a"], "bits": [2, 3], "coat": "lava", "end": "ash", "sound": ["fire", 1.2]},
  "rifle_kraken": {"shape": "tentacle", "tex": "kraken", "long": 0.95, "wide": 0.26, "spin": 14, "glow": "#3ad0b0", "mist": ["#0a6a8a", "#5affd8"], "bits": [15, 4], "coat": "kraken", "end": "splash", "sound": ["splash", 1.3]},
- "rifle_kitty": {"shape": "heart", "tex": "candy", "long": 0.42, "wide": 0.42, "spin": 0, "tumble": 8, "glow": "#ff7ac8", "mist": ["#ff2a9a", "#ffd0f0"], "bits": [6, 7], "coat": "candy", "end": "hearts", "sound": ["pop", 1.0]},
+ "shotgun_kitty": {"shape": "heart", "tex": "candy", "long": 0.42, "wide": 0.42, "spin": 0, "tumble": 8, "glow": "#ff7ac8", "mist": ["#ff2a9a", "#ffd0f0"], "bits": [6, 7], "coat": "candy", "end": "hearts", "sound": ["pop", 1.0]},
  "shotgun_bolt": {"shape": "bolt", "tex": "volt", "long": 0.85, "wide": 0.42, "spin": 0, "tumble": 5, "glow": "#ffe03a", "mist": ["#2a5aff", "#fff07a"], "bits": [10], "coat": "volt", "end": "zap", "sound": ["zap", 1.0]},
  "shotgun_moss": {"shape": "leaf", "tex": "moss", "long": 0.62, "wide": 0.32, "spin": 9, "tumble": 6, "glow": "#7ad03a", "mist": ["#1e7a2a", "#c8ff5a"], "bits": [8, 9], "coat": "moss", "end": "bloom", "sound": ["pop", 0.7]},
  "minigun_octo": {"shape": "tentacle", "tex": "octo", "long": 0.85, "wide": 0.24, "spin": 16, "glow": "#ff4a7a", "mist": ["#a01a8a", "#ff8ab0"], "bits": [11, 5], "coat": "octo", "end": "splash", "sound": ["splash", 1.5]},

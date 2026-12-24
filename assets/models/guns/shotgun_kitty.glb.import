@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dhdnk4lvqmkpb"
-path="res://.godot/imported/rifle_kitty.glb-6259a22428aa14865ce077cebdd04f21.scn"
+path="res://.godot/imported/shotgun_kitty.glb-3ff8a18d77a126c8a858a06bf8646390.scn"
 
 [deps]
 
-source_file="res://assets/models/guns/rifle_kitty.glb"
-dest_files=["res://.godot/imported/rifle_kitty.glb-6259a22428aa14865ce077cebdd04f21.scn"]
+source_file="res://assets/models/guns/shotgun_kitty.glb"
+dest_files=["res://.godot/imported/shotgun_kitty.glb-3ff8a18d77a126c8a858a06bf8646390.scn"]
 
 [params]
 

@@ -66,7 +66,7 @@ func _process(dt: float) -> bool:
 
 
 const SHOW := [["rifle", "", 0], ["shotgun", "", 1], ["minigun", "", 4], ["plasma", "", 6], ["pistol", "", 8],
-	["rifle", "rifle_kraken", 0], ["rifle", "rifle_kitty", 4], ["shotgun", "shotgun_bolt", 6], ["minigun", "minigun_octo", 8], ["plasma", "plasma_abyss", 1]]
+	["rifle", "rifle_kraken", 0], ["shotgun", "shotgun_kitty", 4], ["shotgun", "shotgun_bolt", 6], ["minigun", "minigun_octo", 8], ["plasma", "plasma_abyss", 1]]
 
 ## 5 s per gun: walk, shoot, reload.
 func _guns(_dt: float) -> void:
@@ -92,7 +92,7 @@ func _guns(_dt: float) -> void:
 
 
 const LOOKS := [["flamer", "", 12], ["tesla", "", 15], ["cryo", "", 17], ["pistol", "pistol_ice", 12], ["shotgun", "shotgun_moss", 4], ["shotgun", "shotgun_bolt", 17],
-	["rifle", "rifle_kraken", 12], ["rifle", "rifle_kitty", 4], ["rifle", "rifle_gold", 15], ["minigun", "minigun_shark", 12], ["minigun", "minigun_octo", 17], ["plasma", "", 15], ["plasma", "plasma_abyss", 4], ["grenade", "", 15]]
+	["rifle", "rifle_kraken", 12], ["shotgun", "shotgun_kitty", 4], ["rifle", "rifle_gold", 15], ["minigun", "minigun_shark", 12], ["minigun", "minigun_octo", 17], ["plasma", "", 15], ["plasma", "plasma_abyss", 4], ["grenade", "", 15]]
 
 func _fx(from: int) -> void:
 	var i := (from + int(t / 3.0)) % LOOKS.size()

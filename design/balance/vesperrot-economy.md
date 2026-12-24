@@ -63,7 +63,7 @@
     "katana_wave": { "cost": 600 },
     "minigun_octo": { "cost": 1000 },
     "rifle_kraken": { "cost": 900 },
-    "rifle_kitty": { "cost": 750 },
+    "shotgun_kitty": { "cost": 750 },
     "shotgun_bolt": { "cost": 900 },
     "plasma_abyss": { "cost": 1000 },
     "katana_abyss": { "cost": 900 },

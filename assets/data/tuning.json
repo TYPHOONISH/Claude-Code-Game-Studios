@@ -235,6 +235,7 @@
   "cost": 1800,
   "pierce": 3
  },
+ "moved_skins": {"rifle_kitty": "shotgun_kitty"},
  "skins": {
   "pistol_ice": {
    "item": "pistol",
@@ -399,11 +400,11 @@
    "about": "Щупальца сами держат прицел.",
    "usd": 1.99
   },
-  "rifle_kitty": {
-   "item": "rifle",
+  "shotgun_kitty": {
+   "item": "shotgun",
    "name": "Котик",
    "glow": "#ff7ac8",
-   "about": "Мурлычет очередями.",
+   "about": "Мурлычет и бьёт картечью.",
    "usd": 1.99
   },
   "shotgun_bolt": {

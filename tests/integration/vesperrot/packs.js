@@ -7,7 +7,7 @@ let bad = 0; const ok = (c, w) => { console.log(c ? 'ok  ' : 'FAIL', w); if (!c)
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
   const c = await b.newContext({ locale: 'ru-RU', viewport: { width: 874, height: 402 } }), p = await c.newPage();
   const errs = [], files = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (/SCRIPT ERROR|ERROR:/.test(m.text())) errs.push(m.text().slice(0, 200)); });
-  p.on('response', r => { if (/pack\.|data_(act|look)/.test(r.url())) files.push(r.url().split('/').pop()); });
+  p.on('response', r => { if (/pack\.|data_(act|look|foes)/.test(r.url())) files.push(r.url().split('/').pop()); });
   await p.route(/\/api\//, r => r.abort());
   let cut = 0; await p.route(/pack\.act2|data_act2/, r => (cut++ ? r.continue() : r.abort()));
   await p.goto(url); await p.waitForFunction(() => window.canvas && canvas.width > 400, null, { timeout: 60000 }); await p.waitForTimeout(3000);

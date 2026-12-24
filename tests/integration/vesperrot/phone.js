@@ -13,6 +13,8 @@ let bad = 0; const ok = (c, w) => { console.log(c ? 'ok  ' : 'FAIL', w); if (!c)
   await p.waitForFunction(() => window.canvas && canvas.width > 400, null, { timeout: 40000 }); await p.waitForTimeout(3000);
   await p.tap('[data-do=guest]'); await p.waitForTimeout(1500);
   const look = async (n, w, h) => {
+    // a slow machine lowers the lines on its own; the canvas follows some frames later, but it has to follow
+    await p.waitForFunction(() => Math.min(canvas.width, canvas.height) <= window.__lines + 1, null, { timeout: 5000 }).catch(() => {});
     const i = await p.evaluate(() => ({ turned: window.__turned, lines: window.__lines, c: [canvas.width, canvas.height], r: canvas.getBoundingClientRect().toJSON(), text: !!(window.__GD_PCK && window.__GD_PCK.length) }));
     ok(Math.round(i.r.width) >= w && Math.round(i.r.height) >= h && i.r.x <= 0 && i.r.y <= 0, `${n}: the picture fills ${w}x${h}`);
     ok(i.turned === h > w && i.c[0] > i.c[1], `${n}: the picture lies along the long side, ${i.c}`);

@@ -186,7 +186,7 @@ func use() -> bool:
 	main.buzz(90)
 	main.meta.add("gear")
 	main.sfx.play("horn")
-	main._floater(main.hero_x, 4.2, String(d.list[id].name).to_upper() + "!", Color(0.45, 0.9, 1.0))
+	main._floater(main.hero_x, 3.2, String(d.list[id].name).to_upper() + "!", Color(0.45, 0.9, 1.0))
 	match id:
 		"mech": _call_mech()
 		"turret": _put("turret", main.hero_x + main.hero_face * 1.6, false)

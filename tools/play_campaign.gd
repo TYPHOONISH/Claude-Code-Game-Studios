@@ -41,6 +41,10 @@ func _initialize() -> void:
 func power(i: int) -> void:
 	g.upgrades.clear()
 	g.meta.s.skills.clear()
+	g.stars_best.clear()
+	for j in range(i):                              # the road so far, for the abilities it has brought
+		g.stars_best[g.tuning.missions[j].id] = 1
+	g.meta.s.ability = "mech"                       # until the robot is there: the newest one
 	g.owned.minigun = i > 45
 	g.owned.plasma = i > 30
 	var lv := minf(1.0, float(i) / 479.0 * 1.3) * float(g.tuning.armory.max_level)
@@ -200,5 +204,7 @@ func _decide() -> void:
 		elif g.sel != "katana" and randf() < 0.5:
 			d["left" if side > 0.0 else "right"] = true
 	d.fire = true
+	if crowd >= 2 or g.hp < g.hp_max * 0.5:
+		g.gear.use()
 	if g.rage >= 1.0:
 		g.ui._edges["rage"] = true

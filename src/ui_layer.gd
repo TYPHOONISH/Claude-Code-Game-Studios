@@ -928,9 +928,17 @@ func _draw_danger(frac: float) -> void:
 	var a := _hurt * 0.5
 	if frac < 0.35 and frac > 0.0:
 		a = maxf(a, 0.22 + 0.2 * pow(absf(sin(_t * 3.4)), 6.0))
-	if a <= 0.01:
-		return
-	if _edge == null:                             # one soft oval frame: clear in the middle, full in the corners
+	var still: float = clampf(main.gear.frozen * 1.5, 0.0, 1.0)
+	if still > 0.0:                               # the time stands: a cold violet veil with a bright rim
+		draw_rect(whole(), Color(0.3, 0.2, 0.75, 0.2 * still))
+		draw_texture_rect(_rim(), whole(), false, Color(0.62, 0.45, 1.0, 0.42 * still))
+	if a > 0.01:
+		draw_texture_rect(_rim(), whole(), false, Color(0.85, 0.0, 0.08, minf(1.0, a * 1.5)))
+
+
+## One soft oval frame: clear in the middle, full in the corners.
+func _rim() -> Texture2D:
+	if _edge == null:
 		var g := Gradient.new()
 		g.offsets = PackedFloat32Array([0.0, 0.6, 0.8, 1.0])
 		g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 0.34), Color.WHITE])
@@ -941,7 +949,7 @@ func _draw_danger(frac: float) -> void:
 		_edge.fill_to = Vector2(1.16, 0.5)
 		_edge.width = 256
 		_edge.height = 128
-	draw_texture_rect(_edge, whole(), false, Color(0.85, 0.0, 0.08, minf(1.0, a * 1.5)))
+	return _edge
 
 
 ## A star, dark until it is earned.

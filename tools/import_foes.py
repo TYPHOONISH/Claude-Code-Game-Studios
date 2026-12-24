@@ -37,6 +37,7 @@ TIPS = [("steal", "Не подпускай близко: каждый удар �
         ("range", "Бьёт издалека, а вблизи теряется.", "Strong from afar, lost up close."),
         ("", "Руки длиннее, чем кажется. Держи дистанцию.", "Its reach is longer than it looks. Keep away.")]
 
+TOUGH, SHARP = 1.0, 0.88              # measured with tools/play_campaign.gd: with these the stages are won as often as before
 
 def load(name):
     return json.load(open(os.path.join(DATA, name), encoding="utf-8"))
@@ -67,7 +68,7 @@ def main():
     kinds = {}
     for k, f in FOES.items():
         n = dict(f["num"])
-        kinds[k] = dict(hp=n.pop("hp"), speed=n.pop("speed"), dmg=n.pop("dmg"), reach=n.pop("reach"), attack_cd=n.pop("attack_cd"), hit=n.pop("hit"),
+        kinds[k] = dict(hp=round(n.pop("hp") * TOUGH), speed=n.pop("speed"), dmg=round(n.pop("dmg") * SHARP), reach=n.pop("reach"), attack_cd=n.pop("attack_cd"), hit=n.pop("hit"),
                         height=round(f["px"] / TALL, 2), **n, name=f["ru"])
         en[f["ru"]] = f["en"]
         en[f["line"]] = f["line_en"]

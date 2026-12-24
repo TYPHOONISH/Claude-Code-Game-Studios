@@ -133,11 +133,12 @@ func setup(key: String, side := 0.0) -> void:
 
 
 ## Widens the picture by `side` mirrored, darkened px on both edges (very wide phones).
-func set_side(side: float) -> void:
-	_pic.polygon = PackedVector2Array([Vector2(-side, 0), Vector2(size.x + side, 0), Vector2(size.x + side, size.y), Vector2(-side, size.y)])
+## `over`: the same above and below, on squarish screens.
+func set_side(side: float, over := 0.0) -> void:
+	_pic.polygon = PackedVector2Array([Vector2(-side, -over), Vector2(size.x + side, -over), Vector2(size.x + side, size.y + over), Vector2(-side, size.y + over)])
 	var fine := _pic.texture.get_size() / size
 	_pic.uv = _pic.polygon * Transform2D(0.0, fine, 0.0, Vector2.ZERO)
-	_mat.set_shader_parameter("sides", 1.0 if side > 0.0 else 0.0)
+	_mat.set_shader_parameter("sides", 1.0 if side > 0.0 else 0.6 if over > 0.0 else 0.0)
 
 
 ## Continues the picture to the right with its lit mirror image, `more` px long (long arenas).

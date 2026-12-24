@@ -35,10 +35,25 @@ static func label(choice: int) -> String:
 	return "АВТО" if choice <= 0 else String(data().levels[choice - 1].name)
 
 
+## Where a phone never seen before begins: what its browser tells of cores and GB of memory (0: it tells nothing).
+static func first(cores: int, memory: float) -> int:
+	for g in data().auto.guess:
+		if cores > 0 and cores <= int(g.cores) or memory > 0.0 and memory <= float(g.memory):
+			return int(g.level)
+	return 0
+
+
+func start() -> int:
+	if not OS.has_feature("web"):
+		return 0
+	return first(int(JavaScriptBridge.eval("navigator.hardwareConcurrency||0", true)), float(JavaScriptBridge.eval("navigator.deviceMemory||0", true)))
+
+
 ## Takes the choice from the settings.
 func apply() -> void:
 	var want := int(main.meta.s.set.get("gfx", 0))
-	level = clampi(want - 1 if want > 0 else int(main.meta.s.set.get("gfx_auto", 0)), 0, data().levels.size() - 1)
+	var auto := int(main.meta.s.set.get("gfx_auto", -1))
+	level = clampi(want - 1 if want > 0 else auto if auto >= 0 else start(), 0, data().levels.size() - 1)
 	_from = -1
 	_good = 0
 	_best = 0

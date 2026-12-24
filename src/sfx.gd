@@ -102,7 +102,7 @@ func play(kind: String, pitch := 1.0, db := 0.0) -> void:
 	if muted or sound_vol <= 0.01 or not has(kind):
 		return
 	var last: Array = _last.get(kind, [-9.0, -1])
-	if _clock - last[0] < float(GAP.get(kind, 0.0)):
+	if _clock - last[0] < float(GAP.get(kind, 0.03)):
 		return
 	var list: Array = _streams[kind]
 	var i := _rng.randi() % list.size()

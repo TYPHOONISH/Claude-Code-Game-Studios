@@ -109,6 +109,14 @@ static func picture(path: String) -> Texture2D:
 	return _tex[path]
 
 
+## Lets go of the pictures of every costume but these: a phone's memory is small.
+static func keep_only(looks: Array) -> void:
+	for path in _tex.keys():
+		var look: String = String(path).trim_prefix(DIR).get_slice("/", 0)
+		if _data.has(look) and not look in looks:
+			_tex.erase(path)
+
+
 ## How each gun is loaded and what it throws out (assets/data/guns.json).
 static func spec() -> Dictionary:
 	if _spec.is_empty():

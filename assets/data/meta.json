@@ -959,7 +959,7 @@
   "adult": false,
   "big": false,
   "gfx": 0,
-  "gfx_auto": 0
+  "gfx_auto": -1
  },
  "chapters": [
   {

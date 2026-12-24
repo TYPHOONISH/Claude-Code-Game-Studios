@@ -28,8 +28,12 @@ void fragment() {
 	float dim = 1.0;
 	if (sides > 0.5) {
 		float over = max(-uv.x, uv.x - 1.0);
-		dim = sides > 1.5 ? 1.0 : (over > 0.0 ? 0.42 * exp(-over * 16.0) + 0.03 : 0.45 + 0.55 * smoothstep(0.0, 0.05, -over));
+		dim = sides > 1.5 ? 1.0 : sides < 0.7 ? 1.0 : (over > 0.0 ? 0.42 * exp(-over * 16.0) + 0.03 : 0.45 + 0.55 * smoothstep(0.0, 0.05, -over));
 		uv.x = 1.0 - abs(1.0 - mod(uv.x + 2.0, 2.0));
+		if (uv.y < 0.0 || uv.y > 1.0) {          // a squarish screen: the sky and the ground go on, darker
+			dim *= 1.0 - 8.0 * max(-uv.y, uv.y - 1.0);
+			uv.y = 1.0 - abs(1.0 - mod(uv.y + 2.0, 2.0));
+		}
 	}
 	vec2 px = uv * size;
 	vec3 a = texture(map_a, uv).rgb;

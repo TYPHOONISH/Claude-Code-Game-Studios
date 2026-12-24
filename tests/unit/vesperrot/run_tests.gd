@@ -1120,6 +1120,19 @@ func _test_quality(g: Node3D) -> void:
 	q.apply()
 	run.call(func(_l: int) -> float: return 0.05, 10.0)
 	check(q.level == 0, "the player's own choice is kept")
+	check(q.first(8, 8.0) == 0 and q.first(0, 0.0) == 0, "a strong or an unknown phone begins with the best picture")
+	check(q.first(8, 2.0) > q.first(4, 4.0) and q.first(4, 4.0) > 0, "a weak one begins with a simpler one")
+	var foe := Vector2(g.hero_x, g.gun.phase)
+	g._shown = false
+	g._owed = 0.0
+	g._sync_nodes(0.02)
+	g._shown = true
+	check(is_equal_approx(g._owed, 0.02) and g.gun.phase == foe.y, "bodies move once a picture, not once a step")
+	g._sync_nodes(0.02)
+	check(g._owed == 0.0, "and lose no time by it")
+	g.HeroCast._tex[g.HeroCast.DIR + "hunter/zz.png"] = null
+	g.HeroCast.keep_only(["lisa"])
+	check(not g.HeroCast._tex.has(g.HeroCast.DIR + "hunter/zz.png"), "costumes nobody wears leave the memory")
 	for l in levels:
 		check(q.label(levels.find(l) + 1) != "", "quality %s has a name" % l.id)
 	g.meta.s.set.gfx = 0

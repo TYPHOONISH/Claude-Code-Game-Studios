@@ -1,7 +1,7 @@
 {
- "_note": "Picture quality, best first. lines: height of the picture in the browser, px; sharp: size of the 3D place inside it; mirror: reflections under the floor; fine: relief and fine snow in the place's shader; air: share of snowflakes, rain and ash; bits: most particles at once. auto: how src/quality.gd chooses by itself; after climb smooth stretches in a row a better picture is tried, once a level. curtain: the loading ring before a fight turns at least this long, s.",
+ "_note": "Picture quality, best first. lines: height of the picture in the browser, px; sharp: size of the 3D place inside it; mirror: reflections under the floor; fine: relief and fine snow in the place's shader; air: share of snowflakes, rain and ash; bits: most particles at once. auto: how src/quality.gd chooses by itself; after climb smooth stretches in a row a better picture is tried, once a level; guess: the level a phone with so few cores or GB of memory begins at. curtain: the loading ring before a fight turns at least this long, s.",
  "curtain": 0.9,
- "auto": {"window": 1.6, "rest": 1.2, "slow_fps": 48, "better": 0.85, "climb": 14},
+ "auto": {"window": 1.6, "rest": 1.2, "slow_fps": 48, "better": 0.85, "climb": 14, "guess": [{"cores": 2, "memory": 2, "level": 2}, {"cores": 4, "memory": 3, "level": 1}]},
  "levels": [
   {"id": "high", "name": "ВЫСОКАЯ", "lines": 1080, "sharp": 1.0, "mirror": true, "fine": true, "air": 1.0, "bits": 260},
   {"id": "good", "name": "ХОРОШАЯ", "lines": 860, "sharp": 0.85, "mirror": true, "fine": true, "air": 0.8, "bits": 200},

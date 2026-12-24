@@ -988,6 +988,11 @@ func _star(c: Vector2, r: float, on: bool) -> void:
 var _bg_cache := {}
 
 
+## Lets go of the big pictures of the menus before a fight; what the fight shows is loaded again behind the curtain.
+func free_pictures() -> void:
+	_bg_cache.clear()
+
+
 func _bg_tex(path: String) -> Texture2D:
 	if not _bg_cache.has(path):
 		_bg_cache[path] = load(path)

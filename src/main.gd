@@ -17,6 +17,7 @@ const EnemyCast := preload("res://src/enemy_cast.gd")
 const HeroCast := preload("res://src/hero_cast.gd")
 const FxLayer := preload("res://src/fx_layer.gd")
 const LivingPicture := preload("res://src/living_picture.gd")
+const TitleScene := preload("res://src/title_scene.gd")
 const Place3D := preload("res://src/world_3d.gd")
 const STEP_NAMES := ["banner", "fight", "gap"]
 const Meta := preload("res://src/meta.gd")
@@ -142,6 +143,7 @@ var bg_layer: CanvasLayer
 var near_layer: CanvasLayer    # what stands between the player and the fight
 var menu_layer: CanvasLayer
 var menu_pics := {}         # title and missions screens -> living picture
+var title: TitleScene       # what goes on in the first of them
 var fxl: FxLayer            # sparks, brass, blood, bullets, pickups
 var gun: HeroCast
 var clip := {}              # gun -> rounds in the magazine; ammo[] counts all rounds, magazine included
@@ -1081,6 +1083,8 @@ func _build_world() -> void:
 
 var hero_px := 0.0
 var quality: Quality
+var _shown := true             # this step is the last one before the picture is drawn
+var _owed := 0.0               # s of movement the bodies have not shown yet
 var curtain := OS.has_feature("web") or OS.has_feature("mobile")   # elsewhere the disk is quick enough
 var _drawn := 0
 var load_all := 0                # pictures the coming fight waits for; 0 when it runs
@@ -1140,6 +1144,11 @@ func _place_pictures() -> void:
 		menu_pics[key] = LivingPicture.new()
 		menu_layer.add_child(menu_pics[key])
 		menu_pics[key].setup(key)
+		if menu_pics[key].cfg.has("scene"):
+			title = TitleScene.new()
+			menu_pics[key].add_child(title)
+			title.setup(menu_pics[key].cfg.scene)
+			title.heard.connect(func(what: String) -> void: sfx.play(what) if what == "thunder" else null)
 	for n in menu_pics:
 		var pic: LivingPicture = menu_pics[n]
 		pic.visible = n == key
@@ -1147,6 +1156,15 @@ func _place_pictures() -> void:
 			continue
 		pic.scale = Vector2.ONE * maxf(vs.x / pic.size.x, vs.y / pic.size.y)      # the whole phone, edge to edge
 		pic.position = (vs - pic.size * pic.scale) * 0.5
+		if key == "title":
+			if vs.x / pic.scale.x < 1090.0:            # a tablet: the hunter and the whole logo stay in sight
+				pic.scale = Vector2.ONE * vs.x / 1090.0
+				pic.position = Vector2(-112.0 * pic.scale.x, 0.0)
+				pic.set_side(0.0, maxf(0.0, vs.y / pic.scale.y - pic.size.y) + 1.0)
+			var play: Rect2 = ui.screens.PLAY
+			title.button = Rect2((ui._at + play.position * ui._k - pic.position) / pic.scale, play.size * ui._k / pic.scale)
+			if quality != null:
+				title.thrift = 1.0 - float(quality.now().air)
 		if mode == "map":                            # every act sees the map in its own light, the twin city in a mirror
 			var act: Dictionary = meta.d.acts[int(ui.screens.spot().act) - 1]
 			pic.light(Color(String(act.tint)))
@@ -1231,6 +1249,8 @@ func task_text() -> String:
 func _start_run() -> void:
 	EnemyCast.adult = adult()
 	fxl.adult = adult()
+	HeroCast.keep_only([gun.look_id])
+	ui.free_pictures()
 	EnemyCast.expect(_run_kinds())
 	EnemyCast.also(_run_things())
 	load_all = EnemyCast.left() + 1 if curtain else 0
@@ -1535,6 +1555,7 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
 	var n := ceili(dt * 45.0)
 	for i in range(n):
+		_shown = i == n - 1
 		step(dt / n)
 
 
@@ -2938,7 +2959,13 @@ func _animate_hero(dt: float) -> void:
 	_gun_events()
 
 
+## Brings the bodies in line with the game: once a picture, however many steps were counted for it.
 func _sync_nodes(dt: float) -> void:
+	_owed += dt
+	if not _shown:
+		return
+	dt = _owed
+	_owed = 0.0
 	hero.position = Vector3(hero_x, 0.0, 0.0)
 	hero.scale.x = float(hero_face)
 	_animate_hero(dt)

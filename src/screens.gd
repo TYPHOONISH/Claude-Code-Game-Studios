@@ -217,8 +217,10 @@ func layout() -> Dictionary:
 	return L
 
 
+const PLAY := Rect2(430, 566, 420, 122)          # the big button; src/title_scene.gd sets fire to it
+
 func _l_title(L: Dictionary) -> void:
-	L["play"] = _b(430, 566, 420, 122, Words.t("ИГРАТЬ"), "gold", {"ic": "play", "size": 58})
+	L["play"] = _b(PLAY.position.x, PLAY.position.y, PLAY.size.x, PLAY.size.y, Words.t("ИГРАТЬ"), "gold", {"ic": "play", "size": 58})
 
 
 func _l_map(L: Dictionary) -> void:
@@ -952,7 +954,7 @@ func _a_settings() -> void:
 				main.buzz(80)
 	if ui.consume("gfx"):                         # auto, then from the best to the lightest
 		st.gfx = (int(st.gfx) + 1) % (main.Quality.data().levels.size() + 1)
-		st.gfx_auto = 0
+		st.gfx_auto = -1
 		main.apply_settings()
 		main._write_save()
 		say(Words.t("Игра сама подберёт картинку под твой телефон") if int(st.gfx) == 0 else Words.t("Чем ниже качество, тем плавнее игра"))
@@ -1094,8 +1096,6 @@ func _d_title() -> void:
 	ui._text("v1.2", Vector2(1262, 704), 18, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_RIGHT)
 	if main.account.nick != "":
 		ui._text(main.account.nick, Vector2(18, 704), 22, GOLD)
-	var beat := 0.5 + 0.5 * sin(ui._t * 3.0)
-	ui._pill(Rect2(430, 566, 420, 122), Color(0, 0, 0, 0), 44.0, 0.0, Color(1.0, 0.75, 0.2, 0.5 + 0.5 * beat), 26.0)
 
 
 # ---------------------------------------------------------------- the world map

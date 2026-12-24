@@ -2,7 +2,8 @@
 // the second part of the game. Without the SDK (a preview on another page) the game plays on without adverts.
 (function () {
   const KEY = 'vesperrot.save';
-  const lang = /^(ru|uk|be|kk)/i.test(navigator.language || '') ? 'ru' : 'en';
+  const tongue = (navigator.language || '').slice(0, 2).toLowerCase();
+  const lang = ['ru', 'en', 'uk', 'be', 'pl', 'de'].includes(tongue) ? tongue : tongue === 'kk' ? 'ru' : 'en';
   window.__lang = document.documentElement.lang = (function () { try { return localStorage.getItem('vesperrot.lang') || lang; } catch (e) { return lang; } })();
   let sdk = null, save = '', said = '', part = 0, asked = false, muted = false, show = false, engine = null, timer = 0, sent = 0;
   const safe = (f, or) => { try { return f(); } catch (e) { return or; } };

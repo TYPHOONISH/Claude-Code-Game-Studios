@@ -68,6 +68,23 @@ def props(place, heights):
         put(size(im, im.width * h / im.height, h), "%s_p%d" % (place, i))
 
 
+NEW = {      # place: how wet the floor is, heights of the five props in px, open to the sky
+    "depot": (0.5, (494, 418, 342, 323, 684), False),
+    "flooded": (0.62, (660, 304, 304, 285, 285), False),
+    "dispatch": (0.12, (570, 380, 361, 570, 589), False),
+    "crypt": (0.4, (570, 323, 741, 285, 361), False),
+    "chapel": (0.14, (570, 323, 323, 342, 436), False),
+    "pumps": (0.55, (780, 494, 513, 665, 361), False),
+    "roots": (0.5, (840, 361, 630, 418, 760), False),
+    "mall": (0.3, (690, 304, 475, 285, 646), False),
+    "yard": (0.55, (860, 646, 323, 418, 646), True),
+    "hangar": (0.32, (860, 780, 456, 532, 494), False),
+    "hospital": (0.42, (551, 456, 247, 456, 456), False),
+    "tower": (0.45, (860, 551, 361, 456, 630), True),
+    "moon": (0.3, (684, 608, 646, 589, 684), False),
+}
+
+
 def job(name, *args):
     {"plain": lambda n, q: put(picture(n), n, q), "floor": floor, "props": props,
      "mid": lambda p: put(trim(Image.fromarray(cut(p + "_mid"))), p + "_mid")}[name](*args)
@@ -84,6 +101,9 @@ if __name__ == "__main__":
              ("props", "street", (860, 270, 190, 360, 330)), ("props", "cemetery", (700, 330, 560, 560, 520)),
              ("props", "lab", (860, 260, 620, 270, 380)), ("props", "pumpkins", (700, 300, 480, 280, 340)),
              ("props", "sewer", (860, 280, 520, 440, 260)), ("props", "base", (860, 380, 240, 400, 520)), ("props", "roof", (860, 380, 380, 330, 480))]
+    for p, (wet, heights, sky) in NEW.items():
+        jobs += [("plain", p + "_sky", 0.8), ("mid", p)] if sky else [("plain", p + "_wall", 0.86)]
+        jobs += [("floor", p, wet), ("props", p, heights)]
     jobs = [j for j in jobs if len(sys.argv) < 2 or j[1].split("_")[0] in sys.argv[1:]]
     with Pool(4) as pool:
         pool.starmap(job, jobs, 1)

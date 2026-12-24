@@ -134,11 +134,11 @@ hero: Мир шумный. | The world is noisy.
 third: Да. Я всё исправлю. | Yes. I will fix it.
 
 ## metro2_01 | Багровая зима | Crimson Winter
--: Две недели город спал спокойно. Чинили крыши, сушили бельё. Лиса завела кошку из метро. | For two weeks the city slept in peace. Roofs were mended, laundry dried. Fox took in the cat from the metro.
--: А потом фиолетовый кристалл на крыше штаба раскололся на шесть частей, и пошёл снег. В июле. | Then the violet crystal on the headquarters roof split into six, and it started to snow. In July.
-lisa: Они встают. Все. Те, кого мы уложили, тоже. Веспер… они холодные и очень злые. | They're rising. All of them. Those we put to rest, too. Vesper… they are cold and very angry.
-hero: Где третья? | Where is Third?
-third: Я здесь, брат. Это не я. Это то, из чего нас сделали. | I'm here, brother. It isn't me. It is what we were made of.
+-[12]: Две недели город спал спокойно. Чинили крыши, сушили бельё. Лиса завела кошку из метро. | For two weeks the city slept in peace. Roofs were mended, laundry dried. Fox took in the cat from the metro.
+-[12]: А потом фиолетовый кристалл на крыше штаба раскололся на шесть частей, и пошёл снег. В июле. | Then the violet crystal on the headquarters roof split into six, and it started to snow. In July.
+lisa[12]: Они встают. Все. Те, кого мы уложили, тоже. Веспер… они холодные и очень злые. | They're rising. All of them. Those we put to rest, too. Vesper… they are cold and very angry.
+hero[12]: Где третья? | Where is Third?
+third[12]: Я здесь, брат. Это не я. Это то, из чего нас сделали. | I'm here, brother. It isn't me. It is what we were made of.
 
 ## metro2_05 | Шесть осколков | Six Shards
 third: Кристалл упал с луны, когда она покраснела. Рот растёр его в порошок и назвал лекарством. | The crystal fell from the moon when it turned red. Rot ground it to powder and called it medicine.
@@ -185,10 +185,10 @@ mefody: Не стреляй, пока не скажу. | Don't shoot until I say
 mefody: Это она. И не она. Анна моя чай не проливала. Давай, сынок. Помоги ей. | It's her. And not her. My Anna never spilled tea. Go on, son. Help her.
 
 ## +cemetery2_20 | Второй осколок | The Second Shard
--: Мефодий сам закрыл дверь склепа. Проверил дважды. Потом сел рядом и налил две кружки. | Mefody closed the crypt door himself. He checked it twice. Then he sat down and poured two mugs.
-mefody: Осколок в букете был. Забирай, мне он ни к чему. | The shard was in the bouquet. Take it, it's no use to me.
-hero: Вы идёте с нами? | Are you coming with us?
-mefody: Допью и догоню. | I'll finish my tea and catch up.
+-[13]: Мефодий сам закрыл дверь склепа. Проверил дважды. Потом сел рядом и налил две кружки. | Mefody closed the crypt door himself. He checked it twice. Then he sat down and poured two mugs.
+mefody[13]: Осколок в букете был. Забирай, мне он ни к чему. | The shard was in the bouquet. Take it, it's no use to me.
+hero[13]: Вы идёте с нами? | Are you coming with us?
+mefody[13]: Допью и догоню. | I'll finish my tea and catch up.
 
 ## drain2_01 | Подо льдом | Under the Ice
 third: Мне страшно идти туда. Там мои. Я их бросила. | I'm afraid to go there. My children are there. I left them.
@@ -259,9 +259,9 @@ hero: И с терпением? | And patience?
 mefody: Его нам всем понадобится. | We'll all need some of that.
 
 ## lab2_04 | Первая доза | The First Dose
--: Лису уложили между двумя генераторами: там теплее. Кот из метро лёг ей на ноги и никого не подпускал. | They laid Fox between two generators: it was warmer there. The cat from the metro lay on her feet and let no one near.
-lisa: Веспер… расскажи что-нибудь. Мне одной тут страшно. | Vesper… tell me something. I'm scared here alone.
-hero: Ты не одна. | You're not alone.
+-[14]: Лису уложили между двумя генераторами: там теплее. Кот из метро лёг ей на ноги и никого не подпускал. | They laid Fox between two generators: it was warmer there. The cat from the metro lay on her feet and let no one near.
+lisa[14]: Веспер… расскажи что-нибудь. Мне одной тут страшно. | Vesper… tell me something. I'm scared here alone.
+hero[14]: Ты не одна. | You're not alone.
 
 ## lab2_09 | За этой дверью | Behind This Door
 grom: План простой. Никто не проходит. | The plan is simple. No one gets through.
@@ -279,18 +279,18 @@ hero: Доктор Рот. Опять. | Doctor Rot. Again.
 boss: Он так и не понял, что сделал. Прости ему, брат. Я не смог. | He never understood what he did. Forgive him, brother. I could not.
 
 ## lab2_20 | Три коротких | Three Short Ones
-boss: Луна пустая, Второй. Внутри только голод. Она надела меня, потому что я звал громче всех. | The moon is empty, Second. There is only hunger inside. It wore me because I called the loudest.
-hero: Я пришёл выключить тебя. Как ты просил. | I've come to switch you off. As you asked.
-boss: Тогда бей в корону. И… постучи мне потом. Три раза. | Then strike the crown. And… knock for me afterwards. Three times.
+boss[15]: Луна пустая, Второй. Внутри только голод. Она надела меня, потому что я звал громче всех. | The moon is empty, Second. There is only hunger inside. It wore me because I called the loudest.
+hero[15]: Я пришёл выключить тебя. Как ты просил. | I've come to switch you off. As you asked.
+boss[15]: Тогда бей в корону. И… постучи мне потом. Три раза. | Then strike the crown. And… knock for me afterwards. Three times.
 
 ## +lab2_20 | Утро | Morning
--: Корона раскололась без звука. Все шесть осколков погасли, и вместо снега пошёл обычный летний дождь. | The crown split without a sound. All six shards went dark, and instead of snow there came ordinary summer rain.
--: Веспер трижды постучал по холодному стеклу. Подождал. И пошёл к своим. | Vesper knocked three times on the cold glass. He waited. Then he went to his friends.
-lisa: …Мандаринами пахнет. Кто принёс мандарины? | …I smell tangerines. Who brought tangerines?
-yuki: Я. | I did.
-mefody: Ну вот. Все дома. | There. Everyone is home.
-lisa: Подождите. Рация. Слышите? Это не из нашего города. Кто-то просит помощи. Далеко, за рекой, с самой верхушки башни. | Wait. The radio. Do you hear? It's not from our city. Someone is asking for help. Far off, across the river, from the very top of the tower.
-hero: Моргни им фонариком. Скажи, что мы идём. | Flash a light at them. Tell them we're coming.
+-[16]: Корона раскололась без звука. Все шесть осколков погасли, и вместо снега пошёл обычный летний дождь. | The crown split without a sound. All six shards went dark, and instead of snow there came ordinary summer rain.
+-[16]: Веспер трижды постучал по холодному стеклу. Подождал. И пошёл к своим. | Vesper knocked three times on the cold glass. He waited. Then he went to his friends.
+lisa[16]: …Мандаринами пахнет. Кто принёс мандарины? | …I smell tangerines. Who brought tangerines?
+yuki[16]: Я. | I did.
+mefody[16]: Ну вот. Все дома. | There. Everyone is home.
+lisa[16]: Подождите. Рация. Слышите? Это не из нашего города. Кто-то просит помощи. Далеко, за рекой, с самой верхушки башни. | Wait. The radio. Do you hear? It's not from our city. Someone is asking for help. Far off, across the river, from the very top of the tower.
+hero[16]: Моргни им фонариком. Скажи, что мы идём. | Flash a light at them. Tell them we're coming.
 
 # ---------------------------------------------------------------- act III
 ## metro3_01 | За рекой | Across the River

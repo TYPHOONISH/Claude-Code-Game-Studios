@@ -159,7 +159,7 @@
   "krasnukh_from": 4,
   "hooded_from": 3,
   "locals_from": 2,
-  "locals": {
+  "locals": {"depot": ["hound", "gasman", "guard"], "flooded": ["diver", "spitter", "hound"], "dispatch": ["screamer", "gasman", "guard"], "crypt": ["coffin", "hooded", "bride"], "chapel": ["bride", "hooded", "screamer"], "pumps": ["diver", "gasman", "granny"], "roots": ["spitter", "granny", "coffin"], "mall": ["bride", "guard", "screamer"], "yard": ["hound", "granny", "screamer"], "hangar": ["soldier", "guard", "gasman"], "hospital": ["spitter", "granny", "gasman"], "tower": ["soldier", "screamer", "hound"], "moon": ["screamer", "hooded", "coffin", "spitter"], 
    "platform": [
     "hound",
     "granny",

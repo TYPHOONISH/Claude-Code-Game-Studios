@@ -1086,7 +1086,7 @@ func _place_pictures() -> void:
 		a.cam_x = cam.position.x
 	var key := ""
 	if mode in MENUS and mode != "scene":
-		key = {"title": "title", "map": "map"}.get(mode, "hideout")
+		key = {"title": "title", "map": meta.d.acts[int(ui.screens.spot().act) - 1].get("pic", "map")}.get(mode, "hideout")
 	if mode == "settings" and ui.screens.back_to == "pause":
 		key = ""
 	if key != "" and not menu_pics.has(key):
@@ -1100,7 +1100,7 @@ func _place_pictures() -> void:
 			continue
 		pic.scale = Vector2.ONE * maxf(vs.x / pic.size.x, vs.y / pic.size.y)      # the whole phone, edge to edge
 		pic.position = (vs - pic.size * pic.scale) * 0.5
-		if n == "map":                               # every act sees the map in its own light, the twin city in a mirror
+		if mode == "map":                            # every act sees the map in its own light, the twin city in a mirror
 			var act: Dictionary = meta.d.acts[int(ui.screens.spot().act) - 1]
 			pic.light(Color(String(act.tint)))
 			if act.get("flip", false):

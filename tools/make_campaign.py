@@ -35,6 +35,41 @@ AIR = {"metro2": ["snow"], "cemetery2": ["blizzard", "snow"], "drain2": ["snow"]
        "metro3": ["", "", "fog"], "cemetery3": ["rain", "fog", ""], "drain3": ["spores", ""], "city3": ["", "fog", "rain"],
        "base3": ["rain", "", "fog"], "lab3": ["", "spores"], "metro4": ["ash", "", "dust"], "cemetery4": ["embers", "dust", "ash"],
        "drain4": ["dust", ""], "base4": ["ash", "embers", "dust"], "city4": ["embers", "dust"], "lab4": ["dust", "", "dust"]}
+# places of the stages that name none, two or three stages each; one whose words speak of a place goes there
+WAY = {
+    "metro": "platform platform depot platform flooded depot platform dispatch flooded depot", "metro2": "flooded platform depot dispatch platform flooded depot platform flooded dispatch",
+    "metro3": "depot flooded platform dispatch depot platform flooded depot platform dispatch", "metro4": "platform depot flooded dispatch platform depot flooded platform depot flooded",
+    "cemetery": "cemetery cemetery crypt cemetery chapel cemetery crypt cemetery chapel crypt", "cemetery2": "cemetery crypt chapel cemetery crypt chapel cemetery crypt cemetery chapel",
+    "cemetery3": "cemetery chapel crypt cemetery yard crypt cemetery chapel crypt cemetery", "cemetery4": "crypt cemetery chapel cemetery crypt cemetery chapel crypt cemetery chapel",
+    "city": "street street yard street mall yard street mall yard street", "city2": "yard street mall hospital street yard mall street hospital yard",
+    "city3": "street yard mall street yard hospital street mall yard street", "city4": "street mall yard street hospital mall yard street mall street",
+    "lab": "lab lab hospital lab lab hospital lab hospital lab lab", "lab2": "hospital hospital lab lab roots hospital lab lab hospital lab",
+    "lab3": "tower dispatch hospital tower lab tower dispatch lab tower tower", "lab4": "moon moon lab moon roots moon moon moon moon moon",
+    "drain": "sewer sewer pumps sewer pumps flooded sewer pumps sewer pumps", "drain2": "pumps sewer flooded pumps sewer pumps flooded sewer pumps sewer",
+    "drain3": "sewer roots pumps roots sewer roots flooded roots pumps roots", "drain4": "sewer pumps roots flooded sewer pumps sewer roots flooded pumps",
+    "base": "base base hangar base hangar base yard hangar base hangar", "base2": "hangar base base hangar hospital base hangar base hangar base",
+    "base3": "base hangar base dispatch base hangar base hangar dispatch base", "base4": "base hangar base base hangar base hangar base hospital base"}
+SPOKEN = [("depot", "депо"), ("flooded", "эскалатор|затоплен|лоцман"), ("dispatch", "диспетчер|пульт|связист"), ("crypt", "склеп|крипт"), ("chapel", "часовн|церк|вальс"), ("pumps", "насос|вентил|шлюз|фильтр"),
+          ("roots", "корни|корней|оранжере|семена"), ("mall", "магазин|витрин|универмаг|манекен|распродаж"), ("yard", " двор|^двор|подъезд|качел|детск"), ("hangar", "ангар"), ("hospital", "больниц|палат|врач|дозу|операц")]
+INDOORS = ("platform", "train", "lab", "sewer", "depot", "flooded", "dispatch", "crypt", "chapel", "pumps", "roots", "mall", "hangar", "hospital")
+
+
+def where_to(c, pos, row):
+    """The place of a stage: written, spoken of, or the next one on the way of its chapter."""
+    if row.get("place") == "roof" and c["id"] == "lab3":
+        return "tower"
+    if row.get("place"):
+        return row["place"]
+    if row["kind"] in "ea" or row["kind"] == "d" and c["id"] in ("cemetery3",):
+        return c["places"][0]                 # the plane and the road need a street
+    said = row["name"] + " " + row["brief"]
+    ours = set(" ".join(v for k, v in WAY.items() if k.rstrip("234") == c["id"].rstrip("234")).split())
+    for place, words in SPOKEN:
+        if place in ours and re.search(words, said.lower()):
+            return place
+    return WAY[c["id"]].split()[pos // 2]
+
+
 RAIN = {"city": ["", "", "rain"], "base": ["", "rain", ""], "cemetery": ["", "", "", "rain"]}
 STAGES = 20
 HALF = 239         # by this stage fights are as long as they get
@@ -120,10 +155,10 @@ def build(chapters, keys):
             kind = row["kind"]
             s = dict(id="%s_%02d" % (c["id"], pos + 1), name=row["name"], brief=row["brief"], hp=hp, dmg=dmg)
             row["id"] = s["id"]
-            s["place"] = row.get("place") or c["places"][0]
+            s["place"] = where_to(c, pos, row)
             sky = AIR.get(c["id"]) or RAIN.get(c["id"]) or [""]
             air = row.get("air") or sky[pos % len(sky)]
-            if air and not (s["place"] in ("platform", "train", "lab", "sewer") and air in ("rain",)):
+            if air and not (s["place"] in INDOORS and air == "rain"):
                 s["air"] = air
             if "mod" in row:
                 s["mod"] = row["mod"]
@@ -217,7 +252,8 @@ def main():
         f.write("\n ]\n}\n")
     meta = load("meta.json")
     at = {c["id"]: c["at"] for c in meta["chapters"] if c["act"] == 1}
-    where = lambda c: [1280 - at[c["id"].rstrip("234")][0], at[c["id"].rstrip("234")][1]] if c["act"] == 3 else at[c["id"].rstrip("234")]      # the twin city is a mirror
+    crowned = dict(metro=[650, 652], cemetery=[236, 492], city=[610, 408], lab=[280, 250], drain=[1060, 486], base=[975, 236])      # maps of acts II and IV
+    where = lambda c: crowned[c["id"].rstrip("234")] if c["act"] in (2, 4) else [1280 - at[c["id"].rstrip("234")][0], at[c["id"].rstrip("234")][1]] if c["act"] == 3 else at[c["id"].rstrip("234")]      # the twin city is a mirror
     meta["chapters"] = [dict(id=c["id"], act=c["act"], name=c["name"], icon=c["icon"], at=where(c), color=c["color"], missions=[r["id"] for r in c["rows"]]) for c in chapters]
     save("meta.json", meta)
     story = load("story.json")

@@ -1,5 +1,5 @@
 ## Pictures of the 3D places without figures: <out>/<place>_<x>.png, and the mission card thumbs with "thumbs".
-## Run: xvfb-run -a godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 -s tools/preview_world.gd -- <out dir> [thumbs]
+## Run: xvfb-run -a godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 -s tools/preview_world.gd -- <out dir> [thumbs] [places…]
 extends SceneTree
 
 const Place := preload("res://src/world_3d.gd")
@@ -8,7 +8,7 @@ const Place := preload("res://src/world_3d.gd")
 func _initialize() -> void:
 	var arg := OS.get_cmdline_user_args()
 	for key in Place.places():
-		if key.begins_with("_"):
+		if key.begins_with("_") or (arg.size() > 2 and not arg.has(key)):
 			continue
 		var w: Node2D = Place.new()
 		get_root().add_child(w)

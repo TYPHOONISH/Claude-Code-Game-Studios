@@ -1,6 +1,18 @@
 {
- "voices": {"hero": 0.8, "vesper": 0.8, "lisa": 1.35, "mefody": 0.62, "grom": 0.55, "yuki": 1.5, "boss": 0.42, "third": 0.5},
- "admin": {"coins": 1000000, "gems": 1000000},
+ "voices": {
+  "hero": 0.8,
+  "vesper": 0.8,
+  "lisa": 1.35,
+  "mefody": 0.62,
+  "grom": 0.55,
+  "yuki": 1.5,
+  "boss": 0.42,
+  "third": 0.5
+ },
+ "admin": {
+  "coins": 1000000,
+  "gems": 1000000
+ },
  "_note": "Everything around the fight: modes, modifiers, skills, weapon axes, goals and rewards. Read by src/meta.gd. Numbers follow design/gdd/vesperrot-next-systems.md.",
  "bosses": {
   "places": [
@@ -10,7 +22,12 @@
    "pumpkins",
    "base",
    "sewer",
-   "roof"
+   "roof",
+   "chapel",
+   "hangar",
+   "moon",
+   "depot",
+   "roots"
   ],
   "gems": 5,
   "waves": [
@@ -50,7 +67,16 @@
    "pumpkins",
    "sewer",
    "base",
-   "roof"
+   "roof",
+   "depot",
+   "flooded",
+   "mall",
+   "yard",
+   "crypt",
+   "hangar",
+   "hospital",
+   "tower",
+   "moon"
   ]
  },
  "daily": {
@@ -65,7 +91,20 @@
    "pumpkins",
    "sewer",
    "base",
-   "roof"
+   "roof",
+   "depot",
+   "flooded",
+   "dispatch",
+   "crypt",
+   "chapel",
+   "pumps",
+   "roots",
+   "mall",
+   "yard",
+   "hangar",
+   "hospital",
+   "tower",
+   "moon"
   ]
  },
  "mods": {
@@ -970,7 +1009,7 @@
    "name": "МЕТРО: ЛЕДНИК",
    "icon": "lantern",
    "at": [
-    640,
+    650,
     652
    ],
    "color": "#7fd8ff",
@@ -1003,8 +1042,8 @@
    "name": "КЛАДБИЩЕ: ВЬЮГА",
    "icon": "skull",
    "at": [
-    1040,
-    496
+    236,
+    492
    ],
    "color": "#a9c4ff",
    "missions": [
@@ -1036,8 +1075,8 @@
    "name": "СТОКИ: ПОДО ЛЬДОМ",
    "icon": "endless",
    "at": [
-    212,
-    470
+    1060,
+    486
    ],
    "color": "#6df0d0",
    "missions": [
@@ -1069,8 +1108,8 @@
    "name": "ГОРОД: БЕЛАЯ МГЛА",
    "icon": "flame",
    "at": [
-    632,
-    412
+    610,
+    408
    ],
    "color": "#ff9ad0",
    "missions": [
@@ -1102,8 +1141,8 @@
    "name": "БАЗА: ПОСЛЕДНИЙ ПРИКАЗ",
    "icon": "king",
    "at": [
-    340,
-    246
+    975,
+    236
    ],
    "color": "#ffd27a",
    "missions": [
@@ -1135,8 +1174,8 @@
    "name": "ЛАБОРАТОРИЯ: ЯДРО",
    "icon": "hard",
    "at": [
-    972,
-    256
+    280,
+    250
    ],
    "color": "#e08bff",
    "missions": [
@@ -1366,7 +1405,7 @@
    "name": "МЕТРО: ПОСЛЕДНИЙ РЕЙС",
    "icon": "lantern",
    "at": [
-    640,
+    650,
     652
    ],
    "color": "#ff8a5c",
@@ -1399,8 +1438,8 @@
    "name": "КЛАДБИЩЕ: ВСЕ СВОИ",
    "icon": "skull",
    "at": [
-    1040,
-    496
+    236,
+    492
    ],
    "color": "#ff6f6f",
    "missions": [
@@ -1432,8 +1471,8 @@
    "name": "СТОКИ: ПРИЛИВ",
    "icon": "endless",
    "at": [
-    212,
-    470
+    1060,
+    486
    ],
    "color": "#ff9f7a",
    "missions": [
@@ -1465,8 +1504,8 @@
    "name": "БАЗА: ВСЕ, КТО ЕСТЬ",
    "icon": "king",
    "at": [
-    340,
-    246
+    975,
+    236
    ],
    "color": "#ffb85c",
    "missions": [
@@ -1498,8 +1537,8 @@
    "name": "ГОРОД: КРАСНЫЙ РАССВЕТ",
    "icon": "flame",
    "at": [
-    632,
-    412
+    610,
+    408
    ],
    "color": "#ff5b4a",
    "missions": [
@@ -1531,8 +1570,8 @@
    "name": "ЛУНА: ГОЛОД",
    "icon": "hard",
    "at": [
-    972,
-    256
+    280,
+    250
    ],
    "color": "#ffd0f0",
    "missions": [
@@ -1644,7 +1683,8 @@
    "tall": 1.0
   },
   {
-   "holds": "pistol", "id": "lisa",
+   "holds": "pistol",
+   "id": "lisa",
    "name": "Лиса",
    "look": "lisa",
    "face": "lisa",
@@ -1660,7 +1700,8 @@
    "tall": 0.95
   },
   {
-   "holds": "shotgun", "id": "mefody",
+   "holds": "shotgun",
+   "id": "mefody",
    "name": "Дед Мефодий",
    "look": "mefody",
    "face": "mefody",
@@ -1676,7 +1717,8 @@
    "tall": 1.0
   },
   {
-   "holds": "minigun", "id": "grom",
+   "holds": "minigun",
+   "id": "grom",
    "name": "Гром",
    "look": "grom",
    "face": "grom",
@@ -1692,7 +1734,8 @@
    "after": "checkpoint"
   },
   {
-   "holds": "plasma", "id": "yuki",
+   "holds": "plasma",
+   "id": "yuki",
    "name": "Юки",
    "look": "yuki",
    "face": "yuki",
@@ -2162,7 +2205,8 @@
    "street",
    "cemetery",
    "pumpkins",
-   "base"
+   "base",
+   "yard"
   ],
   "crowd": [
    [
@@ -2214,7 +2258,8 @@
    "cemetery",
    "street",
    "pumpkins",
-   "base"
+   "base",
+   "yard"
   ],
   "crowd": [
    [
@@ -2255,7 +2300,10 @@
    "street",
    "pumpkins",
    "cemetery",
-   "base"
+   "base",
+   "yard",
+   "chapel",
+   "mall"
   ]
  },
  "coop": {
@@ -2263,7 +2311,12 @@
   "places": [
    "platform",
    "street",
-   "checkpoint"
+   "checkpoint",
+   "yard",
+   "chapel",
+   "depot",
+   "hangar",
+   "moon"
   ],
   "waves": 5,
   "harder": 6,
@@ -2314,8 +2367,9 @@
   {
    "n": 2,
    "name": "АКТ II: ЗИМА",
-   "tint": "#d4e2ff",
-   "bits": "#ffffff"
+   "tint": "#ffffff",
+   "bits": "#ffffff",
+   "pic": "map2"
   },
   {
    "n": 3,
@@ -2327,8 +2381,9 @@
   {
    "n": 4,
    "name": "АКТ IV: РАССВЕТ",
-   "tint": "#ff9a88",
-   "bits": "#ff9a6a"
+   "tint": "#ffffff",
+   "bits": "#ff9a6a",
+   "pic": "map4"
   }
  ]
 }

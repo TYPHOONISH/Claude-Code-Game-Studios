@@ -883,6 +883,16 @@ func _test_quick_tap(g: Node3D) -> void:
 	check(g.ui.held("fire"), "a quick tap on fire is not lost")
 	g.ui._t += 1.0
 	check(not g.ui.held("fire"), "and it does not stick")
+	g.ui._press(5, p)
+	var slid := InputEventScreenDrag.new()
+	slid.index = 5
+	slid.position = g.ui._layout()["dash"].c * g.ui._k + g.ui._at
+	g.ui._input(slid)
+	check(not g.ui.consume("dash") and g.ui.held("fire"), "a thumb that slides from fire onto the dash does not dash")
+	g.ui._release(5)
+	g.ui._press(5, slid.position)
+	check(g.ui.consume("dash"), "a touch of the dash does")
+	g.ui._release(5)
 	g.mode = "title"
 
 
@@ -901,6 +911,33 @@ func _test_coop(g: Node3D) -> void:
 	check(g.enemies[0].hp > 0.0 and c._out.any(func(e: Array) -> bool: return e[0] == "hit"), "the guest reports a hit and kills nobody")
 	c._got({"e": [["die", 1, "bullet", "rifle"]]})
 	check(g.enemies[0].hp <= 0.0 and g.kills == 1, "the host says who dies")
+	for late in [0.0, 0.1, 0.2]:                 # words come late and in bunches: the mate still runs at his own pace
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		var post: Array = []
+		for k in range(160):
+			post.append([k * 0.05 + rng.randf() * late, 100.0 + k * 0.05, 4.0 + k * 0.05 * 3.75])
+			if k > 0:
+				post[k][0] = maxf(post[k][0], post[k - 1][0])      # the line keeps the order
+		g.lane += 60.0
+		c.mate.path = []
+		var top := 0.0
+		var low := 0.0
+		var hops := 0
+		for f in range(470):
+			while not post.is_empty() and post[0][0] <= f / 60.0:
+				var w: Array = post.pop_front()
+				c._mate_state([w[2], 1, 1, 0, "pistol", "00000000", -1.0, 0, 60, 120, 0, 0.0, 0, -1, w[1]])
+			var from: float = c.mate.x
+			c._trace(1.0 / 60.0)
+			hops += int(c.mate.dash)
+			if f > 90:
+				top = maxf(top, (c.mate.x - from) * 60.0)
+				low = minf(low, (c.mate.x - from) * 60.0)
+		g.lane -= 60.0
+		print("mate, words up to %.1f s late: pace %.1f..%.1f" % [late, low, top])
+		check(top < 3.75 * 1.25 and low >= 0.0 and hops == 0, "the mate runs evenly, words up to %.1f s late" % late)
+	c.mate.path = []
 	c._got({"s": [g.hero_x + 0.5, -1, 0, 1, "shotgun", "00000000", -1.0, 0, 60, 120, 0, 0.0, 0]})
 	c.mate.x = c.mate.tx
 	g.hp = 0.0
@@ -1044,7 +1081,14 @@ func _test_cards(g: Node3D) -> void:
 		check(s.act_now() == n and g.ui._layout().has("act") == (n < 4) and g.ui._layout().has("act_back") == (n > 1), "act %d has its map" % n)
 		check(g.meta.d.chapters.filter(func(c: Dictionary) -> bool: return int(c.act) == n).size() == 6, "and six locations")
 	s.open_place(true)
-	check(s.cards(s.chapter()).size() == 9, "nine modes")
+	check(s.cards(s.chapter()).size() == 10, "ten modes")
+	var tabs: Dictionary = g.ui._layout()
+	check(tabs.card_2.rect.get_area() > tabs.card_3.rect.get_area() * 4.0 and s.cards(s.chapter()).slice(0, 3).map(func(k: Dictionary) -> String: return k.mode) == ["rogue", "tower", "coop"], "three of them are the main ones")
+	for i in range(10):
+		check(g.ui.whole().encloses(tabs["card_%d" % i].rect) and not tabs["card_%d" % i].rect.intersects(tabs.start.rect) and not tabs["card_%d" % i].rect.intersects(tabs.back.rect), "mode %d lies whole on the screen" % i)
+	s._begin(s.cards(s.chapter())[2])
+	check(g.mode == "coop", "the big card opens the room for two")
+	s.open_place(true)
 	for k in s.cards(s.chapter()):
 		check(k.name != "" and k.sub != "" and k.about != "" and k.icon != "", "a card of the mode %s tells everything" % k.mode)
 		check(FileAccess.file_exists("res://assets/sprites/icons/" + k.icon + ".png"), "icon " + k.icon)

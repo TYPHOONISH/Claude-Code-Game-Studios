@@ -2554,6 +2554,14 @@
  },
  "coop": {
   "site": "vesperrot.romabraslavsk.workers.dev",
+  "lag": [0.12, 0.35],
+  "card": {
+   "name": "Вдвоём",
+   "sub": "Бой на двоих по сети",
+   "icon": "skins",
+   "place": "carriage",
+   "about": "Позови друга по номеру комнаты или найди напарника. Упал один, второй его поднимет."
+  },
   "places": [
    "platform",
    "carriage",
@@ -2609,11 +2617,13 @@
   "name": "РЕЖИМЫ",
   "color": "#ff9a3c",
   "icon": "cup",
+  "main": 3,
   "modes": [
-   "tower",
-   "event",
-   "daily",
    "rogue",
+   "tower",
+   "coop",
+   "daily",
+   "event",
    "bosses",
    "timed",
    "escape",

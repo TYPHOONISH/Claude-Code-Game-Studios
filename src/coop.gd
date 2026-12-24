@@ -463,7 +463,7 @@ func begin() -> void:
 	main.add_child(root)
 	var x := 13.0 if host else 10.8
 	mate.merge({"node": root, "x": x, "tx": x, "px": x, "face": 1, "moving": false, "aim": false, "art": "pistol", "accent": "", "reload": -1.0, "dash": false,
-		"hp": 100.0, "hpmax": 100.0, "down": false, "help": 0.0, "inv": false, "slash": 0.0, "v": 0.0}, true)
+		"hp": 100.0, "hpmax": 100.0, "down": false, "help": 0.0, "inv": false, "slash": 0.0, "path": [], "clock": 0.0, "lag": float(_d().lag[0])}, true)
 
 
 ## The fight is over or the mate is gone.
@@ -524,7 +524,8 @@ func _my_state() -> Array:
 	var g: Node3D = main.gun
 	var item: String = main.sel
 	return [snappedf(main.hero_x, 0.01), main.hero_face, int(main.moving and main.dash_t <= 0.0 and not down), int(g.aim > 0.4), main.art_for(item), main.accent_for(item).to_html(),
-		snappedf(g.reload, 0.02), int(main.dash_t > 0.0), roundi(maxf(0.0, main.hp)), roundi(main.hp_max), int(down), snappedf(help, 0.02), int(main.inv > 0.0), snappedf(main.gear.mech.hp / main.gear.mech.hpmax, 0.01) if main.gear.riding() else -1]
+		snappedf(g.reload, 0.02), int(main.dash_t > 0.0), roundi(maxf(0.0, main.hp)), roundi(main.hp_max), int(down), snappedf(help, 0.02), int(main.inv > 0.0), snappedf(main.gear.mech.hp / main.gear.mech.hpmax, 0.01) if main.gear.riding() else -1,
+		Time.get_ticks_msec() / 1000.0]
 
 
 func _crowd() -> Array:
@@ -831,11 +832,8 @@ func _mech_sync(dt: float) -> void:
 
 
 func _mate_state(s: Array) -> void:
-	var was: float = mate.tx
 	mate.tx = clampf(float(s[0]), -5.0, main.lane + 5.0)
-	mate.v = clampf((mate.tx - was) / 0.05, -30.0, 30.0)
 	mate.face = 1 if int(s[1]) >= 0 else -1
-	mate.moving = bool(int(s[2]))
 	mate.aim = bool(int(s[3]))
 	var art := str(s[4])
 	var base := art.get_slice("_", 0)
@@ -843,7 +841,13 @@ func _mate_state(s: Array) -> void:
 		mate.art = art
 	mate.accent = str(s[5])
 	mate.reload = clampf(float(s[6]), -1.0, 1.0)
-	mate.dash = bool(int(s[7]))
+	var when: float = s[14] if s.size() > 14 and s[14] is float else Time.get_ticks_msec() / 1000.0
+	if not mate.path.is_empty() and (when < mate.path[-1][0] - 1.0 or when > mate.path[-1][0] + 1.0):
+		mate.path.clear()                          # he was away: a new trace
+	if mate.path.is_empty() or when > mate.path[-1][0]:
+		mate.path.append([when, mate.tx, bool(int(s[2])), bool(int(s[7]))])
+	if mate.path.size() > 40:
+		mate.path.pop_front()
 	mate.hp = float(s[8])
 	mate.hpmax = maxf(1.0, float(s[9]))
 	mate.down = bool(int(s[10]))
@@ -1017,14 +1021,40 @@ func follow(dt: float) -> void:
 				main._slam(e, main.tuning[e.kind])
 
 
+## Leads the mate along the trace his phone has sent, a moment late and at the pace he really had: words that come in
+## bunches must not throw him about. `lag` grows when the line is uneven.
+func _trace(dt: float) -> void:
+	var path: Array = mate.path
+	if path.is_empty():
+		mate.x = lerpf(mate.x, mate.tx, 1.0 - exp(-dt * 14.0))
+		return
+	var last: Array = path[-1]
+	var gap: float = last[0] - mate.lag - mate.clock
+	if absf(gap) > 1.0:
+		mate.clock = last[0] - mate.lag
+	else:
+		mate.clock += dt * clampf(1.0 + gap * 2.0, 0.8, 1.2)
+	mate.lag = move_toward(mate.lag, float(_d().lag[0]), dt * 0.01)
+	if mate.clock > last[0]:                       # nothing to show yet: he waits, and next time we stay further behind
+		mate.lag = minf(float(_d().lag[1]), mate.lag + dt)
+		mate.clock = last[0]
+	while path.size() > 2 and path[1][0] <= mate.clock:
+		path.pop_front()
+	var a: Array = path[0]
+	var b: Array = path[1] if path.size() > 1 else a
+	var k := clampf((mate.clock - a[0]) / maxf(0.001, b[0] - a[0]), 0.0, 1.0)
+	mate.x = lerpf(a[1], b[1], k)
+	var now: Array = b if k >= 1.0 else a
+	mate.moving = now[2]
+	mate.dash = now[3]
+
+
 ## Moves and draws the second hero.
 func sync(dt: float) -> void:
 	if not mate.has("node"):
 		return
 	var g: Node3D = mate.node
-	mate.tx += mate.v * dt if mate.moving or mate.dash else 0.0
-	mate.v *= exp(-dt * 4.0)
-	mate.x = lerpf(mate.x, mate.tx, 1.0 - exp(-dt * 14.0))
+	_trace(dt)
 	g.position = Vector3(mate.x, 0.0, -0.03)
 	g.scale.x = float(mate.face)
 	g.set_accent(Color.from_string(mate.accent, Color(0, 0, 0, 0)))

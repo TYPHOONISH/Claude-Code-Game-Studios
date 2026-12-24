@@ -121,6 +121,9 @@ func _mode_card(id: String) -> Dictionary:
 		var md: Dictionary = main.meta.d.mods[t.mod]
 		return {"mode": "daily", "name": Words.t("Испытание дня"), "sub": Words.t("Награда получена") if int(main.meta.s.daily_day) >= day else Words.t("Награда: 150 монет, 2 кр."), "place": t.place, "icon": "calendar",
 			"about": Words.t("Убей %d. Условие «%s»: %s.") % [int(main.meta.d.daily.target), md.name, md.about], "open": main.won("metro_platform"), "daily": true}
+	if id == "coop":
+		var k: Dictionary = main.meta.d.coop.card
+		return {"mode": id, "name": Words.t(k.name), "sub": Words.t(k.sub), "place": k.place, "about": Words.t(k.about), "open": true, "icon": k.icon, "air": ""}
 	var m: Dictionary = main.meta.d.modes[id]
 	var out := {"mode": id, "name": m.name, "sub": m.sub, "place": m.place, "about": m.about, "open": main.won(m.get("after", "")), "icon": m.icon, "air": ""}
 	if id == "tower":
@@ -129,6 +132,8 @@ func _mode_card(id: String) -> Dictionary:
 		var pay: Dictionary = main.arena.tower_pay(n)
 		out.merge({"name": Words.t("Башня: этаж %d") % n, "sub": main.Stage.task(f), "place": f.place, "air": f.air,
 			"about": Words.t("За победу: %d монет") % int(pay.coins) + (Words.t(", %d кр. и чертёж") % int(pay.gems) if pay.has("gems") else "") + ". " + m.about}, true)
+	elif id == "rogue" and main.rogue_best > 0:
+		out.sub = Words.t("Рекорд: волна %d") % main.rogue_best
 	elif id == "event":
 		var e: Dictionary = main.arena.event(day)
 		var next: Dictionary = main.arena.event_next()
@@ -256,6 +261,9 @@ func _l_place(L: Dictionary) -> void:
 	if main.dark_open(chapter()):
 		L["dark"] = _b(40, 548, 280, 84, Words.t("ОБЫЧНЫЙ") if main.dark else Words.t("КОШМАР"), "grey" if main.dark else "red", {"ic": "hard"})
 	var list := cards(chapter())
+	if main.arena_on:
+		_l_arena(L, list)
+		return
 	var x: float = show.cards_from(list.size())
 	for i in range(list.size()):
 		var r := Rect2(x + i * CARD_STEP, 126, 290, 330)
@@ -263,6 +271,21 @@ func _l_place(L: Dictionary) -> void:
 			L["card_%d" % i] = {"rect": r, "label": "", "col": Color.WHITE, "card": list[i]}
 	if main.card_sel < list.size() and list[main.card_sel].open:
 		L["start"] = _b(960, 548, 280, 84, Words.t("НАЧАТЬ"), "gold", {"ic": "play"})
+
+
+## The arena: the main modes on big cards, the others small in a row below.
+func _l_arena(L: Dictionary, list: Array) -> void:
+	var big := int(main.meta.d.arena.main)
+	var left: float = 20.0 - ui._ox * 0.72
+	var wide: float = 1280.0 - left * 2.0
+	for i in range(list.size()):
+		var n := big if i < big else list.size() - big
+		var gap := 14.0 if i < big else 8.0
+		var w: float = (wide - gap * (n - 1)) / n
+		var k := i if i < big else i - big
+		L["card_%d" % i] = {"rect": Rect2(left + k * (w + gap), 90.0 if i < big else 418.0, w, 288.0 if i < big else 112.0), "label": "", "col": Color.WHITE, "card": list[i]}
+	if main.card_sel < list.size() and list[main.card_sel].open:
+		L["start"] = _b(960, 624, 280, 84, Words.t("НАЧАТЬ"), "gold", {"ic": "play"})
 
 
 func _l_armory(L: Dictionary) -> void:
@@ -621,6 +644,10 @@ func _a_place() -> void:
 
 
 func _begin(c: Dictionary) -> void:
+	if c.get("mode", "") == "coop":
+		back_to = "map"
+		_go("coop")
+		return
 	if c.has("mission"):
 		main._set_mission(c.mission)
 		main.mod = ""
@@ -1186,7 +1213,70 @@ func _snow(tone: Color, up := false) -> void:
 		ui.Living.spot(ui, full.position + Vector2(x, full.size.y - y if up else y), size, Color(tone, 0.35 + 0.4 * a))
 
 
+func _d_arena() -> void:
+	var c := chapter()
+	_title(c.name)
+	var L := layout()
+	var list := cards(c)
+	var big := int(main.meta.d.arena.main)
+	ui._text(Words.t("ДРУГИЕ РЕЖИМЫ"), Vector2(640, 407), 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	for i in range(list.size()):
+		var n := "card_%d" % i
+		var k: Dictionary = list[i]
+		var r: Rect2 = L[n].rect
+		var on: bool = main.card_sel == i
+		var come: float = ui._enter(0.05 * i)
+		if come < 0.01:
+			continue
+		var tone := Color.WHITE if k.open else Color(1, 1, 1, 0.55)
+		ui._push(r.get_center(), come * ui._btn_scale(n) * (1.0 + (0.01 * sin(ui._t * 3.6) if on else 0.0)))
+		ui._frame("slot_on" if on else "slot", r)
+		if i < big:
+			var th := Rect2(r.position + Vector2(17, 17), r.size - Vector2(34, 34))
+			ui._thumb(k.place, th, i)
+			ui._pill(Rect2(th.position.x, th.end.y - 92, th.size.x, 92), Color(0.05, 0.02, 0.12, 0.78), 14.0)
+			var at := Vector2(r.get_center().x, th.position.y + 82.0)
+			var dim := Color.WHITE if k.open else Color(0.35, 0.35, 0.45)
+			var foot: float = th.end.y - 92.0
+			var bob := 3.0 * sin(ui._t * 2.0 + i)
+			match k.mode:                                 # who waits there, alive
+				"rogue":
+					ui._walker("walker", Vector2(at.x - 118.0, foot), 140.0, 1.0, dim, 130.0)
+					ui._walker("runner", Vector2(at.x + 118.0, foot), 140.0, -1.0, dim, 130.0)
+				"tower": ui._walker("boss", Vector2(at.x + 104.0, foot), 154.0, -1.0, dim, 150.0)
+				"coop":
+					ui._face("hero", at + Vector2(-66.0, bob), 60.0)
+					ui._face("lisa", at + Vector2(66.0, -bob), 60.0)
+			if k.open:
+				if k.mode != "coop":
+					ui._icon(k.icon, at - Vector2(70.0 if k.mode == "tower" else 0.0, 0.0), 54.0 + 2.0 * sin(ui._t * 2.4 + i * 1.7))
+			else:
+				ui._pill(th, Color(0.0, 0.03, 0.04, 0.5), 14.0)
+				ui._lock(at, 40)
+			ui._fit(k.name, Vector2(at.x, th.end.y - 48), 38, th.size.x - 30, tone)
+			ui._fit(k.sub, Vector2(at.x, th.end.y - 17), 21, th.size.x - 30, GOLD if k.open else DIM)
+			if on and k.open:
+				ui._glint(th, 1.0)
+		else:
+			var th := Rect2(r.position + Vector2(11, 11), r.size - Vector2(22, 22))
+			ui._thumb(k.place, th, i)
+			ui._pill(th, Color(0.03, 0.01, 0.09, 0.62), 12.0)
+			if k.open:
+				ui._icon(k.icon, Vector2(r.get_center().x, th.position.y + 30), 24)
+			else:
+				ui._lock(Vector2(r.get_center().x, th.position.y + 30), 17)
+			ui._fit(k.name, Vector2(r.get_center().x, th.end.y - 14), 20, th.size.x - 14, Color(0.6, 1.0, 0.7) if k.get("daily", false) and k.open else tone)
+		ui._pop()
+	if main.card_sel < list.size():
+		var k: Dictionary = list[main.card_sel]
+		var tail: String = "" if main.card_sel < big else String(k.sub) + ". "
+		ui._para(tail + k.about if k.open else Words.t("Сначала пройди предыдущую миссию."), Rect2(150, 540, 980, 60), 22, Color.WHITE, true)
+
+
 func _d_place() -> void:
+	if main.arena_on:
+		_d_arena()
+		return
 	var c := chapter()
 	if main.dark:                                    # the room turns red and breathes
 		ui._pill(ui.whole(), Color(0.55, 0.0, 0.05, 0.3 + 0.06 * sin(ui._t * 1.7)), 0.0)

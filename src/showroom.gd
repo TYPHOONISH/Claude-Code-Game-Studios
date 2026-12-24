@@ -76,8 +76,8 @@ func let_go() -> void:
 
 ## How far the ribbon can go.
 func reach() -> float:
-	if main.mode == "missions":
-		return _spare(screens.chapter().get("missions", screens.chapter().get("modes", [])).size())
+	if main.mode == "missions":                 # the modes all fit on the screen
+		return _spare(screens.chapter().get("missions", []).size())
 	return maxf(0.0, main.meta.d["pass"].tiers.size() * STEP + 30.0 - (1280.0 + ui._ox - FROM_X))
 
 

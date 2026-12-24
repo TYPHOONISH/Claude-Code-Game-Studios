@@ -251,6 +251,8 @@ func _input(event: InputEvent) -> void:
 			var o: Dictionary = _layout().get(old, {})
 			if not o.is_empty() and ((event.position - _at) / _k).distance_to(o.c) < o.r * 2.0:
 				return                                 # a thumb that slips off the edge still holds the button
+		if b != "" and not b in ["left", "right", "fire"]:      # what works at a touch wants a touch: no dash from a thumb that slid
+			return
 		if b != old:                               # a finger sliding from one button to another
 			_release(event.index)
 			_press(event.index, event.position)

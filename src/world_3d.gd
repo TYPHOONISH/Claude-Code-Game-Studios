@@ -14,6 +14,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, %s;
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 part = vec4(0.0, 0.0, 1.0, 1.0);   // the used piece of the picture
+uniform vec2 slide = vec2(0.0);                 // how far a wall that rushes past has gone
 uniform vec3 ambient = vec3(0.5);
 uniform vec3 fog_c = vec3(0.1);
 uniform vec3 fog_d = vec3(14.0, 40.0, 0.8);
@@ -39,7 +40,7 @@ void vertex() {
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 void fragment() {
-	vec2 uv = abs(mod(UV + 1.0, 2.0) - 1.0);      // every second repeat is mirrored: no seams
+	vec2 uv = abs(mod(UV + slide + 1.0, 2.0) - 1.0);      // every second repeat is mirrored: no seams
 	vec2 at = part.xy + uv * part.zw;
 	vec4 t = texture(tex, at, flip_y < 0.0 ? 2.5 : 0.0);
 	vec3 col = t.rgb;
@@ -109,6 +110,9 @@ var posts: Array = []          # [x, z, half width] of the columns: they hide th
 var spots := {}                # prop picture -> [[x, z, w, h], ...]
 var sharp := 1.0               # picture size of the 3D view, and what else src/quality.gd saves on slow phones
 var fine := true
+var gone := Vector2.ZERO       # how far the ground under a moving place has gone (world units)
+var trains := {}               # picture -> {cars, w, x, dir, on}: the trains of this place
+var _rush: Array = []          # layers that rush past: [material, width, height, share of the speed]
 var _twins: Array[MeshInstance3D] = []   # reflections under the floor
 var _near: Array = []
 var bolt := 0.0                # lightning, 0..1
@@ -122,13 +126,21 @@ static func places() -> Dictionary:
 	return _places
 
 
+## Are all the pictures of this place here?
+static func here(key: String) -> bool:
+	var d: Dictionary = places()[key]
+	return ResourceLoader.exists(ART + key + ("_p0.webp" if (d.props as Array).size() > 0 else "_floor.webp")) and [d.floor, d.get("ceiling", d.floor), d.get("behind", d.floor)].all(func(l: Dictionary) -> bool: return ResourceLoader.exists(ART + String(l.tex) + ".webp"))
+
+
 ## Builds the place `key`.
 func setup(key: String, _side := 0.0) -> void:
-	if not ResourceLoader.exists(ART + key + "_floor.webp"):   # its pictures are still on their way (src/packs.gd)
+	if not here(key):   # its pictures are still on their way (src/packs.gd)
 		key = STAND_IN
 	shown = key
 	spec_ = places()[key]
 	cfg = {}
+	for old in [_a, lamps, trains, _rush, posts, spots]:
+		old.clear()
 	_rng.seed = hash(key)
 	if _solid == null:
 		_solid = Shader.new()
@@ -159,6 +171,11 @@ func setup(key: String, _side := 0.0) -> void:
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(sheet)
 	_build()
+	for d in spec_.life:
+		if d.kind == "train":
+			_make_train(d)
+	if spec_.has("line"):
+		_make_train(spec_.line)
 	_glow = Node2D.new()
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -167,6 +184,8 @@ func setup(key: String, _side := 0.0) -> void:
 	add_child(_glow)
 	for d in spec_.life:
 		var a := _make_actor(d)
+		if d.kind == "train":
+			a.t = -float(d.every) * 0.35
 		if d.kind == "bats":
 			a.t = -float(d.every) * 0.5
 		_a.append(a)
@@ -301,10 +320,20 @@ func _build() -> void:
 	if spec_.has("wall"):
 		var wl: Dictionary = spec_.wall
 		var w: float = float(wl.h) * _size(wl.tex).aspect()
-		_put(_faces([[[Vector3(LEFT, wl.h, 0), Vector3(right, wl.h, 0), Vector3(right, 0, 0), Vector3(LEFT, 0, 0)], Vector3.BACK, Rect2(LEFT / w, 0, (right - LEFT) / w, 1)]]),
-			wl.tex, Vector3(0, 0, wl.z), 0, false, true)
-		for i in range(floori(LEFT / w), ceili(right / w)):
-			on_wall.append([i * w, w, float(wl.h), float(wl.z), posmod(i, 2) == 1])
+		var low: float = wl.get("y", 0.0)
+		var glass: bool = spec_.has("behind")
+		if glass:
+			_layer(spec_.behind, false)
+		var wall := _layer(wl, glass or bool(wl.get("clear", false)))
+		if spec_.has("move") and not glass:
+			_rush.append([wall.material_override, w, float(wl.h), 1.0])
+		var from := floori(LEFT / w)
+		var to := ceili(right / w)
+		if not _rush.is_empty() and not glass:       # whole pairs, so a lamp that leaves on one side comes in on the other
+			from -= posmod(from, 2)
+			to += posmod(to, 2)
+		for i in range(from, to):
+			on_wall.append([i * w, w, float(wl.h), float(wl.z), posmod(i, 2) == 1, 0.0, 1.0, low])
 	if spec_.has("mid"):
 		var md: Dictionary = spec_.mid
 		var w: float = float(md.h) * _size(md.tex).aspect()
@@ -375,6 +404,8 @@ func _build() -> void:
 		if not l.has("prop"):
 			for p in _wall_points(l.at, on_wall):
 				_lamp_at(l, p)
+				if spec_.has("move"):
+					lamps[-1].merge({"rides": not spec_.has("behind"), "x0": p.x, "y0": p.y})
 	for d in spec_.life:                          # eyes and the ghost train look out of points on the wall
 		if d.has("at"):
 			var pts := _wall_points(d.at, on_wall)
@@ -388,9 +419,48 @@ func _wall_points(at: Array, on_wall: Array) -> Array:
 		if t.size() > 5 and (u < float(t[5]) or u > float(t[6])):
 			continue
 		var x: float = t[0] + (1.0 - u if t[4] else u) * float(t[1])
-		if x > LEFT and x < right:
-			out.append(Vector3(x, (1.0 - float(at[1])) * float(t[2]), float(t[3]) + 0.5))
+		if x > LEFT and x < right or t.size() > 7 and spec_.has("move"):
+			out.append(Vector3(x, (1.0 - float(at[1])) * float(t[2]) + (float(t[7]) if t.size() > 7 else 0.0), float(t[3]) + 0.5))
 	return out
+
+
+## A wall over the whole length of the place.
+func _layer(d: Dictionary, clear: bool) -> MeshInstance3D:
+	var w: float = float(d.h) * _size(d.tex).aspect()
+	var low: float = d.get("y", 0.0)
+	var mi := _put(_faces([[[Vector3(LEFT, d.h, 0), Vector3(right, d.h, 0), Vector3(right, 0, 0), Vector3(LEFT, 0, 0)], Vector3.BACK, Rect2(LEFT / w, 0, (right - LEFT) / w, 1)]]),
+		d.tex, Vector3(0, low, d.z), -70 if clear else 0, clear, low == 0.0 and not clear)
+	if d.has("rush"):
+		_rush.append([mi.material_override, w, float(d.h), float(d.rush)])
+	return mi
+
+
+## The wagons of a train that can come by: {tex, h, z, cars}. They wait out of sight.
+func _make_train(d: Dictionary) -> void:
+	var w: float = float(d.h) * _size(d.tex).aspect()
+	var cars: Array = []
+	for i in range(int(d.cars)):
+		cars.append(_put(_card(w, d.h), d.tex, Vector3(-999.0, float(d.get("y", 0.0)), d.z), 40 if float(d.z) > -2.0 else 0, true, false, {"half": 1e6}))
+	trains[d.tex] = {"cars": cars, "w": w, "x": -999.0, "dir": 1.0, "on": false, "len": w * cars.size(), "z": float(d.z), "h": float(d.h)}
+
+
+## Puts the nose of a train at x; it runs towards dir.
+func train_at(tex: String, x: float, dir: float) -> void:
+	var t: Dictionary = trains[tex]
+	t.x = x
+	t.dir = dir
+	t.on = true
+	for i in range(t.cars.size()):
+		var c: MeshInstance3D = t.cars[i]
+		c.position.x = x - dir * (i + 0.5) * float(t.w)
+		c.position.y = 0.03 * sin(clock * 31.0 + i * 1.7)
+		c.scale.x = dir
+
+
+func train_off(tex: String) -> void:
+	trains[tex].on = false
+	for c in trains[tex].cars:
+		c.position.x = -999.0
 
 
 ## The dark patch a thing leaves on the floor it stands on.
@@ -443,6 +513,13 @@ func _hidden(p: Vector3) -> bool:
 			var x: float = eye.position.x + (p.x - eye.position.x) * (EYE - float(s[1])) / (EYE - p.z)
 			if absf(x - float(s[0])) < float(s[2]):
 				return true
+	for key in trains:
+		var t: Dictionary = trains[key]
+		if t.on and t.z > p.z:
+			var q := eye.position + (p - eye.position) * (EYE - float(t.z)) / (EYE - p.z)
+			var back: float = (t.x - q.x) * t.dir
+			if back > 0.0 and back < t.len and q.y < float(t.h) * 0.94:
+				return true
 	return false
 
 
@@ -458,6 +535,8 @@ func _process(dt: float) -> void:
 	clock += dt
 	_fear = maxf(0.0, _fear - dt)
 	rumble = 0.0
+	if spec_.has("move"):
+		_go(dt)
 	for a in _a:
 		a.t += dt
 		_live(a, dt)
@@ -467,10 +546,36 @@ func _process(dt: float) -> void:
 	_glow.queue_redraw()
 
 
+## The place rides on: what stands outside goes by, its lamps with it.
+func _go(dt: float) -> void:
+	gone += Vector2(spec_.move[0], spec_.move[1]) * dt
+	rumble = float(spec_.get("rattle", 0.0))
+	for r in _rush:
+		(r[0] as ShaderMaterial).set_shader_parameter("slide", Vector2(fposmod(gone.x * r[3] / r[1], 2.0), fposmod(gone.y * r[3] / r[2], 2.0)))
+	if spec_.has("behind"):
+		return
+	var wl: Dictionary = spec_.wall
+	var w: float = float(wl.h) * _size(wl.tex).aspect()
+	var from := floori(LEFT / w)
+	from -= posmod(from, 2)
+	var to := ceili(right / w)
+	to += posmod(to, 2)
+	for l in lamps:
+		if not l.get("rides", false):
+			continue
+		l.p.x = from * w + fposmod(float(l.x0) - gone.x - from * w, (to - from) * w)
+		if gone.y != 0.0:                            # a shaft: the picture and its mirror image, one above the other
+			var h: float = wl.h
+			var low: float = wl.get("y", 0.0)
+			var v := fposmod(float(l.y0) - low + gone.y, 2.0 * h)
+			l.p.y = low + v
+			l["off"] = v > h
+
+
 ## Gives the shader the strongest lights near the camera.
 func _light_up() -> void:
 	var cx := eye.position.x
-	_near = lamps.filter(func(l: Dictionary) -> bool: return absf(l.p.x - cx) < 14.0)
+	_near = lamps.filter(func(l: Dictionary) -> bool: return absf(l.p.x - cx) < 14.0 and not l.get("off", false))
 	_near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(a.p.x - cx) - a.r < absf(b.p.x - cx) - b.r)
 	var pos := PackedVector4Array()
 	var col := PackedVector3Array()
@@ -532,6 +637,19 @@ func _live(a: Dictionary, dt: float) -> void:
 					_again(a)
 		"crow", "eyes":
 			_step(a, dt)
+		"train":                                     # goes by behind everybody
+			var tr: Dictionary = trains[a.d.tex]
+			if a.t > 0.0:
+				if a.t - dt <= 0.0:
+					heard.emit("train")
+					a["dir"] = 1.0 if _rng.randf() < 0.5 else -1.0
+					a["x"] = cx - float(a.dir) * 22.0
+				a["x"] = float(a.x) + float(a.dir) * float(a.d.speed) * dt
+				train_at(a.d.tex, a.x, a.dir)
+				rumble = maxf(rumble, 0.6)
+				if (float(a.x) - cx) * float(a.dir) > 22.0 + float(tr.len):
+					train_off(a.d.tex)
+					_again(a)
 		"storm":                                     # a flash, a second weaker one, then the thunder
 			if a.t > 0.0:
 				if a.t - dt <= 0.0:
@@ -618,6 +736,16 @@ func _draw() -> void:
 					for p in a.p:
 						var u: float = fposmod(clock * 0.16 + p[3], 1.0)
 						_blob(self, at(Vector3(float(s[0]) + (p[0] - 0.5) * 0.3 + u * u * 0.9, float(s[3]) + u * 3.4, s[1])), Vector2.ONE * (0.18 + 0.7 * u) * _k, Color(0.12, 0.08, 0.12, 0.3 * sin(u * PI)), puff())
+			"draft":                                     # streaks of air past a moving roof
+				for p in a.p:
+					var z: float = lerpf(-3.0, 2.5, p[1])
+					var x: float = cx - 14.0 + fposmod(p[0] * 28.0 - float(spec_.move[0]) * (1.0 + 0.8 * p[2]) * clock - cx, 28.0)
+					var y: float = 0.4 + 5.8 * p[3]
+					if spec_.move[0] != 0.0:
+						draw_line(at(Vector3(x, y, z)), at(Vector3(x + 1.2 + 1.6 * p[2], y, z)), Color(a.c, float(d.a)), 2.0)
+					else:
+						y = -1.0 + fposmod(p[3] * 9.0 + float(spec_.move[1]) * (1.0 + 0.8 * p[2]) * clock, 9.0)
+						draw_line(at(Vector3(x, y, z)), at(Vector3(x, y - 0.8 - 0.8 * p[2], z)), Color(a.c, float(d.a)), 2.0)
 			"bats":
 				for b in a.p:
 					_bat(at(Vector3(b[0], b[1] + 0.18 * sin(clock * 2.4 + b[3]), b[4])), sin(clock * 17.0 + b[3]), 0.16 * _scale_at(b[4]), signf(b[2]))
@@ -645,6 +773,13 @@ func _draw_light() -> void:
 		_blob(_glow, at(burst.p), Vector2(1.6, 1.0) * float(burst.r) * 0.55 * _k, Color(burst.c, minf(0.16, 0.07 * burst.v)))
 	if bolt > 0.01:
 		_glow.draw_rect(Rect2(Vector2.ZERO, _mid * 2.0), Color(0.62, 0.72, 1.0, 0.42 * bolt))
+	for key in trains:                               # the headlight and the lit windows on the ground
+		var t: Dictionary = trains[key]
+		if t.on:
+			var nose := at(Vector3(t.x, 1.1, t.z))
+			_blob(_glow, nose, Vector2.ONE * 1.5 * _k, Color(1.0, 0.92, 0.7, 0.75))
+			_blob(_glow, nose + Vector2(float(t.dir) * 2.6 * _k, 0), Vector2(3.6, 0.9) * _k, Color(1.0, 0.92, 0.7, 0.4))
+			_blob(_glow, at(Vector3(float(t.x) - float(t.dir) * float(t.len) * 0.5, 0.0, t.z)), Vector2(float(t.len) * 0.55, 0.7) * _k, Color(1.0, 0.8, 0.5, 0.35))
 	for a in _a:
 		var d: Dictionary = a.d
 		match a.k:

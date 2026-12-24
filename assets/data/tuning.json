@@ -159,7 +159,8 @@
   "krasnukh_from": 4,
   "hooded_from": 3,
   "locals_from": 2,
-  "locals": {"icestation": ["bride", "gasman", "guard"], "snowforest": ["hound", "hooded", "bride"], "icecave": ["diver", "spitter", "hound"], "fair": ["bride", "runner", "krasnukh"], "outpost": ["soldier", "guard", "hound"], "core": ["guard", "spitter", "gasman"], "cleanstation": ["granny", "bride", "screamer"], "riverside": ["hooded", "coffin", "diver"], "greenhouse": ["spitter", "granny", "hooded"], "twinstreet": ["bride", "granny", "screamer"], "port": ["diver", "soldier", "gasman"], "studio": ["screamer", "guard", "bride"], "antenna": ["screamer", "soldier", "gasman"], "skytrain": ["sieve", "guard", "hound"], "orchard": ["bride", "coffin", "hooded"], "dam": ["diver", "spitter", "gasman"], "launchpad": ["soldier", "guard", "gasman"], "barricade": ["sieve", "guard", "screamer"], "moonsurface": ["screamer", "hooded", "coffin", "spitter"],
+  "locals": {"tracks": ["sieve", "granny", "gasman"], "trainroof": ["gasman", "granny", "sieve"], "ringhall": ["gasman", "sieve", "spitter"], "catacombs": ["hooded", "granny", "screamer"], "angels": ["screamer", "granny", "spitter"], "highway": ["bride", "guard", "gasman"], "cinema": ["gasman", "bride", "guard"], "capsules": ["coffin", "hound", "gasman"], "reactor": ["hound", "gasman", "coffin"], "collector": ["screamer", "granny", "sieve"], "raft": ["sieve", "diver", "screamer"], "bunker": ["screamer", "runner", "bride"], "convoy": ["screamer", "gasman", "runner"], "icetracks": ["hooded", "gasman", "spitter"], "snowtrain": ["gasman", "hooded", "sieve"], "logchurch": ["screamer", "bride", "hooded"], "frozenlake": ["granny", "screamer", "spitter"], "icefall": ["granny", "gasman", "sieve"], "shiphold": ["granny", "sieve", "gasman"], "icerink": ["hooded", "bride", "screamer"], "toyshop": ["bride", "gasman", "screamer"], "cablecar": ["gasman", "runner", "screamer"], "armory": ["screamer", "runner", "bride"], "coldstore": ["granny", "sieve", "guard"], "crystalgate": ["hound", "gasman", "granny"], "whitetracks": ["spitter", "sieve", "granny"], "pearltrain": ["gasman", "spitter", "granny"], "boathouse": ["bride", "granny", "hooded"], "ferry": ["screamer", "hooded", "spitter"], "aviary": ["gasman", "diver", "granny"], "rootcellar": ["sieve", "granny", "diver"], "sleepcafe": ["bride", "hooded", "guard"], "theatre": ["screamer", "guard", "hooded"], "warehouse": ["bride", "gasman", "runner"], "shipdeck": ["bride", "guard", "runner"], "tapearchive": ["granny", "guard", "sieve"], "towerlift": ["hound", "gasman", "sieve"], "skytracks": ["gasman", "hooded", "granny"], "redtrain": ["sieve", "hooded", "granny"], "beehives": ["spitter", "bride", "hooded"], "wedding": ["granny", "hooded", "spitter"], "turbines": ["diver", "granny", "sieve"], "spillway": ["screamer", "gasman", "sieve"], "mission": ["bride", "screamer", "runner"], "gantry": ["gasman", "guard", "screamer"], "townhall": ["guard", "bride", "hooded"], "rooftops": ["hooded", "bride", "gasman"], "veins": ["gasman", "hound", "coffin"], "crater": ["gasman", "coffin", "hound"],
+   "icestation": ["bride", "gasman", "guard"], "snowforest": ["hound", "hooded", "bride"], "icecave": ["diver", "spitter", "hound"], "fair": ["bride", "runner", "krasnukh"], "outpost": ["soldier", "guard", "hound"], "core": ["guard", "spitter", "gasman"], "cleanstation": ["granny", "bride", "screamer"], "riverside": ["hooded", "coffin", "diver"], "greenhouse": ["spitter", "granny", "hooded"], "twinstreet": ["bride", "granny", "screamer"], "port": ["diver", "soldier", "gasman"], "studio": ["screamer", "guard", "bride"], "antenna": ["screamer", "soldier", "gasman"], "skytrain": ["sieve", "guard", "hound"], "orchard": ["bride", "coffin", "hooded"], "dam": ["diver", "spitter", "gasman"], "launchpad": ["soldier", "guard", "gasman"], "barricade": ["sieve", "guard", "screamer"], "moonsurface": ["screamer", "hooded", "coffin", "spitter"],
    "depot": ["hound", "gasman", "guard"], "flooded": ["diver", "spitter", "hound"], "dispatch": ["screamer", "gasman", "guard"], "crypt": ["coffin", "hooded", "bride"], "chapel": ["bride", "hooded", "screamer"], "pumps": ["diver", "gasman", "granny"], "roots": ["spitter", "granny", "coffin"], "mall": ["bride", "guard", "screamer"], "yard": ["hound", "granny", "screamer"], "hangar": ["soldier", "guard", "gasman"], "hospital": ["spitter", "granny", "gasman"], "tower": ["soldier", "screamer", "hound"], "moon": ["screamer", "hooded", "coffin", "spitter"], 
    "platform": [
     "hound",
@@ -837,6 +838,20 @@
   "acts": {"2": "icicles", "3": "voice", "4": "beam"},
   "icicles": {"first": 9.0, "every": [9.0, 14.0], "count": [3, 5], "warn": 1.25, "r": 0.8, "dmg": 9, "foe": 55, "freeze": 1.6},
   "voice": {"first": 14.0, "every": [17.0, 24.0], "warn": 1.6, "sleep": 3.6, "wound": 1.6, "awake": 3.0, "hurry": 1.45},
+  "train": {
+   "first": 9.0,
+   "every": [
+    15.0,
+    22.0
+   ],
+   "warn": 1.9,
+   "from": 24.0,
+   "speed": 34.0,
+   "dmg": 14,
+   "foe": 420,
+   "early": 0.4,
+   "late": 0.18
+  },
   "beam": {"first": 10.0, "every": [13.0, 19.0], "far": 5.5, "time": 6.5, "r": 1.5, "heal": 5.0, "might": 1.35, "burn": 34}
  }
 }

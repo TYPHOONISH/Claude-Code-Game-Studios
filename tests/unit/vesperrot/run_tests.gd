@@ -1025,7 +1025,17 @@ func _test_packs(g: Node3D) -> void:
 	for look in packs.data().looks:
 		check(packs.has("look_" + look), look + " is there")
 	for i in range(120):
-		check(packs.of_place(g.tuning.missions[i].place) == "", "act I comes with the game: " + g.tuning.missions[i].id)
+		check(packs.of_place(g.tuning.missions[i].place) in ["", "more1"], "act I has its main places from the start: " + g.tuning.missions[i].id)
+	check(packs.of_fight(g.tuning.missions[0].place).is_empty(), "the first fight waits for nothing")
+	check(packs.of_fight("pearltrain") == ["more3", "act3"], "a place on a borrowed floor needs both parts")
+	for c in g.meta.d.chapters:                      # every location has several places, and never three fights in one of them running
+		var row: Array = c.missions.map(func(id: String) -> String: return String(g.tuning.missions[g.mission_index(id)].place))
+		var kinds := {}
+		for p in row:
+			kinds[p] = true
+		check(kinds.size() >= 4, c.id + " has different places")
+		for p in kinds:
+			check(g.Place3D.here(p), "the pictures of %s are there" % p)
 	for i in range(120, g.tuning.missions.size()):
 		check(packs.of_place(g.tuning.missions[i].place) != "", "a later act comes later: " + g.tuning.missions[i].id)
 	check(g.packs.look("bear", "grom") == "bear" and g.packs.look("nobody", "grom") == "grom", "a costume without pictures leaves the plain one")
@@ -1268,8 +1278,15 @@ func _test_acts(g: Node3D) -> void:
 	for a in g.meta.d.acts:
 		pics[a.get("pic", "map")] = true
 	check(pics.size() == 4, "four acts, four maps")
+	g.enemies.clear()
+	g._put_enemy("walker", g.hero_x + 6.0, 2.75, Color.WHITE, 50.0)
+	check(g.aim_slope(g.hero_x + 1.0, 2.1, 1.0) == 0.0, "rounds fly level at the grown ones")
+	g.enemies.clear()
+	g._put_enemy("hound", g.hero_x + 6.0, 1.85, Color.WHITE, 50.0)
+	check(g.aim_slope(g.hero_x + 1.0, 2.1, 1.0) < 0.0, "and dip to a hound")
+	g.enemies.clear()
 	var o: RefCounted = g.omens
-	for want in [[10, ""], [130, "icicles"], [250, "voice"], [370, "beam"]]:
+	for want in [[1, ""], [5, "train"], [121, "icicles"], [250, "voice"], [370, "beam"]]:
 		var at: int = want[0]
 		while g.tuning.missions[at].get("goal", "") == "reach":
 			at += 1
@@ -1281,6 +1298,21 @@ func _test_acts(g: Node3D) -> void:
 		g.hp = g.hp_max * 0.5
 		var e: Dictionary = g._put_enemy("walker", g.hero_x + 0.2, 2.4, Color.WHITE, 5000.0)
 		match o.kind:
+			"train":
+				o.call_train(1.0)
+				var full: float = g.hp
+				for k in range(400):
+					g.dash_t = 0.0
+					o.tick(0.02)
+				check(o.train.is_empty() and e.hp < 5000.0, "the train takes the dead along and is gone")
+				check(g.hp < full, "it hurts the one who stood still")
+				o.call_train(-1.0)
+				g.hp = full
+				for k in range(400):
+					g.dash_t = 0.1
+					o.tick(0.02)
+				check(g.hp == full, "a dash saves from the train")
+				g.dash_t = 0.0
 			"icicles":
 				o.drop(3)
 				check(o.falls.size() == 3 and o.falls[0].x == g.hero_x, "the first icicle aims at the hero")

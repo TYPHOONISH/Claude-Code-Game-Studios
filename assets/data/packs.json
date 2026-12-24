@@ -1,5 +1,5 @@
 {
- "_note": "What the web build downloads later (src/packs.gd, tools/pack_web.py). acts: places; looks: costumes. Everything else is in the first download.",
+ "_note": "What the web build downloads later (src/packs.gd, tools/pack_web.py). acts: places (more1 to more4: the second places of the locations of each act); trains: the wagons that go into those parts; looks: costumes. Everything else is in the first download.",
  "acts": {
   "act2": [
    "icestation",
@@ -34,6 +34,63 @@
    "dam",
    "launchpad",
    "hangar"
+  ],
+  "more1": [
+   "tracks",
+   "trainroof",
+   "ringhall",
+   "catacombs",
+   "angels",
+   "highway",
+   "cinema",
+   "capsules",
+   "reactor",
+   "collector",
+   "raft",
+   "bunker",
+   "convoy"
+  ],
+  "more2": [
+   "icetracks",
+   "snowtrain",
+   "logchurch",
+   "frozenlake",
+   "icefall",
+   "shiphold",
+   "icerink",
+   "toyshop",
+   "cablecar",
+   "armory",
+   "coldstore",
+   "crystalgate"
+  ],
+  "more3": [
+   "whitetracks",
+   "pearltrain",
+   "boathouse",
+   "ferry",
+   "aviary",
+   "rootcellar",
+   "sleepcafe",
+   "theatre",
+   "warehouse",
+   "shipdeck",
+   "tapearchive",
+   "towerlift"
+  ],
+  "more4": [
+   "skytracks",
+   "redtrain",
+   "beehives",
+   "wedding",
+   "turbines",
+   "spillway",
+   "mission",
+   "gantry",
+   "townhall",
+   "rooftops",
+   "veins",
+   "crater"
   ]
  },
  "looks": [
@@ -45,5 +102,11 @@
   "shogun",
   "bear",
   "kitsune"
- ]
+ ],
+ "trains": {
+  "more1": "train_metro",
+  "more2": "train_snow",
+  "more3": "train_pearl",
+  "more4": "train_red"
+ }
 }

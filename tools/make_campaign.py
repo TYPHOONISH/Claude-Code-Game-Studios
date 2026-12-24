@@ -13,6 +13,7 @@ import json
 import os
 import random
 import re
+from places_extra import PLACES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "assets", "data")
@@ -63,7 +64,36 @@ WAY = {
     "base3": "port port dispatch port port port port port port dispatch antenna antenna port port port port antenna antenna port port",
     "base4": "launchpad hangar launchpad launchpad barricade launchpad hangar hangar launchpad launchpad launchpad launchpad launchpad launchpad launchpad launchpad hangar launchpad hangar launchpad"}
 SPOKEN = [("depot", "депо"), ("crypt", "склеп|крипт"), ("pumps", "насос|вентил|шлюз|фильтр"), ("yard", " двор|^двор|подъезд|качел|детск")]
-INDOORS = ("icestation", "icecave", "core", "cleanstation", "greenhouse", "studio", "platform", "train", "lab", "sewer", "depot", "flooded", "dispatch", "crypt", "chapel", "pumps", "roots", "mall", "hangar", "hospital")
+INDOORS = tuple(p for p, v in PLACES.items() if v[1] != 1) + ("icestation", "icecave", "core", "cleanstation", "greenhouse", "studio", "platform", "train", "lab", "sewer", "depot", "flooded", "dispatch", "crypt", "chapel", "pumps", "roots", "mall", "hangar", "hospital")
+
+
+# the second places of every location (tools/places_extra.py): which stage of the chapter, counted from 0, stands where
+MORE = {
+    "metro": {1: "ringhall", 5: "tracks", 8: "depot", 9: "ringhall", 10: "tracks", 12: "ringhall", 13: "trainroof", 14: "platform", 15: "tracks", 16: "trainroof", 17: "platform", 18: "ringhall", 19: "tracks"},
+    "cemetery": {1: "angels", 5: "angels", 9: "catacombs", 11: "angels", 14: "angels", 16: "catacombs", 18: "catacombs", 19: "angels"},
+    "city": {2: "highway", 6: "cinema", 7: "highway", 8: "street", 15: "highway", 16: "cinema", 18: "highway", 19: "cinema"},
+    "lab": {2: "capsules", 6: "capsules", 9: "capsules", 10: "lab", 12: "reactor", 14: "capsules", 15: "reactor", 17: "capsules", 19: "reactor"},
+    "drain": {0: "collector", 4: "collector", 5: "raft", 9: "collector", 11: "raft", 13: "collector", 15: "collector", 17: "raft", 18: "collector"},
+    "base": {2: "bunker", 4: "bunker", 5: "base", 6: "convoy", 8: "bunker", 9: "convoy", 12: "bunker", 14: "base", 16: "bunker"},
+    "metro2": {4: "snowtrain", 5: "icetracks", 7: "icetracks", 9: "icetracks", 11: "icetracks", 14: "snowtrain", 17: "icetracks", 19: "snowtrain"},
+    "cemetery2": {4: "logchurch", 5: "frozenlake", 9: "logchurch", 11: "logchurch", 12: "frozenlake", 15: "logchurch", 16: "frozenlake", 18: "logchurch"},
+    "drain2": {1: "icefall", 3: "shiphold", 4: "icecave", 5: "icefall", 8: "shiphold", 9: "icefall", 12: "icefall", 14: "icefall", 15: "shiphold", 17: "shiphold", 19: "icefall"},
+    "city2": {1: "icerink", 2: "toyshop", 6: "icerink", 7: "toyshop", 10: "icerink", 11: "toyshop", 12: "icerink", 16: "toyshop", 19: "icerink"},
+    "base2": {1: "armory", 4: "cablecar", 5: "armory", 7: "armory", 10: "cablecar", 12: "armory", 16: "cablecar"},
+    "lab2": {2: "coldstore", 4: "coldstore", 5: "crystalgate", 7: "coldstore", 9: "crystalgate", 11: "crystalgate", 14: "coldstore", 15: "crystalgate", 17: "coldstore", 19: "crystalgate"},
+    "metro3": {1: "whitetracks", 4: "pearltrain", 6: "pearltrain", 12: "whitetracks", 17: "whitetracks", 19: "pearltrain"},
+    "cemetery3": {1: "ferry", 4: "boathouse", 6: "boathouse", 8: "boathouse", 11: "boathouse", 13: "boathouse", 14: "ferry", 16: "ferry", 17: "boathouse"},
+    "drain3": {2: "rootcellar", 4: "aviary", 6: "rootcellar", 8: "aviary", 12: "rootcellar", 13: "aviary", 17: "rootcellar", 18: "aviary"},
+    "city3": {3: "sleepcafe", 8: "sleepcafe", 11: "theatre", 13: "theatre", 15: "sleepcafe", 19: "theatre"},
+    "base3": {1: "shipdeck", 3: "warehouse", 6: "shipdeck", 8: "shipdeck", 13: "warehouse", 14: "shipdeck", 18: "warehouse", 19: "shipdeck"},
+    "lab3": {2: "tapearchive", 4: "dispatch", 6: "tapearchive", 8: "tapearchive", 12: "towerlift", 13: "tapearchive", 16: "towerlift", 18: "towerlift"},
+    "metro4": {1: "skytracks", 4: "skytracks", 8: "redtrain", 9: "skytracks", 13: "redtrain", 15: "skytracks", 18: "skytracks", 19: "redtrain"},
+    "cemetery4": {1: "beehives", 3: "beehives", 7: "wedding", 9: "beehives", 14: "beehives", 16: "wedding", 17: "beehives"},
+    "drain4": {1: "spillway", 3: "turbines", 6: "spillway", 9: "turbines", 11: "spillway", 12: "turbines", 14: "spillway", 16: "turbines", 17: "spillway", 19: "spillway"},
+    "base4": {2: "mission", 5: "gantry", 6: "mission", 10: "mission", 12: "gantry", 15: "gantry", 17: "mission"},
+    "city4": {2: "townhall", 5: "rooftops", 7: "townhall", 8: "rooftops", 10: "rooftops", 11: "townhall", 16: "townhall", 17: "rooftops", 18: "rooftops"},
+    "lab4": {2: "crater", 4: "veins", 9: "crater", 10: "veins", 13: "veins", 15: "veins", 16: "crater", 18: "crater"},
+}
 
 
 def where_to(c, pos, row):
@@ -161,13 +191,14 @@ def build(chapters, keys):
                 if s.get("goal") in ("survive", "kills"):
                     s["waves"] = [crowd(rng, c["id"], pos, 9 + 7 * min(1.0, i / HALF) + w) for w in range(6)]
                 row["id"] = s["id"]
+                s["place"] = MORE.get(c["id"], {}).get(pos, s["place"])
                 out.append(s)
                 continue
             u = min(1.0, i / HALF)
             kind = row["kind"]
             s = dict(id="%s_%02d" % (c["id"], pos + 1), name=row["name"], brief=row["brief"], hp=hp, dmg=dmg)
             row["id"] = s["id"]
-            s["place"] = where_to(c, pos, row)
+            s["place"] = MORE.get(c["id"], {}).get(pos) or where_to(c, pos, row)
             sky = AIR.get(c["id"]) or RAIN.get(c["id"]) or [""]
             air = row.get("air") or sky[pos % len(sky)]
             if air and not (s["place"] in INDOORS and air == "rain"):

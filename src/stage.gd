@@ -79,6 +79,19 @@ static func task(s: Dictionary) -> String:
 	return Words.t("Отбей волны: %d") % s.waves.size()
 
 
+## What the first banner of a fight calls for; "" when it is simply the first wave.
+static func call_out(s: Dictionary) -> String:
+	match s.get("rule", ""):
+		"escape": return Words.t("ПРОРВИСЬ К САМОЛЁТУ!")
+		"escort": return Words.t("БЕРЕГИ АЛИСУ!")
+		"defend": return Words.t("ЗАЩИТИ ЛЮДЕЙ!")
+	match s.get("goal", "waves"):
+		"survive": return Words.t("ПРОДЕРЖИСЬ!")
+		"kills": return Words.t("УСПЕЙ ЗА %d СЕКУНД!") % int(s.limit) if s.has("limit") else Words.t("УБЕЙ %d!") % int(s.get("target", 0))
+		"collect": return Words.t("СОБЕРИ %d!") % int(s.get("target", 0))
+	return ""
+
+
 ## The icon of its kind.
 static func icon(s: Dictionary) -> String:
 	if s.has("rule"):

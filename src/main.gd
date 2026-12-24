@@ -12,7 +12,7 @@ const CAM_SIZE := 7.2                 # visible height in world units (hero ~1/3
 const CAM_Y := 2.3
 const CAM_OVER := 2.8                 # the place goes on past the lane; the hero may walk up to the very edge of the picture
 const EDGE := 0.65                    # how near the hero's middle comes to that edge
-const HIT_Y := 1.6                    # rounds sink from the muzzle to the chest of the zombies
+const HIT_Y := 1.6                    # where a blade meets a zombie
 const EnemyCast := preload("res://src/enemy_cast.gd")
 const HeroCast := preload("res://src/hero_cast.gd")
 const FxLayer := preload("res://src/fx_layer.gd")
@@ -1093,7 +1093,7 @@ func _build_background(place: String, sky := "") -> void:
 		a.set_kind(sky)
 	bg_pic.snow = float(air[0].spec.get("snow", 0.0))
 	bg_pic.setup(place)
-	bg_pic.modulate = Color(String(air[0].spec.get("tint", "#ffffff")))
+	bg_pic.modulate = Color.WHITE.lerp(Color(String(air[0].spec.get("tint", "#ffffff"))), float(Place3D.places()[place].get("air", 1.0)))
 	bg_layer.move_child(air[0], -1)
 	if quality != null:
 		bg_pic.set_quality(quality.now())
@@ -1509,13 +1509,15 @@ func _process(dt: float) -> void:
 
 ## The later parts of the game this fight cannot do without.
 func _parts() -> Array:
-	return [Packs.of_place(bg), Packs.of_look(String(tuning.skins.get(costume(), {}).get("look", "")))].filter(func(k: String) -> bool: return k != "")
+	var out := Packs.of_fight(bg)
+	var dress := Packs.of_look(String(tuning.skins.get(costume(), {}).get("look", "")))
+	return out if dress == "" else out + [dress]
 
 
 ## A part has arrived: what stood in for it goes.
 func _pack_came(_key: String) -> void:
 	var fighting := mode in ["play", "pause", "perk"] and not loading()
-	if bg_pic.shown != bg and Packs.has(Packs.of_place(bg)):
+	if bg_pic.shown != bg and Packs.of_fight(bg).all(func(k: String) -> bool: return Packs.has(k)):
 		_build_background(bg, _sky)
 	if not fighting and packs.missing(_parts()).is_empty():
 		_apply_hero_skin()
@@ -1900,13 +1902,29 @@ func _shoot(id: String) -> void:
 	if p.has("chain"):
 		elements.chain(mz.x, mz.y, float(hero_face), id, look)
 		return
+	var slope := aim_slope(mz.x, mz.y, hero_face)
 	var n := int(p.get("pellets", 1))
 	for i in range(n):
 		var v := float(p.bullet_speed) * (1.0 + (rng.randf() - 0.5) * 0.25 if n > 1 else 1.0)
 		# the round is counted from the hero's chest, so a zombie inside the barrel's length is hit too
-		bullets.append({"x": hero_x + hero_face * 0.2, "x0": mz.x, "y": mz.y, "off": (rng.randf() - 0.5) * (0.9 if n > 1 else float(p.get("spray", 0.0))), "look": look,
+		bullets.append({"x": hero_x + hero_face * 0.2, "x0": mz.x, "y": mz.y, "base": mz.y, "slope": slope, "off": (rng.randf() - 0.5) * (0.9 if n > 1 else float(p.get("spray", 0.0))), "look": look,
 			"v": hero_face * v, "life": (float(p.range) + 0.7) / float(p.bullet_speed), "age": 0.0, "gun": id, "dmg": float(p.dmg) * dmg_mult(id),
 			"pierce": int(p.get("pierce", 1)), "hit": []})
+
+
+## A round flies level out of the muzzle; it only goes down (height per unit of way) when the nearest one ahead is lower
+## than the barrel: a hound, a crawler.
+func aim_slope(x: float, y: float, face: float) -> float:
+	var gap := 99.0
+	var low := y
+	for e in enemies:
+		var far: float = (e.x - x) * face
+		if e.hp <= 0.0 or far < -1.0 or far >= gap:
+			continue
+		gap = far
+		var top: float = float(tuning[e.kind].get("height", 2.8)) * (0.42 if e.get("crawl", false) else 1.0)
+		low = y if top > y + 0.2 else top * 0.6
+	return (low - y) / maxf(gap, 0.8)
 
 
 ## The shot of a weapon: a painted one has a voice of its own (assets/data/shots.json).
@@ -2360,7 +2378,8 @@ func _bullets_update(dt: float) -> void:
 		b.x += b.v * dt
 		b.life -= dt
 		b.age += dt
-		b.y = lerpf(b.y, HIT_Y + float(b.get("off", 0.0)) + (0.45 if b.gun == "flamer" else 0.0), 1.0 - exp(-dt * (2.0 if b.gun == "flamer" else 7.0)))
+		var way: float = maxf(0.0, (b.x - b.x0) * signf(b.v))
+		b.y = maxf(0.25, b.base + b.slope * way + float(b.get("off", 0.0)) * (1.0 - exp(-7.0 * b.age)) + (0.3 * (1.0 - exp(-2.0 * b.age)) if b.gun == "flamer" else 0.0))
 		for e in enemies.duplicate():
 			if e.hp > 0.0 and not b.hit.has(e) and absf(b.x - e.x) < float(tuning[e.kind].get("hit", 0.6)):
 				_paint_hit(e, b.look)
@@ -2393,7 +2412,7 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 	var kd: Dictionary = tuning[e.kind]
 	if not theirs and kd.has("shield") and not e.get("crawl", false) and how in ["bullet", "shotgun"] and weapon != "tesla" and signf(hero_x - e.x) == float(e.face):
 		d *= float(kd.shield)                    # rounds from the front ring on the shield
-		fxl.clang(e.x + e.face * 0.6, HIT_Y, float(e.face))
+		fxl.clang(e.x + e.face * 0.6, gun.muzzle.y, float(e.face))
 		sfx.play("shell", 1.5)
 	var lucky := not theirs and weapon != "" and meta.rank("crit") > 0 and rng.randf() * 100.0 < meta.skill("crit")
 	if lucky:

@@ -1,9 +1,10 @@
-## The parts of the game that are not in its first download: the places of the later acts and the costumes.
+## The parts of the game that are not in its first download: places (all of the later acts, the second ones of act I) and costumes.
 ## tools/pack_web.py makes them (assets/data/packs.json says what is in each); the page keeps them ready in window.__packs.
 ## Outside the web build everything is there from the start and nothing here does anything.
 extends Node
 
 const DATA := "res://assets/data/packs.json"
+const Place3D := preload("res://src/world_3d.gd")
 const EVERY := 0.2              # s between looks at the page
 
 signal came(key: String)        # a part has arrived and can be used
@@ -30,6 +31,17 @@ static func of_place(place: String) -> String:
 	return ""
 
 
+## Every part a fight in this place needs: its own and that of a floor it borrows.
+static func of_fight(place: String) -> Array:
+	var out: Array = []
+	var d: Dictionary = Place3D.places().get(place, {})
+	for p in [place] + [d.get("floor", {}), d.get("ceiling", {}), d.get("behind", {})].map(func(l: Dictionary) -> String: return String(l.get("tex", "")).get_slice("_", 0)):
+		var key := of_place(p)
+		if key != "" and not out.has(key):
+			out.append(key)
+	return out
+
+
 ## The part a set of poses is in, "" when it came with the game.
 static func of_look(look: String) -> String:
 	return "look_" + look if data().looks.has(look) else ""
@@ -41,7 +53,7 @@ static func has(key: String) -> bool:
 		return true
 	if key.begins_with("look_"):
 		return ResourceLoader.exists("res://assets/sprites/cast/%s/pistol.png" % key.trim_prefix("look_"))
-	return ResourceLoader.exists("res://assets/world/%s_floor.webp" % data().acts[key][0])
+	return ResourceLoader.exists("res://assets/world/%s_p0.webp" % data().acts[key][0])
 
 
 static func on_page() -> bool:
@@ -91,7 +103,8 @@ func _process(dt: float) -> void:
 	if _hint > 0.0:
 		_hint -= EVERY
 	elif main.mode in ["map", "missions", "loadout"]:          # what the next fight will want is fetched while he chooses
-		ask(of_place(main.bg))
+		for key in of_fight(main.bg):
+			ask(key)
 	elif main.mode == "coop":
 		for k in data().acts:
 			ask(k)

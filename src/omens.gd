@@ -1,6 +1,7 @@
 ## What the time of the year does to a fight; every act has an omen of its own (assets/data/tuning.json, "omens").
 ## Act II: icicles break off, they wound whoever stands below and freeze the dead. Act III: the Voice from the tower puts
 ## the dead to sleep, then they wake in a hurry. Act IV: a beam of the dawn heals the hero and burns the dead in it.
+## On the rails of any act a train comes instead: it takes the whole crowd along, and the hero too if he does not dash.
 extends RefCounted
 
 const Words := preload("res://src/words.gd")
@@ -13,6 +14,7 @@ var sleep := 0.0               # s of sleep left
 var hurry := 0.0               # s of the hurry after it
 var warn := 0.0                # s left before the Voice speaks
 var beam := {}                 # {x, t, full}
+var train := {}                # {x, dir, wait, hit, safe, past}
 var told := false
 
 
@@ -24,6 +26,7 @@ func _d() -> Dictionary:
 func begin(act: int) -> void:
 	falls.clear()
 	beam = {}
+	train = {}
 	sleep = 0.0
 	hurry = 0.0
 	warn = 0.0
@@ -32,6 +35,8 @@ func begin(act: int) -> void:
 	if main.game_mode != "campaign" or main.rogue or main.goal == "reach" or main.coop.active():
 		return
 	kind = String(main.tuning.omens.acts.get(str(act), ""))
+	if not main.bg_pic.spec_.get("line", {}).is_empty():
+		kind = "train"
 	if kind != "":
 		wait = float(_d().first)
 
@@ -67,7 +72,8 @@ func tick(dt: float) -> void:
 	_falls(dt)
 	_voice(dt)
 	_beam(dt)
-	if sleep > 0.0 or warn > 0.0 or not beam.is_empty() or main.enemies.is_empty():
+	_train(dt)
+	if sleep > 0.0 or warn > 0.0 or not beam.is_empty() or not train.is_empty() or main.enemies.is_empty():
 		return
 	wait -= dt
 	if wait > 0.0:
@@ -84,6 +90,8 @@ func tick(dt: float) -> void:
 			var far := float(_d().far)
 			var x: float = main.hero_x + main.rng.randf_range(-far, far)
 			shine(clampf(x, main.left_edge + 1.5, main.lane - 1.5))
+		"train":
+			call_train(1.0 if main.rng.randf() < 0.5 else -1.0)
 
 
 func _tell(text: String, c: Color) -> void:
@@ -170,6 +178,49 @@ func _beam(dt: float) -> void:
 		beam = {}
 
 
+## A train is announced; after the warning it comes along the track, towards dir.
+func call_train(dir: float) -> void:
+	train = {"dir": dir, "wait": float(_d().warn), "x": 0.0, "hit": {}, "safe": false, "past": false, "beep": 0.0}
+	main.sfx.play("train")
+	_tell("ПОЕЗД! РЫВОК!", Color(1.0, 0.85, 0.35))
+
+
+func _train(dt: float) -> void:
+	if train.is_empty():
+		return
+	var d: Dictionary = main.tuning.omens.train
+	var tex: String = main.bg_pic.spec_.line.tex
+	if train.wait > 0.0:
+		train.wait -= dt
+		train.x = main.hero_x - train.dir * float(d.from)
+		train.beep -= dt
+		if train.beep <= 0.0:
+			train.beep = 0.4
+			main.sfx.play("tick", 0.8, -4.0)
+		return
+	train.x += train.dir * float(d.speed) * dt
+	main.bg_pic.train_at(tex, train.x, train.dir)
+	main.shake = maxf(main.shake, 0.3)
+	var long: float = main.bg_pic.trains[tex].len
+	for e in main.enemies.duplicate():
+		var in_front: float = (e.x - train.x) * train.dir
+		if e.hp <= 0.0 or train.hit.has(e.seed) or in_front > 0.0 or in_front < -long:
+			continue
+		train.hit[e.seed] = true
+		main.fxl.shower(e.x, 1.4, main.Shots.style("shotgun"), 8, train.dir)
+		main._damage(e, float(d.foe) * (0.25 if main.is_boss(e.kind) else 1.0), "blast", "rifle")
+	var to_hero: float = (main.hero_x - train.x) * train.dir
+	if main.dash_t > 0.0 and to_hero < float(d.speed) * float(d.early):
+		train.safe = true
+	if not train.past and to_hero < -float(d.speed) * float(d.late):      # a little late still counts
+		train.past = true
+		if not train.safe:
+			main._hurt(float(d.dmg))
+	if to_hero < -long - 24.0:
+		main.bg_pic.train_off(tex)
+		train = {}
+
+
 ## The omen of the act on the ground and in the air. `l`: the effects layer, U: pixels in a world unit.
 func draw_on(c: CanvasItem, l: Node2D, U: float, clock: float) -> void:
 	for f in falls:
@@ -178,6 +229,12 @@ func draw_on(c: CanvasItem, l: Node2D, U: float, clock: float) -> void:
 		l.Living.spot(c, Vector2.ZERO, f.r * U, Color(0.45, 0.8, 1.0, 0.18 + 0.32 * u))
 		c.draw_arc(Vector2.ZERO, f.r * U * (1.6 - 0.6 * u), 0.0, TAU, 40, Color(0.75, 0.95, 1.0, 0.9), 6.0)
 		c.draw_set_transform(Vector2.ZERO)
+	if not train.is_empty() and train.wait > 0.0:     # red light runs along the rails from where it will come
+		for i in range(9):
+			var u := fposmod(clock * 1.6 + i / 9.0, 1.0)
+			var p: Vector2 = l.at(main.hero_x - train.dir * 11.0 * (1.0 - u), 0.03)
+			var w: float = 0.42 * U * train.dir
+			c.draw_polyline(PackedVector2Array([p + Vector2(-w, -0.16 * U), p, p + Vector2(-w, 0.16 * U)]), Color(1.0, 0.25, 0.15, 0.9 * sin(u * PI)), 9.0)
 	if not beam.is_empty():
 		var a: float = minf(1.0, minf(beam.t * 2.0, (beam.full - beam.t) * 3.0)) * (0.85 + 0.15 * sin(clock * 5.0))
 		var r := float(main.tuning.omens.beam.r) * U

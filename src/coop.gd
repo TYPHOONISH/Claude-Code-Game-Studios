@@ -684,9 +684,10 @@ func _mate_shot(id: String) -> void:
 	if p.has("chain"):
 		main.elements.chain(mz.x, mz.y, float(mate.face), id, look, true)
 		return
+	var slope: float = main.aim_slope(mz.x, mz.y, mate.face)
 	var n := int(p.get("pellets", 1))
 	for i in range(n):
-		main.bullets.append({"x": mate.x + mate.face * 0.2, "x0": mz.x, "y": mz.y, "off": (randf() - 0.5) * 0.9 if n > 1 else 0.0, "v": mate.face * float(p.bullet_speed) * (randf_range(0.88, 1.12) if n > 1 else 1.0),
+		main.bullets.append({"x": mate.x + mate.face * 0.2, "x0": mz.x, "y": mz.y, "base": mz.y, "slope": slope, "off": (randf() - 0.5) * 0.9 if n > 1 else 0.0, "v": mate.face * float(p.bullet_speed) * (randf_range(0.88, 1.12) if n > 1 else 1.0),
 			"life": (float(p.range) + 0.7) / float(p.bullet_speed), "age": 0.0, "gun": id, "dmg": 0.0, "pierce": int(p.get("pierce", 1)), "hit": [], "fake": true, "look": look})
 
 

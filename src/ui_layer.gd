@@ -691,9 +691,14 @@ func _draw_screen() -> void:
 			boss_next = (main.wave + 1) % int(main.tuning.rogue.boss_every) == 0
 		else:
 			boss_next = main.wave < main.cur_waves.size() and (main.cur_waves[main.wave].has("boss") or main.cur_waves[main.wave].has("foe") or main.cur_waves[main.wave].has("third"))
-		_banner((Words.t("БОСС") if main.stage.m.get("boss_name", "") == "" else String(main.stage.m.boss_name)) if boss_next else Words.t("ВОЛНА %d") % (main.wave + 1), Color(1.0, 0.29, 0.42), 76, 2.2 - main.phase_t, main.phase_t)
-		if main.wave == 0:
-			_text(Words.t("Держи комбо. Не теряй здоровье."), Vector2(640, 300), 26, Color(1, 1, 1, clampf((1.9 - main.phase_t) * 3.0, 0.0, 1.0) * clampf(main.phase_t * 4.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		var first: bool = main.wave == 0 and main.game_mode == "campaign"
+		var call: String = main.Stage.call_out(main.stage.m) if first else ""
+		if boss_next:
+			call = Words.t("БОСС") if main.stage.m.get("boss_name", "") == "" else String(main.stage.m.boss_name)
+		_banner(call if call != "" else Words.t("ВОЛНА %d") % (main.wave + 1), Color(1.0, 0.29, 0.42), 76, 2.2 - main.phase_t, main.phase_t)
+		if main.wave == 0:                              # the story's own line of this stage
+			var line: String = String(main.stage.m.get("brief", "")) if first else ""
+			_fit(line if line != "" else Words.t("Держи комбо. Не теряй здоровье."), Vector2(640, 306), 27, 1000, Color(1, 1, 1, clampf((1.9 - main.phase_t) * 3.0, 0.0, 1.0) * clampf(main.phase_t * 4.0, 0.0, 1.0)))
 	elif main.mode == "play" and main.phase == "gap":
 		_banner(Words.t("Волна отбита!"), Color(0.42, 1.0, 0.6), 56, 2.4 - main.phase_t, main.phase_t)
 	elif main.mode == "over" or main.mode == "win":
@@ -860,6 +865,8 @@ func _banner(s: String, col: Color, size: int, t: float, left: float) -> void:
 		var x: float = 640.0 + d * gap
 		draw_colored_polygon(PackedVector2Array([Vector2(640.0, 268), Vector2(x, 274), Vector2(640.0, 280)]) if gap > 4.0 else PackedVector2Array([Vector2(639, 268), Vector2(641, 268), Vector2(640, 280)]), Color(col, a * 0.8))
 	_push(Vector2(640, 225), k, 0.012 * sin(_t * 31.0) * maxf(0.0, 1.0 - t * 3.0))
+	while size > 30 and font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > 1040.0:
+		size -= 2
 	_text(s, Vector2(640, 250), size, Color(col, a), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 	_pop()
 

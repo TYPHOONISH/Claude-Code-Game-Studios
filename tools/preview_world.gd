@@ -14,6 +14,9 @@ func _initialize() -> void:
 		get_root().add_child(w)
 		w.setup(key)
 		for x in [4.5, 15.0]:
+			if x > 5.0:                                  # the second picture shows the train of the place, too
+				for t in w.trains:
+					w.train_at(t, x + 5.0, 1.0)
 			for f in range(5):
 				w.look(x, 2.3)
 				await process_frame

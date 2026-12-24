@@ -1055,6 +1055,29 @@ func _test_avatar(g: Node3D) -> void:
 	g.meta.s.avatar = ""
 
 
+## The button of a task leads to where it is done, with the weapon it asks for.
+func _test_go_do(g: Node3D) -> void:
+	var S: RefCounted = g.ui.screens
+	var bag: Array = g.loadout.duplicate()
+	var was: String = g.mode
+	g.loadout = ["pistol", "rifle", "katana"]
+	S._go_do("by_shotgun")
+	check(g.mode == "missions" and not g.arena_on and g.loadout == ["pistol", "rifle", "shotgun"], "a task for the shotgun puts it into the bag")
+	S._go_do("by_shotgun")
+	check(g.loadout == ["pistol", "rifle", "shotgun"], "and only once")
+	for what in {"floors": "tower", "events": "event"}:
+		S._go_do(what)
+		check(g.arena_on and g.meta.d.arena.modes[g.card_sel] == {"floors": "tower", "events": "event"}[what], what + " are played among the modes")
+	var had: Dictionary = g.owned.duplicate()
+	g.owned.erase("tesla")
+	S._go_do("by_tesla")
+	check(g.mode == "armory" and not g.loadout.has("tesla"), "a weapon not bought yet is shown in the shop of weapons")
+	g.owned = had
+	g.loadout = bag
+	g.arena_on = false
+	g.mode = was
+
+
 ## The lobby: three places, a mode all agree on, and what each mode makes of the fight.
 func _test_lobby(g: Node3D) -> void:
 	var c: Node = g.coop
@@ -1078,6 +1101,7 @@ func _test_lobby(g: Node3D) -> void:
 	c._got({"f": 2, "e": [["pick", "nonsense", -1], ["pick", "story", 99999]]})
 	check(c.what == "story" and c.nth < g.tuning.missions.size(), "nonsense is not chosen")
 	_test_avatar(g)
+	_test_go_do(g)
 	c.pick("story")
 	check(c.nth >= 0 and not g.tuning.missions[c.nth].has("rule") and c.nth <= c.front(), "a mission that all may play")
 	c.place = ""
@@ -1109,6 +1133,16 @@ func _test_lobby(g: Node3D) -> void:
 				m.hush = 0.0
 			g.step(0.02)
 		check(not g.enemies.is_empty() and g.enemies[0].has("id"), "and somebody comes: " + w)
+		c._got({"sys": "lost", "seat": 2})
+		check(not c.frozen() and c.standing().size() == 1 and c.present().size() == 1, "one of three is cut off: the others fight on: " + w)
+		c.sync(0.016)
+		check(not c.mates[2].node.visible and c.mates[1].node.visible, "he is not on the lane meanwhile")
+		c.lead = 2
+		check(c.frozen(), "when it is the leader all wait")
+		c.lead = 0
+		c._got({"sys": "back", "seat": 2})
+		c.sync(0.016)
+		check(c.standing().size() == 2 and c.mates[2].node.visible, "and he is among us again")
 		var had := int(g.stars_best.get(c.mission(), 0))
 		g._finish(true)
 		check(g.mode == "win" and not c.playing and c.state == c.READY and g.result.table.size() == 3 and g.result.head != "" and g.result.line != "", "it ends and the lobby stays: " + w)

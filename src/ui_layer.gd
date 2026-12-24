@@ -890,7 +890,7 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 	if item != "":
 		if main.mode == "loadout":
 			chosen = main.loadout.has(item)
-			sub = Words.t(ITEM_SUB[item]) if main.is_owned(item) else Words.t("закрыто (оружейная)")
+			sub = Words.t(ITEM_SUB[item]) if main.is_owned(item) else Words.t("закрыто (арсенал)")
 		else:
 			chosen = main.sel == item
 			if item in main.GUNS:
@@ -1348,11 +1348,12 @@ func _draw_howto() -> void:
 		[Words.t("Слоты"), Words.t("Смена оружия внизу. Ещё тап: перезарядка. Граната летит сразу.")],
 		[Words.t("РЫВОК"), Words.t("Короткая неуязвимость. Спасает от ударов и плевков.")],
 		[Words.t("ЯРОСТЬ"), Words.t("Копится за убийства. Шесть секунд бешеного урона и скорости.")],
-		[Words.t("Звёзды"), Words.t("Победа, HP не ниже 40% и комбо x8. Монеты идут в оружейную.")],
+		[Words.t("Способность"), Words.t("Робот, костюм или дрон. Кнопка заряжается убийствами.")],
+		[Words.t("Звёзды"), Words.t("Победа, HP не ниже 40% и комбо x8. Монеты идут в арсенал.")],
 	]
 	for k in range(lines.size()):
-		_text(lines[k][0], Vector2(300, 198 + k * 62), 30, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
-		_text(lines[k][1], Vector2(330, 198 + k * 62), mini(24, int(24.0 * 890.0 / font.get_string_size(lines[k][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)), Color.WHITE)
+		_text(lines[k][0], Vector2(300, 188 + k * 56), 29, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
+		_text(lines[k][1], Vector2(330, 188 + k * 56), mini(24, int(24.0 * 890.0 / font.get_string_size(lines[k][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)), Color.WHITE)
 	var L := _layout()
 	for n in L:
 		_draw_rect_button(n, L[n], _down.get(n, false))

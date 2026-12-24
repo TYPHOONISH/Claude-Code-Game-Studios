@@ -96,9 +96,22 @@ func _missing() -> bool:
 	return crew().any(func(m: Dictionary) -> bool: return m.away)
 
 
-## Does the fight stand still because somebody is cut off?
+## Is the line of this mate broken, or his phone asleep?
+func off(m: Dictionary) -> bool:
+	return m.away or m.hush > float(_d().hush)
+
+
+## Those in the fight who can be heard.
+func present() -> Array:
+	return crew().filter(func(m: Dictionary) -> bool: return not off(m))
+
+
+## Does the fight stand still because somebody is cut off? Only when I am, when nobody else is left, or when it is the
+## leader, who moves the enemies: otherwise the others fight on, and he catches up when he is back.
 func frozen() -> bool:
-	return active() and (state == AGAIN or _missing() or silence() > float(_d().hush))
+	if not active():
+		return false
+	return state == AGAIN or present().is_empty() or crew().any(func(m: Dictionary) -> bool: return m.seat == lead and off(m))
 
 
 ## Whole seconds until we stop waiting for the line.
@@ -218,6 +231,8 @@ func _process(dt: float) -> void:
 			said.erase(who)
 	if state == OFF:
 		return
+	if dt > 1.5 and guest():                       # it slept while the others fought on
+		tell(["sync?"])
 	dt = minf(dt, 0.5)                             # a phone that slept has not waited
 	since = since + dt if state == AGAIN or _missing() else 0.0
 	if state == SEEK:
@@ -233,9 +248,9 @@ func _process(dt: float) -> void:
 	_ws.poll()
 	_heard += dt
 	_knock += dt
-	var waits: bool = active() and state == READY and not _missing() and not _paused and main.mode == "play" and not main.loading()
+	var waits: bool = active() and state == READY and not _paused and main.mode == "play" and not main.loading()
 	for m in crew():
-		m.hush = m.hush + dt if waits else 0.0
+		m.hush = m.hush + dt if waits and not m.away else 0.0
 	while _ws != null and _ws.get_available_packet_count() > 0:
 		var text := _ws.get_packet().get_string_from_utf8()
 		_heard = 0.0
@@ -1272,9 +1287,9 @@ func eyes() -> Array:
 	return crew().map(func(m: Dictionary) -> float: return clampf(m.get("x", main.hero_x), main.cam_half_w() + main.left_edge, main.lane - main.cam_half_w() + main.CAM_OVER))
 
 
-## Those of the others who are on their feet.
+## Those of the others who are here and on their feet.
 func standing() -> Array:
-	return crew().filter(func(m: Dictionary) -> bool: return not m.get("down", false) and m.has("x"))
+	return present().filter(func(m: Dictionary) -> bool: return not m.get("down", false) and m.has("x"))
 
 
 ## Whom an enemy at x goes for: the nearest who still stands. [x, "hero"] or [x, "mate", seat].
@@ -1374,11 +1389,12 @@ func lure(dt: float) -> void:
 	if not active():
 		return
 	var up := standing().size() + int(not down)
-	if up == crew().size() + 1:
+	var all := present().size() + 1
+	if up == all:
 		main.disperse()
-	if up == 0 or up == crew().size() + 1:
+	if up == 0 or up == all:
 		return
-	var lies: Array = [main.hero_x] if down else crew().filter(func(m: Dictionary) -> bool: return m.get("down", false)).map(func(m: Dictionary) -> float: return m.x)
+	var lies: Array = [main.hero_x] if down else present().filter(func(m: Dictionary) -> bool: return m.get("down", false)).map(func(m: Dictionary) -> float: return m.x)
 	main.swarm(lies[0], _d().gnaw, dt)
 
 
@@ -1434,6 +1450,9 @@ func sync(dt: float) -> void:
 	for m in crew():
 		if m.has("node"):
 			_sync_mate(m, dt)
+			if off(m) and not frozen():               # we fight on without him: he is not on the lane
+				_drop_mech(m, false)
+				m.node.visible = false
 
 
 func _sync_mate(mate: Dictionary, dt: float) -> void:

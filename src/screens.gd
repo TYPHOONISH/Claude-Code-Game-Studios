@@ -404,15 +404,23 @@ func _l_goals(L: Dictionary) -> void:
 		return
 	if goal_tab == 3:
 		for i in range(main.meta.s.pacts.size()):
-			if main.arena.pact_done(i) and not main.meta.s.pacts[i].got:
+			if main.meta.s.pacts[i].got:
+				continue
+			if main.arena.pact_done(i):
 				L["pact%d" % i] = _b(990, 176 + i * 100, 220, 66, Words.t("ЗАБРАТЬ"), "gold", {"size": 24})
+			else:
+				L["pgo%d" % i] = _b(1010, 176 + i * 100, 180, 60, Words.t("ИГРАТЬ"), "violet", {"size": 22})
 		if main.arena.chest_ready():
 			L["chest"] = _b(900, 568, 310, 74, Words.t("ОТКРЫТЬ"), "gold", {"ic": "gift", "size": 28})
 		return
 	if goal_tab == 0:
 		for i in range(main.meta.s.tasks.size()):
-			if main.meta.task_done(i) and not main.meta.s.tasks[i].got:
+			if main.meta.s.tasks[i].got:
+				continue
+			if main.meta.task_done(i):
 				L["task%d" % i] = _b(960, 184 + i * 150, 240, 80, Words.t("ЗАБРАТЬ"), "gold", {"size": 26})
+			else:
+				L["tgo%d" % i] = _b(980, 190 + i * 150, 200, 70, Words.t("ИГРАТЬ"), "violet", {"size": 24})
 	elif goal_tab == 1:
 		var list: Array = main.meta.d.feats
 		for k in range(6):
@@ -787,6 +795,26 @@ func _a_skills() -> void:
 			say(Words.t("Очки возвращены"))
 
 
+## Leads to where a task is done: the tower, the event, or the missions with the weapon it asks for in the bag.
+func _go_do(what: String) -> void:
+	var at: int = main.meta.d.arena.modes.find({"floors": "tower", "events": "event"}.get(what, ""))
+	if at >= 0:
+		open_place(true)
+		main.card_sel = at
+		return
+	var arm := what.trim_prefix("by_")
+	if arm != what and main.ITEM_NAMES.has(arm) and not main.loadout.has(arm):
+		if not main.is_owned(arm):
+			_go("armory")
+			return
+		if main.loadout.size() >= int(main.tuning.loadout_max):
+			main.loadout.pop_back()
+		main.loadout.append(arm)
+	if not chapter_open(spot()):
+		main.chapter_sel = 0
+	open_place(false)
+
+
 func _a_goals() -> void:
 	if ui.consume("gtab4"):
 		goal_tab = 4
@@ -798,6 +826,9 @@ func _a_goals() -> void:
 	for i in range(4):
 		if ui.consume("gtab%d" % i):
 			goal_tab = i
+		if ui.consume("pgo%d" % i):
+			_go_do(String(main.arena.d.pacts[main.meta.s.pacts[i].i].what))
+			return
 		if ui.consume("pact%d" % i):
 			var p: Dictionary = main.arena.take_pact(i)
 			if not p.is_empty():
@@ -808,6 +839,9 @@ func _a_goals() -> void:
 		if not box.is_empty():
 			say(main.grant(box), true, "chest")
 	for i in range(3):
+		if ui.consume("tgo%d" % i):
+			_go_do(String(main.meta.d.tasks[main.meta.s.tasks[i].i].what))
+			return
 		if ui.consume("task%d" % i):
 			var t: Dictionary = main.meta.take_task(i)
 			if not t.is_empty():
@@ -1869,7 +1903,11 @@ func _d_bestiary() -> void:
 		var head: Texture2D = ui._bg_tex(HEADS + id + ".png")
 		ui._note_in("pic", head, Rect2(r.position + Vector2(10, 31), Vector2(68, 68)))
 		ui.draw_texture_rect(head, Rect2(r.position + Vector2(10, 31), Vector2(68, 68)), false, Color.WHITE if rank > 0 else Color(0.05, 0.03, 0.11))
-		ui._fit(list[i].name if rank > 0 else "?", Vector2(r.get_center().x, r.position.y + 130), 17, 66, Color.WHITE)
+		var whole: String = list[i].name if rank > 0 else "?"
+		var tight: bool = ui.font.get_string_size(whole, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > 72.0
+		var name: PackedStringArray = whole.split(" ", true, 1) if tight else PackedStringArray([whole])
+		for q in range(name.size()):                   # two words stand in two lines, so that they stay readable
+			ui._fit(name[q], Vector2(r.get_center().x, r.position.y + (130.0 if name.size() == 1 else 121.0 + q * 15.0)), 17 if name.size() == 1 else 15, 72, Color.WHITE)
 		for q in range(3):
 			ui._star(r.position + Vector2(22 + q * 22, 150), 8, q < rank)
 		ui._pop()

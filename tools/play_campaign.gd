@@ -171,10 +171,15 @@ func _run(i: int, k: int) -> Array:
 		g._set_mission(i)
 	g.seed_run = 1000 + i * 7 + k
 	seed(g.seed_run)
-	g._start_run()
+	if g.game_mode == "rogue":
+		g.trail.rng.seed = g.seed_run
+	g.set_out()
 	var t := 0.0
 	var dt := 1.0 / 30.0
-	while g.mode in ["play", "perk"] and t < 900.0:
+	while g.mode in ["play", "perk", "trail"] and t < 2400.0:
+		if g.mode == "trail":
+			_walk()
+			continue
 		if g.mode == "perk":
 			g._take_perk(g.perk_choices[0])
 			g.mode = "play"
@@ -186,7 +191,35 @@ func _run(i: int, k: int) -> Array:
 		g.step(dt)
 		g.fxl.bits.clear()
 		g.fxl.marks.clear()
+	if g.game_mode == "rogue":                      # circles and waves instead of a victory and the health left
+		return [float(g.trail.last.circles), t, float(g.kills), float(g.result.get("gain", 0)), float(g.trail.last.waves)]
 	return [float(g.result.get("win", false)), g.play_time, float(g.kills), float(g.coins), maxf(0.0, g.hp / g.hp_max)]
+
+
+## The expedition between the fights: heals when hurt, else takes what comes.
+func _walk() -> void:
+	var tr = g.trail
+	var hurt: bool = float(tr.run().hp) < 0.5
+	match tr.run().view:
+		"trophy": tr.choose(0)
+		"clear": tr.deeper()
+		"shop":
+			if hurt:
+				tr.bandage()
+			for i in range(tr.run().stock.size()):
+				tr.buy(i)
+			tr.move_on()
+		"event":
+			var o: Array = tr.event().options
+			for turn in range(9):
+				if tr.run().said != "" or tr.answer(0 if hurt and turn == 0 else tr.rng.randi() % o.size()):
+					break
+			tr.move_on()
+		_:
+			var ways: Array = tr.ways()
+			var row: Array = tr.run().map[int(tr.run().row) + 1]
+			var like := ways.filter(func(c: int) -> bool: return row[c].k in (["fire", "shop", "event", "chest"] if hurt else ["elite", "chest", "shop"]))
+			tr.go(like[0] if not like.is_empty() else ways[tr.rng.randi() % ways.size()])
 
 
 func _decide() -> void:

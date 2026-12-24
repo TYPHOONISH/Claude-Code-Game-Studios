@@ -37,6 +37,7 @@ var _talk_t := 0.0
 var show: RefCounted            # the season pass and the showroom (src/showroom.gd)
 var invited := false            # the link of a friend was followed
 var digits := ""                # the room number being typed
+var way: RefCounted             # the screens of the expedition, src/trail_screen.gd
 var how_back := false           # the how-to was opened from the settings
 var _dots := {}
 var _dots_at := -1.0
@@ -46,6 +47,8 @@ var _dots_at := -1.0
 func _init() -> void:
 	show = load("res://src/showroom.gd").new()
 	show.screens = self
+	way = load("res://src/trail_screen.gd").new()
+	way.screens = self
 
 
 ## The key of the hand picture for a weapon skin: some skins only recolour the ordinary weapon.
@@ -132,6 +135,8 @@ func _mode_card(id: String) -> Dictionary:
 		var pay: Dictionary = main.arena.tower_pay(n)
 		out.merge({"name": Words.t("Башня: этаж %d") % n, "sub": main.Stage.task(f), "place": f.place, "air": f.air,
 			"about": Words.t("За победу: %d монет") % int(pay.coins) + (Words.t(", %d кр. и чертёж") % int(pay.gems) if pay.has("gems") else "") + ". " + m.about}, true)
+	elif id == "rogue" and main.trail.on():
+		out.sub = Words.t("Вылазка не закончена: круг %d") % (int(main.trail.run().circle) + 1)
 	elif id == "rogue" and main.rogue_best > 0:
 		out.sub = Words.t("Рекорд: волна %d") % main.rogue_best
 	elif id == "event":
@@ -215,6 +220,7 @@ func layout() -> Dictionary:
 		"shop": _l_shop(L)
 		"settings": _l_settings(L)
 		"coop": _l_coop(L)
+		"trail": way.layout(L)
 	if m == "map":
 		L["gear"] = {"rect": Rect2(1170 + ui._ox * 0.72, 8, 84, 84), "label": "", "col": Color.WHITE, "round": "gear"}
 	elif m != "title" and not (m == "settings" and back_to == "pause"):
@@ -531,6 +537,10 @@ func act() -> void:
 			main.coop.leave()
 			main.coop.note = ""
 			digits = ""
+		if main.mode == "trail":
+			main.game_mode = "campaign"
+			main.mode = "missions"
+			return
 		main.mode = show.back if main.mode == "preview" else "armory" if main.mode in ["weapon", "abilities"] else ("map" if main.mode == "missions" or back_to != "title" else "title")
 		note_t = 0.0
 		return
@@ -564,6 +574,7 @@ func act() -> void:
 		"shop": _a_shop()
 		"settings": _a_settings()
 		"coop": _a_coop()
+		"trail": way.act()
 		"scene":
 			if ui.consume("skip"):
 				main.scene_next(true)
@@ -647,6 +658,9 @@ func _begin(c: Dictionary) -> void:
 	if c.get("mode", "") == "coop":
 		back_to = "map"
 		_go("coop")
+		return
+	if c.get("mode", "") == "rogue" and main.trail.on():
+		main.trail.open()
 		return
 	if c.has("mission"):
 		main._set_mission(c.mission)
@@ -1053,6 +1067,7 @@ func draw() -> void:
 		"shop": _d_shop()
 		"settings": _d_settings()
 		"coop": _d_coop()
+		"trail": way.draw()
 	if m != "scene" and not (m == "heroes" and gallery >= 0):
 		_chrome()
 	if note_t > 0.0 and note != "":

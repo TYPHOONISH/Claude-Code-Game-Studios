@@ -677,7 +677,7 @@ func _draw_screen() -> void:
 	_icon("skull", Vector2(37, 147), 18)
 	_gem(Vector2(35, 190), 12)
 	_text(sum(main.gems), Vector2(56, 198), 24, Color(0.45, 0.8, 1.0))
-	var kl := "%d/%d" % [main.kills, main.goal_target] if main.goal == "kills" and not main.rogue else "%d" % main.kills
+	var kl := "%d/%d" % [main.kills, main.goal_target] if main.goal == "kills" else "%d" % main.kills
 	_text(kl, Vector2(66, 156), 26, Color.WHITE)
 	if main.combo > 1:
 		var heat := clampf(main.combo / 20.0, 0.0, 1.0)
@@ -702,8 +702,6 @@ func _draw_screen() -> void:
 	if main.goal == "reach":
 		wlabel = ""
 		_draw_road()
-	elif main.rogue:
-		wlabel = Words.t("Волна %d (рекорд %d)") % [main.wave, main.rogue_best]
 	elif main.game_mode == "timed":
 		wlabel = Words.t("Осталось %d с · убито %d") % [maxi(0, int(ceil(main.goal_target - main.play_time))), main.kills]
 	elif main.goal == "survive":

@@ -29,13 +29,14 @@ const BossMoves := preload("res://src/boss_moves.gd")
 const Coop := preload("res://src/coop.gd")
 const Stage := preload("res://src/stage.gd")
 const Arena := preload("res://src/arena.gd")
+const Trail := preload("res://src/trail.gd")
 const Weather := preload("res://src/weather.gd")
 const Quality := preload("res://src/quality.gd")
 const CAMPAIGN_PATH := "res://assets/data/campaign.json"
 const Account := preload("res://src/account.gd")
 const Packs := preload("res://src/packs.gd")
 var packs: Packs
-const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "abilities", "preview", "shop", "settings", "scene", "coop"]
+const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "abilities", "preview", "shop", "settings", "scene", "coop", "trail"]
 
 var tuning: Dictionary = {}
 var rng := RandomNumberGenerator.new()
@@ -116,7 +117,6 @@ var scene_t := 0.0
 var _heard := "title"          # the menu whose page has been turned
 var scene_then := Callable()
 var seed_run := 0          # tests fix the dice with this
-var rogue := false          # endless mode: generated waves, a perk after each wave
 var rogue_best := 0         # best wave reached (saved)
 var perks := {}             # perk id -> times taken (this run)
 var perk_choices: Array = []
@@ -162,6 +162,7 @@ var grenades := 0
 var cryos := 0               # frost grenades left
 var shots: Shots            # the 3D bodies of dressed rounds, shards, trails of swords
 var stage: Stage             # the rules of the stage being played
+var trail: Trail              # the expedition, the roguelike
 var arena: Arena              # the Tower, the event of the week, contracts
 var arena_on := false        # the cards show the modes, not a location
 var air: Array = []          # two sheets of weather: behind the fighters and before them
@@ -203,6 +204,7 @@ func _ready() -> void:
 	meta = Meta.new()
 	arena = Arena.new(self)
 	meta.arena = arena
+	trail = Trail.new(self)
 	day = meta.today()
 	account = Account.new()
 	account.main = self
@@ -508,7 +510,7 @@ func upgrade_level(id: String) -> int:
 func dmg_mult(id: String) -> float:
 	var m := (1.0 + float(tuning.armory.dmg_per_level) * upgrade_level(id)) * (1.0 + 0.25 * int(perks.get("dmg", 0)))
 	m *= (1.0 + meta.skill("dmg") / 100.0) * meta.hero_mul("katana" if id == "katana" else "gun")
-	return m * (float(meta.d.rage.dmg) if rage_t > 0.0 else 1.0) * (omens.might() if omens != null else 1.0)
+	return m * (float(meta.d.rage.dmg) if rage_t > 0.0 else 1.0) * (omens.might() if omens != null else 1.0) * (trail.might() if trail != null else 1.0)
 
 
 func _axis(id: String, n: int) -> float:
@@ -518,20 +520,20 @@ func _axis(id: String, n: int) -> float:
 
 ## Rounds in a magazine, rounds carried and seconds between shots with every upgrade counted.
 func gun_mag(id: String) -> int:
-	return int(round(int(tuning[id].mag) * (1.0 + _axis(id, 1) / 100.0)))
+	return int(round(int(tuning[id].mag) * (1.0 + _axis(id, 1) / 100.0) * (1.0 + trail.v("mag"))))
 
 
 func gun_ammo(id: String) -> int:
 	var a := int(tuning[id].ammo)
-	return a if a < 0 else int(round(a * (1.0 + _axis(id, 1) / 100.0) * (1.0 + meta.skill("ammo") / 100.0) * meta.hero_mul("ammo")))
+	return a if a < 0 else int(round(a * (1.0 + _axis(id, 1) / 100.0) * (1.0 + meta.skill("ammo") / 100.0) * (1.0 + trail.v("mag")) * meta.hero_mul("ammo")))
 
 
 func gun_rate(id: String) -> float:
-	return float(tuning[id].rate) * (1.0 - _axis(id, 2) / 100.0) / (float(meta.d.rage.rate) if rage_t > 0.0 else 1.0)
+	return float(tuning[id].rate) * (1.0 - _axis(id, 2) / 100.0) / (float(meta.d.rage.rate) if rage_t > 0.0 else 1.0) / (1.0 + trail.v("rate"))
 
 
 func dash_cd_full() -> float:
-	return float(tuning.hero.dash_cd) * (1.0 - meta.skill("dash") / 100.0) * meta.hero_mul("dash")
+	return float(tuning.hero.dash_cd) * (1.0 - meta.skill("dash") / 100.0) * meta.hero_mul("dash") * maxf(float(trail.d.dash_min), 1.0 - trail.v("dash"))
 
 
 ## A number of the chosen condition, or `none` when the run has no such condition.
@@ -549,7 +551,7 @@ func wave_def(n: int) -> Dictionary:
 	if game_mode == "timed":                     # who has come further meets worse than walkers
 		return made_wave(n + mini(8, maxi(_front, 0) / 40))
 	if endless():
-		return made_wave(n) if cur_waves.is_empty() or rogue else cur_waves[(n - 1) % cur_waves.size()]
+		return made_wave(n) if cur_waves.is_empty() else cur_waves[(n - 1) % cur_waves.size()]
 	return cur_waves[n - 1]
 
 
@@ -579,12 +581,12 @@ func made_wave(n: int) -> Dictionary:
 
 ## True when waves are generated without end (roguelike, survive and kill-count missions).
 func endless() -> bool:
-	return rogue or goal != "waves"
+	return goal != "waves"
 
 
 ## True where the dead come without a pause: the task is to kill, hold out or collect, so there are no waves to beat off.
 func flows() -> bool:
-	return endless() and not rogue and goal != "reach"
+	return endless() and goal != "reach"
 
 
 ## How much of the task is done, 0..1.
@@ -718,7 +720,6 @@ func _set_mission(i: int) -> void:
 ## Prepares the fight a stage describes: of the campaign, of the Tower or of the event.
 func _set_stage(m: Dictionary) -> void:
 	stage.take(m)
-	rogue = false
 	mod = m.get("mod", "")
 	cur_waves = m.get("waves", [])
 	goal = m.get("goal", "waves")
@@ -730,7 +731,8 @@ func _set_stage(m: Dictionary) -> void:
 func _set_mode(id: String) -> void:
 	game_mode = id
 	stage.take({})
-	rogue = id == "rogue"
+	if id == "rogue":                            # src/trail.gd makes its fights
+		return
 	mod = ""
 	cur_waves = []
 	goal = "waves"
@@ -742,14 +744,6 @@ func _set_mode(id: String) -> void:
 		_set_stage(arena.tower_floor(int(meta.s.tower) + 1) if id == "tower" else arena.event_stage(day))
 		return
 	match id:
-		"rogue":
-			place = meta.d.timed.places[pick.randi() % meta.d.timed.places.size()]
-			_level_with_story(float(tuning.rogue.part))
-			stage.m.grow = float(tuning.rogue.hp_growth)
-			stage.m.rise = float(tuning.rogue.dmg_growth)
-			stage.m.haste = float(tuning.rogue.haste)
-			stage.m.swell = float(tuning.rogue.swell)
-			stage.m.tire = float(tuning.rogue.tire)
 		"bosses":
 			_level_with_story()
 			stage.m.boss_hp = float(meta.d.bosses.boss_hp)
@@ -899,9 +893,17 @@ func launch() -> void:
 	if game_mode == "campaign" and meta.scene_new(id):
 		play_scene(id, launch)
 	elif tutorial_done:
-		_start_run()
+		set_out()
 	else:
 		mode = "howto"
+
+
+## The fight itself, or the map of the expedition.
+func set_out() -> void:
+	if game_mode == "rogue":
+		trail.start()
+	else:
+		_start_run()
 
 
 ## Leaves the results: the scene that follows a won mission, then the screen asked for.
@@ -950,11 +952,12 @@ func _finish_mode(win: bool) -> void:
 	var rec := ""
 	match game_mode:
 		"rogue":
-			g = int(coins * float(tuning.rogue.endless_frac))
+			g = coins
+			head = Words.t("ТЫ ВЫБРАЛСЯ!") if win else head
 			rogue_best = maxi(rogue_best, wave)
 			meta.best("rogue", wave)
 			meta.note("wave", wave, day)
-			line = Words.t("Дошёл до волны %d") % wave
+			line = Words.t("Кругов пройдено: %d, волн отбито: %d") % [trail.last.circles, wave]
 			rec = Words.t("Рекорд: волна %d") % rogue_best
 		"bosses":
 			var n := wave if win else maxi(0, wave - 1)
@@ -1050,6 +1053,8 @@ func _finish_mode(win: bool) -> void:
 
 ## Closes a run: stars by three conditions, coins into the saved wallet.
 func _finish(win: bool) -> void:
+	if game_mode == "rogue" and trail.fought(win):
+		return
 	boosted = int(meta.s.boost) > 0
 	if boosted:
 		meta.s.boost -= 1
@@ -1057,9 +1062,7 @@ func _finish(win: bool) -> void:
 	meta.best("combo", best_combo)
 	if win:
 		meta.add("wins")
-	if game_mode != "campaign" or rogue:
-		if game_mode == "campaign":
-			game_mode = "rogue"
+	if game_mode != "campaign":
 		_finish_mode(win)
 		return
 	var st: Dictionary = tuning.stars
@@ -1110,6 +1113,7 @@ func speak(what: String) -> void:
 	stage.take({})
 	meta.read_words()
 	arena.read_words()
+	trail.read_words()
 	gear.read_words()
 
 
@@ -1220,7 +1224,7 @@ func _place_pictures() -> void:
 		a.cam_x = cam.position.x
 	var key := ""
 	if mode in MENUS and mode != "scene":
-		key = {"title": "title", "map": meta.d.acts[int(ui.screens.spot().act) - 1].get("pic", "map")}.get(mode, "hideout")
+		key = {"title": "title", "map": meta.d.acts[int(ui.screens.spot().act) - 1].get("pic", "map"), "trail": "map"}.get(mode, "hideout")
 	if mode == "settings" and ui.screens.back_to == "pause":
 		key = ""
 	if key != "" and not menu_pics.has(key):
@@ -1264,7 +1268,7 @@ func _place_pictures() -> void:
 ## The enemies that the coming run can send.
 func _run_kinds() -> Array:
 	var kinds := {}
-	if rogue or cur_waves.is_empty():             # endless waves are made up as they come
+	if cur_waves.is_empty():             # endless waves are made up as they come
 		for k in ["walker", "sieve", "runner", "spitter", "krasnukh", "hooded", "boss"] + tuning.rogue.locals.get(bg, []):
 			kinds[k] = true
 	else:
@@ -1392,8 +1396,8 @@ func _start_run() -> void:
 	var th: Dictionary = tuning.hero
 	perks.clear()
 	hp_max = float(th.hp_max) + float(tuning.armory.hp_per_level) * upgrade_level("armor") + meta.skill("hp")
-	hp_max = maxf(1.0, round(hp_max * meta.hero_mul("hp") * mod_v("hp", 1.0)))
-	hp = hp_max
+	hp_max = maxf(1.0, round(hp_max * meta.hero_mul("hp") * mod_v("hp", 1.0) * maxf(0.3, 1.0 + trail.v("hp"))))
+	hp = hp_max * (trail.health() if game_mode == "rogue" else 1.0)
 	rage = 0.0
 	rage_t = 0.0
 	calm_t = 0.0
@@ -1740,7 +1744,7 @@ func step(dt: float) -> void:
 			if again:
 				mode = "settings"
 			else:
-				_start_run()
+				set_out()
 		return
 	if mode in MENUS or mode in ["loadout", "perk"]:
 		scene_t += dt
@@ -1764,7 +1768,7 @@ func step(dt: float) -> void:
 				else:
 					if game_mode == "tower":         # the next floor, or the same one again
 						_set_mode("tower")
-					_start_run()
+					set_out()
 			elif ui.consume("menu"):
 				leave_results(false)
 		_sync_nodes(dt)
@@ -1827,7 +1831,7 @@ func step(dt: float) -> void:
 		if combo_t <= 0.0:
 			combo = 0
 	stage.tick(dt)
-	if not rogue and hp > 0.0 and ((goal == "survive" and play_time >= goal_target) or (goal == "kills" and kills >= goal_target) or stage.done()):
+	if hp > 0.0 and ((goal == "survive" and play_time >= goal_target) or (goal == "kills" and kills >= goal_target) or stage.done()):
 		_win()
 		return
 	if stage.timed_out():
@@ -1846,6 +1850,11 @@ func step(dt: float) -> void:
 			fxl.sparkle(hero_x, 1.2, Color(1.0, 1.0, 1.0))
 			_floater(hero_x, 3.6, Words.t("ЕЩЁ НЕ ВСЁ!"), Color(1.0, 1.0, 1.0))
 			sfx.play("level")
+		elif trail.rise():
+			inv = 2.5
+			fxl.sparkle(hero_x, 1.2, Color(1.0, 0.7, 0.25))
+			_floater(hero_x, 3.6, Words.t("ЕЩЁ НЕ ВСЁ!"), Color(1.0, 0.8, 0.35))
+			sfx.play("fire", 0.8)
 		elif coop.active():
 			coop.fall()
 		else:
@@ -1990,7 +1999,7 @@ func _hero_update(dt: float) -> void:
 		fxl.rush(hero_x, float(hero_face))
 	else:
 		web_t = maxf(0.0, web_t - dt)
-		hero_x += a * (float(tuning.web_slow) if web_t > 0.0 else 1.0) * th.speed * (1.0 + 0.12 * int(perks.get("speed", 0))) * run_mult() * dt
+		hero_x += a * (float(tuning.web_slow) if web_t > 0.0 else 1.0) * th.speed * (1.0 + 0.12 * int(perks.get("speed", 0)) + trail.v("speed")) * run_mult() * dt
 	if pull_v != 0.0:
 		hero_x += pull_v * dt
 		pull_v = move_toward(pull_v, 0.0, dt * 26.0)
@@ -2412,6 +2421,8 @@ func _voices(dt: float) -> void:
 func _pause_update() -> void:
 	if ui.consume("resume"):
 		mode = "play"
+	elif ui.consume("quit") and game_mode == "rogue":
+		trail.fled()
 	elif ui.consume("quit"):
 		mode = "missions"
 		if game_mode == "coop":
@@ -2509,7 +2520,7 @@ func _wave_update(dt: float) -> void:
 					return
 				phase = "gap"
 				phase_t = 2.4
-				if rogue or game_mode == "bosses":
+				if game_mode == "bosses":
 					phase_t = float(tuning.rogue.gap)
 					_offer_perks()
 		"gap":
@@ -2607,7 +2618,10 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 		d *= float(kd.shield)                    # rounds from the front ring on the shield
 		fxl.clang(e.x + e.face * 0.6, gun.muzzle.y, float(e.face))
 		sfx.play("shell", 1.5)
-	var lucky := not theirs and weapon != "" and meta.rank("crit") > 0 and rng.randf() * 100.0 < meta.skill("crit")
+	if not theirs:
+		d *= trail.strike(e, how, weapon)
+	var luck: float = (meta.skill("crit") if meta.rank("crit") > 0 else 0.0) + trail.v("crit")
+	var lucky := not theirs and weapon != "" and luck > 0.0 and rng.randf() * 100.0 < luck
 	if lucky:
 		d *= 2.0
 	if coop.guest():                             # the host decides who dies
@@ -2671,10 +2685,11 @@ func _killed(e: Dictionary, how: String, weapon: String) -> void:
 	shake = maxf(shake, 0.35 if not is_boss(e.kind) else 1.0)
 	kills += 1
 	gear.killed(e)
+	trail.killed(e)
 	combo += 1
 	meta.killed(e.kind, weapon if weapon != "" else "other", e.node.headless)
 	if rage_t <= 0.0:
-		rage = minf(1.0, rage + float(meta.d.rage.per_big if is_big(e.kind) else meta.d.rage.per_kill) * float(meta.hero().get("rage", 1.0)) * (1.0 + meta.skill("rage") / 100.0))
+		rage = minf(1.0, rage + float(meta.d.rage.per_big if is_big(e.kind) else meta.d.rage.per_kill) * float(meta.hero().get("rage", 1.0)) * (1.0 + meta.skill("rage") / 100.0) * (1.0 + trail.v("rage")))
 	combo_t = float(tuning.combo_window) + int(perks.get("combo", 0)) + meta.skill("combo") / 10.0
 	best_combo = maxi(best_combo, combo)
 	if combo % 10 == 0:
@@ -2839,7 +2854,8 @@ func _hurt(dmg: float) -> void:
 	if gear.riding():
 		gear.take(dmg * stage.dmg())
 		return
-	hp -= dmg * stage.dmg()
+	hp -= dmg * stage.dmg() * trail.shield()
+	trail.thorns()
 	calm_t = 0.0
 	buzz(45)
 	inv = tuning.hero.hurt_inv
@@ -3346,9 +3362,9 @@ func _blasts_update(dt: float) -> void:
 		for e in enemies.duplicate():
 			if not coop.guest() and e.hp > 0.0 and absf(e.x - b.x) < b.r:
 				_damage(e, b.dmg, "grenade", "")
-		if absf(hero_x - b.x) < b.r * 0.8:
+		if not b.get("ours", false) and absf(hero_x - b.x) < b.r * 0.8:
 			_hurt(b.dmg * 0.3)
-		if not friend.is_empty() and absf(friend.x - b.x) < b.r * 0.7:
+		if not b.get("ours", false) and not friend.is_empty() and absf(friend.x - b.x) < b.r * 0.7:
 			_hurt_friend(b.dmg * 0.2)
 
 

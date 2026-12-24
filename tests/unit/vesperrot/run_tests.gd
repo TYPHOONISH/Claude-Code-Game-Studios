@@ -50,6 +50,8 @@ func _initialize() -> void:
 	_test_quality(game)
 	_test_boss_moves(game)
 	_test_flow(game)
+	_test_trail(game)
+	_test_boons(game)
 	_test_loading(game)
 	_test_nightmare(game)
 	_test_reload(game)
@@ -64,19 +66,16 @@ func _initialize() -> void:
 
 
 func _test_wave_defs(g: Node3D) -> void:
-	g.rogue = false
 	g.goal = "waves"
 	g.cur_waves = g.tuning.missions[0].waves
 	var def: Dictionary = g.wave_def(1)
 	check(def.has("walker"), "authored wave 1 has walkers")
-	g.rogue = true
-	var w1: Dictionary = g.wave_def(1)
-	var w5: Dictionary = g.wave_def(5)
+	var w1: Dictionary = g.made_wave(1)
+	var w5: Dictionary = g.made_wave(5)
 	check(not w1.has("boss"), "generated wave 1 has no boss")
 	check(w5.has("boss"), "generated wave 5 has a boss")
 	check(int(w5.walker) > int(w1.walker), "generated waves grow")
 	check(w5.has("krasnukh"), "generated wave 5 has a Krasnukh")
-	g.rogue = false
 
 
 func _test_damage_multiplier(g: Node3D) -> void:
@@ -110,7 +109,6 @@ func _test_unlocks_and_costs(g: Node3D) -> void:
 func _test_stars(g: Node3D) -> void:
 	var saved_coins: int = g.total_coins
 	var saved_stars: Dictionary = g.stars_best.duplicate()
-	g.rogue = false
 	g.cur_mission = 0
 	g.hp_max = 100.0
 	g.hp = 90.0
@@ -129,7 +127,6 @@ func _test_stars(g: Node3D) -> void:
 
 
 func _test_endless_flag(g: Node3D) -> void:
-	g.rogue = false
 	g.goal = "waves"
 	check(not g.endless(), "waves mission is finite")
 	g.goal = "survive"
@@ -531,7 +528,6 @@ func _test_sounds(g: Node3D) -> void:
 ## Winning pays once, even when the goal and the last wave are reached in the same frame.
 func _test_single_payout(g: Node3D) -> void:
 	_arm(g, "pistol")
-	g.rogue = false
 	g.goal = "kills"
 	g.goal_target = 1
 	g.kills = 1
@@ -668,7 +664,6 @@ func _test_economy(g: Node3D) -> void:
 	# a booster doubles one run
 	g.goal = "waves"
 	g.game_mode = "story"
-	g.rogue = false
 	m.s.boost = 1
 	g.coins = 100
 	g._finish(true)
@@ -775,15 +770,15 @@ func _test_story(g: Node3D) -> void:
 ## The side modes start, end and pay.
 func _test_modes(g: Node3D) -> void:
 	g.loadout = ["pistol"]
-	for id in ["rogue", "bosses", "timed", "daily"]:
+	for id in ["bosses", "timed", "daily"]:
 		g._set_mode(id)
 		g._start_run()
 		check(g.mode == "play" and g.game_mode == id, id + " starts")
-		check(g.endless() == (id in ["rogue", "timed", "daily"]) or not g.cur_waves.is_empty(), id + " has enemies to send")
+		check(g.endless() == (id in ["timed", "daily"]) or not g.cur_waves.is_empty(), id + " has enemies to send")
 		g.coins = 100
 		g.wave = 1
 		var before: int = g.total_coins
-		g._finish(id != "rogue")
+		g._finish(id != "timed")
 		check(g.total_coins > before and g.result.has("head"), id + " pays")
 	g._set_mission(0)
 	g._start_run()
@@ -1244,14 +1239,159 @@ func _test_flow(g: Node3D) -> void:
 			bite.append(g.stage.hp(1))
 			check(g.flows(), "%s has no waves either" % id)
 	check(bite[3] > bite[0] and bite[4] > bite[1] and bite[5] > bite[2], "and is stronger for one who has come further")
-	g._set_mode("rogue")
-	g.wave = 1
-	var first := [g.stage.hp(1), g.stage.dmg(), g.stage.pace(), g.stage.crowd()]
-	g.wave = 12
-	check(g.stage.hp(12) > first[0] * 2.0 and g.stage.dmg() > first[1] * 2.0 and g.stage.pace() < first[2] and g.stage.crowd() > first[3] and g.stage.tire() > 2.0, "the endless mode beats everybody in the end")
 	g.stars_best = road
 	g._front = -1
 	g._set_mission(was)
+	g.mode = "title"
+
+
+## The expedition: the ways never cross and all lead on, the steps, the trader, the meetings, the end.
+func _test_trail(g: Node3D) -> void:
+	var road: Dictionary = g.stars_best.duplicate()
+	var purse := [g.total_coins, g.total_gems]
+	var t = g.trail
+	g.loadout.assign(["pistol", "katana"])
+	g._set_mode("rogue")
+	check(t.v("dmg") == 0.0, "no trophies outside of a run")
+	for turn in range(60):
+		t.start()
+		var rows: Array = t.run().map
+		check(rows.size() == int(t.d.steps) and rows.back().size() == 1 and rows.back()[0].k == "boss", "a circle ends with its master")
+		for i in range(rows.size() - 1):
+			var reached := {}
+			var edge := 0
+			for n in rows[i]:
+				check(not n.to.is_empty() and n.to[0] >= edge, "every place leads on and no ways cross")
+				edge = n.to.back()
+				for x in n.to:
+					reached[x] = true
+			check(reached.size() == rows[i + 1].size(), "every place can be reached")
+		check(rows.any(func(r: Array) -> bool: return r.any(func(n: Dictionary) -> bool: return n.k == "shop")) , "there is a trader")
+	check(g.mode == "trail" and t.on() and t.ways().size() == 3, "the run begins at the crossroads")
+	check(not t.go(9), "nobody walks where no way leads")
+	# a fight, its reward, the next step
+	check(t.go(1) and g.mode == "play" and g.game_mode == "rogue", "a step into a fight")
+	g.hp = g.hp_max * 0.5
+	g.coins = 50
+	g._finish(true)
+	check(g.mode == "trail" and t.run().view == "trophy" and int(t.run().row) == 0 and int(t.run().col) == 1, "a victory opens the trophies")
+	check(is_equal_approx(t.run().hp, 0.5) and int(t.run().skulls) >= int(t.d.skulls.fight) and int(t.run().coins) == 50, "wounds, skulls and coins stay")
+	var id: String = t.run().offer[0]
+	t.choose(0)
+	check(t.have(id) == 1 and t.run().view == "map", "the trophy is taken")
+	# a saved run comes back as it was, numbers as the file keeps them
+	var kept: Variant = JSON.parse_string(JSON.stringify(t.run()))
+	g.meta.s.trail = kept
+	check(not t.ways().is_empty() and t.go(t.ways()[0]), "a run goes on after a pause")
+	if g.mode == "play":
+		g.hp = g.hp_max * 0.25
+		t.fled()
+		check(is_equal_approx(t.run().hp, 0.25) and int(t.run().row) == 0, "who flees keeps the wounds and the place")
+	# the trader
+	t.run().view = "shop"
+	t.run().boons = {}
+	t._sum = {}
+	t.run().skulls = 0
+	t._fill_shop()
+	check(t.run().stock.size() == 4 and not t.buy(0) and not t.reroll() and not t.bandage(), "nothing is free")
+	t.run().skulls = 1000
+	id = t.run().stock[2]
+	var price: int = t.cost(id)
+	check(t.buy(2) and not t.buy(2) and t.have(id) == 1 and int(t.run().skulls) == 1000 - price, "a thing is sold once")
+	var first: int = t.roll_cost()
+	check(t.reroll() and t.roll_cost() > first, "new goods cost more every time")
+	t.run().hp = 0.5
+	check(t.bandage() and is_equal_approx(t.run().hp, 0.5 + float(t.d.heal[1]) / 100.0), "bandages heal")
+	# every answer of every meeting, many times over
+	for e in t.d.events:
+		for i in range(e.options.size()):
+			for turn in range(12):
+				t.run().merge({"view": "event", "event": e.id, "said": "", "sprung": false, "skulls": 200, "hp": 0.3, "boons": {"fury": 1, "weak": 1}}, true)
+				t._sum = {}
+				check(t.answer(i) and t.run().said != "" and not t.answer(i), "%s: an answer is given once" % e.id)
+				check(float(t.run().hp) >= 0.05 and float(t.run().hp) <= 1.0 and int(t.run().skulls) >= 0, "and never kills or leaves debts")
+	t.run().merge({"skulls": 0, "boons": {}, "said": ""}, true)
+	t._sum = {}
+	t.run().event = "fire"
+	check(t.can(t.event().options[0]) and not t.can(t.event().options[1]) and not t.can(t.event().options[2]), "what cannot be done is not offered")
+	# the master, the crossroads and the way home
+	t.run().row = int(t.d.steps) - 2
+	t.run().col = 0
+	check(t.go(t.ways()[0]) and g.stage.m.has("boss_name"), "the master waits at the end")
+	g._finish(true)
+	check(t.run().offer.all(func(k: String) -> bool: return int(t.d.boons[k].rare) == 2) and int(t.run().gems) > 0, "he leaves legends and crystals")
+	t.choose(-1)
+	check(t.run().view == "clear", "then the crossroads")
+	var easy: float = t.stage_of({"k": "fight", "place": "platform"}, 1).hp
+	check(t.stage_of({"k": "fight", "place": "platform"}, 9).hp > easy * 1.5, "deeper is harder")
+	t.deeper()
+	check(int(t.run().circle) == 1 and int(t.run().row) == -1, "a new circle")
+	t.run().coins = 1000
+	g.total_coins = 0
+	t.leave()
+	check(g.mode == "win" and not t.on() and g.total_coins >= int(1000 * float(t.d.pay)) and g.result.head != "", "home with the loot")
+	# death ends it
+	t.start()
+	t.go(0)
+	g._finish(false)
+	check(g.mode == "over" and not t.on(), "death ends the run")
+	g.set_out()
+	check(g.mode == "trail" and t.on(), "and another begins")
+	g.meta.s.trail = {}
+	g.stars_best = road
+	g.total_coins = purse[0]
+	g.total_gems = purse[1]
+	g._front = -1
+	g._set_mission(0)
+	g.mode = "title"
+
+
+## Every trophy does what its card says.
+func _test_boons(g: Node3D) -> void:
+	var t = g.trail
+	g.loadout.assign(["pistol", "katana"])
+	g._set_mode("rogue")
+	t.start()
+	var known := ["dmg", "rate", "speed", "hp", "leech", "armor", "crit", "dash", "charge", "boom", "burn", "ice", "big", "rage", "greed", "mag", "edge", "thorn", "meal", "rise", "flow"]
+	for id in t.d.boons:
+		for k in t.d.boons[id].eff:
+			check(k in known, "%s: %s is known" % [id, k])
+		check(ResourceLoader.exists("res://assets/sprites/icons/%s.png" % t.d.boons[id].icon), id + " has an icon")
+	t.go(0)
+	var was := {"dmg": g.dmg_mult("pistol"), "rate": g.gun_rate("pistol"), "mag": g.gun_mag("pistol"), "dash": g.dash_cd_full()}
+	for id in ["fury", "drum", "mags", "wind"]:
+		t.take(id)
+	check(g.dmg_mult("pistol") > was.dmg * 1.1 and g.gun_rate("pistol") < was.rate and g.gun_mag("pistol") > was.mag and g.dash_cd_full() < was.dash, "damage, rate, magazine and dash")
+	g._spawn("walker")
+	var e: Dictionary = g.enemies.back()
+	e.x = g.hero_x + 1.0
+	e.hp = 9999.0
+	g.inv = 0.0
+	var hp0: float = g.hp
+	g._hurt(10.0)
+	var full: float = hp0 - g.hp
+	t.take("plate")
+	t.take("thorn")
+	g.inv = 0.0
+	hp0 = g.hp
+	g._hurt(10.0)
+	check(hp0 - g.hp < full * 0.95 and e.hp < 9999.0, "the plate holds and the jacket bites")
+	t.take("fang")
+	t.take("powder")
+	t.run().boons.powder = 20
+	t._sum = {}
+	hp0 = g.hp
+	var skulls := int(t.run().skulls)
+	g._damage(e, 99999.0, "bullet", "pistol")
+	check(g.hp > hp0 and int(t.run().skulls) > skulls and not g.blasts.is_empty(), "a kill heals, pays and blows up")
+	t.take("phoenix")
+	g.hp = 0.0
+	check(t.rise() and g.hp > 0.0, "the feather raises the fallen")
+	g.hp = 0.0
+	check(not t.rise(), "but once")
+	g.meta.s.trail = {}
+	g._set_mission(0)
+	check(g.trail.v("dmg") == 0.0, "nothing is carried into the story")
 	g.mode = "title"
 
 

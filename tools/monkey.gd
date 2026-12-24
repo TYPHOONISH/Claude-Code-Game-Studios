@@ -81,10 +81,14 @@ func _fight(n: int, kinds: Array) -> void:
 	g.meta.s.hero = g.meta.d.heroes[rng.randi() % g.meta.d.heroes.size()].id
 	g.dark = rng.randf() < 0.2
 	if n % 3 == 0:
-		g._set_mode(kinds[rng.randi() % kinds.size()])
+		g._set_mode("rogue" if rng.randf() < 0.4 else kinds[rng.randi() % kinds.size()])
 	else:
 		g._set_mission(rng.randi() % g.tuning.missions.size())
 	seen["fight " + (g.game_mode if n % 3 == 0 else g.goal + " " + g.stage.m.get("rule", ""))] = 1
+	if g.game_mode == "rogue":                      # the expedition begins on its map, somewhere along the way
+		g.set_out()
+		g.trail.run().merge({"row": rng.randi_range(-1, 5), "skulls": 300, "circle": rng.randi() % 3}, true)
+		return
 	g._start_run()
 	g.mode = "play"
 	g.hp = 9000.0

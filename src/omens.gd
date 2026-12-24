@@ -32,7 +32,7 @@ func begin(act: int) -> void:
 	warn = 0.0
 	told = false
 	kind = ""
-	if main.game_mode != "campaign" or main.rogue or main.goal == "reach" or main.coop.active():
+	if main.game_mode != "campaign" or main.goal == "reach" or main.coop.active():
 		return
 	kind = String(main.tuning.omens.acts.get(str(act), ""))
 	if not main.bg_pic.spec_.get("line", {}).is_empty():

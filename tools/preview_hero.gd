@@ -1,5 +1,6 @@
 ## Close-ups of the hero with every weapon, for checking hands, feet and grips:
 ## xvfb-run godot --path . -s tools/preview_hero.gd -- <out dir> [weapon[:skin] ...]
+## hero=<id> first shows another hero.
 ## One sheet per weapon: idle, 4 walk frames, aim, shot | 7 frames of the reload (or of both cuts).
 extends SceneTree
 const ALL := ["pistol", "rifle", "shotgun", "minigun", "plasma", "katana", "rifle:rifle_kraken", "shotgun:shotgun_kitty",
@@ -34,6 +35,10 @@ func _go() -> void:
 	await process_frame
 	Engine.max_fps = 0
 	for spec in args.slice(1) if args.size() > 1 else ALL as Array:
+		if spec.begins_with("hero="):
+			g.meta.s.hero = spec.get_slice("=", 1)
+			g._apply_hero_skin()
+			continue
 		var w: String = spec.get_slice(":", 0)
 		g.skin = {w: spec.get_slice(":", 1)} if ":" in spec else {}
 		g.loadout = [w]

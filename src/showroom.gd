@@ -202,7 +202,16 @@ func _hero(look: String, weapon: String, foot: Vector2, h: float, what: String, 
 			continue
 		var m: Transform3D = p[2]
 		ui.draw_set_transform_matrix(ui._base() * Transform2D(Vector2(m.basis.x.x, -m.basis.x.y) * s, Vector2(-m.basis.y.x, m.basis.y.y) * s, foot + Vector2(m.origin.x, -m.origin.y) * s))
-		ui.draw_texture_rect_region(p[0], Rect2(0, 0, 1, 1), p[1])
+		if p.size() < 4:
+			ui.draw_texture_rect_region(p[0], Rect2(0, 0, 1, 1), p[1])
+			continue
+		var part: Rect2 = p[1]
+		var sheet: Vector2 = p[0].get_size()
+		for piece: PackedVector2Array in p[3]:
+			var uv := PackedVector2Array()
+			for q in piece:
+				uv.append((part.position + q * part.size) / sheet)
+			ui.draw_colored_polygon(piece, Color.WHITE, uv, p[0])
 	ui._pop()
 	var st: Dictionary = main.Shots.style(weapon)
 	var glow := Color(st.get("glow", "#ffbf45"))

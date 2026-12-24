@@ -27,9 +27,14 @@ uniform float sway = 0.0;           // the coat tails lag behind the body
 uniform vec3 cloth = vec3(0.0);     // colour skins: the teal of the coat becomes this
 uniform float dyed = 0.0;
 uniform vec4 accent = vec4(0.0);    // weapon skins: the bright red parts become this
+uniform vec4 blade = vec4(0.0);     // the plain blade under a painted one: from here to there, px of the cell
+uniform float wide = 0.0;           // half its width; 0 = it is shown
+uniform vec2 cell = vec2(1.0);
+varying vec2 spot;
 void vertex() {
 	float low = UV.y * UV.y;
 	VERTEX.x += sway * low;
+	spot = UV * cell;
 	UV = part.xy + UV * part.zw;
 }
 void fragment() {
@@ -40,6 +45,10 @@ void fragment() {
 	float red = smoothstep(0.10, 0.26, c.r - max(c.g, c.b)) * (1.0 - smoothstep(0.10, 0.2, c.g - c.b)) * accent.a;
 	ALBEDO = mix(col, accent.rgb * c.r * 1.25 + vec3(min(c.g, c.b)) * 0.7, red);
 	ALPHA = c.a;
+	if (wide > 0.0) {
+		vec2 way = normalize(blade.zw - blade.xy), off = spot - blade.xy;
+		ALPHA *= 1.0 - step(0.0, dot(off, way)) * step(abs(off.x * way.y - off.y * way.x), wide);
+	}
 }
 """
 
@@ -76,6 +85,7 @@ var walk_w := 0.0
 var clock := 0.0
 var ps := 0.01                # world units per picture px
 var sheets := {}
+var look_id := ""             # whose pictures these are (cast_<look>.json)
 var upper := -1               # the pictures shown now
 var lower := ""
 var _dir := ""
@@ -109,6 +119,7 @@ static func spec() -> Dictionary:
 ## look: a set of poses (assets/data/cast_<look>.json); dye: the colour of the coat, transparent = as drawn.
 func setup(look: String, height: float, dye := Color(0, 0, 0, 0)) -> void:
 	_dir = DIR + look + "/"
+	look_id = look
 	if not _data.has(look):
 		_data[look] = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/cast_%s.json" % look))
 	sheets = _data[look].sheets.duplicate()
@@ -168,7 +179,28 @@ func _show(mi: MeshInstance3D, sheet: String, i: int, at: Vector2, turn: float, 
 	_seen[2 if over else 1 if mi == _up else 0] = [t, Rect2(r[0], r[1], r[2], r[3]), mi.transform]
 
 
-## What is shown now, back to front: [picture, its used part, the transform of the unit square that carries it].
+## Hides the plain blade of frame `i` when a painted sword lies over it: the two are never quite the same shape.
+func _bare(over: String, i: int) -> void:
+	var m: ShaderMaterial = _up.material_override
+	var all: Dictionary = _skins.blades
+	if not over.begins_with("katana") or not all.has(look_id):
+		m.set_shader_parameter("wide", 0.0)
+		return
+	var b: Array = all[look_id][i]
+	var f: Dictionary = sheets.katana[i]
+	m.set_shader_parameter("cell", Vector2(f.rect[2], f.rect[3]))
+	m.set_shader_parameter("blade", Vector4(b[0] + f.at[0], b[1] + f.at[1], b[2] + f.at[0], b[3] + f.at[1]))
+	m.set_shader_parameter("wide", b[4])
+	var size := Vector2(f.rect[2], f.rect[3])
+	var from := Vector2(b[0], b[1]) + Vector2(f.at[0], f.at[1])
+	var to := Vector2(b[2], b[3]) + Vector2(f.at[0], f.at[1])
+	var side := (to - from).normalized().orthogonal() * float(b[4])
+	_seen[1].append(Geometry2D.clip_polygons(PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]),
+		PackedVector2Array([(from - side) / size, (to - side) / size, (to + side) / size, (from + side) / size])))
+
+
+## What is shown now, back to front: [picture, its used part, the transform of the unit square that carries it,
+## and, when a painted sword hides the plain one, the pieces of that square that are left].
 func pictures() -> Array:
 	return _seen
 
@@ -403,6 +435,7 @@ func solve() -> void:
 	_show(_low, low, f, at, 0.0, 1.0, -_drag * 9.0 + sin(clock * 2.0) * 3.0 * (1.0 - walk_w))
 	_show(_up, sheet, upper, at, lean, 1.0 + breath * 0.007)
 	var over := patch_of(blade if blade != "" else id)
+	_bare(over, upper)
 	if over != "":
 		_skin.visible = true
 		_show(_skin, over, upper, at, lean, 1.0 + breath * 0.007)

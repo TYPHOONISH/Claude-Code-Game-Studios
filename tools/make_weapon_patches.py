@@ -53,7 +53,7 @@ def cut(skin, i):
     new = (b[..., 3] > 100) & (a[..., 3] < 60)                            # grew out of the old outline
     diff = (np.abs(fa - fb).max(2) > 30) & (b[..., 3] > 100)
     m = diff & (near | new)
-    if plain != "katana":
+    if plain != "katana" or i == 2:
         m[O[1] - 62:O[1] + 6, :O[0] - 34] &= new[O[1] - 62:O[1] + 6, :O[0] - 34]   # the cartridges on his belt stay his
     if skin in VIOLET and i == 0:                                         # here the whole man was drawn anew: go by the colour
         hsv = cv2.cvtColor(b[..., :3].astype(np.uint8), cv2.COLOR_RGB2HSV)
@@ -100,7 +100,39 @@ def one(skin):
     return skin, out
 
 
+def blades(look):
+    """Where the plain blade of a look is, frame by frame: [x0, y0, x1, y1, half width], px from the buckle, from the guard
+    (or from the last bit of the body beside it) to beyond the tip. src/hero_cast.gd hides it under a painted sword."""
+    out = []
+    for i in range(6):
+        paint = cut("katana_wave", i)
+        r, g, b = (paint[..., c].astype(int) for c in range(3))
+        blue = big(ndimage.binary_closing((paint[..., 3] > 200) & (b > r + 50) & (b > 120), iterations=3), 400)
+        ys, xs = np.nonzero(blue)
+        mid = np.array([xs.mean(), ys.mean()])
+        way = np.linalg.svd(np.stack([xs, ys], 1) - mid, full_matrices=False)[2][0]
+        grip = np.array(O) + (0, -60)
+        way = way if (mid - grip) @ way > 0 else -way
+        own = frame(look, "katana", i)[..., 3] > 40
+        s = (xs - mid[0]) * way[0] + (ys - mid[1]) * way[1]
+        first, last = np.percentile(s, 6), s.max() + 60
+        disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (45, 45))
+        body = cv2.dilate(cv2.morphologyEx(own.astype(np.uint8), cv2.MORPH_OPEN, disc), np.ones((13, 13), np.uint8)) > 0
+        yy, xx = np.mgrid[0:SIZE[1], 0:SIZE[0]]
+        along, off = (xx - mid[0]) * way[0] + (yy - mid[1]) * way[1], np.abs((xx - mid[0]) * -way[1] + (yy - mid[1]) * way[0])
+        near = body & (off < HALF) & (along > first)
+        start = max(first, along[near].max() + 2) if near.any() else first
+        a, z = mid + way * start - O, mid + way * last - O
+        out.append([round(float(v), 1) for v in (*a, *z, HALF)])
+    return look, out
+
+
+HALF = 46
+
+
 if __name__ == "__main__":
     skins = sorted(k for k in json.load(open("assets/data/cast_hunter.json"))["sheets"] if "_" in k)
     with Pool(4) as p:
-        json.dump(dict(p.map(one, skins)), open("assets/data/cast_skins.json", "w"), separators=(",", ":"))
+        out = dict(p.map(one, skins))
+        out["blades"] = dict(p.map(blades, LOOKS))
+        json.dump(out, open("assets/data/cast_skins.json", "w"), separators=(",", ":"))

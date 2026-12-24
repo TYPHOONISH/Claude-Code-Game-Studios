@@ -87,12 +87,15 @@ void fragment() {
 }
 """
 
+const STAND_IN := "platform"
+
 static var _places := {}
 static var _solid: Shader
 static var _clear: Shader
 
 var snow := 0.0                # 0..1: how much of the ground and the ledges it covers; set before setup()
 var right := 38.0              # the longer the lane, the further it is built; set before setup()
+var shown := ""                # the place that was built: the one asked for, or the stand-in
 var spec_: Dictionary
 var room: SubViewport
 var eye: Camera3D
@@ -121,6 +124,9 @@ static func places() -> Dictionary:
 
 ## Builds the place `key`.
 func setup(key: String, _side := 0.0) -> void:
+	if not ResourceLoader.exists(ART + key + "_floor.webp"):   # its pictures are still on their way (src/packs.gd)
+		key = STAND_IN
+	shown = key
 	spec_ = places()[key]
 	cfg = {}
 	_rng.seed = hash(key)

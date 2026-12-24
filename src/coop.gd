@@ -280,8 +280,7 @@ func begin() -> void:
 	var look := String(_hero(mate.get("hero", "vesper")).look)
 	var sd: Dictionary = main.tuning.skins.get(mate.get("skin", ""), {})
 	var dye := Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0)
-	if sd.has("look") and FileAccess.file_exists("res://assets/data/cast_%s.json" % sd.look):
-		look = sd.look
+	look = main.packs.look(String(sd.get("look", "")), look)
 	root.setup(look, float(main.tuning.hero.height) * float(_hero(mate.get("hero", "vesper")).tall), dye)
 	main._add_shadow(root, float(main.tuning.hero.height) * 0.5)
 	main.add_child(root)

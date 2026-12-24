@@ -1,0 +1,17 @@
+{
+ "_note": "made by tools/make_loader.py; shares of the ring's side",
+ "radius": 0.3568,
+ "band": 0.0733,
+ "skull": [
+  0.3006,
+  0.2586,
+  0.3988,
+  0.3913
+ ],
+ "jaw": [
+  0.3081,
+  0.5377,
+  0.3837,
+  0.2244
+ ]
+}

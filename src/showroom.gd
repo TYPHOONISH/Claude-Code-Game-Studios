@@ -160,7 +160,7 @@ func _hero(look: String, weapon: String, foot: Vector2, h: float, what: String, 
 		if _cast != null:
 			_cast.free()
 		_cast = HeroCast.new()
-		_cast.setup(look, float(main.tuning.hero.height) * float(_wearer().tall if item() == "hero" else 1.0))
+		_cast.setup(look, float(main.tuning.hero.height) * float(_wearer().tall))
 		_cast_key = key
 	if what == "blade" or weapon.begins_with("katana"):
 		_cast.hold("")
@@ -651,6 +651,8 @@ func _kind() -> String:
 
 ## The hero on the stage: the one looked at, or the one the costume was sewn for.
 func _wearer() -> Dictionary:
+	if item() != "hero":
+		return main.meta.hero()                     # a weapon is tried on by whoever plays now
 	return main.meta.hero(main.tuning.skins.get(id, {}).get("who", "vesper" if main.tuning.skins.has(id) else id))
 
 
@@ -663,8 +665,11 @@ func _face() -> String:
 
 ## The set of poses the showroom puts on.
 func _look() -> String:
+	if item() != "hero":
+		var worn: String = main.tuning.skins.get(main.costume(), {}).get("look", "")
+		return main.packs.look(worn, String(_wearer().look)) if worn != "" else String(_wearer().look)
 	var want: String = main.tuning.skins.get(id, {}).get("look", "")
 	for h in main.meta.d.heroes:
 		if h.id == id:
 			want = h.look
-	return want if want != "" and ResourceLoader.exists("res://assets/data/cast_%s.json" % want) or FileAccess.file_exists("res://assets/data/cast_%s.json" % want) else "hunter"
+	return main.packs.look(want, "hunter")

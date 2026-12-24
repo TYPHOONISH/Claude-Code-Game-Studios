@@ -93,7 +93,9 @@ var _seen := [null, null, null]
 
 static func picture(path: String) -> Texture2D:
 	if not _tex.has(path):
-		_tex[path] = load(path) if ResourceLoader.exists(path) else null
+		if not ResourceLoader.exists(path):
+			return null                                   # it may still arrive (src/packs.gd)
+		_tex[path] = load(path)
 	return _tex[path]
 
 

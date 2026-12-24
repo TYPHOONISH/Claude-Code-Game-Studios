@@ -12,10 +12,10 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 here = os.path.join(root, "portal", "crazygames")
 copy = os.path.join(root, "build", "crazygames_copy")
 out = os.path.join(root, "build", "crazygames")
-sys.path.insert(0, here)
+sys.path[:0] = [here, os.path.dirname(os.path.abspath(__file__))]
 sys.dont_write_bytecode = True
-import edits
-QUALITY = 0.55                      # of the pictures; the game's own are 0.7 to 0.9
+import edits, loader_page
+QUALITY = 0.50                      # of the pictures; the game's own are 0.7 to 0.9
 START_MAX, ALL_MAX = 20e6, 250e6    # bytes, the site's limits: what is loaded before the first fight (for its front page on phones) and all
 
 
@@ -142,7 +142,7 @@ os.rename(os.path.join(out, "more.pck"), os.path.join(out, "more.bin"))
 wasm = os.path.join(out, "index.wasm")
 open(os.path.join(out, "engine.bin"), "wb").write(gzip.compress(open(wasm, "rb").read(), 9, mtime=0))
 os.remove(wasm)
-for f in glob.glob(os.path.join(out, "*.import")) + [os.path.join(out, n) for n in ("index.icon.png", "index.apple-touch-icon.png")]:
+for f in glob.glob(os.path.join(out, "*.import")) + [os.path.join(out, n) for n in ("index.icon.png", "index.apple-touch-icon.png", "index.png")]:
     os.path.exists(f) and os.remove(f)
 
 # ---- the page
@@ -172,6 +172,7 @@ body = """<script>
 </script>
 <script src="portal.js"></script>
 <script src="index.js"></script>""" % os.path.getsize(os.path.join(out, "more.bin"))
+page = loader_page.dress(page, loader_page.picture())
 page = re.sub(r'\s*<link id="-gd-engine-icon".*?>|\s*<link rel="(?:icon|apple-touch-icon)".*?>', "", page)
 page = swap(page, "</head>", head + "</head>")
 page = swap(page, '<script src="index.js"></script>', body)

@@ -30,6 +30,8 @@ const Weather := preload("res://src/weather.gd")
 const Quality := preload("res://src/quality.gd")
 const CAMPAIGN_PATH := "res://assets/data/campaign.json"
 const Account := preload("res://src/account.gd")
+const Packs := preload("res://src/packs.gd")
+var packs: Packs
 const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "preview", "shop", "settings", "scene", "coop"]
 
 var tuning: Dictionary = {}
@@ -132,6 +134,7 @@ var cur_waves: Array = []
 var goal := "waves"         # waves | survive | kills | reach
 var goal_target := 0
 var bg := ""                # the mission's place (assets/data/world.json)
+var _sky := ""               # its weather, for building it once more
 var bg_pic: Place3D         # the 3D place behind the fight
 var bg_layer: CanvasLayer
 var menu_layer: CanvasLayer
@@ -198,6 +201,10 @@ func _ready() -> void:
 	add_child(coop)
 	outline_mat = ShaderMaterial.new()
 	outline_mat.shader = OUTLINE_SHADER
+	packs = Packs.new()
+	packs.main = self
+	packs.came.connect(_pack_came)
+	add_child(packs)
 	shots = Shots.new()
 	add_child(shots)
 	stage = Stage.new(self)
@@ -236,6 +243,7 @@ func _ready() -> void:
 	apply_settings()
 	_apply_hero_skin()
 	_set_mission(0)
+	go_on()
 	_start_run()
 	sfx.hush()                                   # the run staged behind the title stays silent
 	mode = "title"
@@ -258,7 +266,16 @@ func load_text(text: String) -> bool:
 	apply_settings()
 	_apply_hero_skin()
 	_keep(cf_of())
+	go_on()
 	return true
+
+
+## The map and the cards open where the story goes on, not at the first stage.
+func go_on() -> void:
+	if not mission_unlocked(1):
+		return
+	_set_mission(mini(_front, tuning.missions.size() - 1))
+	show_chapter(tuning.missions[cur_mission].id)
 
 
 func _read(cf: ConfigFile) -> void:
@@ -1050,6 +1067,7 @@ func _build_world() -> void:
 var hero_px := 0.0
 var quality: Quality
 var curtain := OS.has_feature("web") or OS.has_feature("mobile")   # elsewhere the disk is quick enough
+var _drawn := 0
 var load_all := 0                # pictures the coming fight waits for; 0 when it runs
 var load_wait := 0
 var load_t := 0.0               # how long the curtain has been down
@@ -1063,6 +1081,7 @@ var hero_inv := 0.0
 ## Builds the 3D place of a mission (assets/data/world.json) behind the lane.
 func _build_background(place: String, sky := "") -> void:
 	bg = place
+	_sky = sky
 	if bg_pic != null:
 		bg_pic.queue_free()
 	bg_pic = Place3D.new()
@@ -1157,7 +1176,7 @@ func _make_hero() -> Node3D:
 	var sd: Dictionary = tuning.skins.get(sk, {})
 	var root := Node3D.new()
 	gun = HeroCast.new()
-	gun.setup(sd.look if FileAccess.file_exists("res://assets/data/cast_%s.json" % sd.get("look", "-")) else who.look, float(tuning.hero.height) * float(who.tall), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
+	gun.setup(packs.look(String(sd.get("look", "")), who.look), float(tuning.hero.height) * float(who.tall), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
 	root.add_child(gun)
 	_add_shadow(root, float(tuning.hero.height) * 0.5)
 	return root
@@ -1478,10 +1497,30 @@ func dash_pressed() -> bool:
 # ---------------------------------------------------------------- the loop (fixed 60 Hz)
 ## The game moves with the picture, whatever the phone's refresh rate; a long frame is cut into short steps.
 func _process(dt: float) -> void:
+	if _drawn < 3 and OS.has_feature("web"):      # the page takes its own loading picture away once ours is on the screen
+		_drawn += 1
+		if _drawn == 3:
+			JavaScriptBridge.eval("window.__ready && window.__ready()", true)
 	dt = minf(dt, 0.1)
 	var n := ceili(dt * 45.0)
 	for i in range(n):
 		step(dt / n)
+
+
+## The later parts of the game this fight cannot do without.
+func _parts() -> Array:
+	return [Packs.of_place(bg), Packs.of_look(String(tuning.skins.get(costume(), {}).get("look", "")))].filter(func(k: String) -> bool: return k != "")
+
+
+## A part has arrived: what stood in for it goes.
+func _pack_came(_key: String) -> void:
+	var fighting := mode in ["play", "pause", "perk"] and not loading()
+	if bg_pic.shown != bg and Packs.has(Packs.of_place(bg)):
+		_build_background(bg, _sky)
+	if not fighting and packs.missing(_parts()).is_empty():
+		_apply_hero_skin()
+		if loading() and game_mode != "coop":
+			_start_run()
 
 
 ## True while the pictures of the coming fight are being unpacked behind the curtain.
@@ -1491,11 +1530,15 @@ func loading() -> bool:
 
 ## 0..1: how much of them is there.
 func load_share() -> float:
+	if not packs.missing(_parts()).is_empty():
+		return packs.share(_parts())
 	return minf(1.0 - float(EnemyCast.left()) / maxf(1.0, load_all), load_t / float(Quality.data().curtain))
 
 
 ## Unpacks for a sixtieth of a second, then lets the curtain be drawn. The shaders of shots and blades are built here too.
 func _load_step(dt: float) -> void:
+	if not packs.missing(_parts()).is_empty():
+		return
 	load_t += dt
 	var t := Time.get_ticks_msec()
 	while EnemyCast.left() > 0 and Time.get_ticks_msec() - t < 16:

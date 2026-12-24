@@ -1,0 +1,49 @@
+{
+ "_note": "What the web build downloads later (src/packs.gd, tools/pack_web.py). acts: places; looks: costumes. Everything else is in the first download.",
+ "acts": {
+  "act2": [
+   "icestation",
+   "fair",
+   "icecave",
+   "outpost",
+   "snowforest",
+   "hospital",
+   "core",
+   "tower"
+  ],
+  "act3": [
+   "cleanstation",
+   "dispatch",
+   "twinstreet",
+   "mall",
+   "riverside",
+   "port",
+   "greenhouse",
+   "studio",
+   "antenna",
+   "roots"
+  ],
+  "act4": [
+   "skytrain",
+   "barricade",
+   "flooded",
+   "orchard",
+   "chapel",
+   "moonsurface",
+   "moon",
+   "dam",
+   "launchpad",
+   "hangar"
+  ]
+ },
+ "looks": [
+  "frost",
+  "fire",
+  "kraken",
+  "volt",
+  "moss",
+  "shogun",
+  "bear",
+  "kitsune"
+ ]
+}

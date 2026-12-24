@@ -44,6 +44,7 @@ func _initialize() -> void:
 	_test_stage(game)
 	_test_arena(game)
 	_test_acts(game)
+	_test_packs(game)
 	_test_quality(game)
 	_test_loading(game)
 	_test_nightmare(game)
@@ -849,6 +850,15 @@ func _test_cards(g: Node3D) -> void:
 	g.mode = "map"
 	s._turn_act(2)
 	check(int(s.spot().act) == 2 and g.ui._layout().has("place_%d" % g.chapter_sel), "the second act has its own map")
+	var kept: Dictionary = g.stars_best.duplicate()
+	g.stars_best = {}
+	for i in range(130):
+		g.stars_best[g.tuning.missions[i].id] = 1
+	g._front = -1
+	g.go_on()
+	check(g.cur_mission == 130 and int(s.spot().act) == 2 and s.spot().missions[g.card_sel] == g.tuning.missions[130].id, "the map opens where the story goes on")
+	g.stars_best = kept
+	g._front = -1
 	s._turn_act(1)
 	check(int(s.spot().act) == 1, "and the way back")
 	for x in ["grenade", "cryo", "rifle", "katana"]:
@@ -1003,6 +1013,22 @@ func _test_nightmare(g: Node3D) -> void:
 	g._front = -1
 	g._set_mission(0)
 	g.mode = "title"
+
+
+## What the web build downloads later is really there, and act I needs none of it.
+func _test_packs(g: Node3D) -> void:
+	var packs: GDScript = g.Packs
+	for key in packs.data().acts:
+		check(packs.has(key), key + " is there")
+		for p in packs.data().acts[key]:
+			check(g.Place3D.places().has(p) and packs.of_place(p) == key, p + " is a place of " + key)
+	for look in packs.data().looks:
+		check(packs.has("look_" + look), look + " is there")
+	for i in range(120):
+		check(packs.of_place(g.tuning.missions[i].place) == "", "act I comes with the game: " + g.tuning.missions[i].id)
+	for i in range(120, g.tuning.missions.size()):
+		check(packs.of_place(g.tuning.missions[i].place) != "", "a later act comes later: " + g.tuning.missions[i].id)
+	check(g.packs.look("bear", "grom") == "bear" and g.packs.look("nobody", "grom") == "grom", "a costume without pictures leaves the plain one")
 
 
 ## Behind the curtain nothing of the fight moves, and it lifts by itself.

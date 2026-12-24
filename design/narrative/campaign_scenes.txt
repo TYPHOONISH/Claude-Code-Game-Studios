@@ -301,7 +301,7 @@ lisa[17]: Не знаю. Но вчера она сделала паузу и с�
 mefody[17]: Ну всё. Теперь точно придётся идти. | That settles it. Now we have to go.
 
 ## metro3_03 | Наоборот | The Wrong Way Round
-lisa: Это наша станция. Те же колонны, та же трещина. Только всё слева, что у нас справа. | This is our station. Same pillars, same crack. Only what's on our right is on their left.
+lisa: Это же наша станция. Тот же план, те же выходы. Только всё белое, чистое и наоборот. | This is our station. The same plan, the same exits. Only it's all white, clean and the wrong way round.
 grom: Два города строили по одному чертежу. Я служил в штабе, видел. | Two cities were built from one blueprint. I served at headquarters, I saw it.
 hero: Зачем два? | Why two?
 grom: Один чтобы жить. Второй чтобы сравнивать. | One to live in. One to compare it with.
@@ -358,7 +358,7 @@ mefody: «Спи, мой ве…» Веселый? Веснушчатый? | “
 
 ## cemetery3_18 | Чья кошка | Whose Cat
 lisa: Капитан, кошку оставь! Беги к плоту! | Captain, leave the cat! Run to the raft!
--: Алиса подняла кошку, отдала честь и побежала в другую сторону. К сточной решётке. На зов, которого никто больше не слышал. | Alice picked up the cat, saluted and ran the other way. Towards the sewer grate. Towards a call no one else could hear.
+-: Алиса подняла кошку, отдала честь и побежала в другую сторону. К стеклянной оранжерее. На зов, которого никто больше не слышал. | Alice picked up the cat, saluted and ran the other way. Towards the glass greenhouse. Towards a call no one else could hear.
 
 ## +cemetery3_20 | Нечем платить | Nothing to Pay With
 -: Безымянный наклонился к нему и ждал. А потом тихо, почти вежливо спросил сотней голосов: «Как тебя зовут?» | The Nameless One bent down to him and waited. Then, quietly, almost politely, it asked with a hundred voices: “What is your name?”
@@ -432,7 +432,7 @@ lisa: Просыпайтесь, а? Там ваши дети чистят зуб
 -: Проснулись трое. Старик в марше, женщина с чашкой и мальчик, который сразу попросил есть. | Three woke up. The old man with the march, the woman with the cup and a boy who asked for food at once.
 lisa: Трое из ста тысяч. Мне нужен передатчик побольше. | Three out of a hundred thousand. I need a bigger transmitter.
 yuki: … | …
--: Юки показала рукой на казармы. И отвела глаза. | Yuki pointed towards the barracks. And looked away.
+-: Юки показала рукой на порт. И отвела глаза. | Yuki pointed towards the port. And looked away.
 
 ## base3_03 | Знает дорогу | Knows the Way
 grom: Налево склад, направо столовая, люк под ковром. Юки, ты тут жила, что ли? | Storage on the left, canteen on the right, a hatch under the rug. Yuki, did you live here or something?
@@ -546,6 +546,7 @@ lisa: Внимание, говорит диспетчер. Поезд дальш
 mefody: Все, да не все. Мои на кладбище остались. Пойду гляну. | Everyone but not everyone. Mine are still at the cemetery. I'll go and check.
 
 ## cemetery4_03 | Долг | A Debt
+-: Кладбище зацвело за одну ночь. Яблони Мефодий сажал сам: по одной на каждого, кого хоронил. | The cemetery blossomed overnight. Mefody had planted the apple trees himself: one for each person he buried.
 mefody: Я их тридцать лет закапывал. По имени помню каждого. Она у них голод разбудила, а я имя напомню. Поглядим, что крепче. | For thirty years I buried them. I remember each by name. She woke their hunger, I'll remind them of their names. We'll see which is stronger.
 hero: Их тысячи. | There are thousands.
 mefody: А я не спешу. | I'm in no hurry.
@@ -617,7 +618,7 @@ hero: Кто пойдёт? | Who will go?
 -: Все посмотрели на него. Потом все встали. | Everyone looked at him. Then everyone stood up.
 
 ## base4_07 | Пост | The Post
-grom: Вот здесь я стоял. Одиннадцать дней. Разговаривал с огнетушителем. | This is where I stood. Eleven days. I talked to a fire extinguisher.
+grom: Точно на таком посту я стоял. Одиннадцать дней. Разговаривал с огнетушителем. | I stood at a post just like this. Eleven days. I talked to a fire extinguisher.
 hero: И что он? | And what did it say?
 grom: Слушал. Редкое качество. У тебя такое же. | It listened. A rare quality. You have it too.
 
@@ -629,7 +630,7 @@ yuki: Нет. Но теперь могу позвать на помощь, ес�
 
 ## base4_18 | Смех | Laughter
 -: Гром рассказал анекдот про прапорщика и луну. Очень старый и очень плохой. | Grom told a joke about a sergeant and the Moon. Very old and very bad.
--: Юки засмеялась. Громко, хрипло, на всю крышу. Мертвецы внизу подняли головы и тоже попробовали. | Yuki laughed. Loudly, hoarsely, across the whole roof. The dead below raised their heads and tried it too.
+-: Юки засмеялась. Громко, хрипло, на весь космодром. Мертвецы внизу подняли головы и тоже попробовали. | Yuki laughed. Loudly, hoarsely, across the whole launch site. The dead below raised their heads and tried it too.
 
 ## base4_19 | Смена | Relief
 -: Капитан Рощин стоял перед ним в снегу и пепле. Поднёс руку к виску. | Captain Roshchin stood before him in snow and ash. He raised a hand to his temple.

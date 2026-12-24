@@ -9,12 +9,51 @@ Output: build/web/ (ready to publish as the page's files) and build/site/ (for t
 """
 import base64, glob, gzip, hashlib, json, os, re, subprocess, sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import loader_page
+
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 out = os.path.join(root, "build", "web")
 os.makedirs(out, exist_ok=True)
 subprocess.run(["godot", "--headless", "--path", root, "--import"], check=False, capture_output=True)
-r = subprocess.run(["godot", "--headless", "--path", root, "--export-release", "Web", "build/web/index.html"],
-                   capture_output=True, text=True)
+# what is downloaded later: the places of acts II to IV and the costumes, a pack for each (src/packs.gd)
+later = {}
+told = json.load(open(os.path.join(root, "assets", "data", "packs.json"), encoding="utf-8"))
+for key, places in told["acts"].items():
+    later[key] = [f for p in places for f in sorted(glob.glob(os.path.join(root, "assets", "world", p + "_*.webp")))]
+for look in told["looks"]:
+    later["look_" + look] = sorted(glob.glob(os.path.join(root, "assets", "sprites", "cast", look, "*.png")))
+later = {k: [os.path.relpath(f, root) for f in v] for k, v in later.items()}
+presets = os.path.join(root, "export_presets.cfg")
+plain_presets = open(presets, encoding="utf-8").read()
+gone = ",".join(f for v in later.values() for f in v)
+text = plain_presets.replace('exclude_filter="', 'exclude_filter="%s,' % gone, 1)
+for n, (key, files) in enumerate(later.items()):
+    if not files:
+        sys.exit("nothing to put into " + key)
+    text += """
+[preset.%d]
+name="%s"
+platform="Web"
+runnable=false
+export_filter="resources"
+export_files=PackedStringArray(%s)
+include_filter=""
+exclude_filter=""
+export_path=""
+[preset.%d.options]
+variant/thread_support=false
+""" % (n + 1, key, ", ".join('"res://%s"' % f for f in files), n + 1)
+try:
+    open(presets, "w", encoding="utf-8").write(text)
+    r = subprocess.run(["godot", "--headless", "--path", root, "--export-release", "Web", "build/web/index.html"],
+                       capture_output=True, text=True)
+    for key in later:
+        x = subprocess.run(["godot", "--headless", "--path", root, "--export-pack", key, "build/web/%s.pck" % key], capture_output=True, text=True)
+        if x.returncode != 0 or not os.path.exists(os.path.join(out, key + ".pck")):
+            sys.exit("export of %s failed:\n" % key + x.stdout[-1500:] + x.stderr[-1500:])
+finally:
+    open(presets, "w", encoding="utf-8").write(plain_presets)
 if r.returncode != 0 or not os.path.exists(os.path.join(out, "index.wasm")):
     sys.exit("export failed:\n" + r.stdout[-1500:] + r.stderr[-1500:])
 b64 = lambda b: base64.b64encode(b).decode()
@@ -23,7 +62,7 @@ pck = open(os.path.join(out, "index.pck"), "rb").read()
 packed = gzip.compress(wasm, 9, mtime=0)
 open(os.path.join(out, "data_wasm.js"), "w").write('window.__GD_WASM_GZ="%s";' % b64(packed))
 whole = b64(pck)
-PARTS = 6                                              # Cloudflare takes no file above 25 MiB
+PARTS = 5                                              # Cloudflare takes no file above 25 MiB
 part = len(whole) // (PARTS * 4) * 4 + 4               # a cut at 4 characters keeps every part valid base64
 for k in range(PARTS):
     text = whole[k * part:(k + 1) * part]
@@ -31,6 +70,16 @@ for k in range(PARTS):
     open(os.path.join(out, name), "w").write(('window.__GD_PCK=["%s"];' if k == 0 else 'window.__GD_PCK.push("%s");') % text)
     if len(text) > 25 << 20:
         sys.exit(name + " is above 25 MiB, raise PARTS")
+for f in glob.glob(os.path.join(out, "data_*.js")):
+    if f != os.path.join(out, "data_wasm.js") and not re.search(r"data_pck[2-%d]?\.js$" % PARTS, f):
+        os.remove(f)
+packs = {}
+for key in later:
+    packs[key] = open(os.path.join(out, key + ".pck"), "rb").read()
+    os.remove(os.path.join(out, key + ".pck"))
+    open(os.path.join(out, "data_%s.js" % key), "w").write('(window.__PACK=window.__PACK||{}).%s="%s";' % (key, b64(packs[key])))
+    if len(packs[key]) > 23 << 20:
+        sys.exit(key + " is too big for one file")
 os.remove(os.path.join(out, "index.wasm")); os.remove(os.path.join(out, "index.pck"))
 page = open(os.path.join(out, "index.html"), encoding="utf-8").read()
 patch = '''<meta name="claude:search" content="Vesperrot is a side-view run-and-gun zombie shooter built with Godot. Move left and right along one lane, auto-aim and shoot waves of mutants, keep a combo going. Playable on a phone with touch buttons or with a keyboard. Cartoon characters with thick black outlines, a world map with story missions, cutscenes, a bestiary, heroes, skills and a shop.">
@@ -101,6 +150,23 @@ body.turned #canvas{transform-origin:0 0;left:100% !important;transform:rotate(9
     if (/index\\.pck(\\?.*)?$/.test(u)) return pck();
     return realFetch(url, opts);
   };
+  // what comes later (src/packs.gd): get() starts it, part() says how many % are here, 100 = in the engine's files
+  const state = {}, sleep = ms => new Promise(go => setTimeout(go, ms));
+  let line = Promise.resolve();                       // one at a time
+%LATER%
+  window.__packs = {
+    part: k => state[k] | 0,
+    get(k) {
+      if (state[k] !== undefined) return;
+      state[k] = 0;
+      line = line.then(async () => {
+        for (;;) {
+          try { const b = await bring(k, n => { state[k] = Math.min(99, n | 0); }); window.__engine.copyToFS('/' + k + '.pck', b); state[k] = 100; return; }
+          catch (e) { state[k] = 0; await sleep(3000); }
+        }
+      });
+    }
+  };
 })();
 </script>
 '''
@@ -115,6 +181,13 @@ inside = '''  const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(
     const b = new Blob(parts);
     return answer(b, 'application/octet-stream', b.size);
   };'''
+inside_later = '''  const bring = (k) => new Promise((yes, no) => {
+    const s = document.createElement('script');
+    s.src = 'data_' + k + '.js';
+    s.onerror = () => { s.remove(); no(new Error(k)); };
+    s.onload = () => { const t = window.__PACK[k]; delete window.__PACK[k]; s.remove(); yes(bytes(t).buffer); };
+    document.head.appendChild(s);
+  });'''
 mark = hashlib.sha256(packed + pck).hexdigest()[:10]      # new files have new names: an old page never gets half of a new game
 PIECE = 20 << 20
 pieces = ["game.%s.%d.bin" % (mark, k) for k in range((len(pck) + PIECE - 1) // PIECE)]
@@ -139,6 +212,19 @@ plain = '''  const get = async (name) => {
       }
     }), 'application/octet-stream', %d);
   };''' % ("game.%s.wasm.bin" % mark, json.dumps(pieces), len(pck))
+later_names = {k: ["pack.%s.%s.bin" % (k, hashlib.sha256(v).hexdigest()[:10]), len(v)] for k, v in packs.items()}
+plain_later = '''  const LATER = %s;
+  const bring = async (k, tell) => {
+    const [name, all] = LATER[k], r = await get(name), got = new Uint8Array(all), from = r.body.getReader();
+    for (let n = 0; ;) {
+      const { done, value } = await from.read();
+      if (done) { if (n !== all) throw new Error(name + ' is cut'); return got.buffer; }
+      got.set(value, n); n += value.length; tell(n * 100 / all);
+    }
+  };''' % json.dumps(later_names)
+if page.count("const engine = new Engine(GODOT_CONFIG);") != 1:
+    sys.exit("index.html has changed, the engine is not found")
+page = page.replace("const engine = new Engine(GODOT_CONFIG);", "const engine = window.__engine = new Engine(GODOT_CONFIG);")
 page = page.replace('<script src="index.js"></script>', patch + '<script src="index.js"></script>', 1)
 page = page.replace("user-scalable=no, initial-scale=1.0", "user-scalable=no, initial-scale=1.0, viewport-fit=cover", 1)
 page = page.replace("<title>", """<meta name="mobile-web-app-capable" content="yes">
@@ -149,8 +235,8 @@ page = page.replace("<title>", """<meta name="mobile-web-app-capable" content="y
 		<link rel="manifest" href="app.webmanifest">
 		<title>""", 1)
 names = ["data_wasm.js"] + ["data_pck%s.js" % ("" if k == 0 else k + 1) for k in range(PARTS)]
-site_page = page.replace("%FILES%\n", "").replace("%LOADER%", plain)
-page = page.replace("%FILES%", "\n".join('<script src="%s"></script>' % n for n in names)).replace("%LOADER%", inside)
+site_page = page.replace("%FILES%\n", "").replace("%LOADER%", plain).replace("%LATER%", plain_later)
+page = page.replace("%FILES%", "\n".join('<script src="%s"></script><script>window.__got=%.3f</script>' % (n, (k + 1) / len(names)) for k, n in enumerate(names))).replace("%LOADER%", inside).replace("%LATER%", inside_later)
 open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(page)
 # the door with the nick and the password (src/web), one file with its pictures inside: it is up before the game is loaded
 from PIL import Image
@@ -166,6 +252,10 @@ for name, data in (("TITLE", web("title.jpg", quality=80)), ("PANEL", web("frame
                    ("GOLD", web("frames_art/gold.png", quality=88)), ("GREY", web("frames_art/grey.png", quality=88)),
                    ("FONT", "data:font/ttf;base64," + b64(open(os.path.join(root, "assets", "fonts", "RussoOne-Regular.ttf"), "rb").read()))):
     css = css.replace("%" + name + "%", data)
+# our own loading picture in place of the engine's logo and bar, up before anything else has come
+loader = loader_page.picture()
+page, site_page = loader_page.dress(page, loader), loader_page.dress(site_page, loader)
+open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(page)
 gate = "(function(){var s=document.createElement('style');s.textContent=%s;document.head.appendChild(s)})();\n" % json.dumps(css, ensure_ascii=False)
 open(os.path.join(out, "gate.js"), "w", encoding="utf-8").write(gate + open(os.path.join(root, "src", "web", "gate.js"), encoding="utf-8").read().replace("%SITE%", SITE))
 shutil.copy(os.path.join(root, "src", "web", "privacy.html"), out)
@@ -195,7 +285,7 @@ open(os.path.join(out, "index.js"), "w", encoding="utf-8").write(engine)
 # the site: the same page with plain files
 site = os.path.join(root, "build", "site")
 os.makedirs(site, exist_ok=True)
-for f in glob.glob(os.path.join(site, "data_*.js")) + glob.glob(os.path.join(site, "game.*.bin")):
+for f in glob.glob(os.path.join(site, "data_*.js")) + glob.glob(os.path.join(site, "game.*.bin")) + glob.glob(os.path.join(site, "pack.*.bin")):
     os.remove(f)
 for f in os.listdir(out):
     if not f.startswith("data_") and not f.endswith(".import"):
@@ -204,6 +294,8 @@ open(os.path.join(site, "index.html"), "w", encoding="utf-8").write(site_page)
 open(os.path.join(site, "game.%s.wasm.bin" % mark), "wb").write(packed)
 for k, f in enumerate(pieces):
     open(os.path.join(site, f), "wb").write(pck[k * PIECE:(k + 1) * PIECE])
-open(os.path.join(site, "_headers"), "w").write("/game.*\n  Cache-Control: public, max-age=31536000, immutable\n")
+for key, (name, _size) in later_names.items():
+    open(os.path.join(site, name), "wb").write(packs[key])
+open(os.path.join(site, "_headers"), "w").write("".join("/%s.*\n  Cache-Control: public, max-age=31536000, immutable\n" % n for n in ("game", "pack")))
 for f in sorted(os.listdir(out)):
     print("%9d  %s" % (os.path.getsize(os.path.join(out, f)), f))

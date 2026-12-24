@@ -281,6 +281,13 @@ func _test_gear(g: Node3D) -> void:
 		g.ui._down["fire"] = false
 		check(id == "stasis" or foe.hp < foe.hpmax, "%s hurts (%s, hp %d, %s)" % [id, g.mode, g.hp, q.things])
 		if id == "mech":
+			var bot: Node3D = q.mech.node
+			bot.animate(0.5, false, 0.0, 0.0)
+			var pose: String = bot.shown
+			var stands: Transform3D = bot._mi.transform
+			var tip: Vector2 = bot.fire()
+			bot.animate(0.0, false, 0.0, 0.0)
+			check(bot.shown == pose and bot._mi.transform.is_equal_approx(stands) and bot._slide.max() == 1.0 and tip.x > 3.0, "only a barrel moves when the robot shoots")
 			var before: float = g.hp
 			check(q.riding() and q.mech.phase == "run", "the hero sits in the robot")
 			g.inv = 0.0

@@ -33,7 +33,7 @@ CAST = {
     "screamer": {"kind": "screamer", "px": 310, "stride": 1.6, "strike_time": 0.8, "breath": 3.4, "bob": 0.05, "rock": 0.02},
     "gasman": {"kind": "gasman", "px": 320, "stride": 1.4, "strike_time": 0.45, "breath": 2.8, "bob": 0.04, "rock": 0.03},
     "survivor": {"kind": "survivor", "px": 300, "stride": 2.3, "strike_time": 0.4, "breath": 3.0, "bob": 0.05, "rock": 0.0},
-    "mech": {"kind": "mech", "px": 500, "stride": 2.6, "strike_time": 0.3, "breath": 2.0, "bob": 0.05, "rock": 0.012},      # the robot of src/gear.gd
+    "mech": {"kind": "mech", "px": 500, "recoil": 60, "return": 0.3, "stride": 2.6, "strike_time": 0.3, "breath": 2.0, "bob": 0.05, "rock": 0.012},      # the robot of src/gear.gd
 }
 PARTS = (("walker", "runner", "builder"), ("digger", "butcher"), ("boss", "bride"), ("guard", "screamer", "gasman"), ("digger", "coffin"), ("spitter", "suitcase"), ("hound", "soldier"), ("diver", "third"), ("bride", "granny")) + foes_extra.PARTS
 CAST.update({k: dict(f["gait"], kind=k, px=f["px"]) for k, f in foes_extra.FOES.items()})
@@ -172,6 +172,20 @@ def head(name, p):
     out.save(os.path.join(ROOT, "assets/ui/heads/%s.png" % name))
 
 
+def barrels(im):
+    """Where the two barrels of the robot lie on a picture: their root (the edge of the red housing), top, gap, bottom."""
+    a = np.asarray(im).astype(int)
+    solid = a[..., 3] > 120
+    w = a.shape[1]
+    rows = np.nonzero(solid[:, w - 26:w - 8].any(1))[0]
+    top, bottom = rows.min(), rows.max() + 1
+    red = (a[..., 0] > 130) & (a[..., 1] < 70) & (a[..., 2] < 80) & solid
+    cols = np.nonzero(red[top:bottom, w // 2:].sum(0) > 3)[0]
+    inner = solid[top:bottom, w - 26:w - 8].sum(1)
+    mid = len(inner) // 4 + int(np.argmin(inner[len(inner) // 4:len(inner) * 3 // 4]))
+    return [int(cols.max() + w // 2 + 5), int(top - 3), int(top + mid), int(bottom + 3)]
+
+
 def build(name):
     c = dict(CAST[name])
     kind, px = c.pop("kind"), c.pop("px")
@@ -206,6 +220,8 @@ def build(name):
             frames.append({"at": [round(q * ks[i], 1), im.height]})
         for f, im, (x, y) in zip(frames, cells, pack(cells, OUT + "%s_%s.%s" % (kind, sheet, ext))):
             f["rect"] = [x, y, im.width, im.height]
+            if name == "mech":
+                f["gun"] = barrels(im)
         out[sheet] = frames
     if os.path.exists(SRC + "e_%s_torn.webp" % name):        # 18+: battered, but still coming
         figs = figures(cut(SRC + "e_%s_torn.webp" % name), 8, 2)
@@ -237,8 +253,7 @@ def build(name):
         return kind, out
     figs = figures(cut(SRC + "e_parts_%s.webp" % "_".join(group)), 4 * len(group), len(group))
     mine = figs[group.index(name) * 4:][:4]
-    if name in foes_extra.FOES:
-        head(name, mine[0][0])
+    head(kind, mine[0][0])
     k = px * fix.get("parts", 0.36) / max(mine[0][0].shape[0], mine[0][0].shape[1]) / sizes.get("parts", 1.0)      # the head gives the scale
     cells = [small(f[0], k * sizes.get("parts", 1.0) / sizes.get("parts%d" % i, sizes.get("parts", 1.0))) for i, f in enumerate(mine)]
     out["parts"] = [{"at": [im.width / 2, im.height / 2], "rect": [x, y, im.width, im.height]}

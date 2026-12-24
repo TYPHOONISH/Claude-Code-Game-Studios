@@ -298,7 +298,6 @@ func drive(dt: float) -> void:
 		mech.rocket = float(a.rocket.cd)
 		mech.salvo = int(a.rocket.count)
 		mech.gap = 0.18
-		mech.node.strike = 1.0
 	if mech.salvo > 0:
 		mech.gap -= dt
 		if mech.gap <= 0.0:
@@ -312,22 +311,17 @@ func drive(dt: float) -> void:
 			main.coop.tell(["rocket", snappedf(to, 0.01)])
 
 
-## Where the cannon of a robot at x ends.
-func _muzzle(x: float, face: int) -> Vector2:
-	var m: Array = d.list.mech.get("muzzle", [2.1, 2.35])
-	return Vector2(x + face * float(m[0]), float(m[1]))
-
-
-## A blue charge from the cannon of a robot at x.
+## A blue charge from the cannon of a robot at x: its barrels fire in turn.
 func blue(x: float, face: int, fake: bool) -> void:
 	var a: Dictionary = d.list.mech
-	var mz := _muzzle(x, face)
+	var body: Node3D = mech.get("node") if not fake else main.coop.mate.get("mech_body", {}).get("node")
+	if body == null:
+		return
+	var tip: Vector2 = body.fire()
+	var mz := Vector2(x + face * tip.x, tip.y)
 	main.fxl.flash(mz.x, mz.y, float(face), "plasma", "mech")
 	main.sfx.play("plasma", 0.8, -4.0 if not fake else -9.0)
 	main.bg_pic.flare(mz.x, mz.y, Color(0.35, 0.75, 1.0), 9.0, 2.6)
-	var body: Node3D = mech.get("node") if not fake else main.coop.mate.get("mech_body", {}).get("node")
-	if body != null:
-		body.strike = 0.0
 	main.bullets.append({"x": x + face * 0.4, "x0": mz.x, "y": mz.y, "base": mz.y, "slope": main.aim_slope(mz.x, mz.y, face), "off": 0.0, "v": face * float(a.shot_speed),
 		"life": (float(a.range) + 1.0) / float(a.shot_speed), "age": 0.0, "gun": "mech", "dmg": 0.0 if fake else float(a.dmg) * might("mech"), "pierce": int(a.pierce), "hit": [], "fake": fake, "look": "mech"})
 

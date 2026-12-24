@@ -219,24 +219,6 @@ def story():
     lossy(im.crop((r[0], r[1], r[0] + r[2], r[1] + r[3])), "assets/ui/story/hero.webp")
 
 
-def heads():
-    """Bestiary tiles: the upper body of every enemy."""
-    cast = json.load(open("assets/data/cast_enemies.json"))
-    for k, c in cast.items():
-        r = c["act"][0]["rect"]
-        im = Image.open("assets/sprites/cast/enemies/%s_act.png" % k).crop((r[0], r[1], r[0] + r[2], r[1] + r[3]))
-        al = np.asarray(im.getchannel("A")) > 60
-        top = int(im.height * {"hound": 0.72, "coffin": 0.7, "granny": 0.62}.get(k, 0.42))
-        xs = np.nonzero(al[:top].any(0))[0]
-        x = xs.max() - top // 2 + 6 if k == "hound" else (xs.min() + xs.max()) // 2
-        if k in ("walker", "runner", "sieve", "spitter", "hooded", "krasnukh", "boss", "bride", "granny", "guard", "screamer", "gasman", "diver", "soldier", "third"):       # the head, not the shoulders
-            xs = np.nonzero(al[:max(8, top // 2)].any(0))[0]
-            x = int(xs.mean())
-        box = Image.new("RGBA", (top, top))
-        box.alpha_composite(im.crop((max(0, x - top // 2), 0, min(im.width, x + top // 2), top)), (max(0, top // 2 - x), 0))
-        save(size(box, 128, 128), "assets/ui/heads/%s.png" % k)
-
-
 def blades():
     """The great katanas, standing tip down for the shop."""
     rows = sorted((p for p in pieces_at(key("katanas")) if p[0].width > 900), key=lambda p: p[2])
@@ -260,6 +242,5 @@ if __name__ == "__main__":
     icons()
     icons3()
     story()
-    heads()
     blades()
     title()

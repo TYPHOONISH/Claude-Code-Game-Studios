@@ -29,6 +29,9 @@ uniform float gone = 0.0;           // 0..1: crumbles away
 uniform float grain = 0.0;
 uniform sampler2D coat : source_color, filter_linear_mipmap, repeat_enable;   // ice, lava, sea... over the body
 uniform float coated = 0.0;
+uniform vec4 gun = vec4(0.0);       // the barrels of the robot, uv: root, top, the gap between them, bottom
+uniform vec2 slide = vec2(0.0);     // how far the upper and the lower one have run back, uv
+uniform vec2 hot = vec2(0.0);       // how brightly each burns after its shot
 varying vec2 at;
 float rnd(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float noise(vec2 p) {
@@ -43,7 +46,23 @@ void vertex() {
 	UV = part.xy + UV * part.zw;
 }
 void fragment() {
-	vec4 c = texture(sheet, UV);
+	vec2 uv = UV;
+	vec2 dx = dFdx(UV);
+	vec2 dy = dFdy(UV);
+	float burn = 0.0;
+	float dark = 1.0;
+	float lip = part.z * 0.045;       // the edge of the housing is not straight: the barrel is seen through its notches
+	vec4 c = textureGrad(sheet, uv, dx, dy);
+	if (gun.w > 0.0 && uv.x > gun.x - lip && uv.y > gun.y && uv.y < gun.w) {     // a barrel slips into its housing, the body stands
+		float run = uv.y < gun.z ? slide.x : slide.y;
+		burn = uv.y < gun.z ? hot.x : hot.y;
+		vec4 b = textureGrad(sheet, uv + vec2(run, 0.0), dx, dy);
+		b.a *= step(uv.x + run, part.x + part.z);
+		dark = mix(1.0, smoothstep(-lip * 0.6, lip * 1.1, uv.x - gun.x), min(1.0, burn * 3.0));
+		b.rgb *= 0.12 + 0.88 * dark;
+		c = uv.x > gun.x ? b : mix(b, c, c.a);
+	}
+	c.rgb += vec3(0.35, 0.5, 0.4) * burn * dark * smoothstep(0.1, 0.4, c.b - c.r);
 	float lum = max(c.r, max(c.g, c.b));
 	float spot = step(1.0 - wounds * 0.42, noise(at * 4.5)) * smoothstep(0.12, 0.2, lum);
 	vec3 col = mix(c.rgb * tint.rgb, vec3(0.5, 0.02, 0.07) * (0.45 + lum * 0.7), spot * 0.85);
@@ -84,6 +103,10 @@ var _snap := 0.0
 var _flinch := 0.0            # rest before the next flinch may show
 var _drag := 0.0
 var _fed := 0.0
+var _slide := [0.0, 0.0]      # the barrels of the robot, 1: run all the way back
+var _side := 0                # which of them fires next
+var _pic := {}                # the picture shown now, a line of cfg
+var _foot := Vector2.ZERO     # and where its foot point stands
 
 
 ## The file of one sheet of a kind: "walk", "act", "parts"...
@@ -186,6 +209,16 @@ func set_wounds(w: float) -> void:
 	_mat.set_shader_parameter("wounds", w)
 
 
+## A shot of the robot: the barrel whose turn it is runs back and comes forward again, nothing else moves.
+## Gives the end of that barrel, world units from the foot point.
+func fire() -> Vector2:
+	var i := _side
+	_side = 1 - _side
+	_slide[i] = 1.0
+	var g: Array = _pic.gun
+	return _foot + Vector2(_pic.rect[2] - _pic.at[0], _pic.at[1] - (g[1 + i] + g[2 + i]) * 0.5) * ps
+
+
 ## Puts one picture with its foot point at `at` (world units), turned and stretched around it.
 func _show(mi: MeshInstance3D, sheet: String, i: int, at: Vector2, turn := 0.0, tall := 1.0, sway := 0.0) -> void:
 	var f: Dictionary = cfg[sheet][i]
@@ -204,6 +237,14 @@ func _show(mi: MeshInstance3D, sheet: String, i: int, at: Vector2, turn := 0.0, 
 		if now != shown and not (sheet == "walk" and shown.begins_with("walk")):
 			_snap = 1.0
 		shown = now
+		if f.has("gun"):
+			_pic = f
+			_foot = at
+			var w := Vector2(t.get_width(), t.get_height())
+			var travel := float(cfg.recoil) / w.x
+			m.set_shader_parameter("gun", Vector4((r[0] + f.gun[0]) / w.x, (r[1] + f.gun[1]) / w.y, (r[1] + f.gun[2]) / w.y, (r[1] + f.gun[3]) / w.y))
+			m.set_shader_parameter("slide", Vector2(_slide[0], _slide[1]) * travel)
+			m.set_shader_parameter("hot", Vector2(_slide[0], _slide[1]))
 
 
 ## One frame of a living enemy. fwd: distance walked forward (world units); wind: 0..1 readiness of the next blow.
@@ -214,7 +255,9 @@ func animate(dt: float, moving: bool, fwd: float, wind: float) -> void:
 		_flinch = 0.55
 	hurt = maxf(0.0, hurt - dt * 5.0)
 	_flinch = maxf(0.0, _flinch - dt)
-	_snap = maxf(0.0, _snap - dt * 7.0)
+	_snap = maxf(0.0, _snap - dt * 7.0) if not cfg.has("recoil") else 0.0      # steel does not squash
+	for n in 2:
+		_slide[n] = move_toward(_slide[n], 0.0, dt / float(cfg.get("return", 0.3)))
 	walk_w = move_toward(walk_w, 1.0 if moving else 0.0, dt * 7.0)
 	phase = fposmod(phase + fwd / float(cfg.stride), 1.0)
 	_drag = lerpf(_drag, clampf(fwd / maxf(dt, 0.001) * 0.06, -0.2, 0.2), minf(1.0, dt * 6.0))

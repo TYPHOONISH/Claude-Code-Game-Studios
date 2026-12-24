@@ -414,38 +414,38 @@ func _draw_loading() -> void:
 		draw_texture_rect(pic, Rect2(full.get_center() - sz * 0.5, sz), false, Color(0.55, 0.5, 0.7, 0.4 * a))
 	_text(main.place_title(), Vector2(640, 128), 56, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER)
 	_fit(main.task_text(), Vector2(640, 178), 27, 1000, Color(1.0, 0.86, 0.5, a))
-	_draw_ring(Vector2(640, 388), 350.0, main.load_share(), a)
+	draw_ring(Vector2(640, 388), 350.0, main.load_share(), a)
 	_text(Words.t("ЗАГРУЗКА") + "  %d%%" % int(main.load_share() * 100.0), Vector2(640, 622), 30, Color(1.0, 0.82, 0.23, a), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## Our loading ring (tools/make_loader.py): slime fills the groove of a stone ring, a dead skull inside gnashes its teeth.
 ## The page shows the same one while the game itself is loaded (src/web/loader.html).
-func _draw_ring(c: Vector2, side: float, share: float, a := 1.0) -> void:
+func draw_ring(c: Vector2, side: float, share: float, a := 1.0, on: CanvasItem = self, base := _base()) -> void:
 	if _ring.is_empty():
 		_ring = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/loader.json"))
 	var r: float = side * _ring.radius
 	var w: float = side * _ring.band
 	var from := -PI * 0.5
 	var to := from + TAU * clampf(share, 0.0, 1.0)
-	draw_circle(c, r + w * 0.5, Color(0.04, 0.016, 0.08, a))
+	on.draw_circle(c, r + w * 0.5, Color(0.04, 0.016, 0.08, a))
 	if share > 0.004:
-		draw_arc(c, r, from, to, 96, Color(0.2, 0.52, 0.08, a), w, true)
-		draw_arc(c, r, from, to, 96, Color(0.44, 0.91, 0.18, a), w * 0.72, true)
-		draw_arc(c, r + w * 0.18, from, to, 96, Color(0.85, 1.0, 0.55, a * 0.8), w * 0.13, true)
+		on.draw_arc(c, r, from, to, 96, Color(0.2, 0.52, 0.08, a), w, true)
+		on.draw_arc(c, r, from, to, 96, Color(0.44, 0.91, 0.18, a), w * 0.72, true)
+		on.draw_arc(c, r + w * 0.18, from, to, 96, Color(0.85, 1.0, 0.55, a * 0.8), w * 0.13, true)
 		for i in range(9):                              # bubbles run along with the slime
 			var at := from + fposmod(i * 0.77 + _t * 0.5, TAU)
 			if at < to - 0.05:
-				draw_circle(c + Vector2.from_angle(at) * (r + w * 0.22 * sin(i * 2.4 + _t * 2.0)), w * (0.08 + 0.05 * (i % 3)), Color(0.9, 1.0, 0.7, a * 0.7))
-		draw_circle(c + Vector2.from_angle(to) * r, w * (0.42 + 0.06 * sin(_t * 9.0)), Color(0.62, 1.0, 0.32, a))
+				on.draw_circle(c + Vector2.from_angle(at) * (r + w * 0.22 * sin(i * 2.4 + _t * 2.0)), w * (0.08 + 0.05 * (i % 3)), Color(0.9, 1.0, 0.7, a * 0.7))
+		on.draw_circle(c + Vector2.from_angle(to) * r, w * (0.42 + 0.06 * sin(_t * 9.0)), Color(0.62, 1.0, 0.32, a))
 	var box := Rect2(c - Vector2.ONE * side * 0.5, Vector2.ONE * side)
-	draw_texture_rect(_bg_tex("res://assets/ui/load/ring.webp"), box, false, Color(1, 1, 1, a))
+	on.draw_texture_rect(_bg_tex("res://assets/ui/load/ring.webp"), box, false, Color(1, 1, 1, a))
 	var bite := maxf(0.0, sin(_t * 8.4)) * 0.05
-	draw_set_transform_matrix(_base() * Transform2D(0.08 * sin(_t * 4.2), c))
+	on.draw_set_transform_matrix(base * Transform2D(0.08 * sin(_t * 4.2), c))
 	for part in ["jaw", "skull"]:
 		var q: Array = _ring[part]
 		var at := Vector2(q[0] - 0.5, q[1] - 0.5 + (bite if part == "jaw" else -bite * 0.3)) * side
-		draw_texture_rect(_bg_tex("res://assets/ui/load/%s.webp" % part), Rect2(at, Vector2(q[2], q[3]) * side), false, Color(1, 1, 1, a))
-	_pop()
+		on.draw_texture_rect(_bg_tex("res://assets/ui/load/%s.webp" % part), Rect2(at, Vector2(q[2], q[3]) * side), false, Color(1, 1, 1, a))
+	on.draw_set_transform_matrix(base)
 
 
 ## Darkens the whole screen behind a window.

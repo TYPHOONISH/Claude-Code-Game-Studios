@@ -15,7 +15,7 @@ out = os.path.join(root, "build", "crazygames")
 sys.path[:0] = [here, os.path.dirname(os.path.abspath(__file__))]
 sys.dont_write_bytecode = True
 import edits, loader_page
-QUALITY = 0.50                      # of the pictures; the game's own are 0.7 to 0.9
+QUALITY = 0.45                      # of the pictures; the game's own are 0.7 to 0.9
 START_MAX, ALL_MAX = 20e6, 250e6    # bytes, the site's limits: what is loaded before the first fight (for its front page on phones) and all
 
 
@@ -111,7 +111,7 @@ if re.search(r"SCRIPT ERROR|Parse Error", log) or "FIRST MISSION WON" not in log
     sys.exit("the first run failed:\n" + "\n".join(l for l in log.split("\n") if re.search("ERROR|Error|at:", l))[:3000])
 used = set(re.findall(r"Loading resource: res://(assets/\S+)", log))
 every = [os.path.relpath(f[:-7], copy) for f in glob.glob(os.path.join(copy, "assets", "**", "*.import"), recursive=True)]
-LUCK = "assets/sprites/props/"        # what falls out of the enemies is up to the dice
+LUCK = ("assets/sprites/props/", "assets/ui/load/")   # what falls out of the enemies is up to the dice; how long the loading ring shows, to the machine
 later = sorted(f for f in every if f not in used and not f.startswith(LUCK))
 if len(used) < 100 or len(later) < 100:
     sys.exit("the first run named %d files, %d are left: that cannot be right" % (len(used), len(later)))

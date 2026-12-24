@@ -21,6 +21,8 @@ var _told := ""
 var _tick := 0.0
 var _cover: CanvasLayer
 var _line: Label
+var _back: ColorRect
+var _part := 0
 
 
 static func on_page() -> bool:
@@ -52,8 +54,11 @@ func _ready() -> void:
 	back.color = Color(0.05, 0.02, 0.1)
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_cover.add_child(back)
+	back.draw.connect(func() -> void: main.ui.draw_ring(back.size * 0.5 - Vector2(0, 50), 350.0, maxf(0.0, _part * 0.01), 1.0, back, Transform2D.IDENTITY))
+	_back = back
 	_line = Label.new()
 	_line.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_line.offset_top = 380                         # below the ring
 	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_line.add_theme_font_override("font", load("res://assets/fonts/RussoOne-Regular.ttf"))
@@ -89,6 +94,8 @@ func screen(to: String, from: String) -> String:
 
 func _process(dt: float) -> void:
 	_tick -= dt
+	if _cover.visible:
+		_back.queue_redraw()
 	if _tick > 0.0 or not on_page():
 		return
 	_tick = 0.2
@@ -103,6 +110,7 @@ func _process(dt: float) -> void:
 	_cover.visible = _want != ""
 	if _cover.visible:
 		var part := int(ask("part()"))
+		_part = part
 		_line.text = Words.t("Нет связи. Пробую ещё раз…") if part < 0 else Words.t("Загружаю город… %s%%") % part
 	if _then.is_valid():
 		var said := ask("said()")

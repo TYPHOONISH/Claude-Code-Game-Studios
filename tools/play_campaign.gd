@@ -2,6 +2,8 @@
 ## godot --headless --path . -s tools/play_campaign.gd -- <from> <to> <step> [skill 0..1] [tries]
 ## godot --headless --path . -s tools/play_campaign.gd -- career [skill] : from nothing to the last stage, buying upgrades
 ## with the coins it earns and trying a lost stage again; prints a line a chapter and the length of the whole story.
+## Anywhere: hero=lisa guns=katana,shotgun ability=dome : the same player with another hero, weapons (far, near) or ability;
+## mode=tower floor=12, mode=timed, daily, event ... : that mode with the strength of a player at stage <from>.
 ## Prints one line a stage: index id won time kills coins hp-left. The upgrades grow with the stage the way a player who
 ## spends what he earns would have them: see power().
 extends SceneTree
@@ -9,6 +11,7 @@ extends SceneTree
 var g: Node3D
 var think := 0.0
 var skill := 0.6
+var own := {}                 # what is named on the command line instead of the usual: hero, guns, ability
 
 
 func _initialize() -> void:
@@ -18,7 +21,12 @@ func _initialize() -> void:
 	g.set_process(false)
 	g.ui.set_process(false)
 	g.fxl.set_process(false)
-	var a := OS.get_cmdline_user_args()
+	var a: Array = []
+	for w in OS.get_cmdline_user_args():
+		if "=" in w:
+			own[w.get_slice("=", 0)] = w.get_slice("=", 1)
+		else:
+			a.append(w)
 	if a[0] == "career":
 		skill = float(a[1]) if a.size() > 1 else 0.6
 		await _career(a.size() > 2)
@@ -33,7 +41,7 @@ func _initialize() -> void:
 			var r := _play(i, k)
 			for q in range(5):
 				sum[q] += r[q] / tries
-		print("STAGE %d %s win=%.2f time=%.0f kills=%.0f coins=%.0f hp=%.2f" % [i, g.tuning.missions[i].id, sum[0], sum[1], sum[2], sum[3], sum[4]])
+		print("STAGE %d %s win=%.2f time=%.0f kills=%.0f coins=%.0f hp=%.2f%s" % [i, g.tuning.missions[i].id, sum[0], sum[1], sum[2], sum[3], sum[4], " wave=%d" % g.wave if own.has("mode") else ""])
 	quit()
 
 
@@ -44,12 +52,19 @@ func power(i: int) -> void:
 	g.stars_best.clear()
 	for j in range(i):                              # the road so far, for the abilities it has brought
 		g.stars_best[g.tuning.missions[j].id] = 1
-	g.meta.s.ability = "mech"                       # until the robot is there: the newest one
+	g.meta.s.ability = own.get("ability", "mech")   # until the robot is there: the newest one
+	g.meta.s.hero = own.get("hero", "vesper")
+	g.meta.s.heroes[g.meta.s.hero] = true
 	g.owned.minigun = i > 45
 	g.owned.plasma = i > 30
 	var lv := float(g.upgrade_cap())
 	g.loadout = ["rifle" if i <= 30 else "plasma", "shotgun" if i <= 45 else "minigun", "katana"]
+	if own.has("guns"):
+		g.loadout = Array(own.guns.split(",")) + ["pistol"]
+	for id in g.gear.d.order:
+		g.upgrades["ab_" + id] = mini(g.gear.d.level.max, int(lv))
 	for id in g.loadout + ["armor"]:
+		g.owned[id] = true
 		g.upgrades[id] = int(lv)
 		if id != "armor":
 			g.upgrades[id + "/mag"] = int(lv * 0.6)
@@ -149,13 +164,20 @@ func _play(i: int, k: int) -> Array:
 
 func _run(i: int, k: int) -> Array:
 	g.mode = "loadout"
-	g._set_mission(i)
+	if own.has("mode"):                             # mode=tower floor=12, mode=timed ...: with the strength of stage i
+		g.meta.s.tower = int(own.get("floor", 1)) - 1
+		g._set_mode(own.mode)
+	else:
+		g._set_mission(i)
 	g.seed_run = 1000 + i * 7 + k
 	seed(g.seed_run)
 	g._start_run()
 	var t := 0.0
 	var dt := 1.0 / 30.0
 	while g.mode in ["play", "perk"] and t < 900.0:
+		if g.mode == "perk":
+			g._take_perk(g.perk_choices[0])
+			g.mode = "play"
 		t += dt
 		think -= dt
 		if think <= 0.0:

@@ -734,7 +734,9 @@ func _draw_screen() -> void:
 		else:
 			boss_next = main.wave < main.cur_waves.size() and (main.cur_waves[main.wave].has("boss") or main.cur_waves[main.wave].has("foe") or main.cur_waves[main.wave].has("third"))
 		var first: bool = main.wave == 0 and main.game_mode == "campaign"
-		var call: String = main.Stage.call_out(main.stage.m) if first else ""
+		var call: String = main.Stage.call_out(main.stage.m) if first or main.flows() else ""
+		if call == "" and main.flows():
+			call = Words.t("ПРОДЕРЖИСЬ!")
 		if boss_next:
 			call = Words.t("БОСС") if main.stage.m.get("boss_name", "") == "" else String(main.stage.m.boss_name)
 		_banner(call if call != "" else Words.t("ВОЛНА %d") % (main.wave + 1), Color(1.0, 0.29, 0.42), 76, 2.2 - main.phase_t, main.phase_t)
@@ -743,6 +745,8 @@ func _draw_screen() -> void:
 			_fit(line if line != "" else Words.t("Держи комбо. Не теряй здоровье."), Vector2(640, 306), 27, 1000, Color(1, 1, 1, clampf((1.9 - main.phase_t) * 3.0, 0.0, 1.0) * clampf(main.phase_t * 4.0, 0.0, 1.0)))
 	elif main.mode == "play" and main.phase == "gap":
 		_banner(Words.t("Волна отбита!"), Color(0.42, 1.0, 0.6), 56, 2.4 - main.phase_t, main.phase_t)
+	elif main.mode == "play" and main.flows() and main.tide.k == "horde" and main.tide.age < 1.5:
+		_banner(Words.t("ОРДА!"), Color(1.0, 0.5, 0.2), 60, main.tide.age, 1.5 - main.tide.age)
 	elif main.mode == "over" or main.mode == "win":
 		_draw_results()
 	if main.mode == "play":

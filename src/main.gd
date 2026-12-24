@@ -73,6 +73,7 @@ var wave := 0               # waves started
 var queue: Array = []
 var spawn_t := 0.0
 var phase := "banner"
+var tide := {"k": "stream", "t": 0.0, "age": 0.0, "n": 0, "last": false}      # of the endless crowd, see _flow_update
 var phase_t := 2.2
 var kills := 0
 var coins := 0
@@ -545,6 +546,8 @@ func reach() -> float:
 
 ## The wave definition: authored for missions, generated for the endless mode.
 func wave_def(n: int) -> Dictionary:
+	if game_mode == "timed":                     # who has come further meets worse than walkers
+		return made_wave(n + mini(8, maxi(_front, 0) / 40))
 	if endless():
 		return made_wave(n) if cur_waves.is_empty() or rogue else cur_waves[(n - 1) % cur_waves.size()]
 	return cur_waves[n - 1]
@@ -577,6 +580,17 @@ func made_wave(n: int) -> Dictionary:
 ## True when waves are generated without end (roguelike, survive and kill-count missions).
 func endless() -> bool:
 	return rogue or goal != "waves"
+
+
+## True where the dead come without a pause: the task is to kill, hold out or collect, so there are no waves to beat off.
+func flows() -> bool:
+	return endless() and not rogue and goal != "reach"
+
+
+## How much of the task is done, 0..1.
+func task_done() -> float:
+	var n := maxf(1.0, goal_target)
+	return clampf({"kills": kills / n, "survive": play_time / n, "collect": stage.got / n}.get(goal, 0.0), 0.0, 1.0)
 
 
 func is_last_wave() -> bool:
@@ -730,12 +744,21 @@ func _set_mode(id: String) -> void:
 	match id:
 		"rogue":
 			place = meta.d.timed.places[pick.randi() % meta.d.timed.places.size()]
+			_level_with_story(float(tuning.rogue.part))
+			stage.m.grow = float(tuning.rogue.hp_growth)
+			stage.m.rise = float(tuning.rogue.dmg_growth)
+			stage.m.haste = float(tuning.rogue.haste)
+			stage.m.swell = float(tuning.rogue.swell)
+			stage.m.tire = float(tuning.rogue.tire)
 		"bosses":
+			_level_with_story()
+			stage.m.boss_hp = float(meta.d.bosses.boss_hp)
 			cur_waves = meta.d.bosses.waves
 			place = meta.d.bosses.places[pick.randi() % meta.d.bosses.places.size()]
 		"timed":
 			goal = "survive"
 			goal_target = int(meta.d.timed.target)
+			_level_with_story()
 			place = meta.d.timed.places[pick.randi() % meta.d.timed.places.size()]
 		"escape", "escort":
 			goal = "reach"
@@ -754,6 +777,7 @@ func _set_mode(id: String) -> void:
 			var t := trial()
 			goal = "kills"
 			goal_target = int(meta.d.daily.target)
+			_level_with_story()
 			mod = t.mod
 			place = t.place
 	_build_background(place)
@@ -777,8 +801,15 @@ func trip() -> Dictionary:
 ## Health and damage of everybody on the furthest stage of the story open to this player.
 func strength() -> Array:
 	mission_unlocked(1)
-	var m: Dictionary = tuning.missions[mini(_front, tuning.missions.size() - 1)]
-	return [float(m.hp), float(m.dmg)]
+	var i := mini(_front, tuning.missions.size() - 1)
+	var m: Dictionary = tuning.missions[i]
+	return [float(m.hp) * Stage.bend(tuning.curve, i, 2), float(m.dmg) * Stage.bend(tuning.curve, i, 1)]
+
+
+## A side mode as strong as the place in the story: neither a walk for the grown nor a wall for the new.
+func _level_with_story(part := 1.0) -> void:
+	var s := strength()
+	stage.take({"goal": goal, "target": goal_target, "hp": maxf(1.0, s[0] * part), "dmg": maxf(1.0, s[1] * part)})
 
 
 ## Metres left to the plane.
@@ -919,6 +950,7 @@ func _finish_mode(win: bool) -> void:
 	var rec := ""
 	match game_mode:
 		"rogue":
+			g = int(coins * float(tuning.rogue.endless_frac))
 			rogue_best = maxi(rogue_best, wave)
 			meta.best("rogue", wave)
 			meta.note("wave", wave, day)
@@ -966,6 +998,7 @@ func _finish_mode(win: bool) -> void:
 				rec = Words.t("Награда этажа: +%d монет") % int(pay.coins)
 		"event":
 			var pts := arena.event_points(kills, best_combo, stage.crowned)
+			g = int(coins * float(arena.d.event.coin_frac))
 			meta.add("events")
 			head = Words.t("СОБЫТИЕ ПРОЙДЕНО") if win else head
 			line = Words.t("Очки: +%d, всего за неделю %d") % [pts, int(meta.s.event_pts) + pts]
@@ -1393,6 +1426,7 @@ func _start_run() -> void:
 	fire_cd = 0.0
 	wave = 0
 	queue.clear()
+	tide = {"k": "stream", "t": rng.randf_range(tuning.flow.stream.time[0], tuning.flow.stream.time[1]), "age": 0.0, "n": 0, "last": false}
 	phase = "banner"
 	sfx.play("wave")
 	phase_t = 2.2
@@ -2455,22 +2489,18 @@ func _wave_update(dt: float) -> void:
 		"banner":
 			phase_t -= dt
 			if phase_t <= 0.0:
-				wave += 1
-				if not endless() and wave > cur_waves.size():
+				if not endless() and wave >= cur_waves.size():
+					wave += 1
 					_win()
 					return
-				queue = _wave_queue(wave)
-				if game_mode == "campaign":
-					var say: Array = meta.story.radio.get(tuning.missions[cur_mission].id, {}).get(str(wave), [])
-					if not say.is_empty():
-						radio = say
-						radio_t = 5.0
-						sfx.play("radio")
+				_next_wave()
 				phase = "fight"
 				spawn_t = 0.3
+		"fight" when flows():
+			_flow_update(dt)
 		"fight":
 			spawn_t -= dt
-			if not queue.is_empty() and spawn_t <= 0.0 and enemies.size() < int(stage.m.get("crowd", tuning.max_alive)):
+			if not queue.is_empty() and spawn_t <= 0.0 and enemies.size() < stage.crowd():
 				_spawn(queue.pop_back())
 				spawn_t = float(tuning.spawn_interval) * (float(meta.d.timed.spawn_mult) if game_mode == "timed" else stage.pace())
 			if queue.is_empty() and enemies.is_empty():
@@ -2479,8 +2509,6 @@ func _wave_update(dt: float) -> void:
 					return
 				phase = "gap"
 				phase_t = 2.4
-				if game_mode == "timed":
-					phase_t = float(meta.d.timed.pause)
 				if rogue or game_mode == "bosses":
 					phase_t = float(tuning.rogue.gap)
 					_offer_perks()
@@ -2488,8 +2516,44 @@ func _wave_update(dt: float) -> void:
 			phase_t -= dt
 			if phase_t <= 0.0:
 				phase = "banner"
-				phase_t = 2.2 if game_mode != "timed" else 0.6
+				phase_t = 2.2
 				sfx.play("wave")
+
+
+## The endless crowd: a stream, a lull, a horde, and again; near the end of the task a horde comes in any case.
+func _flow_update(dt: float) -> void:
+	var f: Dictionary = tuning.flow
+	tide.t -= dt
+	tide.age += dt
+	var last: bool = not tide.last and task_done() >= float(f.last)
+	if tide.t <= 0.0 or last:
+		tide.n += 1
+		tide.last = tide.last or last
+		tide.k = "horde" if last else String(f.order[tide.n % f.order.size()])
+		tide.t = rng.randf_range(f[tide.k].time[0], f[tide.k].time[1])
+		tide.age = 0.0
+		if tide.k == "horde":
+			sfx.play("wave")
+	if queue.is_empty():
+		_next_wave()
+	spawn_t -= dt
+	var now: Dictionary = f[tide.k]
+	var many: float = float(now.crowd) * lerpf(float(f.early), 1.0, minf(1.0, task_done() / float(f.last))) * float(f.soft.get(goal, 1.0))
+	if spawn_t <= 0.0 and enemies.size() < int(ceil(float(stage.m.get("crowd", tuning.max_alive)) * many)):
+		_spawn(queue.pop_back())
+		spawn_t = float(tuning.spawn_interval) * (float(meta.d.timed.spawn_mult) if game_mode == "timed" else stage.pace()) * float(now.pace) / float(f.soft.get(goal, 1.0)) * rng.randf_range(0.6, 1.4)
+
+
+## The next lot of enemies, and what the radio says with it.
+func _next_wave() -> void:
+	wave += 1
+	queue = _wave_queue(wave)
+	if game_mode == "campaign":
+		var say: Array = meta.story.radio.get(tuning.missions[cur_mission].id, {}).get(str(wave), [])
+		if not say.is_empty():
+			radio = say
+			radio_t = 5.0
+			sfx.play("radio")
 
 
 func _win() -> void:
@@ -2628,7 +2692,7 @@ func _killed(e: Dictionary, how: String, weapon: String) -> void:
 		for i in range(int(kd.get("split_n", 0))):
 			_hatch(e, kd.split, i + 1)
 	fxl.gore(e.x, 5 if is_big(e.kind) else 2)
-	var pay := int(round(int(tuning.coin_value) * (1 + mini(combo / 5, int(tuning.get("combo_cap", 4)) - 1)) * int(tuning[e.kind].get("coin_mult", 1)) * stage.purse(e) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
+	var pay := int(round(int(tuning.coin_value) * (1 + mini(combo / 5, int(tuning.get("combo_cap", 4)) - 1)) * int(tuning[e.kind].get("coin_mult", 1)) * stage.purse(e) * (1.0 + 0.5 * mini(4, int(perks.get("coins", 0))))))
 	coins += pay
 	fxl.reward("coin", e.x, clampi(pay / 2, 1, 8))
 

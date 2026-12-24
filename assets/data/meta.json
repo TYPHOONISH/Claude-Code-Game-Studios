@@ -15,6 +15,7 @@
  },
  "_note": "Everything around the fight: modes, modifiers, skills, weapon axes, goals and rewards. Read by src/meta.gd. Numbers follow design/gdd/vesperrot-next-systems.md.",
  "bosses": {
+  "boss_hp": 3.5,
   "places": [
    "platform",
    "carriage",
@@ -76,9 +77,8 @@
  },
  "timed": {
   "target": 90,
-  "spawn_mult": 0.55,
-  "pause": 0.5,
-  "coin_frac": 0.8,
+  "spawn_mult": 0.2,
+  "coin_frac": 0.2,
   "places": [
    "platform",
    "train",

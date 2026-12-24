@@ -49,6 +49,7 @@ func _initialize() -> void:
 	_test_packs(game)
 	_test_quality(game)
 	_test_boss_moves(game)
+	_test_flow(game)
 	_test_loading(game)
 	_test_nightmare(game)
 	_test_reload(game)
@@ -1159,6 +1160,55 @@ func _test_quality(g: Node3D) -> void:
 	g.meta.s.set.gfx = 0
 	g.meta.s.set.gfx_auto = 0
 	q.apply()
+
+
+## Where the task is to kill, hold out or collect, the dead come without waves: a stream, a horde, a lull.
+func _test_flow(g: Node3D) -> void:
+	var was: int = g.cur_mission
+	for want in ["kills", "survive", "collect", "waves"]:
+		var i := 0
+		while g.tuning.missions[i].get("goal", "waves") != want or g.tuning.missions[i].has("rule"):
+			i += 1
+		g._set_mission(i)
+		g._start_run()
+		g.mode = "play"
+		check(g.flows() == (want != "waves"), "%s: %s" % [want, "a crowd without a pause" if want != "waves" else "waves to beat off"])
+		if want == "waves":
+			continue
+		var seen := {}
+		var gap := false
+		var longest := 0.0
+		for k in range(1500):
+			g._wave_update(0.04)
+			gap = gap or g.phase == "gap"
+			seen[g.tide.k] = true
+			longest = maxf(longest, g.spawn_t)
+			for e in g.enemies:
+				e.node.queue_free()
+			g.enemies.clear()
+		check(not gap and seen.size() == 3, "%s: a stream, a horde and a lull, never a pause between waves" % want)
+		check(longest < 8.0, "%s: nobody waits long for the next one" % want)
+	var road: Dictionary = g.stars_best
+	var bite: Array = []
+	for far in [0, 200]:                         # the side modes keep up with the story
+		g.stars_best = {}
+		for i in range(far):
+			g.stars_best[g.tuning.missions[i].id] = 1
+		g._front = -1
+		for id in ["timed", "daily", "event"]:
+			g._set_mode(id)
+			bite.append(g.stage.hp(1))
+			check(g.flows(), "%s has no waves either" % id)
+	check(bite[3] > bite[0] and bite[4] > bite[1] and bite[5] > bite[2], "and is stronger for one who has come further")
+	g._set_mode("rogue")
+	g.wave = 1
+	var first := [g.stage.hp(1), g.stage.dmg(), g.stage.pace(), g.stage.crowd()]
+	g.wave = 12
+	check(g.stage.hp(12) > first[0] * 2.0 and g.stage.dmg() > first[1] * 2.0 and g.stage.pace() < first[2] and g.stage.crowd() > first[3] and g.stage.tire() > 2.0, "the endless mode beats everybody in the end")
+	g.stars_best = road
+	g._front = -1
+	g._set_mission(was)
+	g.mode = "title"
 
 
 ## The great ones warn before every move, a dash saves the hero, and a charge leaves them open.

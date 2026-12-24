@@ -41,12 +41,22 @@ func hp(wave: int) -> float:
 
 
 func dmg() -> float:
-	return float(m.get("dmg", 1.0)) * _bend(1)
+	return float(m.get("dmg", 1.0)) * _bend(1) * (1.0 + float(m.get("rise", 0.0)) * maxi(0, main.wave - 1))
 
 
 ## Seconds between two who come: a part of the usual. A road to be walked (escape, escort) keeps its own.
 func pace() -> float:
-	return float(m.get("pace", 1.0)) * (1.0 if m.has("rule") else _bend(3))
+	return float(m.get("pace", 1.0)) * (1.0 if m.has("rule") else _bend(3)) / (1.0 + float(m.get("haste", 0.0)) * maxi(0, main.wave - 1))
+
+
+## How many times more an ability asks for: in the endless mode it grows, or the robot would never leave the field.
+func tire() -> float:
+	return 1.0 + float(m.get("tire", 0.0)) * maxi(0, main.wave - 1)
+
+
+## How many may be on their feet at once; in the endless mode more and more.
+func crowd() -> int:
+	return mini(14, int(m.get("crowd", main.tuning.max_alive)) + int(float(m.get("swell", 0.0)) * main.wave))
 
 
 func _bend(what: int) -> float:

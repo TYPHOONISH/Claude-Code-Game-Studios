@@ -158,7 +158,7 @@ func earn(points: float) -> void:
 	if id == "" or busy():
 		return
 	var was := charge
-	charge = minf(1.0, charge + points / float(d.list[id].need))
+	charge = minf(1.0, charge + points / float(d.list[id].need) / main.stage.tire())
 	if was < 1.0 and charge >= 1.0:
 		main.sfx.play("level", 1.2)
 		main._floater(main.hero_x, 4.0, String(d.list[id].name).to_upper(), Color(0.45, 0.9, 1.0))

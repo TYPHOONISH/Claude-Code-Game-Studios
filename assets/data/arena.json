@@ -12,7 +12,7 @@
   "milestone": 10, "gems": 10, "gems_step": 2, "gems_max": 40, "plans": 1
  },
  "event": {
-  "time": 150, "per_kill": 10, "per_combo": 5, "per_champion": 40, "sleep": 0.55,
+  "time": 150, "coin_frac": 0.2, "per_kill": 10, "per_combo": 5, "per_champion": 40, "sleep": 0.55,
   "ladder": [
    {"at": 400, "coins": 200}, {"at": 1200, "gems": 6}, {"at": 2500, "boost": 2}, {"at": 4500, "coins": 600, "gems": 8},
    {"at": 7500, "plans": 2}, {"at": 12000, "gems": 25}, {"at": 20000, "coins": 2500, "gems": 40}

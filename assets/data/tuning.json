@@ -152,7 +152,13 @@
   "walker_per_wave": 1.6,
   "sieve_from": 2,
   "boss_every": 5,
-  "hp_growth": 0.08,
+  "hp_growth": 0.2,
+  "dmg_growth": 0.2,
+  "endless_frac": 0.2,
+  "part": 0.65,
+  "haste": 0.15,
+  "swell": 0.34,
+  "tire": 0.3,
   "coin_frac": 0.6,
   "gap": 1.0,
   "runner_from": 2,
@@ -659,6 +665,16 @@
    "third": 3,
    "diver": 0
   }
+ },
+ "flow": {
+  "_note": "src/main.gd _flow_update: stages without waves (kill, hold out, collect). pace: seconds between two who come, a part of the usual; crowd: how many at once, a part of the usual; last: at this part of the task a horde comes in any case, and the crowd is whole; early: what part of it stands at the start; soft: a smaller crowd where the hero has to stay in one place.",
+  "order": ["stream", "horde", "lull"],
+  "stream": {"time": [9, 13], "pace": 2.2, "crowd": 0.6},
+  "horde": {"time": [8, 11], "pace": 0.9, "crowd": 1.0},
+  "lull": {"time": [5, 7], "pace": 4.0, "crowd": 0.35},
+  "last": 0.75,
+  "early": 0.65,
+  "soft": {"survive": 0.78, "collect": 0.72}
  },
  "curve": [[0, 1.0, 1.0, 1.0], [5, 1.15, 1.05, 0.95], [20, 1.35, 1.15, 0.84], [60, 1.45, 1.2, 0.82], [119, 1.2, 1.1, 0.9], [150, 0.75, 0.88, 1.12], [185, 0.65, 0.85, 1.15], [230, 0.63, 0.85, 1.15], [260, 0.66, 0.9, 1.1], [340, 0.78, 0.95, 1.06], [479, 0.88, 0.97, 1.05]],
  "xp": {

@@ -2414,10 +2414,10 @@
  "ride": {
   "length": 108,
   "step": 36,
-  "ambush": 18,
+  "ambush": 20,
   "every": [
-   1.7,
-   0.95
+   2.3,
+   1.45
   ],
   "behind": 0.35,
   "brake": 15,

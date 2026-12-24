@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+from bare_belt import clean
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "design/art/sources/")
@@ -256,6 +257,8 @@ def build(look, fixes):
             ys = np.nonzero(a[:, max(0, tip - 6):tip + 1].any(1))[0]
             frames.append({"rect": [rx, ry, im.width, im.height], "at": [round(q[0], 1), round(q[1], 1)],
                 "tip": [round(tip - q[0], 1), round(float(ys.mean()) - q[1], 1)]})
+        if lower:
+            sheet = clean(look, n, sheet, frames)
         sheet.save(OUT + "%s/%s.png" % (look, n))
         out["sheets"][n] = frames
         print("%-8s %-14s scale %.2f sheet %dx%d buckles %s" % (look, n, k, *sheet.size, [tuple(round(v) for v in q) for q in pts]))

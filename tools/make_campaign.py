@@ -14,6 +14,7 @@ import os
 import random
 import re
 from places_extra import PLACES
+from foes_extra import FOES, cost_of
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "assets", "data")
@@ -21,7 +22,7 @@ TEXT = os.path.join(ROOT, "design", "narrative")
 
 # what one of them weighs in a wave
 COST = dict(walker=1.0, runner=1.0, hound=1.2, sieve=2.0, spitter=2.0, granny=2.6, hooded=3.2, coffin=2.8, bride=2.0,
-            guard=3.0, screamer=2.2, gasman=2.0, soldier=2.4, krasnukh=7.0, diver=8.0)
+            guard=3.0, screamer=2.2, gasman=2.0, soldier=2.4, krasnukh=7.0, diver=8.0, **{k: cost_of(k) for k in FOES})
 # who lives where: the usual crowd, and those who join as the chapter goes on
 ROSTER = {
     "metro": (["walker", "runner", "hound"], ["sieve", "granny", "gasman", "hooded", "spitter", "krasnukh"]),
@@ -132,17 +133,32 @@ def curve(i, n):
     return round(1.0 + 4.8 * u ** 1.05 + 2.2 * more, 3), round(1.0 + 1.8 * u ** 1.05 + 0.6 * more, 3)
 
 
-def crowd(rng, chapter, pos, budget):
-    """One wave: two or three of the usual ones and a few of those who have already joined."""
+def natives(chapter, place):
+    """The monsters made for this location that are at home in this place; any other of the act when none is."""
+    act = chapter[-1] if chapter[-1] in "234" else ""
+    ours = [k for k, f in FOES.items() if f["chapter"] == chapter]
+    guests = [k for k, f in FOES.items() if f["chapter"] != chapter and (f["chapter"][-1] if f["chapter"][-1] in "234" else "") == act and place in f["places"]]
+    return [k for k in ours if place in FOES[k]["places"]] or ours, guests
+
+
+def crowd(rng, chapter, pos, budget, place="", nth=0):
+    """One wave: two or three of the usual ones, a few of those who have already joined, and those made for this place."""
     usual, later = ROSTER[chapter.rstrip("234")]
     open_ = later if chapter[-1] in "234" else later[: 1 + round(pos / (STAGES - 1) * (len(later) - 1))]
     wave = {}
     left = budget
     picks = rng.sample(usual, min(len(usual), rng.choice([2, 3]))) + rng.sample(open_, min(len(open_), rng.choice([1, 2, 2, 3])))
+    first = 2 if chapter == "metro" else 0                  # the very first stages stay simple
+    ours, guests = natives(chapter, place)
+    if place and pos >= first and nth != 0:                 # the first wave is the usual crowd, then come the locals
+        own = [rng.choice(ours)] if pos < 6 or nth % 2 else ours[:2]
+        if guests and pos > 7 and nth % 3 == 2:
+            own.append(rng.choice(guests))
+        picks = own + [k for k in picks if k not in own][: 4 - len(own)]
     share = sorted((rng.uniform(0.6, 1.4) for _ in picks), reverse=True)
     for kind, s in zip(picks, share):
         many = max(1, round(budget * s / sum(share) / COST[kind]))
-        many = min(many, {"krasnukh": 3, "diver": 2, "granny": 3, "screamer": 2, "hooded": 4, "guard": 4, "coffin": 4, "bride": 4, "gasman": 4}.get(kind, 12))
+        many = min(many, {"krasnukh": 3, "diver": 2, "granny": 3, "screamer": 2, "hooded": 4, "guard": 4, "coffin": 4, "bride": 4, "gasman": 4}.get(kind, (1 if budget < 20 else 2) if FOES.get(kind, {}).get("num", {}).get("big") else 4 if kind in FOES else 12))
         wave[kind] = many
         left -= many * COST[kind]
     if left > 1.0:
@@ -189,9 +205,15 @@ def build(chapters, keys):
                 s.pop("sub", None)
                 s.update(hp=hp, dmg=dmg)
                 if s.get("goal") in ("survive", "kills"):
-                    s["waves"] = [crowd(rng, c["id"], pos, 9 + 7 * min(1.0, i / HALF) + w) for w in range(6)]
+                    s["waves"] = [crowd(rng, c["id"], pos, 9 + 7 * min(1.0, i / HALF) + w, MORE.get(c["id"], {}).get(pos, s["place"]), w) for w in range(6)]
                 row["id"] = s["id"]
                 s["place"] = MORE.get(c["id"], {}).get(pos, s["place"])
+                if s.get("goal") not in ("survive", "kills") and s.get("waves") and pos > 1:      # the locals join the crowds made by hand
+                    s["waves"] = [dict(w) for w in s["waves"]]
+                    ours, _ = natives(c["id"], s["place"])
+                    for w in range(1, len(s["waves"])):
+                        if not {"boss", "third", "foe"} & set(s["waves"][w]):
+                            s["waves"][w][ours[w % len(ours)]] = 1 + (pos > 6 and not FOES[ours[w % len(ours)]]["num"].get("big"))
                 out.append(s)
                 continue
             u = min(1.0, i / HALF)
@@ -207,7 +229,7 @@ def build(chapters, keys):
                 s["mod"] = row["mod"]
             s["elite"] = round(0.0 if i < 8 else 0.03 + 0.09 * u, 3)
             budget = 14.0 + 16.0 * u
-            waves = lambda many, b: [crowd(rng, c["id"], pos, b * (0.8 + 0.4 * w / max(1, many - 1))) for w in range(many)]
+            waves = lambda many, b: [crowd(rng, c["id"], pos, b * (0.8 + 0.4 * w / max(1, many - 1)), s["place"], w) for w in range(many)]
             if kind == "w":
                 s["waves"] = waves(6 + (i > 4) + round(5 * u ** 0.8), budget)
             elif kind == "s":
@@ -230,11 +252,11 @@ def build(chapters, keys):
                 s.update(level=min(5, level[rule]), hp=round(s["hp"] * 0.94, 3), dmg=round(s["dmg"] * 0.75, 3))      # nowhere to hide on the road
             elif kind == "m":
                 s.update(foe=row["foe"], boss_name=row["boss"], waves=waves(5 + round(4 * u ** 0.8), budget))
-                last = crowd(rng, c["id"], pos, budget * 0.7)
+                last = crowd(rng, c["id"], pos, budget * 0.7, s["place"], 1)
                 s["waves"].append(dict(foe=1, **last))
             elif kind == "b":
                 s.update(boss_name=row["boss"], boss_hp=round(1.2 + 0.5 * u, 2), waves=waves(5 + round(4 * u ** 0.8), budget))
-                last = crowd(rng, c["id"], pos, budget * 0.6)
+                last = crowd(rng, c["id"], pos, budget * 0.6, s["place"], 1)
                 s["waves"].append(dict(boss=1, **last))
             else:
                 raise SystemExit("unknown kind " + kind)

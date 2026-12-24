@@ -1,5 +1,5 @@
 {
- "_note": "What the web build downloads later (src/packs.gd, tools/pack_web.py). acts: places (more1 to more4: the second places of the locations of each act); trains: the wagons that go into those parts; looks: costumes. Everything else is in the first download.",
+ "_note": "What the web build downloads later (src/packs.gd, tools/pack_web.py). acts: places (more1 to more4: the second places of the locations of each act); trains: the wagons that go into those parts; looks: costumes; foes: the monsters of each act (tools/import_foes.py). Everything else is in the first download.",
  "acts": {
   "act2": [
    "icestation",
@@ -108,5 +108,63 @@
   "more2": "train_snow",
   "more3": "train_pearl",
   "more4": "train_red"
+ },
+ "foes": {
+  "foes1": [
+   "ticket",
+   "trackman",
+   "mourner",
+   "bellman",
+   "courier",
+   "scarecrow",
+   "medic",
+   "sample",
+   "ratman",
+   "toad",
+   "sapper",
+   "burner"
+  ],
+  "foes2": [
+   "teamaid",
+   "stoker",
+   "leshy",
+   "whitewolf",
+   "angler",
+   "icecrab",
+   "nutcracker",
+   "snowman",
+   "skier",
+   "yeti",
+   "crystal",
+   "cryolog"
+  ],
+  "foes3": [
+   "steward",
+   "mannequin",
+   "ferryman",
+   "rusalka",
+   "sundew",
+   "gardener",
+   "sleeper",
+   "mime",
+   "docker",
+   "octopus",
+   "telehead",
+   "cameraman"
+  ],
+  "foes4": [
+   "fireman",
+   "roofer",
+   "beekeeper",
+   "groom",
+   "turbiner",
+   "welder",
+   "cosmonaut",
+   "fueler",
+   "banner",
+   "doorman",
+   "mooner",
+   "comet"
+  ]
  }
 }

@@ -85,6 +85,9 @@ func _layout() -> Dictionary:
 			L["pick_" + id] = {"rect": Rect2(50.0 + (i % 5) * 238.0, 195.0 + (i / 5) * 170.0, 228, 150), "label": Words.t(main.ITEM_NAMES[id]), "col": Color(0.55, 0.55, 0.65), "item": id}
 			i += 1
 		L["go"] = {"rect": Rect2(440, 590, 400, 90), "label": Words.t("В БОЙ"), "col": Color(0.88, 0.14, 0.18)}
+		var ab: String = main.gear.chosen()
+		if ab != "":                                 # a tap takes the next one
+			L["ability"] = {"rect": Rect2(276, 596, 148, 80), "label": "", "kind": "violet", "col": Color.WHITE, "ability": ab}
 		if main.game_mode == "campaign" and main.won("metro_train"):
 			L["mod"] = {"rect": Rect2(880, 596, 360, 80), "label": Words.t("УСЛОВИЕ: ") + (String(main.meta.d.mods[main.mod].name).to_upper() if main.mod != "" else Words.t("НЕТ")), "kind": "violet" if main.mod != "" else "grey", "size": 23, "col": Color.WHITE}
 		return L
@@ -115,6 +118,20 @@ func _layout() -> Dictionary:
 		for k in ["left", "right", "dash", "rage"]:
 			L.erase(k)
 		return L
+	var ab: String = main.gear.chosen()
+	if ab != "":
+		L["ability"] = {"c": Vector2(1150 + side, 414), "r": 50 * big, "label": Words.t("ГОТОВО") if main.gear.charge >= 1.0 else "%d%%" % int(main.gear.charge * 100.0) if not main.gear.busy() else "", "icon": "ab_" + ab, "col": Color(0.2, 0.6, 1.0)}
+	if main.gear.riding():                            # in the robot: its cannon, its rockets, no pockets
+		L["dash"].label = Words.t("РАКЕТЫ")
+		L["dash"].icon = "ab_strike"
+		L["fire"] = {"c": Vector2(1150 + side, 570), "r": 90 * big, "label": Words.t("ОГОНЬ"), "icon": "rate", "col": Color(0.15, 0.5, 1.0), "hold": true}
+		L.erase("ability")
+		return L
+	if main.coop.active() and not main.coop.frozen():       # a word to the other one
+		L["say"] = {"rect": Rect2(116 - side, 128, 176, 50), "label": Words.t("СКАЗАТЬ"), "kind": "violet", "size": 20, "col": Color.WHITE}
+		if main.coop.saying:
+			for i in range(main.meta.d.coop.phrases.size()):
+				L["say%d" % i] = {"rect": Rect2(116 - side, 186 + i * 60, 230, 54), "label": Words.t(main.meta.d.coop.phrases[i]), "kind": "grey", "size": 22, "col": Color.WHITE}
 	var n: int = main.loadout.size()
 	var total := n * SLOT_W + (n - 1) * 10.0
 	for i in range(n):
@@ -684,6 +701,8 @@ func _draw_screen() -> void:
 				_icon("crit", Vector2(330, 112), 22)
 			var called: String = Words.t("ТРЕТЬЯ") if e.kind == "third" else Words.t("ОТРОСТОК")
 			_text(main.stage.m.get("boss_name", called), Vector2(640, 119), 20, Color(1.0, 0.75, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	if main.gear.riding():
+		_draw_mech()
 	# banners
 	if main.mode == "play" and main.phase == "banner":
 		var boss_next: bool
@@ -706,6 +725,7 @@ func _draw_screen() -> void:
 	if main.mode == "play":
 		_draw_danger(frac)
 		_draw_radio()
+		_draw_cut()
 	if main.mode == "perk":
 		_draw_perks()
 		return
@@ -723,7 +743,7 @@ func _draw_screen() -> void:
 			continue
 		var near: float = (main.cam.unproject_position(Vector3(main.hero_x, 1.3, 0.0)) - _at).x / _k
 		var fade := lerpf(0.34, 1.0, clampf((absf(near - b.c.x) - b.r - 30.0) / 70.0, 0.0, 1.0))   # never hides the hero
-		_push(b.c, _btn_scale(n) * (1.0 + 0.05 * sin(_t * 9.0) if n == "rage" and main.rage >= 1.0 else 1.0))
+		_push(b.c, _btn_scale(n) * (1.0 + 0.05 * sin(_t * 9.0) if n == "rage" and main.rage >= 1.0 or n == "ability" and main.gear.charge >= 1.0 else 1.0))
 		var lit := (0.55 if on else 0.3) * fade
 		_disc("ring", b.c, b.r, Color(1, 1, 1, 0.92 * fade))
 		Living.spot(self, b.c, b.r * 0.79, Color(b.col.r, b.col.g, b.col.b, lit if n != "fire" else lit + 0.3 * fade))
@@ -734,7 +754,20 @@ func _draw_screen() -> void:
 			_fit(b.label, b.c + Vector2(0, b.r * 0.52), int(b.r * 0.3), b.r * 1.12, Color(1, 1, 1, fade))
 		else:
 			_text(b.label, b.c + Vector2(0, 10), int(b.r * 0.42), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-		if n == "dash" and main.dash_cd > 0.0:       # the ring fills up again
+		if n == "dash" and main.gear.riding():
+			var wait: float = main.gear.mech.rocket / float(main.gear.d.list.mech.rocket.cd)
+			if wait > 0.0:
+				Living.spot(self, b.c, b.r, Color(0.02, 0.05, 0.08, 0.55))
+				draw_arc(b.c, b.r - 5, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - wait), 40, Color(1.0, 0.55, 0.3), 7.0)
+		elif n == "ability":
+			var full: float = main.gear.left() if main.gear.busy() else main.gear.charge
+			if not main.gear.busy() and full < 1.0:
+				Living.spot(self, b.c, b.r * 0.86, Color(0.02, 0.03, 0.1, 0.4))
+			if full > 0.01:
+				draw_arc(b.c, b.r - 5, -PI * 0.5, -PI * 0.5 + TAU * full, 44, Color(0.35, 0.8, 1.0) if full < 1.0 or main.gear.busy() else Color(0.75, 1.0, 1.0), 7.0)
+			if full >= 1.0 and not main.gear.busy():   # it calls to be pressed
+				draw_arc(b.c, b.r + 4.0 + 9.0 * fposmod(_t * 1.2, 1.0), 0.0, TAU, 44, Color(0.5, 0.95, 1.0, 1.0 - fposmod(_t * 1.2, 1.0)), 5.0)
+		elif n == "dash" and main.dash_cd > 0.0:       # the ring fills up again
 			Living.spot(self, b.c, b.r, Color(0.02, 0.05, 0.08, 0.55))
 			draw_arc(b.c, b.r - 5, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - clampf(main.dash_cd / main.dash_cd_full(), 0.0, 1.0)), 40, Color(0.6, 1.0, 1.0), 7.0)
 		if n == "rage":
@@ -748,6 +781,22 @@ func _draw_screen() -> void:
 	if not touch_seen and main.mode == "play" and main.radio_t <= 0.0:
 		if not DisplayServer.is_touchscreen_available():
 			_text(Words.t("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты"), Vector2(640, 158), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+
+
+## The robot instead of the pockets: how much it still bears and how long it stays.
+func _draw_mech() -> void:
+	var m: Dictionary = main.gear.mech
+	var f: float = clampf(m.hp / m.hpmax, 0.0, 1.0)
+	var r := Rect2(446, 642, 388, 62)
+	_gauge(r, f, Color(0.15, 0.6, 1.0) if f > 0.3 else Color(1.0, 0.3, 0.2))
+	_text(Words.t("МАМОНТ  %d") % ceili(maxf(m.hp, 0.0)), Vector2(650, 681), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	var c := Vector2(446, 673)
+	var last: bool = m.t < 10.0
+	_disc("disc_red" if last else "disc_blue", c, 40.0)
+	draw_arc(c, 40.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(m.t / m.full, 0.0, 1.0), 44, Color(1.0, 0.45, 0.35) if last else Color(0.6, 0.95, 1.0), 6.0)
+	_push(c, 1.0 + (0.16 * maxf(0.0, 1.0 - fposmod(-m.t, 1.0) * 3.0) if last else 0.0))
+	_text(str(ceili(m.t)), c + Vector2(0, 11), 31, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_pop()
 
 
 ## The way to the plane: a bar with the hero on it and the metres left in big figures.
@@ -840,6 +889,9 @@ func _draw_rect_button(n: String, b: Dictionary, on: bool, grow := 1.0) -> void:
 		_text(sub, Vector2(r.end.x - 20, r.end.y - 16), 17, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT, 0.0)
 	elif b.has("arrow"):
 		_arrow(r.get_center(), r.size.y * 0.3, b.arrow)
+	elif b.has("ability"):
+		_icon("ab_" + b.ability, r.position + Vector2(48, r.size.y * 0.5), 29)
+		_fit(Words.t("УР. %d") % main.gear.level(b.ability), r.position + Vector2(104, r.size.y * 0.5 + 8), 20, 58, Color.WHITE)
 	elif b.has("icon"):
 		_icon(b.icon, r.get_center(), r.size.y * 0.27)
 	else:
@@ -998,7 +1050,7 @@ func _walker(kind: String, foot: Vector2, h: float, face := 1.0, col := Color.WH
 	var k: float = h / float(d.tall)
 	var src := Rect2(f.rect[0], f.rect[1], f.rect[2], f.rect[3])
 	draw_set_transform_matrix(_base() * Transform2D(0.0, foot) * Transform2D(0.0, Vector2(k * face, k), 0.0, Vector2.ZERO))
-	draw_texture_rect_region(_bg_tex("res://assets/sprites/cast/enemies/%s_walk.png" % kind), Rect2(-Vector2(f.at[0], f.at[1]), src.size), src, col)
+	draw_texture_rect_region(_bg_tex(main.EnemyCast.file(kind, "walk")), Rect2(-Vector2(f.at[0], f.at[1]), src.size), src, col)
 	_pop()
 
 
@@ -1023,12 +1075,19 @@ func _draw_mate() -> void:
 	var f: float = clampf(m.hp / m.hpmax, 0.0, 1.0)
 	_sx = -_ox * 0.85
 	_pop()
-	_gauge(Rect2(148, 78, 226, 44), f, Color(0.25, 0.75, 0.95) if f > 0.35 else Color(1.0, 0.3, 0.2))
+	var tin: bool = m.has("mech_body")
+	if tin:                                           # he sits in the robot: its armour
+		f = clampf(m.mech_body.hp, 0.0, 1.0)
+	_gauge(Rect2(148, 78, 226, 44), f, Color(0.2, 0.45, 1.0) if tin else Color(0.25, 0.75, 0.95) if f > 0.35 else Color(1.0, 0.3, 0.2))
 	_face(main.coop.mate_face(), Vector2(140, 100), 27.0, Color(0.55, 0.55, 0.6) if m.down else Color.WHITE)
-	_text(Words.t("НЕТ СВЯЗИ") if main.coop.silence > 1.5 else main.coop.mate_name().to_upper() if not m.down else Words.t("УПАЛ"), Vector2(180, 107), 18, Color.WHITE)
+	_text(Words.t("НЕТ СВЯЗИ") if main.coop.silence > 1.5 or main.coop.away else main.coop.mate_name().to_upper() if not m.down else Words.t("УПАЛ"), Vector2(180, 107), 18, Color.WHITE)
 	_sx = 0.0
 	_pop()
 	var at: Vector2 = (main.cam.unproject_position(Vector3(m.x, 2.5 if m.down else 3.1, 0.0)) - _at) / _k
+	for who in main.coop.said:
+		var x: float = main.hero_x if who == "me" else float(m.x)
+		var high := 3.4 if not (main.gear.riding() if who == "me" else tin) else 5.0
+		_bubble((main.cam.unproject_position(Vector3(x, high, 0.0)) - _at) / _k, main.coop.said[who][0], clampf(main.coop.said[who][1] * 4.0, 0.0, 1.0))
 	var lo := -_ox + 60.0
 	var hi := 1280.0 + _ox - 60.0
 	if at.x < lo or at.x > hi:                        # out of the picture: his face at the edge
@@ -1041,6 +1100,45 @@ func _draw_mate() -> void:
 	if main.coop.down:
 		var me: Vector2 = (main.cam.unproject_position(Vector3(main.hero_x, 2.5, 0.0)) - _at) / _k
 		_ring_call(me, main.coop.help, Words.t("ОТСТРЕЛИВАЙСЯ!") if main.gnawed(main.hero_x) else Words.t("ЖДИ НАПАРНИКА"))
+
+
+## Words over a head.
+func _bubble(c: Vector2, s: String, a: float) -> void:
+	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 40.0
+	c.x = clampf(c.x, -_ox + w * 0.5 + 10.0, 1280.0 + _ox - w * 0.5 - 10.0)
+	c.y = maxf(c.y, 150.0)
+	_pill(Rect2(c.x - w * 0.5, c.y - 46, w, 44), Color(0.97, 0.96, 1.0, 0.95 * a), 20.0, 4.0, Color(0.1, 0.06, 0.2, a))
+	_text(s, c + Vector2(0, -15), 24, Color(0.1, 0.06, 0.2, a), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+
+
+## The fight stands still until the line is whole again.
+func _draw_cut() -> void:
+	if not main.coop.frozen():
+		return
+	var mine: bool = main.coop.state == main.Coop.AGAIN
+	_veil(0.55)
+	_frame("panel", Rect2(320, 220, 640, 270))
+	_fit(Words.t("СВЯЗЬ ПРЕРВАЛАСЬ") if mine else Words.t("НАПАРНИК ОТКЛЮЧИЛСЯ"), Vector2(640, 296), 38, 560, Color(1.0, 0.82, 0.23))
+	_fit(Words.t("Возвращаю тебя в бой") if mine else Words.t("Ждём его, бой на паузе"), Vector2(640, 348), 25, 560, Color.WHITE)
+	_text("%d" % main.coop.left_to_wait(), Vector2(640, 436), 60, Color(0.5, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## Who did what in a shared fight; the better one wears the crown.
+func _draw_tally(c: Vector2) -> void:
+	var t: Dictionary = main.result.tally
+	var score := func(q: Dictionary) -> float: return float(q.dmg) / maxf(1.0, float(t.me.dmg) + float(t.mate.dmg)) + 0.02 * float(q.kills) / maxf(1.0, main.kills) + 0.1 * float(q.saves)
+	var mine: bool = score.call(t.me) >= score.call(t.mate)
+	for k in range(2):
+		var q: Dictionary = t.me if k == 0 else t.mate
+		var x := c.x - 340.0 + k * 350.0
+		var best: bool = mine == (k == 0)
+		_pill(Rect2(x, c.y - 52, 330, 104), Color(0.07, 0.04, 0.16, 0.85), 20.0, 3.0, Color(1.0, 0.82, 0.23) if best else Color(0.42, 0.34, 0.72))
+		_face(main.result.faces[k], Vector2(x + 52, c.y), 38.0)
+		if best:
+			_star(Vector2(x + 52, c.y - 46), 15, true)
+		_fit(String(main.result.names[k]).to_upper(), Vector2(x + 210, c.y - 22), 20, 220, Color.WHITE)
+		_fit(Words.t("Убито %d · урон %d") % [int(q.kills), int(q.dmg)], Vector2(x + 210, c.y + 8), 20, 224, Color(0.5, 0.9, 0.88))
+		_fit(Words.t("Спас друга: %d") % int(q.saves), Vector2(x + 210, c.y + 36), 18, 224, Color(1, 1, 1, 0.75))
 
 
 func _ring_call(c: Vector2, part: float, s: String) -> void:
@@ -1084,7 +1182,10 @@ func _draw_results() -> void:
 		_fit(main.result.rec, Vector2(640, 306), 28, 740, Color(0.5, 0.9, 0.88))
 		if win_m:
 			_confetti()
-		_text(Words.t("Убито %d · лучшее комбо x%d") % [main.kills, main.best_combo], Vector2(640, 380), 28, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+		if main.result.has("tally"):
+			_draw_tally(Vector2(640, 366))
+		else:
+			_text(Words.t("Убито %d · лучшее комбо x%d") % [main.kills, main.best_combo], Vector2(640, 380), 28, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		_text(Words.t("+%d монет") % int(float(main.result.gain) * clampf((_scr_t - 0.5) / 0.9, 0.0, 1.0)) + (Words.t("  ·  ускоритель x2") if main.boosted else ""), Vector2(640, 440), 34, Color(1.0, 0.82, 0.23), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if int(main.result.get("gems", 0)) > 0:
 			_text(main.gems_text(int(main.result.gems)), Vector2(640, 484), 28, Color(0.45, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
@@ -1189,6 +1290,9 @@ func _item_icon(item: String) -> Texture2D:
 func _draw_weapon_slot() -> void:
 	var r := Rect2(1112, 8, 156, 104)
 	_frame("slot_on", r)
+	if main.gear.riding():
+		_icon("ab_mech", r.get_center(), 40.0)
+		return
 	_pic(main.sel, r.get_center() + Vector2(-3.0 * _bang, -12), Vector2(116, 52))
 	if not main.clip.has(main.sel):
 		return

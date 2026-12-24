@@ -1,0 +1,21 @@
+{
+	"_note": "The big abilities (src/gear.gd). One is taken into a fight. The charge 0..1 grows by kills and time: need is how many points fill it. dmg is multiplied by the best weapon in the hands and by the level.",
+	"charge": {"kill": 1.0, "big": 6.0, "second": 0.2, "start": 0.4},
+	"level": {"max": 10, "dmg": 0.12, "hp": 0.1, "time": 0.04, "costs": [800, 1600, 2800, 4500, 7000, 10000, 14000, 19000, 25000]},
+	"order": ["turret", "drone", "strike", "mech", "dome", "stasis"],
+	"list": {
+		"turret": {"name": "Турель", "sub": "Сама стреляет по всем вокруг", "about": "Падает с неба в ящике, раскладывается и двадцать пять секунд держит улицу вместо тебя.", "need": 26, "time": 25.0,
+			"dmg": 8, "rate": 0.17, "speed": 21.0, "range": 9.0, "pierce": 1, "land": 60, "land_radius": 1.6, "after": "metro_platform"},
+		"drone": {"name": "Дрон «Оса»", "sub": "Летит следом, стреляет и лечит", "about": "Держится над плечом, бьёт ближайшего и понемногу латает раны.", "need": 28, "time": 35.0,
+			"dmg": 10, "rate": 0.32, "speed": 22.0, "range": 9.0, "pierce": 1, "heal": 1.4, "after": "metro_08"},
+		"strike": {"name": "Авиаудар", "sub": "Бомбы по всей улице", "about": "Самолёт проходит над головой и засыпает бомбами всё, что видно. Тебя не заденет.", "need": 34, "time": 2.6,
+			"dmg": 110, "radius": 2.0, "bombs": 9, "gap": 0.16, "after": "cemetery_*"},
+		"mech": {"name": "Робот «Мамонт»", "sub": "Садись внутрь и воюй целую минуту", "about": "Робот падает с неба, ты садишься в кабину. Синяя пушка, ракеты, топот и огромный запас прочности. В конце взрывается сам, а ты выпрыгиваешь.", "need": 55, "time": 60.0,
+			"hp": 900, "height": 4.7, "speed": 3.1, "dmg": 26, "rate": 0.2, "shot_speed": 23.0, "range": 14.0, "pierce": 3,
+			"rocket": {"dmg": 90, "radius": 1.9, "count": 6, "gap": 0.09, "cd": 4.0}, "stomp": {"dmg": 40, "radius": 1.5, "cd": 0.45}, "land": 220, "land_radius": 3.4, "blast": 380, "blast_radius": 4.4, "after": "cemetery_*"},
+		"dome": {"name": "Купол", "sub": "Никто не войдёт и не выстрелит", "about": "Прозрачный щит из синих сот. Внутри тебя не достать, а мёртвых отталкивает и бьёт током.", "need": 30, "time": 10.0,
+			"radius": 2.6, "dmg": 14, "tick": 0.5, "after": "city_*"},
+		"stasis": {"name": "Стазис", "sub": "Время стоит для всех, кроме тебя", "about": "Мёртвые застывают на шесть секунд, а удары по ним становятся больнее.", "need": 32, "time": 6.0,
+			"wound": 1.35, "boss": 0.4, "after": "lab_*"}
+	}
+}

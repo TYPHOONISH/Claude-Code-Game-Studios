@@ -192,10 +192,101 @@ func leap(e: Dictionary, d: Dictionary, dx: float, dt: float) -> bool:
 	return false
 
 
+## The other tricks a kind may have in the data: a rush, a jump through nothing, healing the others, closing its wounds.
+## True while it is busy with one.
+func tricks(e: Dictionary, d: Dictionary, dx: float, dt: float) -> bool:
+	if d.has("regrow"):
+		e.whole = 0.0 if e.flash > 0.0 else float(e.get("whole", 0.0)) + dt
+		if e.whole > 2.0 and e.hp < e.hpmax:
+			e.hp = minf(e.hpmax, e.hp + e.hpmax * float(d.regrow) * 0.01 * dt)
+	if d.has("mend"):
+		e.trick = float(e.get("trick", 1.5)) - dt
+		if e.trick <= 0.0 and main.in_view(e.x):
+			e.trick = float(d.mend_cd)
+			_mend(e, d)
+	if d.has("blink"):
+		e.trick = float(e.get("trick", 1.0)) - dt
+		if e.trick <= 0.0 and main.in_view(e.x) and absf(dx) > float(d.blink) + 0.6:
+			e.trick = float(d.blink_cd)
+			blink(e, e.x + signf(dx) * float(d.blink))
+			return true
+	if not d.has("charge"):
+		return false
+	e.trick = maxf(0.0, float(e.get("trick", 1.0)) - dt)
+	if float(e.get("brace", 0.0)) > 0.0:         # it paws the ground: the moment to get away
+		e.brace -= dt
+		e.moving = false
+		e.cd = 0.08
+		if e.brace <= 0.0:
+			e.run = float(d.charge_time)
+			e.bit = false
+			e.way = signf(dx)
+			main.sfx.play("dash", 0.8)
+		return true
+	if float(e.get("run", 0.0)) > 0.0:
+		e.run -= dt
+		e.face = int(e.way)
+		e.x += e.way * float(d.charge) * dt
+		e.moving = true
+		e.cd = float(d.attack_cd) * 0.6
+		if int(main.play_time * 30.0) % 3 == 0:
+			main.fxl.dust(e.x - e.way * 0.4, e.way, 1.6)
+		if absf(dx) < 0.95 and not e.bit:
+			e.bit = true
+			e.atk = 0.4
+			main.coop.tell(["attack", e.id])
+			_bite(e, float(d.dmg) * 1.3)
+		return true
+	if e.trick <= 0.0 and absf(dx) > 2.2 and absf(dx) < float(d.charge) * float(d.charge_time) + 1.6 and main.in_view(e.x):
+		e.trick = float(d.charge_cd)
+		e.brace = 0.5
+		main.sfx.play("growl", 1.3)
+		main.coop.tell(["brace", e.id])
+		return true
+	return false
+
+
+## The orderly's needle: everyone near him but himself gets some of their health back.
+func _mend(e: Dictionary, d: Dictionary) -> void:
+	var some := false
+	for o in main.enemies:
+		if o != e and o.hp > 0.0 and o.hp < o.hpmax and absf(o.x - e.x) < float(d.mend_r) and not main.is_boss(o.kind):
+			o.hp = minf(o.hpmax, o.hp + o.hpmax * float(d.mend))
+			main.fxl.sparkle(o.x, 1.4, Color(0.3, 1.0, 0.8))
+			some = true
+	if some:
+		e.atk = 0.4
+		main.coop.tell(["attack", e.id])
+		main.sfx.play("heal", 0.7, -4.0)
+		main._floater(e.x, 3.3, Words.t("ЛЕЧИТ!"), Color(0.3, 1.0, 0.8))
+
+
+## What a blow of this kind does to my hero besides the wound. `from`: where it came from.
+func sting(d: Dictionary, from: float) -> void:
+	if main.gear.riding() or main.gear.sheltered(main.hero_x) or main.coop.down:
+		return
+	if d.has("steal") and main.coins > 0:
+		var n := mini(main.coins, int(d.steal))
+		main.coins -= n
+		main._floater(main.hero_x, 3.4, Words.t("ШТРАФ: -%d") % n, Color(1.0, 0.7, 0.3))
+	if d.has("chill"):
+		main.web_t = float(d.chill)
+		main.web_look = "ice"
+		main._floater(main.hero_x, 3.4, Words.t("ХОЛОДНО!"), Color(0.6, 0.92, 1.0))
+	if d.has("stun"):
+		main.web_t = maxf(main.web_t, float(d.stun))
+		main.web_look = "stun"
+	if d.has("pull"):
+		main.pull_v = signf(from - main.hero_x) * float(d.pull) * 6.0
+		main._floater(main.hero_x, 3.4, Words.t("НА КРЮЧКЕ!"), Color(0.8, 0.9, 1.0))
+
+
 func _bite(e: Dictionary, dmg: float) -> void:
 	match main.prey_of(e)[1]:
-		"mate": main.coop.tell(["hurt", dmg])
-		"hero": main._hurt(dmg)
+		"mate": main.coop.tell(["hurt", dmg, e.kind, snappedf(e.x, 0.1)])
+		"hero":
+			main._hurt(dmg)
+			sting(main.tuning[e.kind], e.x)
 		"friend": main._hurt_friend(dmg)
 		"camp": main._hurt_camp(dmg)
 

@@ -38,6 +38,8 @@ func _initialize() -> void:
 	_test_journeys(game)
 	_test_quick_tap(game)
 	_test_coop(game)
+	_test_foes(game)
+	_test_gear(game)
 	_test_menus(game)
 	_test_showroom(game)
 	_test_cards(game)
@@ -221,6 +223,86 @@ func _test_monsters(g: Node3D) -> void:
 		check(g.tuning.rogue.locals.has(m.place), m.place + " has monsters of its own")
 
 
+## The monsters of the locations: numbers, pictures, a home, and the stages that bring them.
+func _test_foes(g: Node3D) -> void:
+	var foes: Array = []
+	for key in g.Packs.data().foes:
+		foes += g.Packs.data().foes[key]
+	check(foes.size() == 48, "two monsters for each of the 24 locations")
+	var met := {}
+	for i in range(g.tuning.missions.size()):
+		for w in g.tuning.missions[i].get("waves", []):
+			for k in w:
+				if k in foes:
+					met[k] = int(met.get(k, 0)) + 1
+	for k in foes:
+		check(g.tuning.has(k) and int(met.get(k, 0)) >= 10, "%s is met on his own ground (%d waves)" % [k, int(met.get(k, 0))])
+		var c: Dictionary = g.EnemyCast.data().get(k, {})
+		check(c.get("walk", []).size() == 8 and c.get("act", []).size() == 8 and c.get("parts", []).size() == 4 and ResourceLoader.exists(g.EnemyCast.file(k, "walk")), "%s has all his pictures" % k)
+		var d: Dictionary = g.tuning[k]
+		if d.has("split"):
+			check(g.tuning.has(d.split), "%s falls apart into somebody" % k)
+		if d.has("look") and not d.look in ["round", "shard"]:
+			check(g.tuning.throws.has(d.look), "%s throws something known" % k)
+	for m in g.tuning.missions:
+		check(not g.tuning.rogue.locals.get(m.place, []).filter(func(k: String) -> bool: return k in foes).is_empty(), "%s has a monster of its own" % m.place)
+
+
+## The six abilities: opened by the story, charged by kills, paid for, and what each does.
+func _test_gear(g: Node3D) -> void:
+	var q: Node = g.gear
+	var stars: Dictionary = g.stars_best.duplicate()
+	for m in g.tuning.missions:
+		g.stars_best[m.id] = 1
+	g._set_mission(0)
+	g.mode = "play"
+	g._start_run()
+	g.enemies.clear()
+	check(q.d.order.size() == 6, "six abilities")
+	for id in q.d.order:
+		q.clear()
+		check(q.has(id), "the story brings %s" % id)
+		g.meta.s.ability = id
+		g.hp = g.hp_max * 0.5
+		var foe: Dictionary = g._put_enemy("walker", g.hero_x + 2.5, 2.4, Color.WHITE, 5000.0)
+		q.charge = 0.5
+		check(not q.use(), "%s waits for its charge" % id)
+		q.charge = 1.0
+		check(q.use() and q.charge < 0.1, "%s is used up" % id)
+		var t := 0.0
+		while t < 6.0:
+			t += 1.0 / 30.0
+			g.ui._down["fire"] = id == "mech"
+			if id == "mech" and t > 3.0 and t < 3.1:
+				g.ui.press("dash") if g.ui.has_method("press") else null
+			g.step(1.0 / 30.0)
+			foe.x = clampf(foe.x, g.hero_x + 1.6, g.hero_x + 5.0)
+		g.ui._down["fire"] = false
+		check(id == "stasis" or foe.hp < foe.hpmax, "%s hurts (%s, hp %d, %s)" % [id, g.mode, g.hp, q.things])
+		if id == "mech":
+			var before: float = g.hp
+			check(q.riding() and q.mech.phase == "run", "the hero sits in the robot")
+			g.inv = 0.0
+			g._hurt(20.0)
+			check(g.hp == before and q.mech.hp < q.mech.hpmax, "the robot takes the blows")
+			q._burst()
+			check(not q.riding() and g.inv > 0.0, "and the hero jumps out unhurt")
+		if id == "dome":
+			g.hero_x = q.dome.get("x", g.hero_x)
+			check(q.sheltered(g.hero_x) or q.dome.is_empty(), "nothing reaches whoever stands under the dome")
+		if id == "stasis":
+			q.stop_time(2.0, true)
+			check(q.held(foe) and q.wound() > 1.0, "the dead stand still and are hurt more")
+		for e in g.enemies:
+			e.node.queue_free()
+		g.enemies.clear()
+		g.bullets.clear()
+	q.clear()
+	g.stars_best = stars
+	g.meta.s.ability = ""
+	g.mode = "title"
+
+
 const KINDS := ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "hound", "coffin", "bride", "granny"]
 
 
@@ -233,7 +315,7 @@ func _test_rigs(g: Node3D) -> void:
 		check(r.cfg.walk.size() == 8 and r.cfg.act.size() == 8 and r.cfg.parts.size() == 4, kind + ": eight steps, eight poses, four parts")
 		var inside := true
 		for sheet in ["walk", "act", "parts"]:
-			var t: Texture2D = load("res://assets/sprites/cast/enemies/%s_%s.png" % [kind, sheet])
+			var t: Texture2D = load(g.EnemyCast.file(kind, sheet))
 			for f in r.cfg[sheet]:
 				inside = inside and f.rect[0] + f.rect[2] <= t.get_width() and f.rect[1] + f.rect[3] <= t.get_height()
 		check(inside, kind + ": every pose lies on its sheet")
@@ -661,7 +743,7 @@ func _test_story(g: Node3D) -> void:
 		for c in g.meta.d.chapters:
 			homes += 1 if c.get("missions", []).has(m.id) else 0
 		check(homes == 1, m.id + " is on the map once")
-	check(st.beasts.size() == 17, "seventeen beasts")
+	check(st.beasts.size() == 65, "seventeen beasts and two of each location")
 	for b in st.beasts:
 		check(g.tuning.has(b.id) and g.ITEM_NAMES.has(b.weak) and ResourceLoader.exists("res://assets/ui/heads/%s.png" % b.id), "beast " + b.id)
 	for id in g.meta.d.skills.nodes:
@@ -760,7 +842,7 @@ func _test_coop(g: Node3D) -> void:
 	var c: Node = g.coop
 	c.host = false
 	c.state = c.READY
-	c._got({"e": [["me", "lisa", "", 7], ["ready", 4], ["go", g.meta.d.coop.places[0], 3]]})
+	c._got({"e": [["me", "lisa", "", 7], ["ready", 4, []], ["go", g.meta.d.coop.places[0], 3]]})
 	check(g.mode == "play" and c.guest(), "the word of the host starts the fight")
 	check(g.cur_waves.size() == int(g.meta.d.coop.waves) and g.cur_waves[-1].has("boss"), "the shared fight ends with the boss")
 	check(c.mate.has("node") and c.mate_name() == "Лиса", "the mate stands on the lane")
@@ -805,7 +887,26 @@ func _test_coop(g: Node3D) -> void:
 	c.mate.down = false
 	c.lure(0.016)
 	check(not g.gnawed(c.mate.x), "and let go when he stands")
+	var both: Dictionary = g._put_enemy("walker", 9.0, 2.4, Color.WHITE, 500.0)
+	check(c.cross(both, false, "bullet") == 1.0 and c.cross(both, true, "bullet") > 1.0, "two who hit the same one hit harder")
+	g._damage(both, 100.0, "bullet", "rifle")
+	check(c.tally.me.dmg > 0.0, "what each has done is counted")
+	c._got({"e": [["mech", "in", 900], ["thing", "turret", 9.0, 5.0], ["bombs", 9.0], ["dome", 9.0, 3.0], ["stasis", 1.0], ["blue"], ["rocket", 12.0], ["say", 1], ["care", 10.0]]})
+	check(c.mate.has("mech_body") and g.gear.things.size() == 1 and g.gear.bombs.size() > 3 and c.said.has("mate"), "the abilities of the mate are seen here")
+	c.sync(0.016)
+	check(not c.mate.node.visible, "and he sits in his robot")
+	c._got({"s": [9.0, -1, 0, 1, "shotgun", "00000000", -1.0, 0, 60, 120, 0, 0.0, 0, -1]})
+	check(not c.mate.has("mech_body"), "until it is gone")
+	g.gear.clear()
+	c._got({"sys": "lost"})
+	var when: float = g.play_time
+	g.step(0.05)
+	check(c.active() and c.frozen() and g.play_time == when, "a broken line stops the fight")
+	c._got({"sys": "back"})
+	check(not c.frozen() and c._out.any(func(e: Array) -> bool: return e[0] == "here"), "and it goes on when he is back")
 	c.host = false
+	c._got({"e": [["all", [[7, "walker", 12.0, 2.4, "ffffffff", 50.0], ["x"], 3]]]})
+	check(g.enemies.size() == 1 and g.enemies[0].id == 7, "whoever was away gets the whole crowd again")
 	c._got({"sys": "gone"})
 	check(not c.active() and g.mode == "play" and c.host, "a mate who left leaves the fight running")
 	c.leave()

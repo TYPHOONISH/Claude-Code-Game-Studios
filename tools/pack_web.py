@@ -23,6 +23,8 @@ for key, places in told["acts"].items():
     later[key] = [f for p in places for f in sorted(glob.glob(os.path.join(root, "assets", "world", p + "_*.webp")))]
 for key, wagon in told["trains"].items():
     later[key].append(os.path.join(root, "assets", "world", wagon + ".webp"))
+for key, kinds in told["foes"].items():
+    later[key] = [f for k in kinds for f in sorted(glob.glob(os.path.join(root, "assets", "sprites", "cast", "enemies", k + "_*.webp")))]
 for look in told["looks"]:
     later["look_" + look] = sorted(glob.glob(os.path.join(root, "assets", "sprites", "cast", look, "*.png")))
 later = {k: [os.path.relpath(f, root) for f in v] for k, v in later.items()}

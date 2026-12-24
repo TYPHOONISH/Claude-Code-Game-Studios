@@ -2529,13 +2529,25 @@
   "help_reach": 1.5,
   "help_time": 2.5,
   "help_hp": 0.4,
-  "patience": 14,
+  "patience": 24,
   "gnaw": [
    1.1,
    -1.0
   ],
   "seated_slow": 1.7,
-  "lost_time": 2.2
+  "lost_time": 2.2,
+  "hush": 2.5,
+  "deaf": 9.0,
+  "retry": 1.5,
+  "cross": 1.25,
+  "cross_time": 0.8,
+  "care": 0.5,
+  "phrases": [
+   "ПОМОГИ!",
+   "КО МНЕ!",
+   "ПРИКРОЮ!",
+   "ОТЛИЧНО!"
+  ]
  },
  "boost": {
   "mult": 2.0

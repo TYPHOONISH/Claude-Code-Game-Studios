@@ -11,6 +11,7 @@ const DIM := Color(1, 1, 1, 0.72)
 const MENUS := [["shop", "МАГАЗИН", "coins", "disc_violet"], ["pass", "ПРОПУСК", "badge", "disc_blue"], ["goals", "ЗАДАНИЯ", "calendar", "disc_green"], ["diary", "СЮЖЕТ", "scroll", "disc_red"],
 	["armory", "АРСЕНАЛ", "arms", "disc_gold"], ["heroes", "ГЕРОИ", "skins", "disc_teal"], ["skills", "НАВЫКИ", "skills", "disc_blue"], ["bestiary", "БЕСТИАРИЙ", "book", "disc_pink"]]
 const FACE_DIR := "res://assets/ui/story/"
+const BEASTS := 18                # on a page of the bestiary
 const HEADS := "res://assets/ui/heads/"
 
 var ui: Control
@@ -26,6 +27,7 @@ var goal_tab := 0
 var skins_open := false          # the weapon shows its skins instead of its upgrades
 var shop_tab := 0                # offers, skins, currency
 var goal_page := 0
+var beast_page := 0
 var beast := 0
 var diary_page := 0
 var ask := {}                   # an open question {text, yes, ok}
@@ -197,6 +199,7 @@ func layout() -> Dictionary:
 		"missions": _l_place(L)
 		"armory": _l_armory(L)
 		"weapon": _l_weapon(L)
+		"abilities": _l_abilities(L)
 		"heroes": _l_heroes(L)
 		"skills": _l_skills(L)
 		"goals": _l_goals(L)
@@ -263,6 +266,19 @@ func _l_place(L: Dictionary) -> void:
 func _l_armory(L: Dictionary) -> void:
 	for k in range(main.ARMORY.size()):
 		L["up_" + main.ARMORY[k]] = {"rect": Rect2(22 + (k % 6) * 207, 100 + (k / 6) * 268, 201, 256), "label": "", "col": Color.WHITE}
+	L["go_gear"] = {"rect": Rect2(22 + 5 * 207, 368, 201, 256), "label": "", "col": Color.WHITE}
+
+
+func _l_abilities(L: Dictionary) -> void:
+	for k in range(main.gear.d.order.size()):
+		var id: String = main.gear.d.order[k]
+		if not main.gear.has(id):
+			continue
+		var at := Vector2(22 + (k % 3) * 414, 96 + (k / 3) * 270)
+		var mine: bool = main.gear.chosen() == id
+		var top: bool = main.gear.full(id)
+		L["abt_" + id] = _b(at.x + 22, at.y + 176, 166, 66, Words.t("ВЗЯТО") if mine else Words.t("ВЗЯТЬ"), "violet" if mine else "grey", {"size": 23})
+		L["abu_" + id] = _b(at.x + 200, at.y + 176, 184, 66, Words.t("МАКС") if top else ui.sum(main.gear.cost(id), true), "gold", {"off": top or main.total_coins < main.gear.cost(id), "ic": "" if top else "coin", "size": 25})
 
 
 ## The skins made for a weapon, bought or not.
@@ -365,8 +381,12 @@ func _l_goals(L: Dictionary) -> void:
 
 
 func _l_bestiary(L: Dictionary) -> void:
-	for i in range(main.meta.story.beasts.size()):
-		L["beast%d" % i] = {"rect": Rect2(18 + (i % 6) * 91, 96 + (i / 6) * 184, 88, 176), "label": "", "col": Color.WHITE, "beast": i}
+	for k in range(BEASTS):
+		var i := beast_page * BEASTS + k
+		if i < main.meta.story.beasts.size():
+			L["beast%d" % i] = {"rect": Rect2(18 + (k % 6) * 91, 96 + (k / 6) * 184, 88, 176), "label": "", "col": Color.WHITE, "beast": i}
+	L["bprev"] = _b(300, 650, 80, 62, "", "grey", {"arrow": -1.0})
+	L["bnext"] = _b(484, 650, 80, 62, "", "grey", {"arrow": 1.0})
 
 
 func _l_diary(L: Dictionary) -> void:
@@ -465,7 +485,7 @@ func act() -> void:
 			main.coop.leave()
 			main.coop.note = ""
 			digits = ""
-		main.mode = show.back if main.mode == "preview" else "armory" if main.mode == "weapon" else ("map" if main.mode == "missions" or back_to != "title" else "title")
+		main.mode = show.back if main.mode == "preview" else "armory" if main.mode in ["weapon", "abilities"] else ("map" if main.mode == "missions" or back_to != "title" else "title")
 		note_t = 0.0
 		return
 	if ui.consume("gear") or ui.consume("go_settings"):
@@ -487,6 +507,7 @@ func act() -> void:
 		"missions": _a_place()
 		"armory": _a_armory()
 		"weapon": _a_weapon()
+		"abilities": _a_abilities()
 		"heroes": _a_heroes()
 		"skills": _a_skills()
 		"goals": _a_goals()
@@ -514,6 +535,15 @@ func _a_map() -> void:
 		ask = {"text": words, "ok": Words.t("ЗАБРАТЬ"), "only": true, "yes": func() -> void:
 			main.meta.s.away = 0
 			say(main.grant(back_gift), true, "reward")
+			main._write_save()}
+		return
+	var fresh: String = main.gear.news() if main.tutorial_done else ""
+	if fresh != "":
+		var g: Dictionary = main.gear.d.list[fresh]
+		ask = {"text": Words.t("НОВАЯ СПОСОБНОСТЬ") + "\n\n" + String(g.name) + "\n" + String(g.about), "icon": "ab_" + fresh, "ok": Words.t("БЕРУ"), "only": true, "yes": func() -> void:
+			main.meta.s.told[fresh] = true
+			main.gear.choose(fresh)
+			say(Words.t("Кнопка заряжается в бою за убийства"), true, "reward")
 			main._write_save()}
 		return
 	for i in range(main.meta.d.chapters.size()):
@@ -582,6 +612,22 @@ func _a_armory() -> void:
 			item = id
 			skins_open = false
 			main.mode = "weapon"
+
+
+	if ui.consume("go_gear"):
+		main.mode = "abilities"
+
+
+func _a_abilities() -> void:
+	for id in main.gear.d.order:
+		if ui.consume("abt_" + id):
+			main.gear.choose(id)
+			main._write_save()
+		if ui.consume("abu_" + id):
+			if main.gear.train(id):
+				say(Words.t("%s: уровень %d") % [main.gear.d.list[id].name, main.gear.level(id)])
+			elif not main.gear.full(id):
+				say(Words.t("Не хватает монет"), false)
 
 
 func _a_weapon() -> void:
@@ -697,6 +743,11 @@ func _a_goals() -> void:
 
 
 func _a_bestiary() -> void:
+	var pages: int = (main.meta.story.beasts.size() + BEASTS - 1) / BEASTS
+	for n in ["bprev", "bnext"]:
+		if ui.consume(n):
+			beast_page = (beast_page + (1 if n == "bnext" else pages - 1)) % pages
+			beast = beast_page * BEASTS
 	for i in range(main.meta.story.beasts.size()):
 		if ui.consume("beast%d" % i):
 			beast = i
@@ -922,6 +973,7 @@ func draw() -> void:
 		"missions": _d_place()
 		"armory": _d_armory()
 		"weapon": _d_weapon()
+		"abilities": _d_abilities()
 		"heroes": _d_heroes()
 		"skills": _d_skills()
 		"goals": _d_goals()
@@ -939,6 +991,8 @@ func draw() -> void:
 	if not ask.is_empty():
 		ui._veil(0.75)
 		ui._frame("panel", Rect2(300, 180, 680, 370))
+		if ask.has("icon"):
+			ui._icon(ask.icon, Vector2(640, 196), 44)
 		ui._para(ask.text, Rect2(350, 226, 580, 190), 27, Color.WHITE, true)
 		_buttons(["yes", "no"])
 
@@ -1204,6 +1258,49 @@ func _d_armory() -> void:
 				ui._icon(axes()[q].icon, Vector2(mid - 70, y + 6), 9)
 				for z in range(5):
 					ui._pill(Rect2(mid - 54 + z * 27, y, 23, 11), _pip(z, main.upgrade_level(id + axes()[q].id)))
+		ui._pop()
+	_d_gear_card(L.go_gear.rect)
+
+
+## The twelfth card of the arsenal: the big abilities.
+func _d_gear_card(r: Rect2) -> void:
+	var zoom: float = ui._enter(0.24) * ui._btn_scale("go_gear")
+	if zoom < 0.01:
+		return
+	ui._push(r.get_center(), zoom)
+	ui._frame("violet", r)
+	var all: Array = main.gear.d.order
+	for i in range(6):                               # the six of them in two rows
+		var c := r.position + Vector2(48 + (i % 3) * 52, 66 + (i / 3) * 56)
+		ui._icon("ab_" + String(all[i]), c, 25.0 + 2.0 * sin(ui._t * 2.0 + i), Color.WHITE if main.gear.has(all[i]) else Color(0.3, 0.3, 0.45))
+	ui._fit(Words.t("Способности"), Vector2(r.get_center().x, r.position.y + 176), 25, r.size.x - 34, Color.WHITE)
+	ui._text("%d / %d" % [main.gear.open().size(), all.size()], Vector2(r.get_center().x, r.position.y + 212), 23, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	ui._pop()
+
+
+func _d_abilities() -> void:
+	_title(Words.t("СПОСОБНОСТИ"))
+	var g: Node = main.gear
+	for k in range(g.d.order.size()):
+		var id: String = g.d.order[k]
+		var it: Dictionary = g.d.list[id]
+		var r := Rect2(22 + (k % 3) * 414, 96 + (k / 3) * 270, 406, 262)
+		var come: float = ui._enter(0.03 * k)
+		if come < 0.01:
+			continue
+		var on: bool = g.has(id)
+		ui._push(r.get_center(), come)
+		ui._frame("slot_on" if g.chosen() == id else "slot", r)
+		ui._icon("ab_" + id, r.position + Vector2(80, 88), 55.0 + 2.0 * sin(ui._t * 2.2 + k), Color.WHITE if on else Color(0.3, 0.32, 0.45))
+		ui._fit(it.name, r.position + Vector2(262, 54), 26, 232, Color.WHITE)
+		if on:
+			ui._para(it.sub, Rect2(r.position + Vector2(150, 64), Vector2(230, 62)), 19, DIM, true)
+			for z in range(int(g.d.level.max)):
+				ui._pill(Rect2(r.position + Vector2(152 + z * 23, 138), Vector2(19, 11)), GOLD if z < g.level(id) else Color(0.09, 0.05, 0.19))
+		else:
+			ui._lock(r.position + Vector2(262, 100), 17)
+			ui._fit(Words.t("Откроется в главе"), r.position + Vector2(203, 188), 21, 340, DIM)
+			ui._fit("«%s»" % g.brought_by(id), r.position + Vector2(203, 222), 25, 340, GOLD)
 		ui._pop()
 
 
@@ -1549,7 +1646,7 @@ func _d_bestiary() -> void:
 			continue
 		var r: Rect2 = L[n].rect
 		var rank: int = meta.study_rank(id)
-		ui._push(r.get_center(), maxf(0.01, ui._enter(0.02 * i)) * ui._btn_scale(n))
+		ui._push(r.get_center(), maxf(0.01, ui._enter(0.02 * (i % BEASTS))) * ui._btn_scale(n))
 		ui._frame("slot_on" if beast == i else "slot", r)
 		var head: Texture2D = ui._bg_tex(HEADS + id + ".png")
 		ui.draw_texture_rect(head, Rect2(r.position + Vector2(5, 26), Vector2(78, 78)), false, Color.WHITE if rank > 0 else Color(0.05, 0.03, 0.11))
@@ -1559,6 +1656,7 @@ func _d_bestiary() -> void:
 		ui._pop()
 		if rank - 1 > int(meta.s.study.get(id, 0)):
 			_dot(r.position + Vector2(r.size.x - 14, 14))
+	ui._text("%d / %d" % [beast_page + 1, (list.size() + BEASTS - 1) / BEASTS], Vector2(432, 691), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	var b: Dictionary = list[beast]
 	var rank: int = meta.study_rank(b.id)
 	var box := Rect2(570, 96, 690, 546)
@@ -1569,7 +1667,10 @@ func _d_bestiary() -> void:
 		return
 	var tn: Dictionary = main.tuning[b.id]
 	ui.Living.spot(ui, Vector2(730, 262), 124, Color(0.55, 0.08, 0.12, 0.28))
-	ui._walker(b.id, Vector2(730, 384), 240.0)
+	if main.packs.missing(main.Packs.of_foes([b.id])).is_empty():
+		ui._walker(b.id, Vector2(730, 384), 240.0)
+	else:                                            # its pictures are still being downloaded
+		ui.draw_texture_rect(ui._bg_tex(HEADS + String(b.id) + ".png"), Rect2(640, 200, 180, 180), false)
 	ui._text(b.name, Vector2(880, 158), 38, GOLD)
 	ui._text(Words.t("Водится: ") + b.home, Vector2(880, 190), 18, DIM)
 	var rows := [[Words.t("Здоровье"), clampf(float(tn.hp) / 420.0, 0.06, 1.0), "heart"], [Words.t("Урон"), clampf(float(tn.dmg) / 30.0, 0.06, 1.0), "damage"], [Words.t("Скорость"), clampf(float(tn.speed) / 3.2, 0.06, 1.0), "speed"]]
@@ -1705,13 +1806,16 @@ func _skin_card(id: String, r: Rect2, k: int) -> void:
 func _l_coop(L: Dictionary) -> void:
 	match main.coop.state:
 		main.Coop.OFF:
-			L["make"] = _b(120, 416, 440, 96, Words.t("СОЗДАТЬ КОМНАТУ"), "gold", {"ic": "play", "size": 30})
+			L["seek"] = _b(120, 344, 440, 96, Words.t("НАЙТИ НАПАРНИКА"), "gold", {"ic": "play", "size": 30})
+			L["make"] = _b(120, 476, 440, 96, Words.t("ПОЗВАТЬ ДРУГА"), "violet", {"ic": "skins", "size": 30})
 			for i in range(10):
 				var k := (i + 1) % 10
 				L["num_%d" % k] = _b(716 + (i % 5) * 92, 316 + (i / 5) * 88, 82, 78, str(k), "grey", {"size": 34})
 			L["num_del"] = _b(716, 498, 174, 82, Words.t("СТЕРЕТЬ"), "grey", {"size": 23})
 			L["join"] = _b(902, 498, 264, 82, Words.t("ВОЙТИ"), "gold" if digits.length() == 5 else "grey", {"size": 30, "off": digits.length() < 5})
-		main.Coop.WAITING:
+		main.Coop.SEEK, main.Coop.AGAIN:
+			L["quit_seek"] = _b(480, 480, 320, 84, Words.t("ОТМЕНА"), "grey", {"size": 28})
+		main.Coop.WAITING when not main.coop._pair:
 			L["invite"] = _b(420, 480, 440, 96, Words.t("ПОЗВАТЬ ДРУГА"), "gold", {"ic": "skins", "size": 30})
 		main.Coop.READY:
 			if not main.coop.ready_me:
@@ -1722,6 +1826,11 @@ func _a_coop() -> void:
 	var c: Node = main.coop
 	if ui.consume("make"):
 		c.open()
+	if ui.consume("seek"):
+		c.seek()
+	if ui.consume("quit_seek"):
+		c.leave()
+		c.note = ""
 	for i in range(10):
 		if ui.consume("num_%d" % i) and digits.length() < 5:
 			digits += str(i)
@@ -1773,8 +1882,8 @@ func _d_coop() -> void:
 		main.Coop.OFF:
 			ui._frame("panel", Rect2(70, 110, 540, 500))
 			ui._frame("panel", Rect2(670, 110, 540, 500))
-			ui._fit(Words.t("НОВАЯ КОМНАТА"), Vector2(340, 182), 34, 460, GOLD)
-			ui._para(Words.t("Создай комнату и отправь ссылку другу. Вместе против волн зомби. Упал напарник: встань рядом и подними его."), Rect2(116, 216, 448, 170), 25, Color.WHITE, true)
+			ui._fit(Words.t("ВМЕСТЕ СИЛЬНЕЕ"), Vector2(340, 182), 34, 460, GOLD)
+			ui._para(Words.t("Бейте одного зомби вдвоём: урон +25%. Аптечка лечит обоих. Упал напарник: встань рядом и подними его."), Rect2(116, 204, 448, 130), 23, Color.WHITE, true)
 			ui._fit(Words.t("ЕСТЬ НОМЕР?"), Vector2(940, 182), 34, 460, GOLD)
 			for i in range(5):
 				var r := Rect2(740 + i * 82, 204, 72, 84)
@@ -1785,6 +1894,21 @@ func _d_coop() -> void:
 				ui._fit(c.note, Vector2(640, 96), 24, 700, Color(1.0, 0.65, 0.5))
 				if c.note in [Words.t("Сервер не отвечает"), Words.t("Не получилось связаться с сервером")]:
 					ui._fit(Words.t("Для игры вдвоём открой: ") + String(main.meta.d.coop.site), Vector2(760, 682), 24, 900, GOLD)
+		main.Coop.SEEK:
+			ui._frame("panel", Rect2(290, 160, 700, 440))
+			ui._fit(Words.t("Ищу напарника") + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 250), 40, 600, GOLD)
+			var spin := Vector2(640, 336)
+			ui.draw_arc(spin, 40.0, 0.0, TAU, 48, Color(0.07, 0.04, 0.16), 12.0, true)
+			ui.draw_arc(spin, 40.0, ui._t * 4.0, ui._t * 4.0 + 2.0, 24, Color(0.5, 1.0, 0.6), 8.0, true)
+			ui._text("%d:%02d" % [int(c.sought) / 60, int(c.sought) % 60], spin + Vector2(0, 9), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+			ui._fit((c.note + ". ") if c.note != "" else Words.t("Пока никого нет. Можно подождать или позвать друга") if c.sought > 20.0 else Words.t("Подойдёт любой, кто тоже ищет бой вдвоём"), Vector2(640, 430), 24, 620, DIM)
+		main.Coop.AGAIN:
+			ui._frame("panel", Rect2(290, 160, 700, 440))
+			ui._fit(Words.t("Связь прервалась"), Vector2(640, 260), 40, 600, GOLD)
+			ui._fit(Words.t("Возвращаюсь в комнату") + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 350), 30, 600, Color.WHITE)
+		main.Coop.WAITING when c._pair:
+			ui._frame("panel", Rect2(340, 250, 600, 200))
+			ui._fit(Words.t("Напарник найден") + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 366), 40, 520, Color.WHITE)
 		main.Coop.CALLING:
 			ui._frame("panel", Rect2(340, 250, 600, 200))
 			ui._fit(Words.t("Соединяюсь") + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 366), 40, 520, Color.WHITE)
@@ -1796,10 +1920,10 @@ func _d_coop() -> void:
 				ui._pill(r, Color(0.07, 0.04, 0.16), 18.0, 4.0, GOLD)
 				ui._text(c.code[i], r.get_center() + Vector2(0, 26), 72, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 			ui._fit((c.note + ". " if c.note != "" else "") + Words.t("Ждём напарника") + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 400), 28, 620, Color.WHITE)
-			ui._fit(Words.t("Не закрывай игру, пока он не войдёт"), Vector2(640, 442), 21, 620, DIM)
+			ui._fit(Words.t("Можно выйти в мессенджер: комната ждёт тебя 4 минуты"), Vector2(640, 442), 21, 620, DIM)
 		main.Coop.READY:
 			_seat("card_" + me.id, me.name, Words.t("К БОЮ!") if c.ready_me else Words.t("собирается"), 190, c.ready_me, false)
-			_seat("card_" + c._hero(c.mate.get("hero", "vesper")).id, c.mate_name(), Words.t("К БОЮ!") if c.ready_mate else Words.t("уровень %d") % int(c.mate.get("level", 1)), 710, c.ready_mate, true)
+			_seat("card_" + c._hero(c.mate.get("hero", "vesper")).id, c.mate_name(), Words.t("НЕТ СВЯЗИ") if c.away else Words.t("К БОЮ!") if c.ready_mate else Words.t("уровень %d") % int(c.mate.get("level", 1)), 710, c.ready_mate, true)
 			ui._text("+", Vector2(640, 356), 74, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 			if c.ready_me:
 				ui._fit(Words.t("Ждём, пока напарник возьмёт оружие") + ".".repeat(int(ui._t * 2.0) % 4), Vector2(640, 600), 28, 800, Color.WHITE)

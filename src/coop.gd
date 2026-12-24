@@ -2,11 +2,13 @@
 ## health; the other one shows them and reports its hits. Every phone moves its own hero, takes its own wounds and picks
 ## up its own loot. The server (server/worker.js) only passes messages on.
 ## A message is {"s": my hero, "e": events in order, "w": the crowd (host only)}.
+## A line that breaks is picked up again: the fight stands still on both phones, the server keeps the seat, and the guest
+## asks for the whole crowd when he is back.
 extends Node
 
 const Words := preload("res://src/words.gd")
 
-enum {OFF, CALLING, WAITING, READY}
+enum {OFF, CALLING, WAITING, READY, SEEK, AGAIN}   # AGAIN: my line broke, I am on my way back
 const HeroCast := preload("res://src/hero_cast.gd")
 
 var main: Node3D
@@ -34,12 +36,35 @@ var _paused := false
 var _lost := 0.0              # s since both lie
 var _tries := 0
 var _make := false
+var away := false               # the mate's line broke, his seat is kept
+var since := 0.0                # s one of us has been cut off
+var sought := 0.0               # s of looking for somebody to play with
+var tally := {}                 # what each has done: {me: {kills, dmg, saves}, mate: {...}}
+var said := {}                  # phrases over the heads: {me: [text, s left], mate: [...]}
+var saying := false             # the list of phrases is open
+var _pair := false              # the server brought us together
+var _key := ""                  # my seat in the room
+var _retry := 0.0
+var _heard := 0.0               # s since anything came from the server
+var _knock := 0.0
+var _waited := 0.0
+var _won := false
 
 
 # ---------------------------------------------------------------- the line
 ## True while both are in the fight.
 func active() -> bool:
-	return playing and state == READY
+	return playing and state in [READY, AGAIN]
+
+
+## Does the fight stand still because one of the two is cut off?
+func frozen() -> bool:
+	return active() and (state == AGAIN or away or silence > float(_d().hush))
+
+
+## Whole seconds until we stop waiting for the line.
+func left_to_wait() -> int:
+	return maxi(0, ceili(float(_d().patience) - maxf(since, silence)))
 
 
 ## True on the phone that only follows the enemies.
@@ -77,19 +102,52 @@ func open(c := "") -> void:
 	_make = c == ""
 	host = _make
 	code = "%05d" % (randi() % 100000) if _make else c
+	_enter()
+
+
+func _enter() -> void:
 	note = ""
 	state = CALLING
+	_pair = code.length() == 6
+	_key = "%08x%08x" % [randi(), randi()]
+	_dial("code=%s&key=%s%s%s" % [code, _key, "&make=1" if _make else "", "&pair=1" if _pair else ""])
+
+
+func _dial(query: String) -> void:
+	_heard = 0.0
 	_ws = WebSocketPeer.new()
 	_ws.inbound_buffer_size = 1 << 18
 	_ws.outbound_buffer_size = 1 << 18
-	if _ws.connect_to_url("%s/ws?code=%s%s" % [address(), code, "&make=1" if _make else ""]) != OK:
+	if _ws.connect_to_url("%s/ws?%s" % [address(), query]) != OK:
 		_broken(Words.t("Не получилось связаться с сервером"))
+
+
+## Looks for anybody who also wants to play; the server gives both the number of a room.
+func seek() -> void:
+	leave()
+	note = ""
+	sought = 0.0
+	state = SEEK
+	_key = "%08x%08x" % [randi(), randi()]
+	_dial("find=1&key=" + _key)
+
+
+## My line broke: the seat is still mine for a while.
+func _again() -> void:
+	if state != AGAIN:
+		since = 0.0
+	state = AGAIN
+	_ws = null
+	_retry = 0.4 if since == 0.0 else float(_d().retry)
+	_out.clear()
 
 
 ## Hangs up; a fight that is on goes on alone.
 func leave() -> void:
 	if _ws != null:
 		flush()
+		if _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+			_ws.send_text("bye")
 		_ws.close()
 	_ws = null
 	state = OFF
@@ -111,18 +169,37 @@ func _broken(why: String) -> void:
 
 ## Sends an event to the mate with the next message.
 func tell(ev: Array) -> void:
-	if state == READY:
+	if state == READY and not away:
 		_out.append(ev)
 
 
 func _process(dt: float) -> void:
+	for who in said.keys():
+		said[who][1] -= dt
+		if said[who][1] <= 0.0:
+			said.erase(who)
+	if state == OFF:
+		return
+	dt = minf(dt, 0.5)                             # a phone that slept has not waited
+	since = since + dt if state == AGAIN or away else 0.0
+	if state == SEEK:
+		sought += dt
+	if state == AGAIN and since > float(_d().patience):
+		_broken(Words.t("Связь прервалась"))
+		return
 	if _ws == null:
+		_retry -= dt
+		if state == AGAIN and _retry <= 0.0:
+			_dial("code=%s&key=%s%s" % [code, _key, "&pair=1" if _pair else ""])
 		return
 	_ws.poll()
 	_quiet += dt
-	silence = silence + minf(dt, 0.5) if active() and not _paused and main.mode == "play" else 0.0
+	_heard += dt
+	_knock += dt
+	silence = silence + dt if active() and state == READY and not away and not _paused and main.mode == "play" and not main.loading() else 0.0
 	while _ws != null and _ws.get_available_packet_count() > 0:
 		var text := _ws.get_packet().get_string_from_utf8()
+		_heard = 0.0
 		if text == "pong":
 			continue
 		var msg = JSON.parse_string(text)
@@ -131,19 +208,43 @@ func _process(dt: float) -> void:
 			_got(msg)
 	if _ws == null:
 		return
-	if _ws.get_ready_state() == WebSocketPeer.STATE_CLOSED:
-		_broken(Words.t("Связь прервалась") if state != CALLING else Words.t("Сервер не отвечает"))
-	elif _ws.get_ready_state() == WebSocketPeer.STATE_OPEN and _quiet > 15.0:
-		_quiet = 0.0
-		_ws.send_text("ping")
+	match _ws.get_ready_state():
+		WebSocketPeer.STATE_CLOSED:
+			match state:
+				CALLING: _broken(Words.t("Сервер не отвечает"))
+				SEEK: _broken(Words.t("Связь прервалась"))
+				_: _again()
+			return
+		WebSocketPeer.STATE_OPEN:
+			if _knock > (1.5 if silence > 1.5 or away else 5.0 if state == SEEK else 12.0):
+				_knock = 0.0
+				_ws.send_text("ping")
+		_:
+			if state == AGAIN and _heard > 6.0:      # this try leads nowhere
+				_ws.close()
+				_again()
+				return
+	if state in [READY, WAITING, SEEK] and _heard > float(_d().deaf):      # the line looks whole and carries nothing
+		_ws.close()
+		if state == SEEK:
+			seek()
+		else:
+			_again()
+		return
+	if state == WAITING and _pair:                 # the one we were brought together with never came
+		_waited += dt
+		if _waited > 12.0:
+			seek()
+			return
 	if silence > float(_d().patience):             # the phone of the mate sleeps
 		main._floater(main.hero_x, 3.8, Words.t("НАПАРНИК ПРОПАЛ"), Color(1.0, 0.7, 0.4))
+		_ws.send_text("bye")
 		_ws.close()
 		_broken(Words.t("Связь с напарником пропала"))
 
 
 func _physics_process(_dt: float) -> void:
-	if state != READY:
+	if state != READY or away:
 		return
 	if active():
 		var p: bool = main.mode == "pause" or main.mode == "settings"
@@ -157,7 +258,7 @@ func _physics_process(_dt: float) -> void:
 
 ## Sends what has gathered; during a fight also the hero and, from the host, the crowd.
 func flush() -> void:
-	if state != READY or _ws == null or _ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
+	if state != READY or away or _ws == null or _ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
 		return
 	var msg := {}
 	if not _out.is_empty():
@@ -175,15 +276,46 @@ func flush() -> void:
 func _got(m: Dictionary) -> void:
 	if m.has("sys"):
 		match str(m.sys):
-			"in":
-				state = WAITING
+			"seek":
+				pass
+			"meet":
+				_ws.close()
+				_ws = null
+				_make = bool(m.get("make", false))
+				host = _make
+				code = str(m.get("code", ""))
 				_tries = 0
+				_enter()
+			"in":
+				_tries = 0
+				_waited = 0.0
+				if not (state == AGAIN and bool(m.get("met", false))):     # else the word "back" follows
+					state = WAITING
 			"both":
 				state = READY
 				mate = {}
-				var h: Dictionary = main.meta.hero()
-				tell(["me", h.id, _my_look(), main.level(), main.account.nick])
+				away = false
+				_introduce()
+				main.buzz(60)
+				main.sfx.play("level")
+			"lost":
+				away = true
+				since = 0.0
+				_out.clear()
+			"back":
+				state = READY
+				away = false
+				silence = 0.0
+				_introduce()
+				if ready_me:
+					_say_ready()
+				tell(["here", playing])
 			"gone":
+				away = false
+				if _pair and not playing:                  # a stranger left: another one
+					seek()
+					note = Words.t("Напарник вышел")
+					return
 				if active():
 					main._floater(main.hero_x, 3.8, Words.t("НАПАРНИК УШЁЛ"), Color(1.0, 0.7, 0.4))
 				ready_me = false
@@ -203,9 +335,12 @@ func _got(m: Dictionary) -> void:
 				else:
 					_broken(Words.t("Свободных комнат нет, попробуй позже"))
 			"none":
-				_broken(Words.t("Комнаты %s нет") % code)
+				_broken(Words.t("Комнаты %s нет") % code if state != AGAIN else Words.t("Связь прервалась"))
 			"full":
-				_broken(Words.t("В комнате %s уже двое") % code)
+				if _pair:
+					seek()
+				else:
+					_broken(Words.t("В комнате %s уже двое") % code)
 		return
 	if state != READY:
 		return
@@ -223,19 +358,55 @@ func _my_look() -> String:
 	return main.costume()
 
 
+func _introduce() -> void:
+	var h: Dictionary = main.meta.hero()
+	tell(["me", h.id, _my_look(), main.level(), main.account.nick])
+
+
+func _say_ready() -> void:
+	tell(["ready", main.mode_level("coop"), main.Packs.data().acts.keys().filter(main.Packs.has) + main.Packs.data().foes.keys().filter(main.Packs.has)])
+
+
+## The parts of the game worth fetching for a shared fight: those of the acts this player has reached.
+func wants() -> Array:
+	var act := 1
+	for c in main.meta.d.chapters:
+		if main.mission_unlocked(main.mission_index(c.missions[0])):
+			act = maxi(act, int(c.act))
+	var out: Array = []
+	for a in range(1, act + 1):
+		for key in ["act%d" % a, "more%d" % a, "foes%d" % a]:
+			if main.Packs.data().acts.has(key) or main.Packs.data().foes.has(key):
+				out.append(key)
+	return out
+
+
+## Every place of the story whose pictures and monsters both phones have.
+func places() -> Array:
+	var theirs: Array = mate.get("packs", [])
+	var out := {}
+	for m in main.tuning.missions:
+		if out.has(m.place):
+			continue
+		var need: Array = main.Packs.of_fight(m.place) + main.Packs.of_foes(main.tuning.rogue.locals.get(m.place, []))
+		if need.all(func(k: String) -> bool: return main.Packs.has(k) and theirs.has(k)):
+			out[m.place] = true
+	return out.keys()
+
+
 ## I am dressed and armed. When both are, the host starts the fight.
 func ready_up() -> void:
 	ready_me = true
-	tell(["ready", main.mode_level("coop")])
+	_say_ready()
 	_try_start()
 
 
 func _try_start() -> void:
 	if not host or not ready_me or not ready_mate or state != READY:
 		return
-	var places: Array = _d().places
+	var all := places().filter(func(p: String) -> bool: return p != place)     # another one every time
 	level = maxi(1, mini(main.mode_level("coop"), int(mate.get("reached", 1)) + 3))
-	place = places[(level - 1) % places.size()]
+	place = all[main.rng_fx.randi() % all.size()] if not all.is_empty() else String(_d().places[0])
 	tell(["go", place, level])
 	flush()
 	start()
@@ -249,6 +420,9 @@ func start() -> void:
 	playing = true
 	_paused = false
 	_ids = 0
+	_won = false
+	saying = false
+	tally = {"me": {"kills": 0, "dmg": 0.0, "saves": 0}, "mate": {"kills": 0, "dmg": 0.0, "saves": 0}}
 	main._start_run()
 
 
@@ -270,6 +444,7 @@ func begin() -> void:
 	down = false
 	help = 0.0
 	_lost = 0.0
+	_drop_mech(false)
 	if mate.has("node"):
 		mate.node.queue_free()
 		mate.erase("node")
@@ -292,17 +467,21 @@ func begin() -> void:
 ## The fight is over or the mate is gone.
 func finish() -> void:
 	if active():
+		_won = main.result.get("win", false)
 		if host:
-			tell(["end", main.result.get("win", false)])
+			tell(["tally", tally.mate, tally.me])
+			tell(["end", _won])
 		flush()
 	playing = false
 
 
 ## The other one has left in the middle: this phone counts the enemies from now on.
 func _alone() -> void:
+	_drop_mech(false)
 	if mate.has("node") and is_instance_valid(mate.node):
 		mate.node.queue_free()
 	mate = {}
+	away = false
 	if not playing:
 		return
 	playing = false
@@ -343,7 +522,7 @@ func _my_state() -> Array:
 	var g: Node3D = main.gun
 	var item: String = main.sel
 	return [snappedf(main.hero_x, 0.01), main.hero_face, int(main.moving and main.dash_t <= 0.0 and not down), int(g.aim > 0.4), main.art_for(item), main.accent_for(item).to_html(),
-		snappedf(g.reload, 0.02), int(main.dash_t > 0.0), roundi(maxf(0.0, main.hp)), roundi(main.hp_max), int(down), snappedf(help, 0.02), int(main.inv > 0.0)]
+		snappedf(g.reload, 0.02), int(main.dash_t > 0.0), roundi(maxf(0.0, main.hp)), roundi(main.hp_max), int(down), snappedf(help, 0.02), int(main.inv > 0.0), snappedf(main.gear.mech.hp / main.gear.mech.hpmax, 0.01) if main.gear.riding() else -1]
 
 
 func _crowd() -> Array:
@@ -357,7 +536,12 @@ func _crowd() -> Array:
 func spawned(e: Dictionary, h: float) -> void:
 	_ids += 1
 	e.id = _ids
-	tell(["spawn", e.id, e.kind, snappedf(e.x, 0.01), snappedf(h, 0.01), e.tone.to_html(), snappedf(e.hpmax, 0.1)])
+	e.h = h
+	tell(["spawn"] + _card(e))
+
+
+func _card(e: Dictionary) -> Array:
+	return [e.id, e.kind, snappedf(e.x, 0.01), snappedf(e.get("h", 2.4), 0.01), e.tone.to_html(), snappedf(e.hpmax, 0.1)]
 
 
 # ---------------------------------------------------------------- what comes in
@@ -380,18 +564,74 @@ func _event(ev: Array) -> void:
 		"ready" when n >= 2:
 			ready_mate = true
 			mate.reached = int(ev[1])
+			mate.packs = ev[2] if n > 2 and ev[2] is Array else []
 			_try_start()
 			return
 		"go" when n >= 3 and not host:
-			if not _d().places.has(ev[1]):
+			if not ev[1] is String or not main.tuning.missions.any(func(m: Dictionary) -> bool: return m.place == ev[1]):
 				return
 			place = ev[1]
 			level = clampi(int(ev[2]), 1, 999)
 			start()
 			return
+		"here" when n >= 2:                              # one of us was away: who is where?
+			if host and playing and not bool(ev[1]):
+				tell(["go", place, level])
+			elif host and not playing and bool(ev[1]):
+				tell(["tally", tally.get("mate", {}), tally.get("me", {})])
+				tell(["end", _won])
+			elif not host and playing and bool(ev[1]):
+				tell(["sync?"])
+			return
+		"say" when n >= 2:
+			var all: Array = _d().phrases
+			said.mate = [Words.t(all[clampi(int(ev[1]), 0, all.size() - 1)]), 3.0]
+			main.sfx.play("tap", 1.3)
+			return
 	if not active():
 		return
 	match str(ev[0]):
+		"sync?" when host:
+			tell(["all", main.enemies.filter(func(e: Dictionary) -> bool: return e.hp > 0.0).map(_card)])
+			flush()
+		"all" when n >= 2 and not host:
+			if ev[1] is Array:
+				_whole_crowd(ev[1])
+		"tally" when n >= 3 and not host:
+			for i in range(2):
+				if ev[i + 1] is Dictionary:
+					var t: Dictionary = ev[i + 1]
+					tally[["me", "mate"][i]] = {"kills": int(t.get("kills", 0)), "dmg": float(t.get("dmg", 0.0)), "saves": int(t.get("saves", 0))}
+		"cross" when n >= 2 and not host:
+			var e := _enemy(ev[1])
+			if not e.is_empty():
+				_cross_mark(e)
+		"brace" when n >= 2 and not host:
+			main.sfx.play("growl", 1.3)
+		"care" when n >= 2:
+			if not down and main.hp > 0.0:
+				var more := clampf(float(ev[1]), 0.0, 100.0)
+				main.hp = minf(main.hp_max, main.hp + more)
+				main._floater(main.hero_x, 3.4, Words.t("+%d HP от напарника") % int(more), Color(0.4, 1.0, 0.5))
+				main.sfx.play("heal")
+		"mech" when n >= 2:
+			if str(ev[1]) == "in":
+				_seat_mech(true)
+			else:
+				_drop_mech(true)
+		"blue":
+			main.gear.blue(mate.get("x", 0.0), int(mate.get("face", 1)), true)
+		"rocket" when n >= 2:
+			main.gear.launch(mate.get("x", 0.0), int(mate.get("face", 1)), float(ev[1]), true)
+		"thing" when n >= 4:
+			if str(ev[1]) in ["turret", "drone"]:
+				main.gear._put(str(ev[1]), float(ev[2]), true, clampf(float(ev[3]), 1.0, 90.0))
+		"bombs" when n >= 2:
+			main.gear._bomb(float(ev[1]), true)
+		"dome" when n >= 3:
+			main.gear._shut(float(ev[1]), clampf(float(ev[2]), 1.0, 60.0), true)
+		"stasis" when n >= 2:
+			main.gear.stop_time(clampf(float(ev[1]), 0.5, 30.0), true)
 		"pause" when n >= 2:
 			_paused = bool(ev[1])
 			if _paused and main.mode == "play":
@@ -412,13 +652,11 @@ func _event(ev: Array) -> void:
 				landing = false
 		"hurt" when n >= 2 and not host:
 			main._hurt(clampf(float(ev[1]), 0.0, 200.0))
+			if n >= 4 and main.tuning.get(str(ev[2])) is Dictionary:
+				main.elements.sting(main.tuning[str(ev[2])], float(ev[3]))
 		"spawn" when n >= 7 and not host:
-			if main.tuning.get(str(ev[2])) is Dictionary and main.tuning[str(ev[2])].has("hp"):
-				var e: Dictionary = main._put_enemy(str(ev[2]), float(ev[3]), clampf(float(ev[4]), 0.5, 9.0), Color.from_string(str(ev[5]), Color.WHITE), maxf(1.0, float(ev[6])))
-				e.id = int(ev[1])
-				e.nx = e.x
-				if main.is_boss(e.kind):
-					main.buzz(80)
+			if _enemy(ev[1]).is_empty():
+				_place_enemy(ev.slice(1))
 		"at" when n >= 3 and not host:
 			var e := _enemy(ev[1])
 			if not e.is_empty():
@@ -439,7 +677,7 @@ func _event(ev: Array) -> void:
 				e.slam = float(d.windup)
 				e.tele = {"x": e.x, "r": float(d.slam_radius)}
 		"spit" when n >= 5 and not host:
-			main.spit_at(float(ev[1]), clampf(float(ev[2]), -30.0, 30.0), clampf(float(ev[3]), 0.0, 200.0), float(ev[4]), str(ev[5]) if n > 5 else "")
+			main.spit_at(float(ev[1]), clampf(float(ev[2]), -30.0, 30.0), clampf(float(ev[3]), 0.0, 200.0), float(ev[4]), str(ev[5]) if n > 5 else "", str(ev[6]) if n > 6 else "")
 		"blink" when n >= 3 and not host:
 			var e := _enemy(ev[1])
 			if not e.is_empty():
@@ -459,9 +697,121 @@ func _event(ev: Array) -> void:
 				main._blood(e.x, 1.2, 14)
 				main._killed(e, str(ev[2]), str(ev[3]))
 		"up":
+			tally.me.saves += 1
 			main._floater(mate.get("x", main.hero_x), 3.6, Words.t("СПАСИБО!"), Color(0.5, 1.0, 0.6))
 		"end" when n >= 2 and not host:
 			main._finish(bool(ev[1]))
+
+
+func _place_enemy(c: Array) -> void:
+	var kind := str(c[1])
+	if not main.tuning.get(kind) is Dictionary or not main.tuning[kind].has("hp"):
+		return
+	var e: Dictionary = main._put_enemy(kind, float(c[2]), clampf(float(c[3]), 0.5, 9.0), Color.from_string(str(c[4]), Color.WHITE), maxf(1.0, float(c[5])))
+	e.id = int(c[0])
+	e.nx = e.x
+	if main.is_boss(e.kind):
+		main.buzz(80)
+
+
+## Guest: the crowd as the host has it, after a break. Who is not in it fell meanwhile.
+func _whole_crowd(list: Array) -> void:
+	var ids := {}
+	for c in list:
+		if c is Array and c.size() >= 6:
+			ids[int(c[0])] = c
+	for e in main.enemies.duplicate():
+		if not ids.has(int(e.get("id", -1))):
+			e.node.queue_free()
+			main.enemies.erase(e)
+	for id in ids:
+		if _enemy(id).is_empty():
+			_place_enemy(ids[id])
+
+
+# ---------------------------------------------------------------- what two can do better than one
+## Both hit the same one within a moment: such a blow is stronger (host). Returns what the blow is multiplied by.
+func cross(e: Dictionary, theirs: bool, how: String) -> float:
+	if not active() or not host or how in ["burn", "fire", "steam"]:
+		return 1.0
+	var me := "mate" if theirs else "me"
+	var now: float = main.play_time
+	var other: float = e.get("by_me" if theirs else "by_mate", -9.0)
+	e["by_" + me] = now
+	if now - other > float(_d().cross_time):
+		return 1.0
+	if now - float(e.get("crossed", -9.0)) > 1.6:
+		e.crossed = now
+		_cross_mark(e)
+		tell(["cross", e.get("id", 0)])
+	return float(_d().cross)
+
+
+func _cross_mark(e: Dictionary) -> void:
+	main._floater(e.x, main.elements.tall(e) + 0.9, Words.t("ВМЕСТЕ!"), Color(0.45, 0.9, 1.0))
+	main.fxl.sparkle(e.x, 1.3, Color(0.45, 0.9, 1.0))
+
+
+## Counts who did what for the results; the host sees both, the guest is told at the end.
+func count(theirs: bool, dmg: float, fell: bool) -> void:
+	if tally.is_empty():
+		return
+	var t: Dictionary = tally.mate if theirs else tally.me
+	t.dmg += dmg
+	t.kills += int(fell)
+
+
+## A medkit helps both, the one who did not take it by half.
+func share(heal: float) -> void:
+	if active():
+		tell(["care", snappedf(heal * float(_d().care), 1.0)])
+
+
+## One of the ready phrases appears over my head on both phones.
+func say(i: int) -> void:
+	var all: Array = _d().phrases
+	if i < 0 or i >= all.size() or not active():
+		return
+	saying = false
+	said.me = [Words.t(all[i]), 3.0]
+	tell(["say", i])
+
+
+# ---------------------------------------------------------------- the robot of the mate
+func _seat_mech(falls: bool) -> void:
+	if not mate.has("node") or mate.has("mech_body"):
+		return
+	var g: Node = main.gear
+	mate.mech_body = {"node": g._body(), "phase": "fall" if falls else "run", "pt": g.DROP if falls else 0.0, "hp": 1.0, "hpmax": 1.0, "px": mate.x, "flash": 0.0, "salvo": 0}
+	if falls:
+		main.sfx.play("fire", 0.6)
+
+
+func _drop_mech(blast: bool) -> void:
+	if not mate.has("mech_body"):
+		return
+	if is_instance_valid(mate.mech_body.node):
+		mate.mech_body.node.queue_free()
+	mate.erase("mech_body")
+	if blast:
+		main.fxl.boom(mate.x, float(main.gear.d.list.mech.blast_radius))
+		main.sfx.play("boom", 0.8)
+		main.shake = maxf(main.shake, 0.7)
+
+
+func _mech_sync(dt: float) -> void:
+	var m: Dictionary = mate.mech_body
+	m.pt = maxf(0.0, m.pt - dt)
+	m.flash = maxf(0.0, m.flash - dt)
+	if m.phase == "fall" and m.pt <= 0.0:
+		m.phase = "climb"
+		m.pt = main.gear.CLIMB
+		main.fxl.slam(mate.x, float(main.gear.d.list.mech.land_radius))
+		main.sfx.play("slam")
+		main.shake = maxf(main.shake, 0.7)
+	elif m.phase == "climb" and m.pt <= 0.0:
+		m.phase = "run"
+	main.gear.show_body(m, mate.x, mate.face, mate.moving, dt)
 
 
 func _mate_state(s: Array) -> void:
@@ -483,6 +833,15 @@ func _mate_state(s: Array) -> void:
 	mate.down = bool(int(s[10]))
 	mate.help = float(s[11])
 	mate.inv = s.size() > 12 and bool(int(s[12]))
+	var tin := float(s[13]) if s.size() > 13 else -1.0
+	if tin < 0.0:
+		_drop_mech(false)
+	else:
+		_seat_mech(false)
+		if mate.has("mech_body"):
+			if tin < mate.mech_body.hp - 0.004:
+				mate.mech_body.flash = 0.12
+			mate.mech_body.hp = maxf(0.01, tin)
 
 
 func _follow_crowd(w: Array) -> void:
@@ -577,6 +936,7 @@ func down_update(dt: float) -> void:
 		main._floater(main.hero_x, 3.6, Words.t("СНОВА В СТРОЮ!"), Color(0.5, 1.0, 0.6))
 		main.sfx.play("level")
 		tell(["up"])
+		tally.mate.saves += 1
 
 
 ## Can the one at `from` help the one who lies at `x`? Not while something gnaws at him.
@@ -666,7 +1026,9 @@ func sync(dt: float) -> void:
 	g.tick(dt, mate.moving and not mate.down, (mate.x - mate.px) * mate.face)
 	g.events.clear()
 	mate.px = mate.x
-	g.visible = not (mate.inv and int(main.play_time * 18.0) % 2 == 0)
+	g.visible = not (mate.inv and int(main.play_time * 18.0) % 2 == 0) and not mate.has("mech_body")
+	if mate.has("mech_body"):
+		_mech_sync(dt)
 
 
 func _mate_shot(id: String) -> void:

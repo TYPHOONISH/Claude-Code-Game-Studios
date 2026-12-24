@@ -22,6 +22,7 @@ const STEP_NAMES := ["banner", "fight", "gap"]
 const Meta := preload("res://src/meta.gd")
 const Shots := preload("res://src/shots.gd")
 const Elements := preload("res://src/elements.gd")
+const Gear := preload("res://src/gear.gd")
 const Omens := preload("res://src/omens.gd")
 const Coop := preload("res://src/coop.gd")
 const Stage := preload("res://src/stage.gd")
@@ -32,7 +33,7 @@ const CAMPAIGN_PATH := "res://assets/data/campaign.json"
 const Account := preload("res://src/account.gd")
 const Packs := preload("res://src/packs.gd")
 var packs: Packs
-const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "preview", "shop", "settings", "scene", "coop"]
+const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "abilities", "preview", "shop", "settings", "scene", "coop"]
 
 var tuning: Dictionary = {}
 var rng := RandomNumberGenerator.new()
@@ -159,6 +160,7 @@ var arena: Arena              # the Tower, the event of the week, contracts
 var arena_on := false        # the cards show the modes, not a location
 var air: Array = []          # two sheets of weather: behind the fighters and before them
 var omens: Omens            # what the act does to a fight: icicles, the Voice, the beam of the dawn
+var gear: Gear               # the big abilities: the robot, the turret, the strike...
 var elements: Elements      # fire, frost, lightning, the tricks of the new monsters, barrels
 var slash_cd := 0.0
 var slash_fx := 0.0
@@ -180,6 +182,8 @@ const WINDUP := 0.35         # s before a blow when the enemy visibly draws back
 const DEATH_TIME := 1.7      # s, fall, lie, crumble
 var limbs: Array = []         # torn-off parts in flight and on the floor {node, v, spin, t, life, drip}
 var dying: Array = []         # enemies falling over before they vanish
+var web_look := ""             # what holds him: "" a web, "ice", or something of tuning.throws
+var pull_v := 0.0             # a hook drags him, units per second
 var web_t := 0.0               # the hero is stuck in a web: slow until it runs out
 var spits: Array = []         # acid globs {x, v, dmg, life}
 var loot: Array = []         # pickups {x, kind, t}
@@ -212,6 +216,9 @@ func _ready() -> void:
 	omens.main = self
 	elements = Elements.new()
 	elements.main = self
+	gear = Gear.new()
+	gear.main = self
+	add_child(gear)
 	_build_world()
 	var script: Script = load("res://src/ui_layer.gd")
 	ui = Control.new()
@@ -943,6 +950,10 @@ func _finish_mode(win: bool) -> void:
 	total_gems += gems
 	var xr := _grant_xp(int((kills * int(tuning.xp.per_kill) + wave * int(tuning.xp.per_kill) * 3) * _bonus()))
 	result = {"win": win, "rogue": true, "wave": wave, "gain": g, "gems": gems, "xp": xr.xp, "level_up": xr.ups, "head": head, "line": line, "rec": rec}
+	if game_mode == "coop" and coop.active():
+		result.tally = coop.tally
+		result.faces = [ui.my_face(), coop.mate_face()]
+		result.names = [Words.t("Ты"), coop.mate_name()]
 	coop.finish()
 	_write_save()
 	sfx.play("win" if win else "lose")
@@ -1012,6 +1023,7 @@ func speak(what: String) -> void:
 	stage.take({})
 	meta.read_words()
 	arena.read_words()
+	gear.read_words()
 
 
 # ---------------------------------------------------------------- world and figures
@@ -1132,7 +1144,7 @@ func _place_pictures() -> void:
 	bg_pic.visible = key == ""
 	for a in air:
 		a.visible = key == "" and not a.spec.is_empty()
-	hero.visible = not mode in ["scene", "loadout", "howto"]
+	hero.visible = not mode in ["scene", "loadout", "howto"] and not gear.riding()
 	fxl.visible = key == ""
 
 
@@ -1156,8 +1168,9 @@ func _run_kinds() -> Array:
 	if kinds.has("third"):
 		kinds["hound"] = true
 	for k in kinds.keys():
-		if tuning[k].has("hatch") if tuning.has(k) else false:
-			kinds[tuning[k].hatch] = true
+		for way in ["hatch", "split"]:
+			if tuning.has(k) and tuning[k].has(way):
+				kinds[tuning[k][way]] = true
 	return kinds.keys()
 
 
@@ -1233,7 +1246,9 @@ func _start_run() -> void:
 	blasts.clear()
 	shots.clear()
 	elements.clear()
+	gear.clear()
 	web_t = 0.0
+	pull_v = 0.0
 	loot.clear()
 	shake = 0.0
 	nades.clear()
@@ -1509,7 +1524,7 @@ func _process(dt: float) -> void:
 
 ## The later parts of the game this fight cannot do without.
 func _parts() -> Array:
-	var out := Packs.of_fight(bg)
+	var out := Packs.of_fight(bg) + Packs.of_foes(_run_kinds())
 	var dress := Packs.of_look(String(tuning.skins.get(costume(), {}).get("look", "")))
 	return out if dress == "" else out + [dress]
 
@@ -1635,6 +1650,14 @@ func step(dt: float) -> void:
 	if ui.consume("pause"):
 		mode = "pause"
 		return
+	if ui.consume("say"):
+		coop.saying = not coop.saying
+	for i in range(meta.d.coop.phrases.size()):
+		if ui.consume("say%d" % i):
+			coop.say(i)
+	if coop.frozen():                            # one of the two is cut off: both wait
+		_sync_nodes(0.0)
+		return
 	if fall_t > 0.0:                             # the hero goes down before the results
 		_fall_update(dt)
 		return
@@ -1645,6 +1668,8 @@ func step(dt: float) -> void:
 	radio_t = maxf(0.0, radio_t - dt)
 	if coop.down:
 		coop.down_update(dt)
+	elif gear.riding():
+		gear.drive(dt)
 	else:
 		_hero_update(dt)
 	if goal == "reach":
@@ -1658,6 +1683,7 @@ func step(dt: float) -> void:
 	_nades_update(dt)
 	_fx_update(dt)
 	elements.tick(dt)
+	gear.tick(dt)
 	omens.tick(dt)
 	_enemies_update(dt)
 	_friend_update(dt)
@@ -1823,6 +1849,9 @@ func _hero_update(dt: float) -> void:
 		hp = minf(hp_max, hp + meta.skill("regen") * dt)
 	if ui.consume("rage") or Input.is_physical_key_pressed(KEY_R):
 		go_wild()
+	if ui.consume("ability") or Input.is_physical_key_pressed(KEY_Q):
+		if gear.use():
+			return
 	var a := axis()
 	moving = absf(a) > 0.1
 	if dash_pressed() and dash_cd <= 0.0 and dash_t <= 0.0:
@@ -1839,6 +1868,9 @@ func _hero_update(dt: float) -> void:
 	else:
 		web_t = maxf(0.0, web_t - dt)
 		hero_x += a * (float(tuning.web_slow) if web_t > 0.0 else 1.0) * th.speed * (1.0 + 0.12 * int(perks.get("speed", 0))) * run_mult() * dt
+	if pull_v != 0.0:
+		hero_x += pull_v * dt
+		pull_v = move_toward(pull_v, 0.0, dt * 26.0)
 	hero_x = clampf(hero_x, left_edge + EDGE, lane + CAM_OVER - EDGE)
 	if moving:
 		walk_t += dt
@@ -2289,6 +2321,9 @@ func _menu_update() -> void:
 	if ui.consume("back"):
 		mode = "coop" if game_mode == "coop" else "missions"
 		return
+	if ui.consume("ability"):
+		gear.turn()
+		_write_save()
 	if ui.consume("mod") and game_mode == "campaign" and won("metro_train"):
 		var ids: Array = [""] + meta.d.mods.keys()
 		mod = ids[(ids.find(mod) + 1) % ids.size()]
@@ -2404,12 +2439,16 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 	var theirs: bool = coop.landing              # already counted on the phone of the one who hit
 	if not theirs:
 		d *= meta.hunt_mult(e.kind, weapon)
-	d *= stage.trait_v(e, "armor") * omens.wound(e)
+	d *= stage.trait_v(e, "armor") * omens.wound(e) * gear.wound() * coop.cross(e, theirs, how)
 	if not coop.guest():
 		d = elements.strike(e, how, weapon, d)
 		if e.hp <= 0.0:                          # the steam it let out was too much for it
 			return
 	var kd: Dictionary = tuning[e.kind]
+	if not theirs and kd.has("armor") and how in ["bullet", "shotgun"]:
+		d *= float(kd.armor)                     # thick plates: blasts, blades and fire do not care
+		if rng_fx.randf() < 0.3:
+			fxl.clang(e.x + e.face * 0.3, minf(1.6, elements.tall(e) * 0.5), float(e.face))
 	if not theirs and kd.has("shield") and not e.get("crawl", false) and how in ["bullet", "shotgun"] and weapon != "tesla" and signf(hero_x - e.x) == float(e.face):
 		d *= float(kd.shield)                    # rounds from the front ring on the shield
 		fxl.clang(e.x + e.face * 0.6, gun.muzzle.y, float(e.face))
@@ -2421,6 +2460,7 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 		coop.tell(["hit", e.id, snappedf(d, 0.1), how, weapon])
 		e.hp = maxf(0.5, e.hp - d)
 	else:
+		coop.count(theirs, minf(d, e.hp), e.hp > 0.0 and e.hp <= d)
 		e.hp -= d
 	var soft := how in ["burn", "fire"]          # flames gnaw, they do not strike
 	if not soft or e.hp <= 0.0:
@@ -2474,6 +2514,7 @@ func _killed(e: Dictionary, how: String, weapon: String) -> void:
 	sfx.later(0.5, "fall", 0.8 if is_big(e.kind) or e.kind == "hooded" else 1.0)
 	shake = maxf(shake, 0.35 if not is_boss(e.kind) else 1.0)
 	kills += 1
+	gear.killed(e)
 	combo += 1
 	meta.killed(e.kind, weapon if weapon != "" else "other", e.node.headless)
 	if rage_t <= 0.0:
@@ -2489,8 +2530,11 @@ func _killed(e: Dictionary, how: String, weapon: String) -> void:
 	stage.fallen(e)
 	if kd.has("blast"):
 		blasts.append({"x": e.x, "t": 0.16, "r": float(kd.blast), "dmg": float(kd.blast_dmg)})
-	if tuning[e.kind].has("hatch") and not coop.guest():
-		_hatch(e)
+	if not coop.guest():
+		if kd.has("hatch"):
+			_hatch(e, kd.hatch)
+		for i in range(int(kd.get("split_n", 0))):
+			_hatch(e, kd.split, i + 1)
 	fxl.gore(e.x, 5 if is_big(e.kind) else 2)
 	var pay := int(round(int(tuning.coin_value) * (1 + mini(combo / 5, int(tuning.get("combo_cap", 4)) - 1)) * int(tuning[e.kind].get("coin_mult", 1)) * stage.purse(e) * (1.0 + 0.5 * int(perks.get("coins", 0)))))
 	coins += pay
@@ -2625,6 +2669,7 @@ func _slam(e: Dictionary, d: Dictionary) -> void:
 	_blood(e.x, 0.2, 10)
 	if absf(hero_x - e.x) < float(d.slam_radius):
 		_hurt(float(d.dmg))
+		elements.sting(d, e.x)
 	if not friend.is_empty() and absf(friend.x - e.x) < float(d.slam_radius):
 		_hurt_friend(float(d.dmg))
 	if not camp.is_empty() and e.x - camp.x < float(d.slam_radius):
@@ -2633,7 +2678,10 @@ func _slam(e: Dictionary, d: Dictionary) -> void:
 
 ## Damage to the hero (ignored while invulnerable or dashing).
 func _hurt(dmg: float) -> void:
-	if coop.down or inv > 0.0 or dash_t > 0.0:
+	if coop.down or inv > 0.0 or dash_t > 0.0 or gear.sheltered(hero_x):
+		return
+	if gear.riding():
+		gear.take(dmg * stage.dmg())
 		return
 	hp -= dmg * stage.dmg()
 	calm_t = 0.0
@@ -2645,34 +2693,39 @@ func _hurt(dmg: float) -> void:
 
 
 ## What was shut in the coffin climbs out when it breaks.
-func _hatch(e: Dictionary) -> void:
-	_spawn(tuning[e.kind].hatch)
+## `n`: which of the small ones a big one falls apart into, 0 for the one that was shut in.
+func _hatch(e: Dictionary, what: String, n := 0) -> void:
+	_spawn(what)
 	var out: Dictionary = enemies.back()
-	out.x = e.x
+	out.x = clampf(e.x + (0.0 if n == 0 else 0.7 * (n - 1.5) * 2.0), left_edge, lane + CAM_OVER)
 	out.px = out.x
 	coop.tell(["at", out.id, snappedf(out.x, 0.01)])
 	out.node.position = Vector3(out.x, 0.0, out.z)
-	_floater(e.x, 3.4, Words.t("СЮРПРИЗ!"), Color(0.8, 0.55, 1.0))
+	if n < 2:
+		_floater(e.x, 3.4, Words.t("СЮРПРИЗ!") if n == 0 else Words.t("РАЗВАЛИЛСЯ!"), Color(0.8, 0.55, 1.0))
 
 
 ## A glob of acid the Плевун spits toward the hero, or the web of the Бабка.
 ## `look`: "" acid or web, "round" the bullet of the soldier, "shard" the crystal of the Third.
 func _spit(e: Dictionary, speed: float, dmg: float, look := "") -> void:
 	var x: float = e.x + e.face * float(tuning[e.kind].get("barrel", 0.0))
-	coop.tell(["spit", snappedf(x, 0.01), float(e.face) * speed, dmg, float(tuning[e.kind].get("web", 0.0)), look])
-	spit_at(x, float(e.face) * speed, dmg, float(tuning[e.kind].get("web", 0.0)), look)
+	coop.tell(["spit", snappedf(x, 0.01), float(e.face) * speed, dmg, float(tuning[e.kind].get("web", 0.0)), look, e.kind])
+	spit_at(x, float(e.face) * speed, dmg, float(tuning[e.kind].get("web", 0.0)), look, e.kind)
 
 
 ## Something flies at the hero from x.
-func spit_at(x: float, v: float, dmg: float, web: float, look: String) -> void:
+## `by`: the kind that threw it, for what else it does (assets/data/tuning.json: chill, pull, spit_life).
+func spit_at(x: float, v: float, dmg: float, web: float, look: String, by := "") -> void:
 	var y := 1.72 if look == "round" else 1.5
 	match look:
 		"round":
 			sfx.play("rifle", 0.86, -5.0)
 			fxl.flash(x, y, signf(v), "rifle")
 		"shard": sfx.play("ice", 1.2, -3.0)
-		_: sfx.play("spit")
-	spits.append({"x": x, "x0": x, "y": y, "age": 0.0, "v": v, "dmg": dmg, "life": 3.0, "web": web, "look": look})
+		_:
+			var voice: Array = tuning.throws.get(look, {}).get("voice", ["spit", 1.0])
+			sfx.play(voice[0], float(voice[1]), -3.0)
+	spits.append({"x": x, "x0": x, "y": y, "age": 0.0, "v": v, "dmg": dmg, "life": float(tuning[by].get("spit_life", 3.0)) if tuning.has(by) else 3.0, "web": web, "look": look, "by": by})
 
 
 func _spits_update(dt: float) -> void:
@@ -2685,10 +2738,13 @@ func _spits_update(dt: float) -> void:
 			sp.life = 0.0                        # his phone counts what it did to him
 		elif absf(sp.x - hero_x) < 0.45 and inv <= 0.0 and dash_t <= 0.0 and not coop.down:
 			_hurt(sp.dmg)
-			fxl.hit(hero_x, 1.5, signf(sp.v), {"round": Color(1.0, 0.8, 0.4), "shard": Color(0.85, 0.5, 1.0)}.get(sp.look, Color(0.45, 0.85, 1.0) if sp.web == 0.0 else Color(0.95, 0.95, 1.0)))
-			if sp.web > 0.0:
+			fxl.hit(hero_x, 1.5, signf(sp.v), Color(tuning.throws[sp.look].glow) if tuning.throws.has(sp.look) else {"round": Color(1.0, 0.8, 0.4), "shard": Color(0.85, 0.5, 1.0)}.get(sp.look, Color(0.45, 0.85, 1.0) if sp.web == 0.0 else Color(0.95, 0.95, 1.0)))
+			if tuning.has(sp.get("by", "")):
+				elements.sting(tuning[sp.by], sp.x0)
+			if sp.web > 0.0 and not gear.riding():
 				web_t = sp.web
-				_floater(hero_x, 3.2, Words.t("ПАУТИНА!"), Color(0.95, 0.95, 1.0))
+				web_look = sp.look
+				_floater(hero_x, 3.2, Words.t(tuning.throws.get(sp.look, {}).get("word", "ПАУТИНА!")), Color(tuning.throws.get(sp.look, {}).get("glow", "#f0f0ff")))
 			sp.life = 0.0
 		elif not friend.is_empty() and absf(sp.x - friend.x) < 0.4:
 			_hurt_friend(sp.dmg)
@@ -2712,7 +2768,7 @@ func _enemies_update(dt: float) -> void:
 		e.rush = maxf(0.0, float(e.get("rush", 0.0)) - dt)
 		var pace := float(d.speed) * mod_v("speed", 1.0) * stage.trait_v(e, "speed") * (float(tuning.screamer.hurry) if e.rush > 0.0 else 1.0) * (float(tuning.gore.crawl) if e.get("crawl", false) else 1.0)
 		e.flash = maxf(0.0, e.flash - dt)
-		if elements.held(e) or omens.asleep(e):  # frozen, in a cramp or asleep
+		if elements.held(e) or omens.asleep(e) or gear.held(e):  # frozen, in a cramp or asleep
 			e.moving = false
 			continue
 		pace *= elements.pace(e) * omens.pace()
@@ -2733,7 +2789,7 @@ func _enemies_update(dt: float) -> void:
 		if d.has("rain_dmg"):
 			elements.queen(e, d, dx, dt)
 			continue
-		if elements.leap(e, d, dx, dt):
+		if elements.leap(e, d, dx, dt) or elements.tricks(e, d, dx, dt):
 			continue
 		var rng_d: float = float(d.get("range", 0.0))
 		if rng_d > 0.0:                          # ranged: come into range, back off when crowded, spit
@@ -2779,8 +2835,10 @@ func _enemies_update(dt: float) -> void:
 			e.atk = 0.4
 			coop.tell(["attack", e.id])
 			match prey[1]:
-				"mate": coop.tell(["hurt", float(d.dmg)])
-				"hero": _hurt(float(d.dmg))
+				"mate": coop.tell(["hurt", float(d.dmg), e.kind, snappedf(e.x, 0.1)])
+				"hero":
+					_hurt(float(d.dmg))
+					elements.sting(d, e.x)
 				"friend": _hurt_friend(float(d.dmg))
 				"camp": _hurt_camp(float(d.dmg))
 	for i in range(enemies.size()):
@@ -2866,7 +2924,8 @@ func _sync_nodes(dt: float) -> void:
 	hero.scale.x = float(hero_face)
 	_animate_hero(dt)
 	coop.sync(dt)
-	hero.visible = not (inv > 0.0 and int(inv * 18.0) % 2 == 0)
+	gear.sync(dt)
+	hero.visible = not gear.riding() and not (inv > 0.0 and int(inv * 18.0) % 2 == 0)
 	var aura: Dictionary = tuning.skins.get(costume(), {}).get("aura", {})
 	if not aura.is_empty() and mode == "play" and hero.visible and rng_fx.randf() < dt * float(aura.rate):
 		fxl.aura(hero_x - hero_face * 0.12, 2.35, aura, -hero_face if moving else 0)
@@ -3108,6 +3167,7 @@ func _loot_update(dt: float) -> void:
 				_bark("medkit")
 				var heal := float(lt.heal) * (1.0 + (meta.skill("heal") + _axis("armor", 1)) / 100.0)
 				hp = minf(hp + heal, hp_max)
+				coop.share(heal)
 				_floater(l.x, 2.2, "+%d HP" % int(heal), Color(0.4, 1.0, 0.5))
 			else:
 				for g in ammo.keys():

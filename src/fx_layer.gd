@@ -12,9 +12,11 @@ const MAX_BITS := 320
 const Living := preload("res://src/living_picture.gd")
 const HeroCast := preload("res://src/hero_cast.gd")
 const Shots := preload("res://src/shots.gd")
+const GearLook := preload("res://src/gear_look.gd")
 
 var main: Node3D
 var light := Node2D.new()     # additive, above
+var gear := GearLook.new()     # draws the big abilities
 var ground := Node2D.new()    # below the characters; the game puts it on its own layer
 var bits: Array = []
 var most := 260                # particles at once; src/quality.gd lowers it on slow phones
@@ -463,6 +465,8 @@ func _draw_ground() -> void:
 			Living.spot(ground, Vector2(9.0 * m.s, 5.0), 4.0 * m.s * grow, Color(m.c, 0.85 * a))
 			ground.draw_set_transform(Vector2.ZERO)
 	main.omens.draw_on(ground, self, U, clock)
+	gear.main = main
+	gear.ground(ground, clock)
 	for f in main.elements.falls:                # where a crystal will come down
 		var u: float = 1.0 - f.t / f.full
 		ground.draw_set_transform(at(f.x, 0.02), 0.0, Vector2(1.0, 0.2))
@@ -504,6 +508,10 @@ func _draw() -> void:
 			var sq := 1.0 + 0.06 * sin(l.t * 5.0)
 			_spr(tex, at(l.x, 0.42 + 0.08 * sin(l.t * 3.0)), 0.06 * sin(l.t * 2.0), Vector2(grow * sq, grow / sq) * 0.95)
 	main.omens.draw_over(self, self, U, clock)
+	gear.main = main
+	gear.over(self, clock)
+	for s in main.spits:                             # painted things on their way: a pizza box, a snowball, a hook
+		gear.spit(self, s, at(s.x, s.y + 0.06 * sin(clock * 12.0)), clock)
 	for n in main.nades:
 		var t := HeroCast.picture(PROPS + ("cryo.png" if n.get("kind", "") == "cryo" else "grenade.png"))
 		_spr(t, at(n.x, n.y + 0.08), n.t * 13.0, Vector2.ONE * 0.62)
@@ -602,8 +610,12 @@ func _draw_light() -> void:
 		light.draw_polygon(PackedVector2Array([p + Vector2(0, -w), back, p + Vector2(0, w)]), PackedColorArray([Color(1.0, 0.7, 0.25, 0.85), Color(1.0, 0.4, 0.1, 0.0), Color(1.0, 0.7, 0.25, 0.85)]))
 		_dot(light, p, 17.0, Color(1.0, 0.65, 0.2, 0.75))
 		light.draw_colored_polygon(PackedVector2Array([p + Vector2(-dir * 10, -3.4), p + Vector2(dir * 4, -3.4), p + Vector2(dir * 12, 0), p + Vector2(dir * 4, 3.4), p + Vector2(-dir * 10, 3.4)]), Color(1.0, 0.96, 0.8))
-	if main.web_t > 0.0:
+	gear.light(light, clock)
+	if main.web_t > 0.0 and main.web_look in ["", "web", "root"]:
 		_web(at(main.hero_x, 1.1), 95.0, minf(1.0, main.web_t * 3.0), 0.0)
+	elif main.web_t > 0.0:                           # frost, ink or honey instead of a web
+		var c := Color(main.tuning.throws.get(main.web_look, {}).get("glow", "#9ad8ff" if main.web_look == "ice" else "#ffe08a"))
+		_dot(light, at(main.hero_x, 1.0), 120.0, Color(c, 0.45 * minf(1.0, main.web_t * 3.0)))
 	for s in main.spits:
 		var p := at(s.x, s.y + 0.06 * sin(clock * 12.0))
 		if s.look == "round":
@@ -611,6 +623,19 @@ func _draw_light() -> void:
 			light.draw_polygon(PackedVector2Array([p + Vector2(0, -4), back, p + Vector2(0, 4)]), PackedColorArray([Color(1.0, 0.35, 0.2, 0.95), Color(1.0, 0.2, 0.1, 0.0), Color(1.0, 0.35, 0.2, 0.95)]))
 			_dot(light, p, 20.0, Color(1.0, 0.35, 0.2, 0.8))
 			_dot(light, p, 8.0, Color(1.0, 0.95, 0.85))
+			continue
+		if main.tuning.throws.has(s.look):
+			var g: Dictionary = main.tuning.throws[s.look]
+			var c := Color(g.glow)
+			if g.has("pic"):
+				_dot(light, p, 46.0, Color(c, 0.3))
+				continue
+			for i in range(6):                       # a ball of fire, frost, sparks or light with its tail
+				_dot(light, p + Vector2(-signf(s.v) * i * 15.0, 5.0 * sin(clock * 22.0 - i * 1.1)), 34.0 - i * 4.4, Color(c, 0.75 - i * 0.11))
+			_dot(light, p, 14.0, Color(1, 1, 1, 0.95))
+			if s.look == "spark":
+				for i in range(3):
+					light.draw_line(p, p + Vector2.from_angle(clock * 31.0 + i * 2.1) * rnd(16, 34), Color(0.9, 0.95, 1.0), 2.5)
 			continue
 		if s.look == "shard":
 			_dot(light, p, 44.0, Color(0.8, 0.35, 1.0, 0.5))

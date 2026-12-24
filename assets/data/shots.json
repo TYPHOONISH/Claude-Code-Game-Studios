@@ -17,5 +17,7 @@
  "tesla": {"tex": "volt", "glow": "#7ac8ff", "mist": ["#2a4aff", "#a0e8ff"], "bits": [10], "coat": "volt", "end": "zap"},
  "cryo": {"shape": "shard", "tex": "ice", "long": 0.5, "wide": 0.3, "spin": 6, "glow": "#7fe0ff", "mist": ["#1c6cff", "#9af4ff"], "bits": [0, 1], "coat": "ice", "end": "shatter"},
  "shard": {"shape": "shard", "tex": "crystal", "long": 0.7, "wide": 0.26, "spin": 9, "glow": "#c86aff", "mist": ["#6a1aff", "#ff9aff"], "bits": [12, 13]},
- "round": {}
+ "round": {},
+ "mech": {"shape": "comet", "tex": "ice", "long": 0.95, "wide": 0.34, "spin": 9, "glow": "#4ab8ff", "mist": ["#1c6cff", "#7ae8ff"], "bits": [3], "halo": true, "end": ""},
+ "mini": {"shape": "comet", "tex": "ice", "long": 0.5, "wide": 0.16, "spin": 9, "glow": "#4ac8ff", "mist": ["#1c6cff", "#7ae8ff"], "bits": [], "end": ""}
 }

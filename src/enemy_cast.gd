@@ -72,6 +72,7 @@ var hurt := 0.0
 var shown := ""               # sheet and picture shown now, for tests
 var headless := false
 var torn := ""                # what it has lost and lives on without: "arm" or "legs"
+var stance := ""             # a pose that is held: "pods", "land" or "open" (the robot)
 var feed := false             # on its knees over the fallen
 var tugs := 0                 # how often it has torn at him
 var burst := false            # nothing left but the pieces
@@ -85,6 +86,11 @@ var _drag := 0.0
 var _fed := 0.0
 
 
+## The file of one sheet of a kind: "walk", "act", "parts"...
+static func file(k: String, sheet: String) -> String:
+	return "%s%s_%s.%s" % [DIR, k, sheet, data().get(k, {}).get("ext", "png")]
+
+
 static func data() -> Dictionary:
 	if _data.is_empty():
 		_data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/cast_enemies.json"))
@@ -94,13 +100,14 @@ static func data() -> Dictionary:
 ## Names the enemies of the coming run: their pictures get loaded bit by bit, those of the others are let go.
 static func expect(kinds: Array) -> void:
 	_cold.clear()
+	kinds = kinds.map(func(k: String) -> String: return data().get(k, {}).get("as", k))
 	for k in data():
 		for s in ["bits", "torn", "parts", "feed", "act", "walk"]:
 			if not data()[k].has(s):
 				continue
 			if s in ["bits", "torn"] and not adult:
 				continue
-			var path: String = DIR + k + "_" + s + ".png"
+			var path: String = file(k, s)
 			if k in kinds:
 				if not HeroCast._tex.has(path):
 					_cold.append(path)
@@ -129,8 +136,8 @@ static func warm() -> bool:
 
 
 func setup(what: String, height: float) -> void:
-	kind = what
-	cfg = data()[what]
+	kind = data()[what].get("as", what)            # the small ones wear the pictures of the big
+	cfg = data()[kind]
 	ps = height / float(cfg.tall)
 	_mi = _layer()
 	_mat = _mi.material_override
@@ -182,7 +189,7 @@ func set_wounds(w: float) -> void:
 ## Puts one picture with its foot point at `at` (world units), turned and stretched around it.
 func _show(mi: MeshInstance3D, sheet: String, i: int, at: Vector2, turn := 0.0, tall := 1.0, sway := 0.0) -> void:
 	var f: Dictionary = cfg[sheet][i]
-	var t := HeroCast.picture(DIR + kind + "_" + sheet + ".png")
+	var t := HeroCast.picture(file(kind, sheet))
 	var r: Array = f.rect
 	var m: ShaderMaterial = mi.material_override
 	var size := Vector2(r[2] / sqrt(tall), r[3] * tall) * ps
@@ -235,6 +242,11 @@ func animate(dt: float, moving: bool, fwd: float, wind: float) -> void:
 		at.y += absf(sin(phase * TAU)) * float(cfg.bob)
 		turn = sin(phase * TAU) * float(cfg.rock)
 		tall += sin(phase * 2.0 * TAU) * 0.012
+	if stance != "":
+		sheet = "act"
+		i = {"pods": WIND, "land": THROWN, "open": HEADLESS_DEAD}[stance]
+		turn = 0.0
+		at = Vector2.ZERO
 	_fed = _fed + dt if feed else 0.0
 	if feed and torn == "" and cfg.has("feed"):
 		sheet = "feed"

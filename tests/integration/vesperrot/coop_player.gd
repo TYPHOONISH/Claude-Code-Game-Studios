@@ -1,11 +1,14 @@
 ## One of the two players of tests/integration/vesperrot/coop.sh: enters the room, plays by himself and reports.
-## usage: godot --headless -s this -- <host|guest> <file with the room code> [leave]
+## usage: godot --headless -s this -- <host|guest> <file with the room code> [leave|cut|find]   (cut: his line breaks twice; find: strangers, brought together by the server)
 extends SceneTree
 
 var g: Node3D
 var who := ""
 var paper := ""
 var quits := false
+var cuts := 0
+var finds := false
+var froze := 0.0
 var t := 0.0
 var said := 0.0
 var step := 0
@@ -20,7 +23,9 @@ func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	who = a[0]
 	paper = a[1]
-	quits = a.size() > 2
+	quits = a.size() > 2 and a[2] == "leave"
+	cuts = 2 if a.size() > 2 and a[2] == "cut" else 0
+	finds = a.size() > 2 and a[2] == "find"
 	Engine.max_fps = 60
 	g = load("res://src/main.gd").new()
 	root.add_child(g)
@@ -37,7 +42,9 @@ func _process(dt: float) -> bool:
 		0:
 			if t < 0.5:
 				return false
-			if who == "guest":
+			if finds:
+				c.seek()
+			elif who == "guest":
 				g.meta.s.hero = "lisa" if g.meta.s.has("hero") else ""
 				if not FileAccess.file_exists(paper):
 					return false
@@ -74,13 +81,19 @@ func _process(dt: float) -> bool:
 func _play(_dt: float) -> bool:
 	var c: Node = g.coop
 	if g.mode in ["win", "over"]:
-		log_("RESULT %s wave %d kills %d saved %d apart %.2f mate %s head %s" % [g.mode, g.wave, g.kills, saved, most_apart, seen_mate, g.result.get("head", "")])
+		log_("RESULT %s wave %d kills %d saved %d apart %.2f froze %.1f tally %s mate %s head %s" % [g.mode, g.wave, g.kills, saved, most_apart, froze, JSON.stringify(c.tally), seen_mate, g.result.get("head", "")])
 		c.flush()
 		step = 4
 		t = 227.0
 		return true
 	if g.mode != "play":
 		return false
+	if c.frozen():
+		froze += _dt
+	if cuts > 0 and t > (22.0 if cuts == 2 else 45.0):
+		cuts -= 1
+		log_("the line breaks, %d enemies" % g.enemies.size())
+		c._ws.close()
 	if quits and t > 25.0:
 		log_("leaves on purpose")
 		step = 5

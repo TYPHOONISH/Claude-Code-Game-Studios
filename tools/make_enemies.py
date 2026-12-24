@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 from make_hero import ROOT, SRC, key
+import foes_extra
 
 OUT = os.path.join(ROOT, "assets/sprites/cast/enemies/")
 # name of the source: kind in the game, height of the pictures in px, one gait cycle in world units, and how it moves
@@ -32,8 +33,10 @@ CAST = {
     "screamer": {"kind": "screamer", "px": 310, "stride": 1.6, "strike_time": 0.8, "breath": 3.4, "bob": 0.05, "rock": 0.02},
     "gasman": {"kind": "gasman", "px": 320, "stride": 1.4, "strike_time": 0.45, "breath": 2.8, "bob": 0.04, "rock": 0.03},
     "survivor": {"kind": "survivor", "px": 300, "stride": 2.3, "strike_time": 0.4, "breath": 3.0, "bob": 0.05, "rock": 0.0},
+    "mech": {"kind": "mech", "px": 500, "stride": 2.6, "strike_time": 0.3, "breath": 2.0, "bob": 0.05, "rock": 0.012},      # the robot of src/gear.gd
 }
-PARTS = (("walker", "runner", "builder"), ("digger", "butcher"), ("boss", "bride"), ("guard", "screamer", "gasman"), ("digger", "coffin"), ("spitter", "suitcase"), ("hound", "soldier"), ("diver", "third"), ("bride", "granny"))
+PARTS = (("walker", "runner", "builder"), ("digger", "butcher"), ("boss", "bride"), ("guard", "screamer", "gasman"), ("digger", "coffin"), ("spitter", "suitcase"), ("hound", "soldier"), ("diver", "third"), ("bride", "granny")) + foes_extra.PARTS
+CAST.update({k: dict(f["gait"], kind=k, px=f["px"]) for k, f in foes_extra.FOES.items()})
 FIXES = os.path.join(SRC, "enemy_fixes.json")
 SIZES = os.path.join(SRC, "enemy_sizes.json")
 
@@ -137,7 +140,7 @@ def pack(cells, path, W=1024):
     sheet = Image.new("RGBA", (W, y + row))
     for im, p in zip(cells, at):
         sheet.paste(im, p)
-    sheet.save(path)
+    sheet.save(path, **({"quality": 93, "method": 6} if path.endswith("webp") else {}))
     return at
 
 
@@ -160,12 +163,24 @@ def face(name, p):
     back.convert("RGB").save(os.path.join(ROOT, "assets/ui/avatars/%s.png" % name))
 
 
+def head(name, p):
+    """The head for the bestiary, from the sheet of the loose parts: 128 px on clear ground."""
+    im = Image.fromarray(p)
+    im.thumbnail((124, 124), Image.LANCZOS)
+    out = Image.new("RGBA", (128, 128))
+    out.paste(im, ((128 - im.width) // 2, 128 - im.height - 2))
+    out.save(os.path.join(ROOT, "assets/ui/heads/%s.png" % name))
+
+
 def build(name):
     c = dict(CAST[name])
     kind, px = c.pop("kind"), c.pop("px")
     fix = json.load(open(FIXES)).get(name, {}) if os.path.exists(FIXES) else {}
     sizes = json.load(open(SIZES)).get(kind, {}) if os.path.exists(SIZES) else {}       # measured by check_sizes.py: how much too big
     out = dict(c, tall=px)
+    ext = "webp" if name in foes_extra.FOES else "png"         # the later ones are kept small in the repository too
+    if ext != "png":
+        out["ext"] = ext
     for sheet in ("walk", "act"):
         a = cut(SRC + "e_%s_%s.webp" % (name, sheet))
         figs = figures(no_floor(a) if sheet == "walk" else a, 8, 2)
@@ -189,7 +204,7 @@ def build(name):
             else:
                 q = middle(p, 0.55, 1.0)
             frames.append({"at": [round(q * ks[i], 1), im.height]})
-        for f, im, (x, y) in zip(frames, cells, pack(cells, OUT + "%s_%s.png" % (kind, sheet))):
+        for f, im, (x, y) in zip(frames, cells, pack(cells, OUT + "%s_%s.%s" % (kind, sheet, ext))):
             f["rect"] = [x, y, im.width, im.height]
         out[sheet] = frames
     if os.path.exists(SRC + "e_%s_torn.webp" % name):        # 18+: battered, but still coming
@@ -222,10 +237,12 @@ def build(name):
         return kind, out
     figs = figures(cut(SRC + "e_parts_%s.webp" % "_".join(group)), 4 * len(group), len(group))
     mine = figs[group.index(name) * 4:][:4]
+    if name in foes_extra.FOES:
+        head(name, mine[0][0])
     k = px * fix.get("parts", 0.36) / max(mine[0][0].shape[0], mine[0][0].shape[1]) / sizes.get("parts", 1.0)      # the head gives the scale
     cells = [small(f[0], k * sizes.get("parts", 1.0) / sizes.get("parts%d" % i, sizes.get("parts", 1.0))) for i, f in enumerate(mine)]
     out["parts"] = [{"at": [im.width / 2, im.height / 2], "rect": [x, y, im.width, im.height]}
-                    for im, (x, y) in zip(cells, pack(cells, OUT + kind + "_parts.png", 512))]
+                    for im, (x, y) in zip(cells, pack(cells, OUT + kind + "_parts." + ext, 512))]
     return kind, out
 
 
@@ -237,4 +254,6 @@ if __name__ == "__main__":
         for kind, d in pool.imap_unordered(build, sys.argv[1:] or list(CAST)):
             data[kind] = d
             print(kind)
+    for k, (big, _, _, _, _) in foes_extra.SMALL.items():      # the small ones wear the pictures of the big
+        data[k] = {"as": big}
     json.dump(dict(sorted(data.items())), open(path, "w"), separators=(",", ":"))

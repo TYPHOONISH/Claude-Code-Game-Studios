@@ -7,6 +7,8 @@ var main: Node3D
 var nick := ""
 var ranked := false                                           # no tables of the best without our own accounts
 var ranks := {}
+var pals := {}                  # no friends here: they need our own server
+var bid := ""
 
 
 static func here() -> bool:
@@ -34,4 +36,21 @@ func open() -> void:
 
 
 func ask_ranks() -> void:
+	pass
+
+
+## Nobody can be a friend in this edition.
+func signed() -> bool:
+	return false
+
+
+func look() -> void:
+	pass
+
+
+func pal(_what := "", _who := "", _room := "") -> void:
+	pass
+
+
+func add_pal() -> void:
 	pass

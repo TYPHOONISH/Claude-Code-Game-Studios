@@ -403,7 +403,7 @@ func layout_friends(L: Dictionary) -> void:
 			break
 		var y := 164.0 + k * 76.0
 		if _rows[i].get("asks", false):
-			L["yes%d" % k] = _b(960, y + 8, 136, 56, Words.t("ПРИНЯТЬ"), "gold", {"size": 19})
+			L["yes%d" % k] = _b(936, y + 8, 160, 56, Words.t("ПРИНЯТЬ"), "gold", {"size": 19})
 			L["nope%d" % k] = _b(1104, y + 8, 116, 56, Words.t("НЕТ"), "grey", {"size": 19})
 		elif _rows[i].get("sent", false):
 			L["drop%d" % k] = _b(1104, y + 8, 116, 56, Words.t("ОТМЕНА"), "grey", {"size": 17})

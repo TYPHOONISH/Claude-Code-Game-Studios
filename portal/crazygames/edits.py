@@ -50,8 +50,9 @@ EDITS = {
     # the first press of PLAY leads into the fight; what was skipped waits in the diary
     ('				elif main.meta.scene_new("intro"):\n					main.play_scene("intro", func() -> void: main.mode = "map")\n',
      '				elif main.stars_best.is_empty() and main.meta.scene_new("intro"):\n					main.meta.s.scenes["intro"] = true\n					main.meta.s.scenes["metro_platform"] = true\n					main._set_mission(0)\n					main.launch()\n'),
-    # a room for two needs our own server, which knows only our own pages
-    ('	L["duo"] = _b(150 - ui._ox * 0.72, 628, 236, 78, Words.t("ВДВОЁМ"), "red", {"ic": "skins", "size": 28})\n', ''),
+    # the lobby and the friends need our own server, which knows only our own pages
+    ('	L["duo"] = _b(150 - ui._ox * 0.72, 628, 236, 78, Words.t("ЛОББИ"), "red", {"ic": "skins", "size": 28})\n', ''),
+    ('	L["profile"] = {"rect": Rect2(12, 8, 318, 62), "label": "", "hidden": true, "col": Color.WHITE}\n', ''),
     # not for 12 years; the site has its own full-screen button
     ('["adult", "Режим 18+", "blood"], ', ''),
     ('	L["full"] = _b(660, 370, 554 if back_to == "pause" else 336, 74, Words.t("ВО ВЕСЬ ЭКРАН"), "violet", {"ic": "aim", "size": 24})\n', ''),

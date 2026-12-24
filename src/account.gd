@@ -15,6 +15,7 @@ var _asked := false
 var pals := {}                  # friends: {list, asks, sent, calls}, as the server told last
 var bid := ""                   # who is to be called as soon as my lobby has a number
 var _pal_t := 6.0               # s until the server hears of me again
+var _did := ""
 var _heard := {}                # invitations and requests already shown
 
 
@@ -172,6 +173,9 @@ func _friends() -> void:
 	if not signed():
 		return
 	_pal_t -= EVERY
+	if doing() != _did:                               # the friends see soon that he went into a fight or a lobby
+		_did = doing()
+		_pal_t = minf(_pal_t, 2.0)
 	if _pal_t <= 0.0:
 		pal()
 	if bid != "" and main.coop.on() and main.coop.code.length() == 5:

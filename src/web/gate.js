@@ -51,6 +51,11 @@
     "You are friends already": ["Ви вже друзі", "Вы ўжо сябры", "Już jesteście znajomymi", "Ihr seid schon Freunde"],
     "Too many friends": ["Забагато друзів", "Занадта шмат сяброў", "Za dużo znajomych", "Zu viele Freunde"],
     "Too many requests. Wait an hour": ["Забагато запитів. Зачекай годину", "Занадта шмат запытаў. Пачакай гадзіну", "Za dużo zaproszeń. Poczekaj godzinę", "Zu viele Anfragen. Warte eine Stunde"],
+    "CHOOSE A PHOTO": ["ВИБРАТИ ФОТО", "ВЫБРАЦЬ ФОТА", "WYBIERZ ZDJĘCIE", "FOTO WÄHLEN"],
+    "DONE": ["ГОТОВО", "ГАТОВА", "GOTOWE", "FERTIG"],
+    "Only friends see your photo. Drag it and set the size": ["Фото бачать лише друзі. Посунь його і вибери розмір", "Фота бачаць толькі сябры. Перасунь яго і выберы памер", "Zdjęcie widzą tylko znajomi. Przesuń je i ustaw rozmiar", "Nur Freunde sehen dein Foto. Verschiebe es und stelle die Größe ein"],
+    "This file is not a picture": ["Цей файл не схожий на картинку", "Гэты файл не падобны на карцінку", "Ten plik nie jest obrazem", "Diese Datei ist kein Bild"],
+    "Size": ["Розмір", "Памер", "Rozmiar", "Größe"],
     "BACK": ["НАЗАД", "НАЗАД", "WSTECZ", "ZURÜCK"],
     "The account and all progress will be gone forever.": ["Акаунт і весь прогрес зникнуть назавжди.", "Акаўнт і ўвесь прагрэс знікнуць назаўсёды.", "Konto i cały postęp znikną na zawsze.", "Das Konto und der ganze Fortschritt sind dann für immer weg."],
     "DELETE FOREVER": ["ВИДАЛИТИ НАЗАВЖДИ", "ВЫДАЛІЦЬ НАЗАЎСЁДЫ", "USUŃ NA ZAWSZE", "FÜR IMMER LÖSCHEN"],
@@ -137,6 +142,9 @@
       <div class="say" role="alert"></div><button class="go">${T('СМЕНИТЬ', 'CHANGE')}</button><button type="button" class="alt back" data-do="me">${T('НАЗАД', 'BACK')}</button></form>`,
     pal: () => `<form>${field('who', 'text', T('Ник друга', "Friend's nickname"), 'off', 'wide')}
       <div class="say" role="alert"></div><button class="go">${T('ДОБАВИТЬ ДРУГА', 'ADD FRIEND')}</button><button type="button" class="alt back" data-do="close">${T('ЗАКРЫТЬ', 'CLOSE')}</button></form>`,
+    pic: () => `<div class="crop"><canvas width="320" height="320"></canvas><div><input type="range" min="1" max="4" step="0.01" value="1" aria-label="${T('Размер', 'Size')}" disabled>
+      <label class="alt pick">${T('ВЫБРАТЬ ФОТО', 'CHOOSE A PHOTO')}<input type="file" accept="image/*"></label><button class="go" data-do="paint" disabled>${T('ГОТОВО', 'DONE')}</button><button class="alt" data-do="close">${T('ЗАКРЫТЬ', 'CLOSE')}</button></div></div>
+      <div class="say good">${T('Фото видят только друзья. Подвинь его и выбери размер', 'Only friends see your photo. Drag it and set the size')}</div>`,
     forget: () => `<form><div class="say">${T('Аккаунт и весь прогресс исчезнут навсегда.', 'The account and all progress will be gone forever.')}</div>${field('pass', 'password', T('Пароль', 'Password'), 'current-password', 'wide withe')}
       <button class="go">${T('УДАЛИТЬ НАВСЕГДА', 'DELETE FOREVER')}</button><button type="button" class="alt back" data-do="me">${T('НАЗАД', 'BACK')}</button></form>`,
   };
@@ -156,7 +164,54 @@
     }
     tell(text || (name === 'forget' ? T('Аккаунт и весь прогресс исчезнут навсегда.', 'The account and all progress will be gone forever.') : ''));
     if (guest) offerGuest();
+    if (name === 'pic') crop();
     fit();
+  }
+
+  // ---- the picture of the player: cut round on the phone, only a small copy without any data about the photo leaves it
+  const SIDE = 160;
+  let cut = null;                       // {img, x, y: the middle on the photo in parts of it, zoom}
+  function paint(c, side) {
+    const g = c.getContext('2d'), w = cut.img.naturalWidth, h = cut.img.naturalHeight, part = Math.min(w, h) / cut.zoom;
+    cut.x = Math.min(1 - part / w / 2, Math.max(part / w / 2, cut.x)); cut.y = Math.min(1 - part / h / 2, Math.max(part / h / 2, cut.y));
+    g.fillStyle = '#1a0f38'; g.fillRect(0, 0, side, side); g.imageSmoothingQuality = 'high';
+    g.drawImage(cut.img, cut.x * w - part / 2, cut.y * h - part / 2, part, part, 0, 0, side, side);
+    return part;
+  }
+  function photo(url) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }); }
+  function crop() {
+    const c = $('canvas'), size = $('[type=range]'), file = $('[type=file]');
+    let hold = null;
+    cut = null;
+    file.addEventListener('change', async () => {
+      if (!file.files[0]) return;
+      const url = URL.createObjectURL(file.files[0]);
+      try {
+        const img = await photo(url);
+        if (view !== 'pic') return;
+        cut = { img, x: 0.5, y: 0.5, zoom: 1 };
+        size.value = 1; size.disabled = $('.go').disabled = false;
+        paint(c, c.width); tell(T('Фото видят только друзья. Подвинь его и выбери размер', 'Only friends see your photo. Drag it and set the size'), true);
+      } catch (e) { tell(T('Этот файл не похож на картинку', 'This file is not a picture')); }
+      file.value = '';
+    });
+    size.addEventListener('input', () => { cut.zoom = Number(size.value); paint(c, c.width); });
+    c.addEventListener('pointerdown', (e) => { if (cut) { hold = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); } });
+    c.addEventListener('pointermove', (e) => {
+      if (!hold) return;
+      const k = Math.min(cut.img.naturalWidth, cut.img.naturalHeight) / cut.zoom / c.clientWidth;
+      cut.x -= (e.clientX - hold.x) * k / cut.img.naturalWidth; cut.y -= (e.clientY - hold.y) * k / cut.img.naturalHeight;
+      hold = { x: e.clientX, y: e.clientY }; paint(c, c.width);
+    });
+    for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, () => { hold = null; });
+  }
+  const small = (img) => { const c = document.createElement('canvas'), was = cut; c.width = c.height = SIDE; cut = { img, x: 0.5, y: 0.5, zoom: 1, ...(was && was.img === img ? was : {}) }; paint(c, SIDE); cut = was; return c.toDataURL('image/jpeg', 0.85).split(',')[1]; };
+  let pics = [];                        // pictures the game has not taken yet: {id, data, mine: just chosen}
+  async function send() {               // the server gets the picture once it is known whose it is
+    const mine = box.get('pic');
+    if (!mine || !acc || !acc.token || mine.sent === acc.id || me.face !== mine.id) return;
+    const r = await api('pals', { ...me, do: 'paint', pic: mine.data, id: mine.id }, acc.token), now = box.get('pic');
+    if (r.said === 'painted' && now && now.id === mine.id && acc) box.set('pic', { ...now, sent: acc.id });
   }
   function close() { root.className = ''; root.replaceChildren(); view = ''; if (document.activeElement) document.activeElement.blur(); const c = document.getElementById('canvas'); if (c) c.focus(); }
   function offerGuest() {
@@ -166,6 +221,11 @@
   }
 
   const DO = {
+    paint() {
+      if (!cut) return;
+      const mine = { id: 'pic_' + [...crypto.getRandomValues(new Uint8Array(4))].map((b) => b.toString(16).padStart(2, '0')).join(''), data: small(cut.img) };
+      box.set('pic', mine); pics.push({ ...mine, mine: true }); cut = null; close();
+    },
     join: () => open('join'), in: () => open('in'), me: () => open('me'), fresh: () => open('fresh'), forget: () => open('forget'), close,
     guest() { gift = { guest: true }; close(); },
     async out() {
@@ -191,7 +251,7 @@
     speak(e.target.value); box.set('lang', lang); open(view);
     for (const [n, v] of had) $(`[name=${n}]`).value = v;
   });
-  root.addEventListener('input', (e) => { if (e.target.tagName !== 'INPUT') return; e.target.classList.remove('bad'); if (view !== 'forget') tell(''); });
+  root.addEventListener('input', (e) => { if (e.target.tagName !== 'INPUT' || view === 'pic') return; e.target.classList.remove('bad'); if (view !== 'forget') tell(''); });
   root.addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.target, go = form.querySelector('.go'), v = Object.fromEntries(new FormData(form)), was = view;
@@ -263,7 +323,18 @@
     return r.said;
   }
   window.__gate = {
-    pal(what) { const b = JSON.parse(what); me = { face: b.face, level: b.level, doing: b.doing }; if (!b.do) { delete b.do; delete b.who; delete b.room; } friend(b); },
+    pal(what) { const b = JSON.parse(what); me = { face: b.face, level: b.level, doing: b.doing }; if (!b.do) { delete b.do; delete b.who; delete b.room; } friend(b); send(); },
+    picture() { open('pic'); },
+    async pic(who, id) {                // the picture `id` of a friend, or my own on another phone (who = '')
+      const had = box.get('pic');
+      if (!who && had && had.id === id) { pics.push(had); return; }
+      if (!acc || !acc.token) return;
+      const r = await api('pals', { do: 'look', who: who || acc.nick }, acc.token);
+      if (r.status !== 200 || !r.pic) return;
+      // drawn anew by the browser: whatever was sent, the game gets a small plain picture
+      try { pics.push({ id: r.pic.id, data: small(await photo('data:image/jpeg;base64,' + r.pic.data)) }); } catch (e) {}
+    },
+    pics() { const p = pics; pics = []; return p.length ? JSON.stringify(p) : ''; },
     pals() { const p = pals; pals = ''; return p; },
     add() { if (acc) open('pal'); },
     async ask(mine) {                   // hands in the results of this phone and brings the tables

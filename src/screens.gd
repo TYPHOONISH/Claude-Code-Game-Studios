@@ -125,7 +125,7 @@ func _mode_card(id: String) -> Dictionary:
 		var t: Dictionary = main.trial()
 		var md: Dictionary = main.meta.d.mods[t.mod]
 		return {"mode": "daily", "name": Words.t("Испытание дня"), "sub": Words.t("Награда получена") if int(main.meta.s.daily_day) >= day else Words.t("Награда: 150 монет, 2 кр."), "place": t.place, "icon": "calendar",
-			"about": Words.t("Убей %d. Условие «%s»: %s.") % [int(main.meta.d.daily.target), md.name, md.about], "open": main.won("metro_platform"), "daily": true}
+			"about": Words.t("Убей %d. Условие «%s»: %s.") % [int(main.meta.d.daily.target), md.name, md.about], "open": main.won("metro_platform"), "daily": true, "left": Words.t("ещё %d ч") % ceili(main.meta.to_reset() / 3600.0)}
 	var m: Dictionary = main.meta.d.modes[id]
 	var out := {"mode": id, "name": m.name, "sub": m.sub, "place": m.place, "about": m.about, "open": main.won(m.get("after", "")), "icon": m.icon, "air": ""}
 	if id == "tower":
@@ -141,7 +141,7 @@ func _mode_card(id: String) -> Dictionary:
 	elif id == "event":
 		var e: Dictionary = main.arena.event(day)
 		var next: Dictionary = main.arena.event_next()
-		out.merge({"name": e.name, "icon": e.icon, "place": e.place, "air": e.air, "daily": true,
+		out.merge({"name": e.name, "icon": e.icon, "place": e.place, "air": e.air, "daily": true, "left": Words.t("ещё %d дн.") % main.arena.event_left(day),
 			"sub": Words.t("Очки: %d / %d") % [int(main.meta.s.event_pts), int(next.at)] if not next.is_empty() else Words.t("Все награды недели получены"),
 			"about": Words.t("Событие недели, осталось дней: %d. ") % main.arena.event_left(day) + e.about}, true)
 	return out
@@ -280,17 +280,20 @@ func _l_place(L: Dictionary) -> void:
 		L["start"] = _b(960, 548, 280, 84, Words.t("НАЧАТЬ"), "gold", {"ic": "play"})
 
 
-## The arena: the main modes on big cards, the others small in a row below.
+const APART := 34.0            # between the modes of the day and those that are always there
+
+## The arena: the main modes on big cards; below, small, those that change with time and those that are always there.
 func _l_arena(L: Dictionary, list: Array) -> void:
 	var big := int(main.meta.d.arena.main)
+	var brief := int(main.meta.d.arena.brief)
 	var left: float = 20.0 - ui._ox * 0.72
 	var wide: float = 1280.0 - left * 2.0
 	for i in range(list.size()):
 		var n := big if i < big else list.size() - big
 		var gap := 14.0 if i < big else 8.0
-		var w: float = (wide - gap * (n - 1)) / n
+		var w: float = (wide - gap * (n - 1) - (0.0 if i < big else APART)) / n
 		var k := i if i < big else i - big
-		L["card_%d" % i] = {"rect": Rect2(left + k * (w + gap), 90.0 if i < big else 418.0, w, 288.0 if i < big else 112.0), "label": "", "col": Color.WHITE, "card": list[i]}
+		L["card_%d" % i] = {"rect": Rect2(left + k * (w + gap) + (APART if k >= brief and i >= big else 0.0), 122.0 if i < big else 428.0, w, 262.0 if i < big else 118.0), "label": "", "col": Color.WHITE, "card": list[i]}
 	if main.card_sel < list.size() and list[main.card_sel].open:
 		L["start"] = _b(960, 624, 280, 84, Words.t("НАЧАТЬ"), "gold", {"ic": "play"})
 
@@ -534,7 +537,7 @@ func act() -> void:
 		if main.mode == "heroes" and gallery >= 0:
 			gallery = -1
 			return
-		if main.mode == "coop" and lobby.sheet != "":
+		if main.mode in ["coop", "friends"] and lobby.sheet != "":
 			lobby.sheet = ""
 			return
 		if main.mode == "coop":                      # the lobby stays: he only looks around
@@ -1239,13 +1242,27 @@ func _snow(tone: Color, up := false) -> void:
 		ui.Living.spot(ui, full.position + Vector2(x, full.size.y - y if up else y), size, Color(tone, 0.35 + 0.4 * a))
 
 
+## The name of a group of cards between two thin lines, from x0 to x1.
+func _head(s: String, x0: float, x1: float, y: float, col: Color) -> void:
+	var mid := (x0 + x1) * 0.5
+	var room := x1 - x0 - 40.0
+	ui._fit(s, Vector2(mid, y), 23, room, col)
+	var half: float = minf(ui.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x, room) * 0.5 + 16.0
+	for r in [Rect2(x0 + 6.0, y - 10, mid - half - x0 - 6.0, 4), Rect2(mid + half, y - 10, x1 - 6.0 - mid - half, 4)]:
+		if r.size.x > 6.0:
+			ui._pill(r, Color(col, 0.55), 2.0)
+
+
 func _d_arena() -> void:
 	var c := chapter()
 	_title(c.name)
 	var L := layout()
 	var list := cards(c)
 	var big := int(main.meta.d.arena.main)
-	ui._text(Words.t("ДРУГИЕ РЕЖИМЫ"), Vector2(640, 407), 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	var brief := big + int(main.meta.d.arena.brief)
+	_head(Words.t("ГЛАВНЫЕ РЕЖИМЫ"), L.card_0.rect.position.x, L["card_%d" % (big - 1)].rect.end.x, 111.0, GOLD)
+	_head(Words.t("ВРЕМЕННЫЕ РЕЖИМЫ"), L["card_%d" % big].rect.position.x, L["card_%d" % (brief - 1)].rect.end.x, 416.0, Color(0.6, 1.0, 0.7))
+	_head(Words.t("ПОСТОЯННЫЕ РЕЖИМЫ"), L["card_%d" % brief].rect.position.x, L["card_%d" % (list.size() - 1)].rect.end.x, 416.0, Color(0.78, 0.66, 1.0))
 	for i in range(list.size()):
 		var n := "card_%d" % i
 		var k: Dictionary = list[i]
@@ -1268,7 +1285,7 @@ func _d_arena() -> void:
 				"rogue":
 					ui._walker("walker", Vector2(at.x - 118.0, foot), 140.0, 1.0, dim, 130.0)
 					ui._walker("runner", Vector2(at.x + 118.0, foot), 140.0, -1.0, dim, 130.0)
-				"tower": ui._walker("boss", Vector2(at.x + 104.0, foot), 154.0, -1.0, dim, 150.0)
+				"tower": ui._walker("boss", Vector2(at.x + 104.0, foot), 134.0, -1.0, dim, 150.0)
 				"bosses":
 					ui._walker("krasnukh", Vector2(at.x - 112.0, foot), 150.0, 1.0, dim, 140.0)
 					ui._walker("granny", Vector2(at.x + 112.0, foot), 140.0, -1.0, dim, 140.0)
@@ -1286,15 +1303,17 @@ func _d_arena() -> void:
 			ui._thumb(k.place, th, i)
 			ui._pill(th, Color(0.03, 0.01, 0.09, 0.62), 12.0)
 			if k.open:
-				ui._icon(k.icon, Vector2(r.get_center().x, th.position.y + 30), 24)
+				ui._icon(k.icon, Vector2(r.get_center().x, th.position.y + (24 if k.has("left") else 30)), 21 if k.has("left") else 24)
 			else:
 				ui._lock(Vector2(r.get_center().x, th.position.y + 30), 17)
-			ui._fit(k.name, Vector2(r.get_center().x, th.end.y - 14), 20, th.size.x - 14, Color(0.6, 1.0, 0.7) if k.get("daily", false) and k.open else tone)
+			if k.has("left") and k.open:                   # how long it stays
+				ui._fit(k.left, Vector2(r.get_center().x, th.end.y - 9), 16, th.size.x - 14, GOLD)
+			ui._fit(k.name, Vector2(r.get_center().x, th.end.y - (30 if k.has("left") and k.open else 16)), 20, th.size.x - 14, Color(0.6, 1.0, 0.7) if k.get("daily", false) and k.open else tone)
 		ui._pop()
 	if main.card_sel < list.size():
 		var k: Dictionary = list[main.card_sel]
 		var tail: String = "" if main.card_sel < big else String(k.sub) + ". "
-		ui._para(tail + k.about if k.open else Words.t("Сначала пройди предыдущую миссию."), Rect2(150, 540, 980, 60), 22, Color.WHITE, true)
+		ui._para(tail + k.about if k.open else Words.t("Сначала пройди предыдущую миссию."), Rect2(150, 554, 980, 60), 22, Color.WHITE, true)
 
 
 func _d_place() -> void:

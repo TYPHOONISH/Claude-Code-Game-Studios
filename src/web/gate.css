@@ -41,6 +41,13 @@
 #gate.low{background-image:none}
 #gate.low .hall{justify-content:flex-start;padding-top:4px}
 #gate.low .note,#gate.low .tabs{display:none}
+#gate .crop{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;margin-bottom:8px}
+#gate .crop canvas{width:min(190px,34vw);aspect-ratio:1;border-radius:50%;border:4px solid #f5e6ec;background:#1a0f38;touch-action:none;cursor:grab}
+#gate .crop>div{display:grid;gap:4px}
+#gate .crop [type=range]{width:100%;height:34px;padding:0;margin:0;border:0;background:none;box-shadow:none;-webkit-appearance:auto;appearance:auto;accent-color:#ffc53d}
+#gate .crop [disabled]{opacity:.45}
+#gate .pick{display:flex;align-items:center;justify-content:center;margin:0;position:relative;cursor:pointer}
+#gate .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;border:0}
 @media (orientation:landscape) and (max-height:480px){
  #gate:not(.over):not(.low){background-size:max(100vw,216.7vh) auto;background-position:center -5vh;background-color:#0b0a18}
  #gate:not(.low) .hall{padding-bottom:4px}

@@ -113,3 +113,8 @@ Bosses of the other modes (arena, boss rush, endless, defence, two players) take
 - Friends and profile: icons of friends (two faces), add a friend, invitation, link, search for a partner, profile; a background of
   the profile window; now they borrow the T-shirt, the gift, the target and the hand.
 - Tower: 30 places, the picture of the tower for climbing, the top reward.
+
+## Pictures for the STORY tab (user, 2026-12-25: later, after the bosses and the tower)
+- A drawn picture for every scene of the story, shown on its card in the tab and behind the talk itself, so that the tab is
+  interesting and beautiful; one cover per act.
+- Icons: friends, search for a partner, "upload a photo" (they borrow the T-shirt, the target and the gift now).

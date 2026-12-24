@@ -808,6 +808,9 @@ func _hero(id: String) -> Dictionary:
 
 ## Portrait of a mate: a file of assets/ui/avatars.
 func face_of(m: Dictionary) -> String:
+	for f in main.account.pals.get("list", []):      # a friend shows the picture he has picked
+		if String(f.nick) == String(m.get("nick", "")) and main.ui.has_face(String(f.face)):
+			return String(f.face)
 	var h := _hero(m.get("hero", "vesper"))
 	var id: String = m.get("skin", "")
 	if id == "":

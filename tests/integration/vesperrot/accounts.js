@@ -63,10 +63,18 @@ const ask = async (what, body = {}, token = "", head = {}) => {
 	ok((await pals({ do: "call", who: rn, room: "12345" }, a.token)).said === "nobody", "only friends can be called");
 	const f2 = await pals({ face: "lisa", level: 7, doing: "fight" }, other.token);
 	ok(f2.asks.length === 1 && f2.asks[0].nick === nick && f2.asks[0].level === 12 && !("ago" in f2.asks[0]), "the other one sees who asks");
+	const pic = "/9j/" + "Ab+/".repeat(900) + "AA==", id = "pic_00c0ffee";
+	ok((await pals({ do: "paint", pic, id }, a.token)).said === "painted", "a photo is kept");
+	for (const bad of [{ pic: "iVBOR" + pic, id }, { pic, id: "hero" }, { pic: "/9j/" + "A".repeat(30000), id }, { pic: "/9j/<script>" + pic, id }, { id }])
+		ok((await pals({ do: "paint", ...bad }, a.token)).said === "nobody", "what is not a small photo is refused");
+	const see = async (who, tk) => (await pals({ do: "look", who }, tk)).pic;
+	ok((await see(nick, a.token)).data === pic, "one's own photo on another phone");
+	ok(!(await see(nick, other.token)), "not a friend yet: no photo");
 	ok((await pals({ do: "yes", who: rn }, a.token)).list.length === 0, "nobody says yes for another");
 	ok((await pals({ face: "lisa", level: 7, doing: "fight", do: "yes", who: nick }, other.token)).list[0].nick === nick, "yes");
 	const f3 = await pals({}, a.token), pal = f3.list[0];
 	ok(pal.nick === rn && pal.face === "lisa" && pal.level === 7 && pal.ago <= 90 && !f3.sent.length, "friends see each other");
+	ok((await see(nick, other.token)).id === id && !(await see(rn, a.token)), "a friend sees the photo; who has none has none");
 	ok((await pals({ do: "add", who: rn }, a.token)).said === "already", "already friends");
 	ok((await pals({ do: "call", who: rn, room: "<b>" }, a.token)).said === "nobody" && (await pals({ do: "call", who: rn, room: "12345" }, a.token)).said === "called", "a call into a lobby");
 	const f4 = await pals({}, other.token);

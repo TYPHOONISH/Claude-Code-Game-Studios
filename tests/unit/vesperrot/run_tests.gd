@@ -1027,6 +1027,34 @@ func _test_coop(g: Node3D) -> void:
 	g.mode = "title"
 
 
+## The portrait of the player: picked from ours or uploaded; friends see it, strangers see the hero.
+func _test_avatar(g: Node3D) -> void:
+	var L: RefCounted = g.ui.screens.lobby
+	var a: Node = g.account
+	var had: Dictionary = a.pals
+	g.meta.s.avatar = ""
+	var plain: String = g.ui.my_face()
+	for id in L.OURS:
+		check(g.ui.has_face(id), "there is a portrait " + id)
+	check(L.face_open("boss") and L.face_open("hero"), "monsters and the first hero are free")
+	check(L.face_open("hero_blood") == g.is_owned("hero_blood"), "a portrait of a skin comes with the skin")
+	g.meta.s.avatar = "boss"
+	check(g.ui.my_face() == "boss", "the picked portrait is worn")
+	g.meta.s.avatar = "pic_00c0ffee"
+	check(g.ui.my_face() == plain, "until the photo is here the hero stands in")
+	var im := Image.create(32, 32, false, Image.FORMAT_RGB8)
+	im.fill(Color.RED)
+	var data := Marshalls.raw_to_base64(im.save_jpg_to_buffer())
+	for bad in [["pic_00c0ffee", "AAAA"], ["hero", data], ["../../../x", data], ["pic_zzzzzzzz", data]]:
+		check(not a.take_pic(bad[0], bad[1]), "not a photo: " + bad[0])
+	check(a.take_pic("pic_00c0ffee", data) and g.ui.my_face() == "pic_00c0ffee", "the photo is worn")
+	a.pals = {"list": [{"nick": "Ann", "face": "pic_00c0ffee", "level": 7, "ago": 1, "doing": "menu"}]}
+	check(g.coop.face_of({"nick": "Ann", "hero": "lisa"}) == "pic_00c0ffee", "a friend shows his picture in the lobby")
+	check(g.coop.face_of({"nick": "Bob", "hero": "lisa"}) == "lisa", "a stranger shows his hero")
+	a.pals = had
+	g.meta.s.avatar = ""
+
+
 ## The lobby: three places, a mode all agree on, and what each mode makes of the fight.
 func _test_lobby(g: Node3D) -> void:
 	var c: Node = g.coop
@@ -1035,6 +1063,9 @@ func _test_lobby(g: Node3D) -> void:
 	check(c.state == c.WAITING and c.host and c.on() and not c.active(), "alone in the lobby")
 	g.mode = "coop"
 	check(g.ui._layout().has("plus0") and g.ui._layout().has("plus2") and g.ui._layout().ready.off, "two free places, nobody to be ready with")
+	L.sheet = "plus"
+	check(g.ui._layout().keys().filter(func(k: String) -> bool: return k not in ["shut", "back"]) == ["pals", "seek"], "behind the plus: friends or a stranger, nothing else")
+	L.sheet = ""
 	c._got({"sys": "come", "seat": 1})
 	c._got({"sys": "come", "seat": 2})
 	c._got({"f": 1, "e": [["me", "lisa", "", 7, "Ann", false]]})
@@ -1046,6 +1077,7 @@ func _test_lobby(g: Node3D) -> void:
 	check(c.what == "tower" and c._out.has(["pick", "tower", -1]), "anybody may choose, the leader repeats it for all")
 	c._got({"f": 2, "e": [["pick", "nonsense", -1], ["pick", "story", 99999]]})
 	check(c.what == "story" and c.nth < g.tuning.missions.size(), "nonsense is not chosen")
+	_test_avatar(g)
 	c.pick("story")
 	check(c.nth >= 0 and not g.tuning.missions[c.nth].has("rule") and c.nth <= c.front(), "a mission that all may play")
 	c.place = ""

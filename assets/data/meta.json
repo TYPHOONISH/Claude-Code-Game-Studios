@@ -1922,7 +1922,7 @@
   "tier_xp": 1300,
   "main": "yuki_kitsune",
   "start": 20808,
-  "days": 35,
+  "days": 64,
   "tiers": [
    {
     "free": {
@@ -2620,7 +2620,7 @@
   "name": "РЕЖИМЫ",
   "color": "#ff9a3c",
   "icon": "cup",
-  "main": 3,
+  "main": 3, "brief": 2,
   "modes": [
    "rogue",
    "tower",

@@ -31,7 +31,7 @@ func fresh() -> Dictionary:
 		"gift_day": 0, "gift_n": 0, "task_day": 0, "tasks": [], "feats": {}, "scenes": {}, "heroes": {"vesper": true}, "hero": "vesper",
 		"pass_xp": 0, "pass_free": {}, "pass_gold": {}, "gold": false, "vip": false, "vip_day": 0, "daily_day": 0, "chest_day": 0, "bought": {},
 		"tower": 0, "week_no": 0, "event_pts": 0, "pacts": [], "pact_chest": false, "seen_day": 0, "away": 0,
-		"econ": 0, "board": {}, "board_paid": 0, "season": 0, "plans": 0, "boost": 0, "ability": "", "told": {}, "trail": {}, "sale_week": 0, "won_day": {}}
+		"econ": 0, "board": {}, "board_paid": 0, "season": 0, "plans": 0, "boost": 0, "ability": "", "told": {}, "trail": {}, "sale_week": 0, "won_day": {}, "avatar": ""}
 
 
 ## Takes a saved state; keys a newer version added keep their first values.

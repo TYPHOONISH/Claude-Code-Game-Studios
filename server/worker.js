@@ -242,7 +242,7 @@ const MAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,180}\.[^\s@<>"'.]{2,24}$/;
 const ROUNDS = 3;                                     // times 100000, the most one call of PBKDF2 may take here
 const SESSION = 180 * 86400;                          // s a phone stays signed in without being used
 const SAVE_MAX = 200000;
-const TRIES = { login: [8, 900], ip: [40, 900], join: [10, 3600], top: [60, 600], pal: [20, 3600], call: [40, 600] };    // [how many, in how many seconds]
+const TRIES = { login: [8, 900], ip: [40, 900], join: [10, 3600], top: [60, 600], pal: [20, 3600], call: [40, 600], pic: [15, 3600] };    // [how many, in how many seconds]
 
 /** The tables of the best: the most a number can honestly be, and whether it starts anew every Monday (UTC). */
 const BOARDS = { wave: { most: 400, weekly: true }, timed: { most: 1500, weekly: true }, tower: { most: 2000, weekly: false } };
@@ -253,6 +253,8 @@ const PALS = 60;                                      // friends one can have
 const AWAKE = 80;                                     // s since the last word of a phone that still counts as playing now
 const CALL = 150;                                     // s an invitation into a lobby is good for
 const DOING = ["menu", "lobby", "fight"];
+const PIC = /^\/9j\/[A-Za-z0-9+/]{200,23990}={0,2}$/;    // a small JPEG in base64: the picture a player uploaded
+const PIC_ID = /^pic_[a-z0-9]{8}$/;
 
 const enc = new TextEncoder();
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -292,6 +294,7 @@ export class Players extends DurableObject {
 		this.sql.exec("CREATE INDEX IF NOT EXISTS pals_b ON pals (b)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS live (player TEXT PRIMARY KEY, at INTEGER NOT NULL, face TEXT NOT NULL, level INTEGER NOT NULL, doing TEXT NOT NULL)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS calls (a TEXT NOT NULL, b TEXT NOT NULL, room TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b))");
+		this.sql.exec("CREATE TABLE IF NOT EXISTS pics (player TEXT PRIMARY KEY, id TEXT NOT NULL, data TEXT NOT NULL)");
 		this.sql.exec("CREATE INDEX IF NOT EXISTS best_order ON best (board, week, n DESC, at)");
 	}
 
@@ -354,16 +357,21 @@ export class Players extends DurableObject {
 	/**
 	 * Friends: a phone says that it is awake ({face, level, doing}), may do one thing with the player `who`
 	 * (add, yes, no, drop, call into `room`, heard = the invitation was seen) and gets the whole list back.
+	 * "paint" keeps the picture the player uploaded; "look" brings the picture of `who`: his own or an accepted friend's, nobody else's.
 	 * Others are known by the nickname only.
 	 */
 	pals(p, body) {
 		const str = (k) => (typeof body[k] === "string" ? body[k] : "");
 		const t = now();
-		let said = "";
+		let said = "", pic;
 		if (DOING.includes(body.doing))
 			this.sql.exec("INSERT INTO live VALUES (?, ?, ?, ?, ?) ON CONFLICT (player) DO UPDATE SET at = excluded.at, face = excluded.face, level = excluded.level, doing = excluded.doing",
 				p.id, t, /^[a-z0-9_]{1,24}$/.test(str("face")) ? str("face") : "hero", Number.isInteger(body.level) ? Math.min(999, Math.max(1, body.level)) : 1, body.doing);
-		if (str("do")) {
+		if (str("do") === "paint") {
+			if (!PIC.test(str("pic")) || !PIC_ID.test(str("id"))) said = "nobody";
+			else if (!this.may("pic", p.id)) said = "often";
+			else { this.sql.exec("INSERT OR REPLACE INTO pics VALUES (?, ?, ?)", p.id, str("id"), str("pic")); said = "painted"; }
+		} else if (str("do")) {
 			const q = this.one("SELECT id, nick FROM players WHERE nick_key = ?", str("who").normalize("NFKC").trim().replace(/ +/g, " ").toLowerCase());
 			const bond = q && this.bond(p.id, q.id);
 			switch (str("do")) {
@@ -390,6 +398,9 @@ export class Players extends DurableObject {
 					else if (!this.may("call", p.id)) said = "often";
 					else { this.sql.exec("INSERT OR REPLACE INTO calls VALUES (?, ?, ?, ?)", p.id, q.id, str("room"), t); said = "called"; }
 					break;
+				case "look":
+					if (q && (q.id === p.id || bond && bond.ok)) pic = this.one("SELECT id, data FROM pics WHERE player = ?", q.id);
+					break;
 				case "heard":
 					if (q) this.sql.exec("DELETE FROM calls WHERE a = ? AND b = ?", q.id, p.id);
 			}
@@ -398,7 +409,7 @@ export class Players extends DurableObject {
 			JOIN players ON players.id = CASE WHEN pals.a = ?1 THEN pals.b ELSE pals.a END LEFT JOIN live ON live.player = players.id WHERE pals.a = ?1 OR pals.b = ?1 LIMIT 300`, p.id).toArray();
 		const face = (r) => ({ nick: r.nick, face: r.face || "hero", level: r.level || 1 });
 		return {
-			said,
+			said, pic,
 			list: rows.filter((r) => r.ok).map((r) => ({ ...face(r), ago: Math.max(0, t - Math.max(r.seen, r.at || 0)), doing: r.at && t - r.at < AWAKE ? r.doing : "" })),
 			asks: rows.filter((r) => !r.ok && !r.mine).map(face),
 			sent: rows.filter((r) => !r.ok && r.mine).map((r) => r.nick),
@@ -473,6 +484,7 @@ export class Players extends DurableObject {
 		this.sql.exec("DELETE FROM pals WHERE a = ? OR b = ?", p.id, p.id);
 		this.sql.exec("DELETE FROM calls WHERE a = ? OR b = ?", p.id, p.id);
 		this.sql.exec("DELETE FROM live WHERE player = ?", p.id);
+		this.sql.exec("DELETE FROM pics WHERE player = ?", p.id);
 		this.sql.exec("DELETE FROM players WHERE id = ?", p.id);
 		return [200, {}];
 	}

@@ -54,3 +54,7 @@ func pal(_what := "", _who := "", _room := "") -> void:
 
 func add_pal() -> void:
 	pass
+
+
+func add_pic() -> void:
+	pass

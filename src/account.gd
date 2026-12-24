@@ -17,6 +17,7 @@ var bid := ""                   # who is to be called as soon as my lobby has a 
 var _pal_t := 6.0               # s until the server hears of me again
 var _did := ""
 var _heard := {}                # invitations and requests already shown
+var _pics := {}                 # uploaded pictures asked for: id -> when to ask again
 
 
 ## True when the page has the door in it.
@@ -79,6 +80,7 @@ func _process(dt: float) -> void:
 			var a: Variant = JSON.parse_string(tables)
 			take_ranks(a if a is Dictionary else {"error": "net"})
 	_friends()
+	_pictures()
 	if not _gift.is_empty() and main.mode in main.MENUS:      # never in the middle of a fight
 		var g := _gift
 		_gift = {}
@@ -223,6 +225,55 @@ func invite() -> void:
 		main.ui.screens._go("coop")
 		main.ui.screens.back_to = "map"
 		main.coop.open(room)}
+
+
+# ---------------------------------------------------------------- the picture of the player
+## Is this the name of a picture somebody uploaded?
+static func is_pic(face: String) -> bool:
+	return face.length() == 12 and face.begins_with("pic_") and face.substr(4).is_valid_hex_number()
+
+
+## The window of the page where a photo is chosen and cut.
+func add_pic() -> void:
+	if ranked:
+		JavaScriptBridge.eval("window.__gate.picture()", true)
+
+
+## Uploaded pictures of mine and of my friends come from the page; what is still missing is asked for.
+func _pictures() -> void:
+	var said := str(JavaScriptBridge.eval("window.__gate.pics()", true))
+	if said != "":
+		var list: Variant = JSON.parse_string(said)
+		for p in (list if list is Array else []):
+			if take_pic(String(p.get("id", "")), String(p.get("data", ""))) and p.get("mine", false):
+				main.meta.s.avatar = String(p.id)
+				main._write_save()
+				look()
+				main.ui.screens.lobby.sheet = ""
+				main.ui.screens.say(Words.t("Новая аватарка готова"), true, "level")
+	var want := {}
+	if is_pic(main.meta.s.avatar):
+		want[main.meta.s.avatar] = ""
+	for f in pals.get("list", []):
+		if is_pic(String(f.face)):
+			want[String(f.face)] = String(f.nick)
+	for id: String in want:
+		if main.ui.has_face(id) or Time.get_ticks_msec() < int(_pics.get(id, 0)):
+			continue
+		_pics[id] = Time.get_ticks_msec() + 40000
+		JavaScriptBridge.eval("window.__gate.pic(%s,%s)" % [JSON.stringify(want[id]), JSON.stringify(id)], true)
+
+
+## Makes a portrait of the JPEG in `data` (base64) under the name `id`; false when it is none.
+func take_pic(id: String, data: String) -> bool:
+	if not is_pic(id) or data.length() > 40000:
+		return false
+	var im := Image.new()
+	if im.load_jpg_from_buffer(Marshalls.base64_to_raw(data)) != OK or im.is_empty():
+		return false
+	im.generate_mipmaps()
+	main.ui.add_face(id, ImageTexture.create_from_image(im))
+	return true
 
 
 ## The window with the account.

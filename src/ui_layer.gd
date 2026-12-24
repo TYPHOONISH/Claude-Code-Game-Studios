@@ -1061,8 +1061,20 @@ func _dye_face(id: String, c: Vector2, r: float) -> void:
 	_face(id if _maybe(FACES + id + ".png") != null else "hero", c, r)
 
 
-## The portrait shown in the fight: the chosen hero in what he wears.
+## Is there a portrait of this name: one of ours or an uploaded one?
+func has_face(id: String) -> bool:
+	return id != "" and _maybe(FACES + id + ".png") != null
+
+
+## Puts an uploaded portrait among ours.
+func add_face(id: String, t: Texture2D) -> void:
+	_bg_cache[FACES + id + ".png"] = t
+
+
+## My portrait everywhere: the one picked in the profile, else the chosen hero in what he wears.
 func my_face() -> String:
+	if has_face(main.meta.s.avatar):
+		return main.meta.s.avatar
 	var h: Dictionary = main.meta.hero()
 	var id: String = main.costume()
 	if id == "":
@@ -1410,9 +1422,8 @@ func _top_bar(y: float, money_x := 980.0, level := true) -> void:
 	var li: Dictionary = main.level_info(main.total_xp)
 	var c := Vector2(48, y + 24)
 	_gauge(Rect2(66, y + 2, 262, 44), float(li.into) / float(li.need), Color(0.95, 0.7, 0.1))
-	_disc("disc_gold", c, 31.0)
-	_text("%d" % li.level, c + Vector2(0, 10), 27, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	_text("%d / %d XP" % [li.into, li.need], Vector2(204, y + 30), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0)
+	_face(my_face(), c, 32.0)
+	_fit(Words.t("ур. %d") % li.level + "  ·  %d / %d XP" % [li.into, li.need], Vector2(204, y + 30), 17, 206, Color.WHITE)
 
 
 ## A sum of coins or crystals in three digits at most: 950, 1к, 8,83к, 100к, 1М. `up`: a price, never shown smaller than it is.

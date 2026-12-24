@@ -1,5 +1,5 @@
 ## The screens for playing together: the lobby (src/coop.gd) with its three places and the mode all choose from, the sheet
-## behind the plus signs, and the profile with the list of friends (src/account.gd, pals).
+## behind the plus signs, and the profile with the pictures to pick from and the list of friends (src/account.gd, pals).
 extends RefCounted
 
 const Words := preload("res://src/words.gd")
@@ -9,11 +9,13 @@ const GREEN := Color(0.5, 1.0, 0.6)
 const EDGE := Color(0.42, 0.34, 0.72)
 const PLACES := [300.0, 640.0, 980.0]      # mate, me, mate
 const ROWS := 5                             # friends on a page
+const CALLS := 4                            # and on the sheet of the lobby
+const OURS := ["hero", "lisa", "mefody", "grom", "yuki", "survivor", "boss", "digger", "builder", "spitter",
+	"hero_blood", "hero_frost", "hero_gold", "hero_neon", "hero_night", "hero_toxic", "grom_bear", "yuki_kitsune"]      # portraits to pick from
 const SHEET := Rect2(190, 96, 900, 520)
 
 var screens: RefCounted
-var sheet := ""                 # over the lobby: "" | plus | code
-var digits := ""                # the number being typed
+var sheet := ""                 # over the lobby: "" | plus | pals; over the profile: "" | faces
 var page := 0
 var _rows: Array = []
 
@@ -33,7 +35,6 @@ func _b(x: float, y: float, w: float, h: float, label := "", kind := "grey", mor
 ## Opens the lobby; makes one when there is none yet.
 func enter() -> void:
 	sheet = ""
-	digits = ""
 	screens._go("coop")
 	screens.back_to = "map"
 	if _c().state == _c().OFF:
@@ -54,24 +55,26 @@ func layout(L: Dictionary) -> void:
 			return
 	if c.state == c.WAITING and c._pair:
 		return
-	if sheet == "code":
-		for i in range(10):
-			var k := (i + 1) % 10
-			L["num_%d" % k] = _b(410 + (i % 5) * 94, 270 + (i / 5) * 88, 84, 78, str(k), "grey", {"size": 34})
-		L["num_del"] = _b(410, 452, 180, 82, Words.t("СТЕРЕТЬ"), "grey", {"size": 23})
-		L["join"] = _b(602, 452, 270, 82, Words.t("ВОЙТИ"), "gold" if digits.length() == 5 else "grey", {"size": 30, "off": digits.length() < 5})
-		L["shut"] = _b(1010, 104, 62, 58, "", "red", {"ic": "back", "size": 22})
-		return
 	if sheet == "plus":
+		L["shut"] = _b(918, 184, 62, 58, "", "red", {"ic": "back", "size": 22})
+		L["pals"] = _b(360, 270, 560, 104, Words.t("ДРУЗЬЯ"), "gold", {"ic": "skins", "size": 36})
+		L["seek"] = _b(360, 394, 560, 104, Words.t("НАЙТИ НАПАРНИКА"), "violet", {"ic": "aim", "size": 36})
+		return
+	if sheet == "pals":
 		L["shut"] = _b(1010, 104, 62, 58, "", "red", {"ic": "back", "size": 22})
-		L["invite"] = _b(226, 292, 390, 82, Words.t("ОТПРАВИТЬ ССЫЛКУ"), "gold", {"ic": "gift", "size": 25})
-		if c.mates.is_empty():
-			L["seek"] = _b(226, 390, 390, 82, Words.t("НАЙТИ НАПАРНИКА"), "violet", {"ic": "aim", "size": 25})
-			L["code"] = _b(226, 488, 390, 82, Words.t("ЕСТЬ НОМЕР?"), "grey", {"ic": "hand", "size": 25})
-		var near := awake()
-		for i in range(mini(near.size(), 4)):
-			L["call%d" % i] = _b(912, 188 + i * 80, 142, 58, Words.t("ПОЗВАТЬ"), "gold", {"size": 19})
-		L["friends"] = _b(664, 512, 390, 72, Words.t("ДРУЗЬЯ"), "violet", {"ic": "skins", "size": 25})
+		if not screens.main.account.signed():
+			L["name_door"] = _b(480, 470, 320, 84, Words.t("ВОЙТИ"), "gold", {"size": 30})
+			return
+		_rows = friends()
+		page = clampi(page, 0, maxi(0, (_rows.size() - 1) / CALLS))
+		for k in range(CALLS):
+			var i := page * CALLS + k
+			if i < _rows.size() and String(_rows[i].doing) != "":
+				L["call%d" % k] = _b(876, 189 + k * 80, 170, 60, Words.t("ПОЗВАТЬ"), "gold", {"size": 22})
+		L["add"] = _b(465, 512, 350, 74, Words.t("ДОБАВИТЬ ДРУГА"), "grey", {"ic": "skins", "size": 24})
+		if _rows.size() > CALLS:
+			L["fprev"] = _b(226, 516, 74, 66, "", "grey", {"arrow": -1.0})
+			L["fnext"] = _b(980, 516, 74, 66, "", "grey", {"arrow": 1.0})
 		return
 	L["m_l"] = _b(420, 88, 54, 60, "", "violet", {"arrow": -1.0})
 	L["what"] = _b(484, 82, 312, 72, _short(c.about().name if c.what != "story" else Words.t(c._d().modes.story.name)), "red", {"ic": c._d().modes[c.what].icon, "size": 25})
@@ -109,36 +112,28 @@ func act() -> void:
 	if ui.consume("quit_seek"):
 		c.open()
 	if ui.consume("shut"):
-		sheet = "plus" if sheet == "code" else ""
-		c.note = ""
-	for i in range(10):
-		if ui.consume("num_%d" % i) and digits.length() < 5:
-			digits += str(i)
-			c.note = ""
-	if ui.consume("num_del"):
-		digits = digits.left(-1)
-	if ui.consume("join") and digits.length() == 5:
 		sheet = ""
-		c.open(digits)
-		digits = ""
+		c.note = ""
 	if ui.consume("plus0") or ui.consume("plus2"):
-		sheet = "plus"
+		if c.mates.is_empty():
+			sheet = "plus"
+		else:                                     # a stranger can be looked for only alone: the friends at once
+			_open_pals()
 		screens.main.account.look()
-	if ui.consume("code"):
-		sheet = "code"
+	if ui.consume("pals"):
+		_open_pals()
 	if ui.consume("seek"):
 		sheet = ""
 		c.seek()
-	if ui.consume("invite"):
-		_send_link()
-	var near := awake()
-	for i in range(mini(near.size(), 4)):
-		if ui.consume("call%d" % i):
-			_call(near[i].nick)
-	if ui.consume("friends"):
-		sheet = ""
-		open_friends("coop")
-		return
+	if sheet == "pals":
+		_turn_page()
+		if ui.consume("name_door"):
+			screens.main.account.open()
+		if ui.consume("add"):
+			screens.main.account.add_pal()
+		for k in range(CALLS):
+			if ui.consume("call%d" % k) and page * CALLS + k < _rows.size():
+				_call(_rows[page * CALLS + k].nick)
 	if ui.consume("quit_lobby"):
 		c.leave()
 		c.note = ""
@@ -178,15 +173,16 @@ func ready() -> void:
 		c.set_ready(true)
 
 
-## Hands the link of the lobby to the phone: its own "share" sheet, or the clipboard.
-func _send_link() -> void:
-	var at: String = _c().address()
-	var link := "%s/?room=%s" % [("https://" + at.substr(6)) if at.begins_with("wss://") else at.replace("ws://", "http://"), _c().code]
-	if OS.has_feature("web"):
-		JavaScriptBridge.eval("(function(u){var c=function(){navigator.clipboard&&navigator.clipboard.writeText(u).catch(function(){})};if(navigator.share){navigator.share({title:'Vesperrot',text:%s,url:u}).catch(function(e){if(e.name!='AbortError')c()})}else c()})(%s)" % [JSON.stringify(Words.t("Давай вместе против зомби!")), JSON.stringify(link)], true)
-	else:
-		DisplayServer.clipboard_set(link)
-	screens.say(Words.t("Отправь другу ссылку или номер лобби"))
+func _open_pals() -> void:
+	sheet = "pals"
+	page = 0
+
+
+func _turn_page() -> void:
+	if _ui().consume("fprev"):
+		page = maxi(0, page - 1)
+	if _ui().consume("fnext"):
+		page += 1
 
 
 func _call(nick: String) -> void:
@@ -229,7 +225,7 @@ func draw() -> void:
 	_task(about)
 	match sheet:
 		"plus": _d_plus()
-		"code": _d_code()
+		"pals": _d_pals()
 
 
 func _waits(head: String, sub: String) -> void:
@@ -310,37 +306,29 @@ func _place(i: int) -> void:
 		ui._icon("done", Vector2(plate.end.x - 6, plate.position.y + 4), 20)
 
 
-func _sheet(head: String) -> void:
+func _sheet(head: String, r := SHEET) -> void:
 	var ui := _ui()
 	ui._veil(0.55)
-	ui._frame("panel", SHEET)
-	ui._fit(head, Vector2(640, 158), 32, 560, GOLD)
+	ui._frame("panel", r)
+	ui._fit(head, Vector2(640, r.position.y + 62), 32, 560, GOLD)
 
 
 func _d_plus() -> void:
-	var ui := _ui()
-	var c := _c()
-	_sheet(Words.t("ПОЗВАТЬ В ЛОББИ"))
-	ui._fit(Words.t("Номер лобби"), Vector2(421, 194), 21, 380, DIM)
-	for i in range(5):
-		var r := Rect2(241 + i * 74, 204, 66, 74)
-		ui._pill(r, Color(0.07, 0.04, 0.16), 14.0, 3.0, GOLD)
-		ui._text(c.code[i] if c.code.length() == 5 else "-", r.get_center() + Vector2(0, 17), 46, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	var near := awake()
-	for i in range(mini(near.size(), 4)):
-		_row(near[i], Rect2(654, 180 + i * 80, 412, 74), 232.0)
-	if near.is_empty():
-		ui._para(Words.t("Сейчас никого из друзей нет в сети. Отправь ссылку: по ней сразу откроется твоё лобби.") if screens.main.account.signed() else Words.t("Войди в аккаунт, и здесь появятся твои друзья."), Rect2(676, 250, 366, 180), 24, Color.WHITE, true)
+	_sheet(Words.t("ПОЗВАТЬ В ЛОББИ"), Rect2(280, 160, 720, 380))
 
 
-func _d_code() -> void:
+func _d_pals() -> void:
 	var ui := _ui()
-	_sheet(Words.t("НОМЕР ЛОББИ"))
-	for i in range(5):
-		var r := Rect2(438 + i * 82, 172, 72, 84)
-		ui._pill(r, Color(0.07, 0.04, 0.16), 14.0, 3.0, GOLD if i == digits.length() else EDGE)
-		if i < digits.length():
-			ui._text(digits[i], r.get_center() + Vector2(0, 19), 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_sheet(Words.t("КОГО ПОЗВАТЬ?"))
+	if not screens.main.account.signed():
+		ui._para(Words.t("Войди в аккаунт, и здесь появятся твои друзья."), Rect2(360, 280, 560, 150), 28, Color.WHITE, true)
+		return
+	for k in range(CALLS):
+		var i := page * CALLS + k
+		if i < _rows.size():
+			_row(_rows[i], Rect2(222, 182 + k * 80, 836, 74), 640.0)
+	if _rows.is_empty():
+		ui._para(Words.t("Здесь пока пусто. Нажми «Добавить друга» и впиши его ник: он появится, когда ответит «Принять»."), Rect2(320, 270, 640, 170), 27, Color.WHITE, true)
 
 
 ## Faces of those who wait in the lobby, over the button of the map.
@@ -355,6 +343,7 @@ func faces(r: Rect2) -> void:
 # ---------------------------------------------------------------- the profile and the friends
 func open_friends(from := "map") -> void:
 	page = 0
+	sheet = ""
 	screens._go("friends")
 	screens.back_to = from
 	screens.main.account.look()
@@ -379,19 +368,44 @@ static func seen(f: Dictionary) -> String:
 	return Words.t("в сети %d дн. назад") % (s / 86400)
 
 
-## Who asks to be a friend first, then the friends: those who are here, then by the time they were seen.
-func rows() -> Array:
-	var p: Dictionary = screens.main.account.pals
-	var list: Array = p.get("list", []).duplicate()
+## The friends: those who are here first, then by the time they were seen.
+func friends() -> Array:
+	var list: Array = screens.main.account.pals.get("list", []).duplicate()
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if (String(a.doing) != "") != (String(b.doing) != ""):
 			return String(a.doing) != ""
 		return int(a.ago) < int(b.ago))
-	return p.get("asks", []).map(func(f: Dictionary) -> Dictionary: return f.merged({"asks": true})) + list + p.get("sent", []).map(func(n: String) -> Dictionary: return {"nick": n, "sent": true, "face": "hero", "level": 0})
+	return list
+
+
+## Who asks to be a friend first, then the friends, then those who have not answered me.
+func rows() -> Array:
+	var p: Dictionary = screens.main.account.pals
+	return p.get("asks", []).map(func(f: Dictionary) -> Dictionary: return f.merged({"asks": true})) + friends() + p.get("sent", []).map(func(n: String) -> Dictionary: return {"nick": n, "sent": true, "face": "hero", "level": 0})
+
+
+## May this portrait be worn: the heroes that have joined, the skins that are mine, the others always?
+func face_open(id: String) -> bool:
+	if screens.main.tuning.skins.has(id):
+		return screens.main.is_owned(id)
+	for h in screens.main.meta.d.heroes:
+		if h.id == id:
+			return screens.main.meta.s.heroes.get(id, false)
+	return true
 
 
 func layout_friends(L: Dictionary) -> void:
 	var a: Node = screens.main.account
+	if sheet == "faces":
+		L["shut"] = _b(1010, 104, 62, 58, "", "red", {"ic": "back", "size": 22})
+		for i in range(OURS.size()):
+			L["face%d" % i] = {"rect": Rect2(238 + (i % 6) * 136, 180 + (i / 6) * 108, 124, 104), "label": "", "hidden": true, "col": Color.WHITE}
+		if a.ranked:
+			L["photo"] = _b(652, 514, 396, 78, Words.t("ЗАГРУЗИТЬ ФОТО"), "gold", {"ic": "gift", "size": 27})
+		L["as_hero"] = _b(232, 514, 396, 78, Words.t("КАК У ГЕРОЯ"), "violet", {"ic": "skins", "size": 27})
+		return
+	L["mug"] = {"rect": Rect2(60, 118, 116, 120), "label": "", "hidden": true, "col": Color.WHITE}
+	L["new_mug"] = _b(196, 190, 224, 50, Words.t("СМЕНИТЬ АВАТАР"), "gold", {"size": 18})
 	L["name_door"] = _b(60, 556, 360, 66, Words.t("АККАУНТ"), "violet", {"ic": "skins", "size": 24, "off": not a.ranked})
 	if not a.signed():
 		return
@@ -420,14 +434,28 @@ func layout_friends(L: Dictionary) -> void:
 func act_friends() -> void:
 	var ui := _ui()
 	var a: Node = screens.main.account
+	if sheet == "faces":
+		if ui.consume("shut"):
+			sheet = ""
+		if ui.consume("photo"):
+			a.add_pic()
+		if ui.consume("as_hero"):
+			_wear("")
+		for i in range(OURS.size()):
+			if ui.consume("face%d" % i):
+				if face_open(OURS[i]):
+					_wear(OURS[i])
+				else:
+					screens.say(Words.t("Этот портрет откроется вместе со скином") if screens.main.tuning.skins.has(OURS[i]) else Words.t("Этот портрет откроется вместе с героем"), false)
+		return
+	if ui.consume("mug") or ui.consume("new_mug"):
+		sheet = "faces"
+		return
 	if ui.consume("name_door"):
 		a.open()
 	if ui.consume("add"):
 		a.add_pal()
-	if ui.consume("fprev"):
-		page = maxi(0, page - 1)
-	if ui.consume("fnext"):
-		page += 1
+	_turn_page()
 	for k in range(ROWS):
 		var i := page * ROWS + k
 		if i >= _rows.size():
@@ -447,7 +475,36 @@ func act_friends() -> void:
 				screens.ask = {"text": Words.t("Убрать из друзей: %s?") % nick, "ok": Words.t("УБРАТЬ"), "yes": func() -> void: a.pal("drop", nick)}
 
 
+## Puts on a portrait ("" = the one of the hero I play); the friends see it with the next word to the server.
+func _wear(id: String) -> void:
+	screens.main.meta.s.avatar = id
+	screens.main._write_save()
+	screens.main.account.look()
+	screens.main.sfx.play("level")
+	sheet = ""
+
+
+func _d_faces() -> void:
+	var ui := _ui()
+	_sheet(Words.t("АВАТАРКА"))
+	var worn: String = screens.main.meta.s.avatar
+	for i in range(OURS.size()):
+		var c := Vector2(300 + (i % 6) * 136, 232 + (i / 6) * 108)
+		var open := face_open(OURS[i])
+		if OURS[i] == worn:
+			ui.draw_circle(c, 53.0, GOLD)
+		ui._face(OURS[i], c, 45.0 * (1.0 - 0.08 * float(ui._press_k.get("face%d" % i, 0.0))), Color.WHITE if open else Color(0.36, 0.34, 0.44))
+		if not open:
+			ui._lock(c, 17)
+
+
 func draw_friends() -> void:
+	_d_profile()
+	if sheet == "faces":
+		_d_faces()
+
+
+func _d_profile() -> void:
 	var ui := _ui()
 	var main: Node3D = screens.main
 	var a: Node = main.account
@@ -455,9 +512,9 @@ func draw_friends() -> void:
 	ui._frame("panel", Rect2(30, 92, 420, 546))
 	ui._frame("panel", Rect2(462, 92, 788, 546))
 	var hero: Dictionary = main.meta.hero()
-	ui._face(ui.my_face(), Vector2(118, 178), 54.0)
-	ui._fit(a.nick if a.nick != "" else String(hero.name), Vector2(306, 168), 30, 230, Color.WHITE)
-	ui._fit(Words.t("уровень %d") % main.level(), Vector2(306, 202), 22, 230, GOLD)
+	ui._face(ui.my_face(), Vector2(118, 178), 56.0)
+	ui._fit(a.nick if a.nick != "" else String(hero.name), Vector2(308, 146), 30, 224, Color.WHITE)
+	ui._fit(Words.t("уровень %d") % main.level(), Vector2(308, 176), 21, 224, GOLD)
 	var stars := 0
 	for k in main.stars_best:
 		stars += int(main.stars_best[k])

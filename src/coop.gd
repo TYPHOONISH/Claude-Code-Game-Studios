@@ -11,6 +11,8 @@ const Words := preload("res://src/words.gd")
 enum {OFF, CALLING, WAITING, READY, SEEK, AGAIN}   # AGAIN: my line broke, I am on my way back
 const HeroCast := preload("res://src/hero_cast.gd")
 
+const LONE := 8               # so many pictures of the crowd in a row without an enemy, and it is gone
+
 var main: Node3D
 var state := OFF
 var host := false
@@ -854,12 +856,15 @@ func _follow_crowd(w: Array) -> void:
 		main.sfx.play("wave")
 	main.phase_t = float(w[2])
 	main.queue.resize(clampi(int(w[3]), 0, 400))
+	for e in main.enemies:
+		e.lone = int(e.get("lone", 0)) + 1
 	for r in w[5]:
 		if not r is Array or r.size() < 8:
 			continue
 		var e := _enemy(r[0])
 		if e.is_empty():
 			continue
+		e.lone = 0
 		e.nx = float(r[1])
 		e.hp = maxf(0.5, float(r[2]) * e.hpmax)
 		e.face = 1 if int(r[3]) >= 0 else -1
@@ -879,6 +884,10 @@ func _follow_crowd(w: Array) -> void:
 			main.shake = 1.0
 			main.sfx.play("roar", 1.1)
 			main._floater(e.x, 5.0, Words.t("ЯРОСТЬ!"), Color(1.0, 0.3, 0.5))
+	for e in main.enemies.duplicate():               # the host no longer knows of it: it must not walk about here
+		if e.lone > LONE and e.hp > 0.0:
+			e.node.queue_free()
+			main.enemies.erase(e)
 
 
 # ---------------------------------------------------------------- in the fight

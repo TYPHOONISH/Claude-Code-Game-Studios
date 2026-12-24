@@ -907,6 +907,9 @@ func _test_coop(g: Node3D) -> void:
 	c.host = false
 	c._got({"e": [["all", [[7, "walker", 12.0, 2.4, "ffffffff", 50.0], ["x"], 3]]]})
 	check(g.enemies.size() == 1 and g.enemies[0].id == 7, "whoever was away gets the whole crowd again")
+	for q in range(c.LONE + 2):
+		c._got({"w": [1, 1, 1.0, 0, 1.0, []]})
+	check(g.enemies.is_empty(), "whom the host no longer knows is not left behind")
 	c._got({"sys": "gone"})
 	check(not c.active() and g.mode == "play" and c.host, "a mate who left leaves the fight running")
 	c.leave()

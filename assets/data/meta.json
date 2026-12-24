@@ -27,7 +27,14 @@
    "hangar",
    "moon",
    "depot",
-   "roots"
+   "roots",
+   "icestation",
+   "fair",
+   "port",
+   "studio",
+   "dam",
+   "launchpad",
+   "moonsurface"
   ],
   "gems": 5,
   "waves": [
@@ -76,7 +83,26 @@
    "hangar",
    "hospital",
    "tower",
-   "moon"
+   "moon",
+   "icestation",
+   "snowforest",
+   "icecave",
+   "fair",
+   "outpost",
+   "core",
+   "cleanstation",
+   "riverside",
+   "greenhouse",
+   "twinstreet",
+   "port",
+   "studio",
+   "antenna",
+   "skytrain",
+   "orchard",
+   "dam",
+   "launchpad",
+   "barricade",
+   "moonsurface"
   ]
  },
  "daily": {
@@ -104,7 +130,26 @@
    "hangar",
    "hospital",
    "tower",
-   "moon"
+   "moon",
+   "icestation",
+   "snowforest",
+   "icecave",
+   "fair",
+   "outpost",
+   "core",
+   "cleanstation",
+   "riverside",
+   "greenhouse",
+   "twinstreet",
+   "port",
+   "studio",
+   "antenna",
+   "skytrain",
+   "orchard",
+   "dam",
+   "launchpad",
+   "barricade",
+   "moonsurface"
   ]
  },
  "mods": {
@@ -1006,11 +1051,11 @@
   {
    "id": "metro2",
    "act": 2,
-   "name": "МЕТРО: ЛЕДНИК",
+   "name": "ЛЕДЯНОЙ ВОКЗАЛ",
    "icon": "lantern",
    "at": [
-    650,
-    652
+    205,
+    500
    ],
    "color": "#7fd8ff",
    "missions": [
@@ -1039,11 +1084,11 @@
   {
    "id": "cemetery2",
    "act": 2,
-   "name": "КЛАДБИЩЕ: ВЬЮГА",
+   "name": "ЛЕСНОЙ ПОГОСТ",
    "icon": "skull",
    "at": [
-    236,
-    492
+    1080,
+    234
    ],
    "color": "#a9c4ff",
    "missions": [
@@ -1072,11 +1117,11 @@
   {
    "id": "drain2",
    "act": 2,
-   "name": "СТОКИ: ПОДО ЛЬДОМ",
+   "name": "ПОДО ЛЬДОМ",
    "icon": "endless",
    "at": [
-    1060,
-    486
+    675,
+    555
    ],
    "color": "#6df0d0",
    "missions": [
@@ -1105,11 +1150,11 @@
   {
    "id": "city2",
    "act": 2,
-   "name": "ГОРОД: БЕЛАЯ МГЛА",
+   "name": "ЗИМНЯЯ ЯРМАРКА",
    "icon": "flame",
    "at": [
-    610,
-    408
+    1080,
+    555
    ],
    "color": "#ff9ad0",
    "missions": [
@@ -1138,11 +1183,11 @@
   {
    "id": "base2",
    "act": 2,
-   "name": "БАЗА: ПОСЛЕДНИЙ ПРИКАЗ",
+   "name": "ГОРНАЯ ЗАСТАВА",
    "icon": "king",
    "at": [
-    975,
-    236
+    205,
+    225
    ],
    "color": "#ffd27a",
    "missions": [
@@ -1171,11 +1216,11 @@
   {
    "id": "lab2",
    "act": 2,
-   "name": "ЛАБОРАТОРИЯ: ЯДРО",
+   "name": "ЛЕДЯНОЕ ЯДРО",
    "icon": "hard",
    "at": [
-    280,
-    250
+    666,
+    225
    ],
    "color": "#e08bff",
    "missions": [
@@ -1204,11 +1249,11 @@
   {
    "id": "metro3",
    "act": 3,
-   "name": "МЕТРО: ЗАРЕЧЬЕ",
+   "name": "БЕЛАЯ СТАНЦИЯ",
    "icon": "lantern",
    "at": [
-    640,
-    652
+    205,
+    459
    ],
    "color": "#8fe3b0",
    "missions": [
@@ -1237,11 +1282,11 @@
   {
    "id": "cemetery3",
    "act": 3,
-   "name": "КЛАДБИЩЕ: БЕЗ ИМЁН",
+   "name": "БЕРЕГ БЕЗ ИМЁН",
    "icon": "skull",
    "at": [
-    240,
-    496
+    631,
+    503
    ],
    "color": "#b8c98f",
    "missions": [
@@ -1270,11 +1315,11 @@
   {
    "id": "drain3",
    "act": 3,
-   "name": "СТОКИ: КОРНИ",
+   "name": "ОРАНЖЕРЕЯ",
    "icon": "endless",
    "at": [
-    1068,
-    470
+    1075,
+    225
    ],
    "color": "#59d98a",
    "missions": [
@@ -1303,11 +1348,11 @@
   {
    "id": "city3",
    "act": 3,
-   "name": "ГОРОД: ЛУНАТИКИ",
+   "name": "ГОРОД ЛУНАТИКОВ",
    "icon": "flame",
    "at": [
-    648,
-    412
+    205,
+    234
    ],
    "color": "#ffb3a0",
    "missions": [
@@ -1336,11 +1381,11 @@
   {
    "id": "base3",
    "act": 3,
-   "name": "БАЗА: ТИШИНА",
+   "name": "ТИХИЙ ПОРТ",
    "icon": "king",
    "at": [
-    940,
-    246
+    1080,
+    445
    ],
    "color": "#d6c27a",
    "missions": [
@@ -1369,11 +1414,11 @@
   {
    "id": "lab3",
    "act": 3,
-   "name": "БАШНЯ: ЭФИР",
+   "name": "ТЕЛЕБАШНЯ",
    "icon": "hard",
    "at": [
-    308,
-    256
+    622,
+    225
    ],
    "color": "#ff8fb8",
    "missions": [
@@ -1402,11 +1447,11 @@
   {
    "id": "metro4",
    "act": 4,
-   "name": "МЕТРО: ПОСЛЕДНИЙ РЕЙС",
+   "name": "НЕБЕСНЫЙ МОСТ",
    "icon": "lantern",
    "at": [
-    650,
-    652
+    205,
+    500
    ],
    "color": "#ff8a5c",
    "missions": [
@@ -1435,11 +1480,11 @@
   {
    "id": "cemetery4",
    "act": 4,
-   "name": "КЛАДБИЩЕ: ВСЕ СВОИ",
+   "name": "ЦВЕТУЩИЙ САД",
    "icon": "skull",
    "at": [
-    236,
-    492
+    206,
+    312
    ],
    "color": "#ff6f6f",
    "missions": [
@@ -1468,11 +1513,11 @@
   {
    "id": "drain4",
    "act": 4,
-   "name": "СТОКИ: ПРИЛИВ",
+   "name": "ВЕЛИКАЯ ПЛОТИНА",
    "icon": "endless",
    "at": [
-    1060,
-    486
+    1075,
+    555
    ],
    "color": "#ff9f7a",
    "missions": [
@@ -1501,11 +1546,11 @@
   {
    "id": "base4",
    "act": 4,
-   "name": "БАЗА: ВСЕ, КТО ЕСТЬ",
+   "name": "КОСМОДРОМ",
    "icon": "king",
    "at": [
-    975,
-    236
+    1064,
+    347
    ],
    "color": "#ffb85c",
    "missions": [
@@ -1534,11 +1579,11 @@
   {
    "id": "city4",
    "act": 4,
-   "name": "ГОРОД: КРАСНЫЙ РАССВЕТ",
+   "name": "БАРРИКАДЫ",
    "icon": "flame",
    "at": [
-    610,
-    408
+    666,
+    555
    ],
    "color": "#ff5b4a",
    "missions": [
@@ -1567,11 +1612,11 @@
   {
    "id": "lab4",
    "act": 4,
-   "name": "ЛУНА: ГОЛОД",
+   "name": "ЖИВАЯ ЛУНА",
    "icon": "hard",
    "at": [
-    280,
-    250
+    1075,
+    150
    ],
    "color": "#ffd0f0",
    "missions": [
@@ -2206,7 +2251,17 @@
    "cemetery",
    "pumpkins",
    "base",
-   "yard"
+   "yard",
+   "snowforest",
+   "fair",
+   "outpost",
+   "riverside",
+   "twinstreet",
+   "port",
+   "skytrain",
+   "orchard",
+   "barricade",
+   "launchpad"
   ],
   "crowd": [
    [
@@ -2259,7 +2314,17 @@
    "street",
    "pumpkins",
    "base",
-   "yard"
+   "yard",
+   "snowforest",
+   "fair",
+   "outpost",
+   "riverside",
+   "twinstreet",
+   "port",
+   "skytrain",
+   "orchard",
+   "barricade",
+   "launchpad"
   ],
   "crowd": [
    [
@@ -2303,7 +2368,12 @@
    "base",
    "yard",
    "chapel",
-   "mall"
+   "mall",
+   "snowforest",
+   "fair",
+   "orchard",
+   "barricade",
+   "icestation"
   ]
  },
  "coop": {
@@ -2316,7 +2386,11 @@
    "chapel",
    "depot",
    "hangar",
-   "moon"
+   "moon",
+   "fair",
+   "port",
+   "orchard",
+   "launchpad"
   ],
   "waves": 5,
   "harder": 6,
@@ -2374,9 +2448,9 @@
   {
    "n": 3,
    "name": "АКТ III: ЗА РЕКОЙ",
-   "tint": "#c2f0d2",
-   "flip": true,
-   "bits": "#b4ff9a"
+   "tint": "#ffffff",
+   "bits": "#ffb0dc",
+   "pic": "map3"
   },
   {
    "n": 4,

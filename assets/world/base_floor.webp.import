@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/base_floor.webp-e8fdef1637369d8bb4d30d17924b0
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.8
+compress/lossy_quality=0.66
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

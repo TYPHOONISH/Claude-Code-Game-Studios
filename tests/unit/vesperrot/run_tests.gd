@@ -43,6 +43,7 @@ func _initialize() -> void:
 	_test_cards(game)
 	_test_stage(game)
 	_test_arena(game)
+	_test_acts(game)
 	_test_quality(game)
 	_test_loading(game)
 	_test_nightmare(game)
@@ -1227,3 +1228,52 @@ func _voices(g: Node) -> void:
 		check(p == "_note" or FileAccess.file_exists("res://assets/audio/%s.ogg" % g.Place3D.places()[p].sound), "the place %s can be heard" % p)
 	for who in g.meta.story.names:
 		check(g.meta.d.voices.has(who), who + " speaks")
+
+
+## Every act has a map and places of its own, and an omen that changes the fight.
+func _test_acts(g: Node3D) -> void:
+	var seen := {}
+	var pics := {}
+	for i in range(g.tuning.missions.size()):
+		var act: int = i / 120
+		var place: String = g.tuning.missions[i].place
+		check(int(seen.get(place, act)) == act, "%s stands in one act only" % place)
+		seen[place] = act
+	for a in g.meta.d.acts:
+		pics[a.get("pic", "map")] = true
+	check(pics.size() == 4, "four acts, four maps")
+	var o: RefCounted = g.omens
+	for want in [[10, ""], [130, "icicles"], [250, "voice"], [370, "beam"]]:
+		var at: int = want[0]
+		while g.tuning.missions[at].get("goal", "") == "reach":
+			at += 1
+		g._set_mission(at)
+		g._start_run()
+		check(o.kind == want[1], "stage %d has the omen %s" % [at, want[1]])
+		g.mode = "play"
+		g.inv = 0.0
+		g.hp = g.hp_max * 0.5
+		var e: Dictionary = g._put_enemy("walker", g.hero_x + 0.2, 2.4, Color.WHITE, 5000.0)
+		match o.kind:
+			"icicles":
+				o.drop(3)
+				check(o.falls.size() == 3 and o.falls[0].x == g.hero_x, "the first icicle aims at the hero")
+				o.tick(1.4)
+				check(g.hp < g.hp_max * 0.5 and e.hp < 5000.0 and e.ice > 0.0, "an icicle wounds both and freezes the dead one")
+			"voice":
+				o.warn = 0.1
+				o.tick(0.2)
+				check(o.asleep(e) and o.wound(e) > 1.0, "the Voice puts them to sleep")
+				o.tick(5.0)
+				check(not o.asleep(e) and o.pace() > 1.0, "they wake up in a hurry")
+			"beam":
+				o.shine(g.hero_x)
+				var was: float = g.hp
+				o.tick(1.0)
+				check(o.lit() and g.hp > was and o.might() > 1.0, "the beam heals and makes strong")
+				check(e.hp < 5000.0, "and burns the dead")
+				o.wait = 99.0
+				o.tick(20.0)
+				check(o.might() == 1.0, "then it goes out")
+	g._set_mission(0)
+	g.mode = "title"

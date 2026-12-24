@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/moon_floor.webp-2edb0e595062c6f8d20a62d8fbfcb
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.8
+compress/lossy_quality=0.66
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

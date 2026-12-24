@@ -22,6 +22,7 @@ const STEP_NAMES := ["banner", "fight", "gap"]
 const Meta := preload("res://src/meta.gd")
 const Shots := preload("res://src/shots.gd")
 const Elements := preload("res://src/elements.gd")
+const Omens := preload("res://src/omens.gd")
 const Coop := preload("res://src/coop.gd")
 const Stage := preload("res://src/stage.gd")
 const Arena := preload("res://src/arena.gd")
@@ -154,6 +155,7 @@ var stage: Stage             # the rules of the stage being played
 var arena: Arena              # the Tower, the event of the week, contracts
 var arena_on := false        # the cards show the modes, not a location
 var air: Array = []          # two sheets of weather: behind the fighters and before them
+var omens: Omens            # what the act does to a fight: icicles, the Voice, the beam of the dawn
 var elements: Elements      # fire, frost, lightning, the tricks of the new monsters, barrels
 var slash_cd := 0.0
 var slash_fx := 0.0
@@ -199,6 +201,8 @@ func _ready() -> void:
 	shots = Shots.new()
 	add_child(shots)
 	stage = Stage.new(self)
+	omens = Omens.new()
+	omens.main = self
 	elements = Elements.new()
 	elements.main = self
 	_build_world()
@@ -471,7 +475,7 @@ func upgrade_level(id: String) -> int:
 func dmg_mult(id: String) -> float:
 	var m := (1.0 + float(tuning.armory.dmg_per_level) * upgrade_level(id)) * (1.0 + 0.25 * int(perks.get("dmg", 0)))
 	m *= (1.0 + meta.skill("dmg") / 100.0) * meta.hero_mul("katana" if id == "katana" else "gun")
-	return m * (float(meta.d.rage.dmg) if rage_t > 0.0 else 1.0)
+	return m * (float(meta.d.rage.dmg) if rage_t > 0.0 else 1.0) * (omens.might() if omens != null else 1.0)
 
 
 func _axis(id: String, n: int) -> float:
@@ -1256,6 +1260,7 @@ func _start_run() -> void:
 	coop.begin()
 	left_edge = -CAM_OVER
 	elements.place_barrels()
+	omens.begin(cur_mission / 120 + 1)
 	lift_t = -1.0
 	trip_t = 2.5
 	trip_next = 18.0
@@ -1608,6 +1613,7 @@ func step(dt: float) -> void:
 	_nades_update(dt)
 	_fx_update(dt)
 	elements.tick(dt)
+	omens.tick(dt)
 	_enemies_update(dt)
 	_friend_update(dt)
 	_blasts_update(dt)
@@ -2336,7 +2342,7 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 	var theirs: bool = coop.landing              # already counted on the phone of the one who hit
 	if not theirs:
 		d *= meta.hunt_mult(e.kind, weapon)
-	d *= stage.trait_v(e, "armor")
+	d *= stage.trait_v(e, "armor") * omens.wound(e)
 	if not coop.guest():
 		d = elements.strike(e, how, weapon, d)
 		if e.hp <= 0.0:                          # the steam it let out was too much for it
@@ -2644,10 +2650,10 @@ func _enemies_update(dt: float) -> void:
 		e.rush = maxf(0.0, float(e.get("rush", 0.0)) - dt)
 		var pace := float(d.speed) * mod_v("speed", 1.0) * stage.trait_v(e, "speed") * (float(tuning.screamer.hurry) if e.rush > 0.0 else 1.0) * (float(tuning.gore.crawl) if e.get("crawl", false) else 1.0)
 		e.flash = maxf(0.0, e.flash - dt)
-		if elements.held(e):                     # frozen or in a cramp
+		if elements.held(e) or omens.asleep(e):  # frozen, in a cramp or asleep
 			e.moving = false
 			continue
-		pace *= elements.pace(e)
+		pace *= elements.pace(e) * omens.pace()
 		e.cd = maxf(0.0, e.cd - dt)
 		if e.volley > 0 and not d.has("rain_dmg"):   # the rest of a soldier's burst
 			e.volley_t -= dt

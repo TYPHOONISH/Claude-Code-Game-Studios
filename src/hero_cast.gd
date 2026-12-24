@@ -4,10 +4,12 @@
 extends Node3D
 
 const DIR := "res://assets/sprites/cast/"
+const SKINS := DIR + "skins/"
 const PROPS := "res://assets/sprites/props/"
 # drawing order against the other see-through pictures
 const Z_LOW := 10.0
 const Z_UP := 12.0
+const Z_SKIN := 12.2
 # upper pictures of a gun
 enum {CARRY, AIM, GRIP, FRESH, PUSH, RACK}
 # lower pictures of the "stand" sheet
@@ -45,6 +47,7 @@ static var _tex := {}
 static var _spec := {}
 static var _data := {}
 static var _shader: Shader
+static var _skins := {}       # painted weapons cut out for everybody (tools/make_weapon_patches.py)
 
 # inputs
 var aim := 0.0                # 0 carried low .. 1 levelled
@@ -78,13 +81,14 @@ var lower := ""
 var _dir := ""
 var _up: MeshInstance3D
 var _low: MeshInstance3D
+var _skin: MeshInstance3D     # the painted weapon over the plain one, for a look that has no pictures with it
 var _kick := 0.0
 var _pump := 1.0
 var _snap := 0.0              # a new pose arrives with a little swing
 var _was := -1.0
 var _drag := 0.0
 var _rise := 0.0              # s left of getting to his feet
-var _seen := [null, null]
+var _seen := [null, null, null]
 
 
 static func picture(path: String) -> Texture2D:
@@ -114,6 +118,10 @@ func setup(look: String, height: float, dye := Color(0, 0, 0, 0)) -> void:
 		_shader.code = SHADER_CODE
 	_low = _layer(Z_LOW, dye)
 	_up = _layer(Z_UP, dye)
+	_skin = _layer(Z_SKIN, Color(0, 0, 0, 0))
+	_skin.visible = false
+	if _skins.is_empty():
+		_skins = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/cast_skins.json"))
 
 
 func _layer(z: float, dye: Color) -> MeshInstance3D:
@@ -144,8 +152,9 @@ func _sheet_of(art: String) -> String:
 
 ## Puts frame `i` of a sheet on a layer with its buckle at `at` (world units), turned around the buckle.
 func _show(mi: MeshInstance3D, sheet: String, i: int, at: Vector2, turn: float, tall := 1.0, sway := 0.0) -> void:
-	var f: Dictionary = sheets[sheet][i]
-	var t := picture(_dir + sheet + ".png")
+	var over := mi == _skin
+	var f: Dictionary = _skins[sheet][i] if over else sheets[sheet][i]
+	var t := picture(SKINS + sheet + ".png" if over else _dir + sheet + ".png")
 	var m: ShaderMaterial = mi.material_override
 	var r: Array = f.rect
 	m.set_shader_parameter("sheet", t)
@@ -154,12 +163,17 @@ func _show(mi: MeshInstance3D, sheet: String, i: int, at: Vector2, turn: float, 
 	var size := Vector2(r[2], r[3] * tall) * ps
 	var corner := Vector2(-f.at[0], f.at[1] * tall) * ps
 	mi.transform = Transform3D(Basis(Vector3.BACK, turn), Vector3(at.x, at.y, 0.0)) * Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), Vector3(corner.x, corner.y, 0.0))
-	_seen[1 if mi == _up else 0] = [t, Rect2(r[0], r[1], r[2], r[3]), mi.transform]
+	_seen[2 if over else 1 if mi == _up else 0] = [t, Rect2(r[0], r[1], r[2], r[3]), mi.transform]
 
 
 ## What is shown now, back to front: [picture, its used part, the transform of the unit square that carries it].
 func pictures() -> Array:
 	return _seen
+
+
+## The cut-out of a painted weapon that this look has to borrow, "" when it has its own pictures or nothing is painted.
+func patch_of(art: String) -> String:
+	return art if not sheets.has(art) and _skins.has(art) and sheets.has(art.get_slice("_", 0)) else ""
 
 
 ## Files of the pictures he needs to carry these weapons (art ids), and to run, fall and stand.
@@ -169,6 +183,8 @@ func sheets_for(arts: Array) -> Array:
 		var sheet := _sheet_of(a) if a not in ["stand", "legs", "down"] else String(a)
 		if ResourceLoader.exists(_dir + sheet + ".png"):
 			list[_dir + sheet + ".png"] = true
+		if patch_of(a) != "":
+			list[SKINS + patch_of(a) + ".png"] = true
 	return list.keys()
 
 
@@ -347,6 +363,8 @@ func tick(dt: float, moving: bool, fwd: float) -> void:
 func solve() -> void:
 	var lies := _down_pose()
 	_up.visible = lies < 0
+	_skin.visible = false
+	_seen[2] = null
 	if lies >= 0:
 		_solve_down(lies)
 		return
@@ -382,6 +400,10 @@ func solve() -> void:
 	lean += _snap * _snap * (0.1 if blade == "" else 0.05)
 	_show(_low, low, f, at, 0.0, 1.0, -_drag * 9.0 + sin(clock * 2.0) * 3.0 * (1.0 - walk_w))
 	_show(_up, sheet, upper, at, lean, 1.0 + breath * 0.007)
+	var over := patch_of(blade if blade != "" else id)
+	if over != "":
+		_skin.visible = true
+		_show(_skin, over, upper, at, lean, 1.0 + breath * 0.007)
 	var turn := func(p: Vector2) -> Vector2: return at + (p * ps).rotated(lean)
 	var tip: Array = sheets[sheet][AIM].tip
 	muzzle = turn.call(Vector2(tip[0], -tip[1]))

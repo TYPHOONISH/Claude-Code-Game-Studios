@@ -28,7 +28,7 @@ detect_3d/compress_to=0
 """
 
 
-def put(im, name, quality=0.86):
+def put(im, name, quality=0.76):
     path = OUT + name + ".webp"
     im.save(path, quality=90, method=6, exact=False)
     if not os.path.exists(path + ".import"):
@@ -51,7 +51,7 @@ def floor(place, wet):
     dry = dry * dry * (3 - 2 * dry)
     al = (255 * (0.5 + 0.42 * dry)).astype(np.uint8)
     rgb = np.asarray(im).astype(float) * (0.62 + 0.38 * dry)[..., None]     # wet ground is darker
-    put(Image.fromarray(np.dstack([rgb.astype(np.uint8), al])), place + "_floor", 0.8)
+    put(Image.fromarray(np.dstack([rgb.astype(np.uint8), al])), place + "_floor", 0.66)
 
 
 def cut(name):
@@ -82,6 +82,25 @@ NEW = {      # place: how wet the floor is, heights of the five props in px, ope
     "hospital": (0.42, (551, 456, 247, 456, 456), False),
     "tower": (0.45, (860, 551, 361, 456, 630), True),
     "moon": (0.3, (684, 608, 646, 589, 684), False),
+    "icestation": (0.4, (804, 315, 630, 489, 682), False),
+    "snowforest": (0.12, (860, 630, 332, 297, 630), True),
+    "icecave": (0.75, (770, 455, 350, 507, 577), False),
+    "fair": (0.6, (860, 472, 612, 332, 700), True),
+    "outpost": (0.2, (860, 735, 455, 489, 420), True),
+    "core": (0.6, (735, 420, 665, 595, 735), False),
+    "cleanstation": (0.7, (770, 402, 665, 700, 630), False),
+    "riverside": (0.35, (840, 227, 455, 612, 472), True),
+    "greenhouse": (0.45, (822, 472, 647, 612, 489), False),
+    "twinstreet": (0.55, (860, 647, 752, 472, 840), True),
+    "port": (0.7, (860, 385, 595, 752, 682), True),
+    "studio": (0.6, (770, 595, 437, 665, 682), False),
+    "antenna": (0.4, (860, 560, 315, 472, 770), True),
+    "skytrain": (0.3, (860, 595, 560, 770, 577), True),
+    "orchard": (0.1, (860, 525, 525, 367, 402), True),
+    "dam": (0.8, (860, 542, 525, 577, 804), True),
+    "launchpad": (0.3, (860, 630, 420, 595, 455), True),
+    "barricade": (0.35, (860, 577, 472, 489, 489), True),
+    "moonsurface": (0.2, (804, 700, 577, 315, 647), True),
 }
 
 
@@ -93,8 +112,8 @@ def job(name, *args):
 if __name__ == "__main__":
     from multiprocessing import Pool
     os.makedirs(OUT, exist_ok=True)
-    jobs = [("plain", p + "_wall", 0.86) for p in ("platform", "train", "street", "lab", "sewer", "base")]
-    jobs += [("plain", p + "_sky", 0.8) for p in ("street", "cemetery", "pumpkins", "base", "roof")]
+    jobs = [("plain", p + "_wall", 0.76) for p in ("platform", "train", "street", "lab", "sewer", "base")]
+    jobs += [("plain", p + "_sky", 0.76) for p in ("street", "cemetery", "pumpkins", "base", "roof")]
     jobs += [("floor", p, w) for p, w in (("platform", 0.5), ("lab", 0.46), ("street", 0.55), ("cemetery", 0.36), ("pumpkins", 0.32), ("sewer", 0.6), ("base", 0.5), ("roof", 0.5))]
     jobs += [("mid", p) for p in ("cemetery", "pumpkins", "roof")]
     jobs += [("props", "platform", (860, 260, 430, 270, 240)), ("props", "train", (860, 300, 340, 300, 330)),
@@ -102,7 +121,7 @@ if __name__ == "__main__":
              ("props", "lab", (860, 260, 620, 270, 380)), ("props", "pumpkins", (700, 300, 480, 280, 340)),
              ("props", "sewer", (860, 280, 520, 440, 260)), ("props", "base", (860, 380, 240, 400, 520)), ("props", "roof", (860, 380, 380, 330, 480))]
     for p, (wet, heights, sky) in NEW.items():
-        jobs += [("plain", p + "_sky", 0.8), ("mid", p)] if sky else [("plain", p + "_wall", 0.86)]
+        jobs += [("plain", p + "_sky", 0.76), ("mid", p)] if sky else [("plain", p + "_wall", 0.76)]
         jobs += [("floor", p, wet), ("props", p, heights)]
     jobs = [j for j in jobs if len(sys.argv) < 2 or j[1].split("_")[0] in sys.argv[1:]]
     with Pool(4) as pool:

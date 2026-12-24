@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/train_wall.webp-308fa2052fbada4a888d173c04418
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.86
+compress/lossy_quality=0.76
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

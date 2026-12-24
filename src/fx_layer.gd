@@ -462,6 +462,7 @@ func _draw_ground() -> void:
 			Living.spot(ground, Vector2.ZERO, 9.0 * m.s * grow, Color(m.c, 0.85 * a))
 			Living.spot(ground, Vector2(9.0 * m.s, 5.0), 4.0 * m.s * grow, Color(m.c, 0.85 * a))
 			ground.draw_set_transform(Vector2.ZERO)
+	main.omens.draw_on(ground, self, U, clock)
 	for f in main.elements.falls:                # where a crystal will come down
 		var u: float = 1.0 - f.t / f.full
 		ground.draw_set_transform(at(f.x, 0.02), 0.0, Vector2(1.0, 0.2))
@@ -502,6 +503,7 @@ func _draw() -> void:
 		if left > 2.5 or fmod(left, 0.3) > 0.12:
 			var sq := 1.0 + 0.06 * sin(l.t * 5.0)
 			_spr(tex, at(l.x, 0.42 + 0.08 * sin(l.t * 3.0)), 0.06 * sin(l.t * 2.0), Vector2(grow * sq, grow / sq) * 0.95)
+	main.omens.draw_over(self, self, U, clock)
 	for n in main.nades:
 		var t := HeroCast.picture(PROPS + ("cryo.png" if n.get("kind", "") == "cryo" else "grenade.png"))
 		_spr(t, at(n.x, n.y + 0.08), n.t * 13.0, Vector2.ONE * 0.62)
@@ -711,3 +713,9 @@ func _web(p: Vector2, r: float, a: float, turn: float) -> void:
 		for k in [0.35, 0.65, 0.95]:
 			var m: Vector2 = p + (v + n) * 0.42 * r * k
 			light.draw_polyline(PackedVector2Array([p + v * r * k, m, p + n * r * k]), c, 1.8)
+
+
+## A letter with an outline at a point of the picture, such as the Z of a sleeping one.
+func letter(c: CanvasItem, text: String, p: Vector2, size: int, col: Color) -> void:
+	c.draw_string_outline(main.ui.font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 7, Color(0.03, 0.05, 0.1, col.a))
+	c.draw_string(main.ui.font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)

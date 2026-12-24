@@ -377,8 +377,8 @@ hero: Три коротких. Это Первый так делал. | Three sh
 third: Нет. Первый этому где-то научился. | No. First learned it from somewhere.
 
 ## drain3_09 | Плот | The Raft
--: На плоту «Кошка» сидели одиннадцать человек, не моргая. Штурвал был привязан бантом. | Eleven people sat on the raft “Cat” without blinking. The wheel was tied with a hair ribbon.
-grom: Привязала, чтобы курс не потерять. Бантом. Вот это офицер. | Tied it so as not to lose the course. With a ribbon. Now that's an officer.
+-: В шалаше под табличкой «Кошка» сидели одиннадцать человек, не моргая. Верёвочная лестница была завязана бантом. | Eleven people sat in the hut called “Cat” without blinking. The rope ladder was tied with a hair ribbon.
+grom: Завязала, чтобы чужие не влезли. Бантом. Вот это офицер. | Tied it so that no stranger climbs up. With a ribbon. Now that's an officer.
 
 ## drain3_15 | Последняя кровать | The Last Bed
 -[19]: Алиса лежала, подложив ладонь под щёку. Корень держал её за палец, как держат младенцы. | Alice lay with a palm under her cheek. The root held her by the finger, the way babies do.
@@ -511,10 +511,10 @@ third[22]: Колыбельная была не для людей. Она был
 -[1]: Солнце не взошло. В полдень небо было цвета ржавчины, и луна занимала его половину. | The sun did not rise. At noon the sky was the colour of rust, and the Moon filled half of it.
 lisa[1]: Она будет здесь через шесть дней. Мне это мама Веспера посчитала. На салфетке. | It will be here in six days. Vesper's mum worked it out. On a napkin.
 grom[1]: Что делают, когда на тебя падает луна? | What do you do when the Moon falls on you?
-mefody[1]: Детей вниз. Чайник на огонь. Дальше разберёмся. | Children downstairs. Kettle on the fire. We'll work out the rest.
+mefody[1]: Детей на мост. Чайник на огонь. Дальше разберёмся. | Children onto the bridge. Kettle on the fire. We'll work out the rest.
 
 ## metro4_03 | Два города | Two Cities
--: На платформе стояли люди с двух берегов и смотрели друг на друга, как в зеркало. | People from both banks stood on the platform, staring at each other as if into a mirror.
+-: На мосту стояли люди с двух берегов и смотрели друг на друга, как в зеркало. | People from both banks stood on the bridge, staring at each other as if into a mirror.
 -: Женщина с чашкой узнала себя в женщине с ребёнком. Обе сказали «ой». И обе засмеялись. | The woman with the cup recognised herself in a woman with a child. Both said “oh”. And both laughed.
 lisa: Надо будет вдвое больше имён на дверях. | We'll need twice as many names on the doors.
 
@@ -666,14 +666,14 @@ lisa: Вот ради этого всё и надо спасать. | And that i
 -: Она читала до утра. Голос сел. Никто не уснул. | She read until morning. Her voice went hoarse. Nobody fell asleep.
 
 ## +city4_20 | Кто пойдёт | Who Goes
--: Чёрное окошко в луне стояло прямо над башней. До него оставалось сорок ступенек лифта и один шаг. | The black window in the Moon hung right above the Tower. It was one lift ride and one step away.
+-: Чёрное окошко в луне стояло прямо над башней. До него оставалась одна ракета, двенадцатая, собранная Громом из лома, и один шаг. | The black window in the Moon hung right above the Tower. It was one rocket away, the twelfth, built by Grom from scrap, and one step more.
 hero: Я пойду один. | I'll go alone.
 lisa: Конечно, милый. Мы как раз тоже все идём одни. Вместе. | Of course, dear. We're all going alone too. Together.
 yuki: Шапку. | Hat.
 -: Он надел шапку. Она была мала. Он не стал снимать. | He put the hat on. It was too small. He kept it on.
 
 ## lab4_01 | Один шаг | One Step
--: Внутри луны не было ни камней, ни огня. Был коридор. Белый, чистый, пахнущий хлором. | Inside the Moon there was neither stone nor fire. There was a corridor. White, clean, smelling of chlorine.
+-: Снаружи луна была красной и дышала. А за первой же дверью был коридор. Белый, чистый, пахнущий хлором. | Outside, the Moon was red and breathing. Behind the very first door there was a corridor. White, clean, smelling of chlorine.
 hero: Это мой коридор. | This is my corridor.
 third: Она не умеет придумывать. Она показывает то, что съела. | It can't invent. It shows what it has eaten.
 

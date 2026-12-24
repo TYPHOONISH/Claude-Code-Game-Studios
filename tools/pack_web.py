@@ -23,7 +23,7 @@ pck = open(os.path.join(out, "index.pck"), "rb").read()
 packed = gzip.compress(wasm, 9, mtime=0)
 open(os.path.join(out, "data_wasm.js"), "w").write('window.__GD_WASM_GZ="%s";' % b64(packed))
 whole = b64(pck)
-PARTS = 5                                              # Cloudflare takes no file above 25 MiB
+PARTS = 6                                              # Cloudflare takes no file above 25 MiB
 part = len(whole) // (PARTS * 4) * 4 + 4               # a cut at 4 characters keeps every part valid base64
 for k in range(PARTS):
     text = whole[k * part:(k + 1) * part]

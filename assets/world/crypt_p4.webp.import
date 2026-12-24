@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/crypt_p4.webp-4c3d2a4a9f921d90886258a1785b426
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.86
+compress/lossy_quality=0.76
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

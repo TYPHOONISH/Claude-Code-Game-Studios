@@ -159,7 +159,8 @@
   "krasnukh_from": 4,
   "hooded_from": 3,
   "locals_from": 2,
-  "locals": {"depot": ["hound", "gasman", "guard"], "flooded": ["diver", "spitter", "hound"], "dispatch": ["screamer", "gasman", "guard"], "crypt": ["coffin", "hooded", "bride"], "chapel": ["bride", "hooded", "screamer"], "pumps": ["diver", "gasman", "granny"], "roots": ["spitter", "granny", "coffin"], "mall": ["bride", "guard", "screamer"], "yard": ["hound", "granny", "screamer"], "hangar": ["soldier", "guard", "gasman"], "hospital": ["spitter", "granny", "gasman"], "tower": ["soldier", "screamer", "hound"], "moon": ["screamer", "hooded", "coffin", "spitter"], 
+  "locals": {"icestation": ["bride", "gasman", "guard"], "snowforest": ["hound", "hooded", "bride"], "icecave": ["diver", "spitter", "hound"], "fair": ["bride", "runner", "krasnukh"], "outpost": ["soldier", "guard", "hound"], "core": ["guard", "spitter", "gasman"], "cleanstation": ["granny", "bride", "screamer"], "riverside": ["hooded", "coffin", "diver"], "greenhouse": ["spitter", "granny", "hooded"], "twinstreet": ["bride", "granny", "screamer"], "port": ["diver", "soldier", "gasman"], "studio": ["screamer", "guard", "bride"], "antenna": ["screamer", "soldier", "gasman"], "skytrain": ["sieve", "guard", "hound"], "orchard": ["bride", "coffin", "hooded"], "dam": ["diver", "spitter", "gasman"], "launchpad": ["soldier", "guard", "gasman"], "barricade": ["sieve", "guard", "screamer"], "moonsurface": ["screamer", "hooded", "coffin", "spitter"],
+   "depot": ["hound", "gasman", "guard"], "flooded": ["diver", "spitter", "hound"], "dispatch": ["screamer", "gasman", "guard"], "crypt": ["coffin", "hooded", "bride"], "chapel": ["bride", "hooded", "screamer"], "pumps": ["diver", "gasman", "granny"], "roots": ["spitter", "granny", "coffin"], "mall": ["bride", "guard", "screamer"], "yard": ["hound", "granny", "screamer"], "hangar": ["soldier", "guard", "gasman"], "hospital": ["spitter", "granny", "gasman"], "tower": ["soldier", "screamer", "hound"], "moon": ["screamer", "hooded", "coffin", "spitter"], 
    "platform": [
     "hound",
     "granny",
@@ -777,7 +778,8 @@
    "sewer": 1,
    "roof": 2,
    "street": 1,
-   "train": 1
+   "train": 1,
+   "outpost": 3, "port": 2, "launchpad": 3, "barricade": 2, "skytrain": 1, "core": 1
   },
   "hp": 34,
   "fuse": 0.45,
@@ -830,5 +832,11 @@
   "far": 5.0,
   "reach": 0.95,
   "time": 1.6
+ },
+ "omens": {
+  "acts": {"2": "icicles", "3": "voice", "4": "beam"},
+  "icicles": {"first": 9.0, "every": [9.0, 14.0], "count": [3, 5], "warn": 1.25, "r": 0.8, "dmg": 9, "foe": 55, "freeze": 1.6},
+  "voice": {"first": 14.0, "every": [17.0, 24.0], "warn": 1.6, "sleep": 3.6, "wound": 1.6, "awake": 3.0, "hurry": 1.45},
+  "beam": {"first": 10.0, "every": [13.0, 19.0], "far": 5.5, "time": 6.5, "r": 1.5, "heal": 5.0, "might": 1.35, "burn": 34}
  }
 }

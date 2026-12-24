@@ -37,27 +37,39 @@ AIR = {"metro2": ["snow"], "cemetery2": ["blizzard", "snow"], "drain2": ["snow"]
        "drain4": ["dust", ""], "base4": ["ash", "embers", "dust"], "city4": ["embers", "dust"], "lab4": ["dust", "", "dust"]}
 # places of the stages that name none, two or three stages each; one whose words speak of a place goes there
 WAY = {
-    "metro": "platform platform depot platform flooded depot platform dispatch flooded depot", "metro2": "flooded platform depot dispatch platform flooded depot platform flooded dispatch",
-    "metro3": "depot flooded platform dispatch depot platform flooded depot platform dispatch", "metro4": "platform depot flooded dispatch platform depot flooded platform depot flooded",
-    "cemetery": "cemetery cemetery crypt cemetery chapel cemetery crypt cemetery chapel crypt", "cemetery2": "cemetery crypt chapel cemetery crypt chapel cemetery crypt cemetery chapel",
-    "cemetery3": "cemetery chapel crypt cemetery yard crypt cemetery chapel crypt cemetery", "cemetery4": "crypt cemetery chapel cemetery crypt cemetery chapel crypt cemetery chapel",
-    "city": "street street yard street mall yard street mall yard street", "city2": "yard street mall hospital street yard mall street hospital yard",
-    "city3": "street yard mall street yard hospital street mall yard street", "city4": "street mall yard street hospital mall yard street mall street",
-    "lab": "lab lab hospital lab lab hospital lab hospital lab lab", "lab2": "hospital hospital lab lab roots hospital lab lab hospital lab",
-    "lab3": "tower dispatch hospital tower lab tower dispatch lab tower tower", "lab4": "moon moon lab moon roots moon moon moon moon moon",
-    "drain": "sewer sewer pumps sewer pumps flooded sewer pumps sewer pumps", "drain2": "pumps sewer flooded pumps sewer pumps flooded sewer pumps sewer",
-    "drain3": "sewer roots pumps roots sewer roots flooded roots pumps roots", "drain4": "sewer pumps roots flooded sewer pumps sewer roots flooded pumps",
-    "base": "base base hangar base hangar base yard hangar base hangar", "base2": "hangar base base hangar hospital base hangar base hangar base",
-    "base3": "base hangar base dispatch base hangar base hangar dispatch base", "base4": "base hangar base base hangar base hangar base hospital base"}
-SPOKEN = [("depot", "депо"), ("flooded", "эскалатор|затоплен|лоцман"), ("dispatch", "диспетчер|пульт|связист"), ("crypt", "склеп|крипт"), ("chapel", "часовн|церк|вальс"), ("pumps", "насос|вентил|шлюз|фильтр"),
-          ("roots", "корни|корней|оранжере|семена"), ("mall", "магазин|витрин|универмаг|манекен|распродаж"), ("yard", " двор|^двор|подъезд|качел|детск"), ("hangar", "ангар"), ("hospital", "больниц|палат|врач|дозу|операц")]
-INDOORS = ("platform", "train", "lab", "sewer", "depot", "flooded", "dispatch", "crypt", "chapel", "pumps", "roots", "mall", "hangar", "hospital")
+    "metro": "platform platform depot platform train depot platform depot train depot", 
+    # acts II to IV: twenty stages, a place for each; no act borrows a place of another one
+    "metro2": "icestation icestation icestation fair icestation icestation icestation icestation icestation icestation icecave icestation fair icecave outpost icestation icecave icestation icestation icestation",
+    "metro3": "cleanstation cleanstation cleanstation cleanstation cleanstation cleanstation dispatch cleanstation cleanstation twinstreet cleanstation cleanstation cleanstation cleanstation mall cleanstation dispatch cleanstation cleanstation cleanstation",
+    "metro4": "skytrain skytrain skytrain barricade skytrain skytrain flooded skytrain skytrain skytrain skytrain skytrain orchard skytrain skytrain skytrain flooded flooded skytrain skytrain",
+    "cemetery": "cemetery cemetery crypt cemetery crypt cemetery yard cemetery crypt crypt",
+    "cemetery2": "snowforest snowforest snowforest snowforest icestation snowforest snowforest fair snowforest snowforest snowforest snowforest outpost snowforest fair snowforest icecave snowforest snowforest snowforest",
+    "cemetery3": "riverside riverside riverside riverside riverside riverside port riverside riverside twinstreet riverside riverside riverside riverside riverside riverside riverside riverside greenhouse riverside",
+    "cemetery4": "orchard orchard orchard orchard chapel orchard barricade orchard chapel orchard chapel orchard chapel orchard orchard orchard orchard orchard chapel orchard",
+    "city": "street street yard street pumpkins yard street pumpkins yard street",
+    "city2": "fair fair fair fair fair fair fair fair fair hospital fair fair fair fair snowforest hospital fair hospital fair fair",
+    "city3": "twinstreet twinstreet twinstreet mall twinstreet mall twinstreet twinstreet twinstreet mall twinstreet twinstreet twinstreet twinstreet twinstreet twinstreet mall twinstreet dispatch twinstreet",
+    "city4": "barricade barricade barricade skytrain barricade barricade barricade barricade orchard orchard barricade barricade barricade barricade skytrain barricade barricade barricade barricade barricade",
+    "lab": "lab lab pumps lab lab base lab pumps lab lab",
+    "lab2": "core core core hospital core core core core hospital core core core icecave hospital core core core core core core",
+    "lab3": "studio studio studio studio studio studio dispatch studio studio dispatch studio studio studio studio antenna antenna antenna antenna antenna antenna",
+    "lab4": "moonsurface moonsurface moonsurface moonsurface moonsurface moonsurface moon moon moonsurface moonsurface moonsurface moon moon moon moon moonsurface moonsurface moon moonsurface moonsurface",
+    "drain": "sewer sewer pumps sewer pumps depot sewer pumps sewer pumps",
+    "drain2": "icecave icecave icecave icecave snowforest icecave icecave icecave icecave icestation icecave icecave icecave icecave core icecave icecave icecave icestation icecave",
+    "drain3": "greenhouse greenhouse greenhouse roots greenhouse greenhouse greenhouse greenhouse greenhouse greenhouse roots roots greenhouse greenhouse greenhouse roots greenhouse greenhouse greenhouse roots",
+    "drain4": "dam dam dam dam dam flooded dam dam flooded dam flooded dam dam flooded dam dam dam dam dam dam",
+    "base": "base base roof base depot base yard roof base roof",
+    "base2": "outpost outpost outpost outpost outpost outpost outpost outpost icestation outpost outpost outpost tower outpost tower tower tower outpost tower tower",
+    "base3": "port port dispatch port port port port port port dispatch antenna antenna port port port port antenna antenna port port",
+    "base4": "launchpad hangar launchpad launchpad barricade launchpad hangar hangar launchpad launchpad launchpad launchpad launchpad launchpad launchpad launchpad hangar launchpad hangar launchpad"}
+SPOKEN = [("depot", "депо"), ("crypt", "склеп|крипт"), ("pumps", "насос|вентил|шлюз|фильтр"), ("yard", " двор|^двор|подъезд|качел|детск")]
+INDOORS = ("icestation", "icecave", "core", "cleanstation", "greenhouse", "studio", "platform", "train", "lab", "sewer", "depot", "flooded", "dispatch", "crypt", "chapel", "pumps", "roots", "mall", "hangar", "hospital")
 
 
 def where_to(c, pos, row):
     """The place of a stage: written, spoken of, or the next one on the way of its chapter."""
-    if row.get("place") == "roof" and c["id"] == "lab3":
-        return "tower"
+    if c["act"] > 1:
+        return WAY[c["id"]].split()[pos]
     if row.get("place"):
         return row["place"]
     if row["kind"] in "ea" or row["kind"] == "d" and c["id"] in ("cemetery3",):
@@ -252,8 +264,11 @@ def main():
         f.write("\n ]\n}\n")
     meta = load("meta.json")
     at = {c["id"]: c["at"] for c in meta["chapters"] if c["act"] == 1}
-    crowned = dict(metro=[650, 652], cemetery=[236, 492], city=[610, 408], lab=[280, 250], drain=[1060, 486], base=[975, 236])      # maps of acts II and IV
-    where = lambda c: crowned[c["id"].rstrip("234")] if c["act"] in (2, 4) else [1280 - at[c["id"].rstrip("234")][0], at[c["id"].rstrip("234")][1]] if c["act"] == 3 else at[c["id"].rstrip("234")]      # the twin city is a mirror
+    spots = {      # every act has a map of its own
+        2: dict(base=[205, 225], lab=[666, 225], cemetery=[1080, 234], metro=[205, 500], drain=[675, 555], city=[1080, 555]),
+        3: dict(city=[205, 234], lab=[622, 225], drain=[1075, 225], metro=[205, 459], cemetery=[631, 503], base=[1080, 445]),
+        4: dict(lab=[1075, 150], base=[1064, 347], drain=[1075, 555], city=[666, 555], cemetery=[206, 312], metro=[205, 500])}
+    where = lambda c: at[c["id"]] if c["act"] == 1 else spots[c["act"]][c["id"][:-1]]
     meta["chapters"] = [dict(id=c["id"], act=c["act"], name=c["name"], icon=c["icon"], at=where(c), color=c["color"], missions=[r["id"] for r in c["rows"]]) for c in chapters]
     save("meta.json", meta)
     story = load("story.json")

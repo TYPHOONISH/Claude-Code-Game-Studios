@@ -1140,13 +1140,13 @@ func _draw_tally(c: Vector2) -> void:
 		var q: Dictionary = t.me if k == 0 else t.mate
 		var x := c.x - 340.0 + k * 350.0
 		var best: bool = mine == (k == 0)
-		_pill(Rect2(x, c.y - 52, 330, 104), Color(0.07, 0.04, 0.16, 0.85), 20.0, 3.0, Color(1.0, 0.82, 0.23) if best else Color(0.42, 0.34, 0.72))
-		_face(main.result.faces[k], Vector2(x + 52, c.y), 38.0)
+		_pill(Rect2(x, c.y - 47, 330, 88), Color(0.07, 0.04, 0.16, 0.85), 20.0, 3.0, Color(1.0, 0.82, 0.23) if best else Color(0.42, 0.34, 0.72))
+		_face(main.result.faces[k], Vector2(x + 50, c.y - 3), 34.0)
 		if best:
-			_star(Vector2(x + 52, c.y - 46), 15, true)
-		_fit(String(main.result.names[k]).to_upper(), Vector2(x + 210, c.y - 22), 20, 220, Color.WHITE)
-		_fit(Words.t("Убито %d · урон %d") % [int(q.kills), int(q.dmg)], Vector2(x + 210, c.y + 8), 20, 224, Color(0.5, 0.9, 0.88))
-		_fit(Words.t("Спас друга: %d") % int(q.saves), Vector2(x + 210, c.y + 36), 18, 224, Color(1, 1, 1, 0.75))
+			_star(Vector2(x + 50, c.y - 42), 14, true)
+		_fit(String(main.result.names[k]).to_upper(), Vector2(x + 210, c.y - 22), 19, 220, Color.WHITE)
+		_fit(Words.t("Убито %d · урон %d") % [int(q.kills), int(q.dmg)], Vector2(x + 210, c.y + 5), 19, 224, Color(0.5, 0.9, 0.88))
+		_fit(Words.t("Спас друга: %d") % int(q.saves), Vector2(x + 210, c.y + 30), 17, 224, Color(1, 1, 1, 0.75))
 
 
 func _ring_call(c: Vector2, part: float, s: String) -> void:

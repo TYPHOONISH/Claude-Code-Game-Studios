@@ -151,7 +151,7 @@ FOES = {
     "ferryman": foe("cemetery3", "Перевозчик", "Ferryman", 360, "g",
         "a tall gaunt undead ferryman: long wet dark teal cloak with a deep hood, a pale long beard with river weed, a very long wooden oar in both hands, a small lantern with a teal flame hung on the cloak",
         "a slow wading walk, leaning on the long oar", "the long oar drawn back low behind him", "a wide sweep of the long oar far in front", "the hood, a bald drowned head",
-        STEP, dict(hp=150, speed=0.75, dmg=16, reach=2.8, attack_cd=2.0, hit=0.9, coin_mult=3),
+        STEP, dict(hp=150, speed=0.75, dmg=16, reach=2.8, attack_cd=2.0, hit=0.9, coin_mult=3, steal=8),
         "riverside ferry boathouse", "Весло достаёт дальше, чем кажется. Плату берёт вперёд.", "The oar reaches further than it seems. He takes the fare in advance."),
     "rusalka": foe("cemetery3", "Русалка", "Rusalka", 340, "g",
         "a drowned river maiden: very long wet dark teal hair with water lilies, a long high-necked old linen dress soaked and torn at the hem, ending in water and mist without feet, pale skin, glowing aqua eyes, webbed fingers",
@@ -166,8 +166,8 @@ FOES = {
     "gardener": foe("drain3", "Садовник", "Gardener", 335, "g",
         "an undead gardener overgrown with flowers: straw hat, dark green apron, pink blossoms growing from the shoulder and one eye, giant garden shears held open in both hands",
         "a limping walk, the giant shears snapping", "the giant shears opened wide and pulled back", "the giant shears snapped shut far in front", "the straw hat, a bush of pink flowers grows from the open head",
-        STEP, dict(hp=115, speed=1.1, dmg=17, reach=1.7, attack_cd=1.4, hit=0.8, coin_mult=2),
-        "greenhouse rootcellar roots aviary", "Подстригает всё, что выше метра.", "Trims everything taller than a metre."),
+        STEP, dict(hp=115, speed=1.1, dmg=17, reach=1.7, attack_cd=1.4, hit=0.8, coin_mult=2, mend=0.08, mend_r=3.5, mend_cd=3.6),
+        "greenhouse rootcellar roots aviary", "Подстригает всё, что выше метра. Своих поливает, и они цветут.", "Trims everything taller than a metre. Waters his own, and they bloom."),
     "sleeper": foe("city3", "Лунатик", "Sleepwalker", 320, "g",
         "an undead sleepwalker: long striped blue and white pyjamas, a long night cap with a pom-pom, closed eyes with pink light under the lids, slippers, a big old alarm clock in the near hand",
         "walking in his sleep with both arms stretched forward", "the alarm clock lifted high, ringing", "falling forward with the clock slammed down in front", "the night cap and one slipper",
@@ -267,6 +267,24 @@ SMALL = {
     "blob": ("sample", "Капля", "Droplet", 0.58, dict(hp=34, speed=1.6, dmg=7, reach=0.9, attack_cd=1.0, hit=0.6)),
     "snowkid": ("snowman", "Снежок", "Snow Kid", 0.55, dict(hp=30, speed=1.7, dmg=6, reach=0.9, attack_cd=1.0, hit=0.6, chill=0.8)),
     "shardling": ("crystal", "Осколок", "Shardling", 0.55, dict(hp=45, speed=1.8, dmg=9, reach=0.9, attack_cd=0.9, hit=0.6)),
+}
+
+
+# what they sound like: the cry and its pitch, what is heard besides when they fall and its pitch
+VOICE = {
+    "ticket": ("growl", 1.1, "coin", 0.9), "trackman": ("big", 1.15, "tink", 0.6), "mourner": ("growl", 1.5, "void", 1.3), "bellman": ("big", 0.8, "tink", 0.35),
+    "courier": ("growl", 1.35, "step", 1.0), "scarecrow": ("crow", 0.8, "crow", 1.2), "medic": ("growl", 1.2, "steam", 1.2), "sample": ("splash", 0.7, "splash", 0.8),
+    "ratman": ("growl", 0.9, "bats", 1.2), "toad": ("big", 0.65, "splash", 0.7), "sapper": ("growl", 0.7, "tink", 0.7), "burner": ("steam", 0.8, "steam", 0.7),
+    "teamaid": ("growl", 1.5, "tink", 1.5), "stoker": ("big", 0.85, "steam", 0.6), "leshy": ("big", 0.7, "crow", 0.6), "whitewolf": ("bark", 0.75, "ice", 1.1),
+    "angler": ("growl", 0.85, "splash", 1.1), "icecrab": ("tink", 0.7, "ice", 0.8), "nutcracker": ("tink", 1.2, "tink", 0.8), "snowman": ("big", 1.3, "ice", 1.2),
+    "skier": ("growl", 1.1, "slash", 1.2), "yeti": ("roar", 1.1, "ice", 0.6), "crystal": ("ice", 0.7, "cut_crystal", 0.8), "cryolog": ("steam", 1.3, "ice", 1.0),
+    "steward": ("growl", 1.2, "tink", 1.3), "mannequin": ("tink", 1.5, "tink", 1.0), "ferryman": ("big", 0.9, "splash", 0.9), "rusalka": ("growl", 1.6, "splash", 1.3),
+    "sundew": ("big", 1.2, "splash", 1.2), "gardener": ("growl", 0.95, "slash", 0.8), "sleeper": ("growl", 0.75, "void", 1.5), "mime": ("step", 0.8, "pop", 0.8),
+    "docker": ("big", 0.8, "tink", 0.45), "octopus": ("splash", 0.6, "splash", 0.6), "telehead": ("radio", 1.0, "zap", 1.0), "cameraman": ("radio", 1.3, "zap", 1.3),
+    "fireman": ("growl", 0.9, "steam", 0.9), "roofer": ("growl", 1.4, "step", 1.2), "beekeeper": ("growl", 0.85, "spit", 1.6), "groom": ("growl", 1.05, "slash", 1.0),
+    "turbiner": ("engine", 1.2, "tink", 0.5), "welder": ("zap", 0.8, "steam", 1.0), "cosmonaut": ("radio", 0.8, "steam", 1.5), "fueler": ("growl", 1.1, "steam", 0.8),
+    "banner": ("horn", 1.3, "slash", 0.7), "doorman": ("big", 1.05, "slam", 1.2), "mooner": ("roar", 0.8, "slam", 0.7), "comet": ("fire", 0.7, "boom", 1.4),
+    "crow": ("crow", 1.4, "crow", 1.6), "blob": ("splash", 1.3, "splash", 1.5), "snowkid": ("growl", 1.7, "ice", 1.6), "shardling": ("ice", 1.5, "ice", 1.7),
 }
 
 

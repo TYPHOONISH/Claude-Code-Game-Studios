@@ -2282,7 +2282,8 @@ func _voices(dt: float) -> void:
 	voice_t = rng.randf_range(1.6, 3.8)
 	var e: Dictionary = enemies[rng.randi() % enemies.size()]
 	var big: bool = is_big(e.kind) or e.kind == "hooded"
-	sfx.play("bark" if e.kind == "hound" else "big" if big else "growl", 1.25 if e.kind == "runner" else 1.0, -clampf(absf(e.x - hero_x) - 3.0, 0.0, 8.0))
+	var kd: Dictionary = tuning[e.kind]
+	sfx.play(kd.get("cry", "bark" if e.kind == "hound" else "big" if big else "growl"), float(kd.get("cry_pitch", 1.25 if e.kind == "runner" else 1.0)), -clampf(absf(e.x - hero_x) - 3.0, 0.0, 8.0))
 
 
 func _pause_update() -> void:
@@ -2510,7 +2511,9 @@ func _killed(e: Dictionary, how: String, weapon: String) -> void:
 	if is_boss(e.kind):
 		sfx.play("roar", 0.75)
 	else:
-		sfx.play("zdie", {"runner": 1.2, "krasnukh": 0.72, "hooded": 0.78, "diver": 0.7, "hound": 1.45}.get(e.kind, 1.0))
+		sfx.play("zdie", {"runner": 1.2, "krasnukh": 0.72, "hooded": 0.78, "diver": 0.7, "hound": 1.45}.get(e.kind, clampf(float(kd.get("cry_pitch", 1.0)), 0.7, 1.5)))
+	if kd.has("end"):
+		sfx.later(0.08, kd.end, float(kd.end_pitch), -5.0)
 	sfx.later(0.5, "fall", 0.8 if is_big(e.kind) or e.kind == "hooded" else 1.0)
 	shake = maxf(shake, 0.35 if not is_boss(e.kind) else 1.0)
 	kills += 1

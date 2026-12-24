@@ -6,7 +6,7 @@ usage: python3 tools/import_foes.py"""
 import json
 import os
 import re
-from foes_extra import FOES, SMALL, act_of, cost_of
+from foes_extra import FOES, SMALL, VOICE, act_of, cost_of
 
 DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "data")
 TALL = 109.0                                       # px of a picture that make one unit of the game
@@ -75,6 +75,8 @@ def main():
     for k, (big, ru, eng, size, n) in SMALL.items():
         kinds[k] = dict(n, height=round(FOES[big]["px"] * size / TALL, 2), coin_mult=1, name=ru)
         en[ru] = eng
+    for k, (cry, high, end, end_high) in VOICE.items():
+        kinds[k].update(cry=cry, cry_pitch=high, end=end, end_pitch=end_high)
     put_lines("tuning.json", kinds, "foes", '\n "guard": {')
 
     # who lives where: the ones made for this place first, then two of those who were there

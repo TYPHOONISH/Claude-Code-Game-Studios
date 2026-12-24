@@ -240,6 +240,7 @@ func _test_foes(g: Node3D) -> void:
 		var c: Dictionary = g.EnemyCast.data().get(k, {})
 		check(c.get("walk", []).size() == 8 and c.get("act", []).size() == 8 and c.get("parts", []).size() == 4 and ResourceLoader.exists(g.EnemyCast.file(k, "walk")), "%s has all his pictures" % k)
 		var d: Dictionary = g.tuning[k]
+		check(g.sfx.has(d.get("cry", "")) and g.sfx.has(d.get("end", "")), "%s has a voice of his own" % k)
 		if d.has("split"):
 			check(g.tuning.has(d.split), "%s falls apart into somebody" % k)
 		if d.has("look") and not d.look in ["round", "shard"]:

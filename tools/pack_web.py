@@ -25,6 +25,8 @@ for key, wagon in told["trains"].items():
     later[key].append(os.path.join(root, "assets", "world", wagon + ".webp"))
 for key, kinds in told["foes"].items():
     later[key] = [f for k in kinds for f in sorted(glob.glob(os.path.join(root, "assets", "sprites", "cast", "enemies", k + "_*.webp")))]
+for key, one in told["art"].items():
+    later[key] = sorted(glob.glob(os.path.join(root, "assets", "sprites", os.path.dirname(one), "*.webp")))
 for look in told["looks"]:
     later["look_" + look] = sorted(glob.glob(os.path.join(root, "assets", "sprites", "cast", look, "*.png")))
 later = {k: [os.path.relpath(f, root) for f in v] for k, v in later.items()}

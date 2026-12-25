@@ -1717,6 +1717,8 @@ func _process(dt: float) -> void:
 ## The later parts of the game this fight cannot do without.
 func _parts() -> Array:
 	var out: Array = royale.parts(true) if game_mode == "royale" else Packs.of_fight(bg) + Packs.of_foes(_run_kinds())
+	if hunt.on() and hunt.vast() and Packs.data().art.has("titan"):
+		out.append("titan")
 	var dress := Packs.of_look(String(tuning.skins.get(costume(), {}).get("look", "")))
 	return out if dress == "" else out + [dress]
 

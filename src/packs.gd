@@ -65,6 +65,8 @@ static func has(key: String) -> bool:
 		return true
 	if key.begins_with("look_"):
 		return ResourceLoader.exists("res://assets/sprites/cast/%s/pistol.png" % key.trim_prefix("look_"))
+	if data().art.has(key):
+		return ResourceLoader.exists("res://assets/sprites/" + data().art[key])
 	if key.begins_with("foes"):
 		return ResourceLoader.exists(EnemyCast.file(data().foes[key][0], "act"))
 	return ResourceLoader.exists("res://assets/world/%s_p0.webp" % data().acts[key][0])

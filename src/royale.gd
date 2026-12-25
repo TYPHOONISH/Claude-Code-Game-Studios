@@ -98,6 +98,8 @@ func kinds() -> Array:
 ## its neighbours and the rest arrive while he plays (src/packs.gd).
 func parts(only := false) -> Array:
 	var out: Array = main.Packs.of_foes(kinds())
+	if main.Packs.data().art.has("royale"):
+		out.append("royale")
 	var list: Array = d.places.keys()
 	if place != "":
 		var near: Array = d.places[place].exits.map(func(e: Array) -> String: return e[0])

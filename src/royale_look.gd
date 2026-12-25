@@ -1,4 +1,5 @@
-## The things of DEAD ROYALE on the lane, drawn in code until painted ones replace them (design/art/royale-art.md):
+## The things of DEAD ROYALE on the lane, painted (assets/sprites/royale, tools/import_royale.py), or drawn in code
+## where a picture is missing:
 ## ways out, cover, places to hide, loot, nests, the lorry, the crate, the infection. State: src/royale.gd.
 extends RefCounted
 
@@ -10,9 +11,29 @@ const ZONE := [Color(0.35, 0.95, 0.55), Color(1.0, 0.82, 0.25), Color(0.85, 0.35
 const U := 100.0
 ## Per place: the stuff its cover is made of.
 const COVER := {"cemetery": "stone", "city": "bin", "gas": "tyres", "base": "bags", "lab": "crate", "factory": "block",
-	"fair": "crate", "mall": "crate", "port": "block", "hospital": "bin", "metro": "bags", "sewer": "block"}
+	"fair": "cart", "mall": "vend", "port": "cargo", "hospital": "bed", "metro": "ticket", "sewer": "pipe"}
+
+## How high the painted things stand, world units (a picture with a second number hangs or lies that far above the ground).
+const HIGH := {"stone": [1.95], "bin": [1.85], "tyres": [1.85], "bags": [1.85], "crate": [1.85], "block": [1.85], "cart": [2.0], "vend": [1.9],
+	"cargo": [1.85], "bed": [1.9], "ticket": [1.9], "pipe": [1.8], "gate": [3.7], "tunnel": [3.5], "bridge": [3.6], "metro": [3.3], "door": [3.5],
+	"shut": [2.9], "burst": [2.9], "bush": [2.5], "tarp": [2.6], "nest": [1.9], "radio": [2.6], "truck": [3.3], "parachute": [3.4], "supply": [1.25],
+	"hole": [0.62, -0.3], "growth": [1.5, 2.2]}
 
 var _c: CanvasItem
+
+
+## Paints a thing if its picture is there. up: how far above its place; tone: its light.
+func _pic(id: String, x: float, up := 0.0, tone := Color.WHITE, turn := 0.0) -> bool:
+	var t := HeroCast.picture("res://assets/sprites/royale/%s.webp" % id)
+	if t == null:
+		return false
+	var h: Array = HIGH[id]
+	var k := float(h[0]) * U / t.get_height()
+	var size := t.get_size() * k
+	_c.draw_set_transform(at(x, up + (float(h[1]) if h.size() > 1 else 0.0)), turn)
+	_c.draw_texture_rect(t, Rect2(-size.x * 0.5, -size.y + (2.0 if h.size() < 2 else 0.0), size.x, size.y), false, tone)
+	_c.draw_set_transform(Vector2.ZERO)
+	return true
 
 
 static func zone_color(n: int) -> Color:
@@ -50,6 +71,8 @@ func behind(c: CanvasItem, r: Node, clock: float) -> void:
 		return
 	var p: Dictionary = r.d.places[r.place]
 	for x in p.holes:
+		if _pic("hole", x):
+			continue
 		_c.draw_set_transform(at(x, -0.02), 0.0, Vector2(1.0, 0.24))
 		_c.draw_circle(Vector2.ZERO, 74.0, INK)
 		_c.draw_circle(Vector2.ZERO, 62.0, Color(0.02, 0.0, 0.03))
@@ -74,6 +97,8 @@ func _door(x: float, r: Node, clock: float) -> void:
 	for m in r.marks:
 		if m[0] == "door" and absf(m[1] - x) < 1.5:
 			open = minf(1.0, m[2])
+	if _pic("burst" if open > 0.5 else "shut", x, 0.0, Color.WHITE, 0.02 * sin(open * 40.0) if open > 0.0 and open < 0.5 else 0.0):
+		return
 	_box(x, -0.95, 0.0, 1.9, 3.1, Color(0.2, 0.17, 0.25))
 	_box(x, -0.72, 0.0, 1.44, 2.8, Color(0.02, 0.0, 0.03))
 	_box(x, -0.72, 0.0, 1.44 * (1.0 - open * 0.8), 2.8, Color(0.34, 0.22, 0.2))
@@ -90,7 +115,10 @@ func _exit(e: Array, r: Node, clock: float) -> void:
 	var col := zone_color(z)
 	_shade(x, 3.4)
 	var stone := Color(0.33, 0.31, 0.4)
-	match String(e[2]):
+	var way := String(e[2])
+	match "" if _pic(way, x) else way:
+		"":
+			pass
 		"gate":
 			_box(x, -1.75, 0.0, 0.6, 3.5, stone)
 			_box(x, 1.15, 0.0, 0.6, 3.5, stone)
@@ -126,7 +154,7 @@ func _exit(e: Array, r: Node, clock: float) -> void:
 			_box(x, 0.03, 0.0, 1.17, 3.0, Color(0.46, 0.5, 0.6))
 			for i in range(5):
 				_slab(x, [[-1.15 + i * 0.48, 1.3], [-0.95 + i * 0.48, 1.3], [-0.8 + i * 0.48, 1.6], [-1.0 + i * 0.48, 1.6]], Color(0.95, 0.75, 0.15) if i % 2 == 0 else Color(0.1, 0.08, 0.1), 0.5)
-	if z > 2:                                      # grown over
+	if z > 2 and not _pic("growth", x, 0.0, Color.WHITE, 0.02 * sin(clock * 1.5)):      # grown over
 		for i in range(7):
 			Living.spot(_c, at(x + 1.3 * sin(i * 2.1), 0.4 + 0.42 * i), 46.0 + 12.0 * sin(clock * 2.0 + i), Color(0.55, 0.1, 0.6, 0.8))
 	# the board over it: where it leads, in the colour of that place
@@ -143,6 +171,9 @@ func _exit(e: Array, r: Node, clock: float) -> void:
 
 func _nest(x: float, clock: float) -> void:
 	_shade(x, 2.6)
+	if _pic("nest", x, 0.0, Color(1, 1, 1).lerp(Color(1.25, 1.05, 1.1), 0.5 + 0.5 * sin(clock * 4.0)), 0.01 * sin(clock * 3.0)):
+		Living.spot(_c, at(x, 0.95), 90.0 + 10.0 * sin(clock * 4.0), Color(1.0, 0.5, 0.3, 0.3))
+		return
 	for i in range(6):
 		var a := PI * i / 5.0
 		var s := 0.55 + 0.05 * sin(clock * 3.0 + i)
@@ -158,12 +189,14 @@ func _nest(x: float, clock: float) -> void:
 
 func _radio(x: float, works: bool, clock: float) -> void:
 	_shade(x, 1.6)
-	_box(x, -0.6, 0.0, 1.2, 0.85, Color(0.3, 0.36, 0.3))
-	_box(x, -0.42, 0.85, 0.84, 0.62, Color(0.2, 0.26, 0.24))
-	_c.draw_line(at(x + 0.3, 1.45), at(x + 0.62, 2.7), INK, 9.0)
-	_c.draw_line(at(x + 0.3, 1.45), at(x + 0.62, 2.7), Color(0.6, 0.65, 0.7), 4.0)
-	_c.draw_circle(at(x - 0.16, 1.16), 17.0, INK)
-	_c.draw_circle(at(x - 0.16, 1.16), 12.0, Color(0.5, 0.55, 0.5))
+	var painted := _pic("radio", x)
+	if not painted:
+		_box(x, -0.6, 0.0, 1.2, 0.85, Color(0.3, 0.36, 0.3))
+		_box(x, -0.42, 0.85, 0.84, 0.62, Color(0.2, 0.26, 0.24))
+		_c.draw_line(at(x + 0.3, 1.45), at(x + 0.62, 2.7), INK, 9.0)
+		_c.draw_line(at(x + 0.3, 1.45), at(x + 0.62, 2.7), Color(0.6, 0.65, 0.7), 4.0)
+		_c.draw_circle(at(x - 0.16, 1.16), 17.0, INK)
+		_c.draw_circle(at(x - 0.16, 1.16), 12.0, Color(0.5, 0.55, 0.5))
 	if works:
 		var u := fposmod(clock * 0.7, 1.0)
 		_c.draw_circle(at(x + 0.62, 2.7), 9.0, Color(1.0, 0.25, 0.2))
@@ -174,6 +207,9 @@ func _truck(t: Array, clock: float) -> void:
 	var x := float(t[0])
 	var jolt := 0.03 * sin(clock * 17.0)
 	_shade(x, 5.6)
+	if _pic("truck", x, jolt):
+		_bar(x, float(t[1]))
+		return
 	_box(x, -2.5, 0.6 + jolt, 3.5, 2.6, Color(0.3, 0.36, 0.26))
 	_slab(x, [[1.05, 0.6 + jolt], [2.5, 0.6 + jolt], [2.5, 1.6 + jolt], [2.05, 2.7 + jolt], [1.05, 2.7 + jolt]], Color(0.36, 0.43, 0.3))
 	_slab(x, [[1.35, 1.65 + jolt], [2.2, 1.65 + jolt], [1.9, 2.4 + jolt], [1.35, 2.4 + jolt]], Color(0.1, 0.16, 0.2), 5.0)
@@ -183,8 +219,13 @@ func _truck(t: Array, clock: float) -> void:
 		_c.draw_line(at(x + w, 0.48), at(x + w + 0.3 * cos(clock * 6.0), 0.48 - 0.3 * sin(clock * 6.0)), INK, 6.0)
 	for i in range(5):
 		Living.spot(_c, at(x - 2.2 + i * 0.75, 2.3 + 0.5 * sin(i * 2.3)), 40.0, Color(0.6, 0.12, 0.6, 0.65))
+	_bar(x, float(t[1]))
+
+
+## What is left of the lorry.
+func _bar(x: float, left: float) -> void:
 	_c.draw_rect(Rect2(at(x - 1.6, 3.8), Vector2(320, 18)), INK)
-	_c.draw_rect(Rect2(at(x - 1.57, 3.77), Vector2(314.0 * float(t[1]) / 100.0, 12)), Color(1.0, 0.45, 0.2))
+	_c.draw_rect(Rect2(at(x - 1.57, 3.77), Vector2(314.0 * left / 100.0, 12)), Color(1.0, 0.45, 0.2))
 
 
 func _thing(t: Array, r: Node, clock: float) -> void:
@@ -229,10 +270,13 @@ func before(c: CanvasItem, r: Node, clock: float) -> void:
 		var x := float(r.crate[0])
 		var up := float(r.crate[1]) * 1.6
 		var sway := 0.12 * sin(clock * 2.0)
-		_slab(x + sway, [[-1.5, up + 3.0], [-1.1, up + 3.9], [0.0, up + 4.3], [1.1, up + 3.9], [1.5, up + 3.0]], Color(0.9, 0.35, 0.3))
-		for q in [-1.4, -0.5, 0.5, 1.4]:
-			_c.draw_line(at(x + sway + q, up + 3.0), at(x + q * 0.3, up + 1.0), INK, 4.0)
-		_box(x, -0.6, up, 1.2, 1.0, Color(0.62, 0.45, 0.25))
+		if _pic("parachute", x + sway * 0.5, up + 0.9, Color.WHITE, sway * 0.1):
+			_pic("supply", x, up)
+		else:
+			_slab(x + sway, [[-1.5, up + 3.0], [-1.1, up + 3.9], [0.0, up + 4.3], [1.1, up + 3.9], [1.5, up + 3.0]], Color(0.9, 0.35, 0.3))
+			for q in [-1.4, -0.5, 0.5, 1.4]:
+				_c.draw_line(at(x + sway + q, up + 3.0), at(x + q * 0.3, up + 1.0), INK, 4.0)
+			_box(x, -0.6, up, 1.2, 1.0, Color(0.62, 0.45, 0.25))
 		_c.draw_set_transform(at(x, 0.0), 0.0, Vector2(1.0, 0.22))
 		_c.draw_arc(Vector2.ZERO, 95.0 + 12.0 * sin(clock * 6.0), 0.0, TAU, 40, Color(1.0, 0.8, 0.3, 0.9), 8.0)
 		_c.draw_set_transform(Vector2.ZERO)
@@ -251,6 +295,8 @@ func before(c: CanvasItem, r: Node, clock: float) -> void:
 
 func _cover(x: float, kind: String) -> void:
 	_shade(x, 1.6)
+	if _pic(kind, x):
+		return
 	match kind:
 		"stone":
 			var arc: Array = [[-0.55, 0.0], [0.55, 0.0]]
@@ -288,6 +334,9 @@ func _cover(x: float, kind: String) -> void:
 func _bush(x: float, r: Node, clock: float) -> void:
 	var a: float = 0.55 if r.hid and absf(x - r.main.hero_x) < 1.6 else 1.0
 	var dry: bool = r.place in ["lab", "base", "factory", "gas", "hospital", "mall", "metro"]
+	var sway_x := 0.012 * sin(clock * 1.3 + x)
+	if _pic("tarp" if dry else "bush", x, 0.0, Color(1, 1, 1, a), sway_x):
+		return
 	if dry:                                        # a torn sheet over a frame
 		var sway := 0.04 * sin(clock * 1.3 + x)
 		_slab(x, [[-1.0, 0.0], [1.0, 0.0], [0.85 + sway, 2.3], [0.1, 2.55], [-0.85 + sway, 2.25]], Color(0.34, 0.37, 0.33, a))

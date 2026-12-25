@@ -2041,6 +2041,8 @@ func _test_packs(g: Node3D) -> void:
 		check(packs.has(key), key + " is there")
 		for p in packs.data().acts[key]:
 			check(g.Place3D.places().has(p) and packs.of_place(p) == key, p + " is a place of " + key)
+	for key in packs.data().art:
+		check(packs.has(key), key + " is there")
 	for look in packs.data().looks:
 		check(packs.has("look_" + look), look + " is there")
 	for i in range(120):

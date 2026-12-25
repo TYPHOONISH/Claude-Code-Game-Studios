@@ -47,6 +47,8 @@ var _solid: SubViewport         # the stand on which weapons turn
 # ---------------------------------------------------------------- the finger
 ## What a finger put down at p drags: "scroll", "spin" or nothing.
 func grabs(p: Vector2) -> String:
+	if screens.spire.grabs(p):
+		return "climb"
 	if main.mode == "pass" and p.x > FROM_X - 10.0 and p.y > 84.0 and p.y < 632.0:
 		return "scroll"
 	if main.mode == "missions" and p.y > 116.0 and p.y < 478.0 and reach() > 0.0:
@@ -57,6 +59,9 @@ func grabs(p: Vector2) -> String:
 
 
 func drag(what: String, by: Vector2, dt: float) -> void:
+	if what == "climb":
+		screens.spire.drag(by, dt)
+		return
 	if what == "scroll":
 		scroll -= by.x
 		speed = lerpf(speed, -by.x / maxf(dt, 0.004), 0.4)
@@ -71,6 +76,7 @@ func drag(what: String, by: Vector2, dt: float) -> void:
 
 
 func let_go() -> void:
+	screens.spire.held = false
 	held = false
 
 

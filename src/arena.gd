@@ -1,4 +1,4 @@
-## Reasons to come back after the story: the endless Tower, an event that changes every week, contracts of the week and a
+## Reasons to come back after the story: the Tower of thirty floors, an event that changes every week, contracts of the week and a
 ## welcome after a long absence. Makes the stages (dictionaries for src/stage.gd) and keeps the player's marks in meta.s.
 ## The same week or floor is the same for everybody. Numbers: assets/data/arena.json.
 extends RefCounted
@@ -37,46 +37,73 @@ func crowd(rng: RandomNumberGenerator, kinds: Array, budget: float) -> Dictionar
 
 
 # ---------------------------------------------------------------- the Tower
-## The rules of a floor, from 1 and up for ever.
+## The number of the highest floor.
+func top() -> int:
+	return d.tower.floors.size()
+
+
+## The floor to be won next; at the top it is the top itself.
+func next_floor() -> int:
+	return mini(top(), int(main.meta.s.tower) + 1)
+
+
+## Is this a floor with a master?
+func master(n: int) -> bool:
+	return n % int(d.tower.boss_every) == 0
+
+
+## Health and blows of the enemies on floor `n`, between the lines of `climb`: [floor, health, blows].
+func climb(n: int) -> Array:
+	var c: Array = d.tower.climb
+	for k in range(1, c.size()):
+		if n <= int(c[k][0]):
+			var u := inverse_lerp(c[k - 1][0], c[k][0], n)
+			return [lerpf(c[k - 1][1], c[k][1], u), lerpf(c[k - 1][2], c[k][2], u)]
+	return [float(c.back()[1]), float(c.back()[2])]
+
+
+## The rules of a floor, from 1 to the top.
 func tower_floor(n: int) -> Dictionary:
 	var t: Dictionary = d.tower
+	n = clampi(n, 1, top())
+	var f: Dictionary = t.floors[n - 1]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = n * 6151 + 17
-	var kind: String = t.kinds[(n - 1) % t.kinds.size()]
-	var known := mini(t.crowd.size(), 3 + n / 2)
-	var kinds: Array = t.crowd.slice(0, known)
-	var budget := minf(float(t.budget_max), float(t.budget) + float(t.budget_step) * n)
-	var s := {"id": "tower_%d" % n, "place": t.places[((n - 1) / 5) % t.places.size()], "air": t.airs[rng.randi() % t.airs.size()],
-		"hp": 1.0 + float(t.hp) * (n - 1), "dmg": 1.0 + float(t.dmg) * (n - 1), "elite": minf(0.22, 0.04 + 0.004 * n), "pace": maxf(0.4, 0.75 - 0.006 * n), "crowd": mini(13, 9 + n / 15)}
-	if n > 10 and n % 3 == 0:
-		var mods: Array = main.meta.d.mods.keys()
-		s.mod = mods[rng.randi() % mods.size()]
+	var kind: String = f.kind
+	var kinds: Array = main.tuning.rogue.locals[f.place].duplicate()
+	kinds.append("runner")
+	var budget := float(t.budget) + float(t.budget_step) * n
+	var might := climb(n)
+	var s := {"id": "tower_%d" % n, "place": f.place, "air": f.air, "hp": might[0], "dmg": might[1],
+		"elite": minf(0.18, 0.03 + 0.005 * n), "pace": maxf(0.55, 0.75 - 0.007 * n), "crowd": mini(12, 9 + n / 10)}
+	if f.has("mod"):
+		s.mod = f.mod
 	var waves: Array = []
 	for i in range({"waves": 5, "foe": 3, "boss": 3}.get(kind, 6)):
 		waves.append(crowd(rng, kinds, budget * (0.85 + 0.08 * i)))
 	match kind:
-		"kills": s.merge({"goal": "kills", "target": mini(120, 45 + n)})
-		"clock": s.merge({"goal": "kills", "target": mini(60, 28 + n / 3), "limit": 90, "pace": 0.4})
-		"survive": s.merge({"goal": "survive", "target": mini(150, 75 + n)})
-		"collect": s.merge({"goal": "collect", "target": mini(16, 8 + n / 8)})
+		"kills": s.merge({"goal": "kills", "target": 45 + n})
+		"clock": s.merge({"goal": "kills", "target": 28 + n / 3, "limit": 90, "pace": 0.4})
+		"survive": s.merge({"goal": "survive", "target": 75 + n})
+		"collect": s.merge({"goal": "collect", "target": 8 + n / 8})
 		"foe":
-			var big: Array = kinds.filter(func(k: String) -> bool: return not k in ["krasnukh", "diver"])
-			s.merge({"foe": big[rng.randi() % big.size()], "boss_name": t.bosses[rng.randi() % t.bosses.size()]})
+			s.merge({"foe": f.foe, "boss_name": f.boss_name})
 			waves.append({"foe": 1, "walker": 4})
 		"boss":
-			s.merge({"boss_name": t.bosses[(n / 10 - 1) % t.bosses.size()], "boss_hp": 1.3})
+			s.merge({"boss_name": f.boss_name, "boss_hp": lerpf(t.boss_hp[0], t.boss_hp[1], float(n) / top())})
 			waves.append({"boss": 1, "walker": 4})
 	s.waves = waves
 	return s
 
 
-## What the first victory on a floor pays.
+## What the first victory on a floor pays: {coins, gems, plans}; every fifth floor pays much more, the top one most.
 func tower_pay(n: int) -> Dictionary:
 	var t: Dictionary = d.tower
-	var out := {"coins": mini(int(t.coins_max), int(t.coins) + int(t.coins_step) * n)}
-	if n % int(t.milestone) == 0:
-		out.gems = mini(int(t.gems_max), int(t.gems) + int(t.gems_step) * (n / int(t.milestone) - 1))
-		out.plans = int(t.plans)
+	var out := {"coins": int(t.coins) + int(t.coins_step) * n, "gems": int(t.gems[0]) + n / int(t.gems[1]), "plans": 0}
+	if master(n):
+		var i := n / int(t.boss_every) - 1
+		out.gems = int(t.boss_gems[i])
+		out.plans = int(t.boss_plans[i])
 	return out
 
 
@@ -139,6 +166,8 @@ func event_next() -> Dictionary:
 ## Starts a new week when its Monday has come, and notes how long the player was away.
 func new_day(day: int) -> void:
 	var s: Dictionary = main.meta.s
+	if int(s.tower) > top():                     # climbed when the Tower had no end: the top is still to be won
+		s.tower = top() - 1
 	if int(s.seen_day) > 0 and day - int(s.seen_day) >= int(d.comeback.from):
 		s.away = mini(day - int(s.seen_day), int(d.comeback.days))
 	s.seen_day = maxi(day, int(s.seen_day))

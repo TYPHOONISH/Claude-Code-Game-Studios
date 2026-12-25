@@ -165,7 +165,8 @@ func _play(i: int, k: int) -> Array:
 func _run(i: int, k: int) -> Array:
 	g.mode = "loadout"
 	if own.has("mode"):                             # mode=tower floor=12, mode=timed ...: with the strength of stage i
-		g.meta.s.tower = int(own.get("floor", 1)) - 1
+		g.floor_no = int(own.get("floor", 1))
+		g.meta.s.tower = g.floor_no - 1
 		g._set_mode(own.mode)
 	else:
 		g._set_mission(i)

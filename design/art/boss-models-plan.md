@@ -112,9 +112,47 @@ Bosses of the other modes (arena, boss rush, endless, defence, two players) take
 - Lobby: a background (hideout with three places to stand), an empty place with a plus, the icon of the lobby.
 - Friends and profile: icons of friends (two faces), add a friend, invitation, link, search for a partner, profile; a background of
   the profile window; now they borrow the T-shirt, the gift, the target and the hand.
-- Tower: 30 places, the picture of the tower for climbing, the top reward.
+- Tower: 30 places, the picture of the tower for climbing, the top reward. The floors are chosen (below) and playable with borrowed places.
 
 ## Pictures for the STORY tab (user, 2026-12-25: later, after the bosses and the tower)
 - A drawn picture for every scene of the story, shown on its card in the tab and behind the talk itself, so that the tab is
   interesting and beautiful; one cover per act.
 - Icons: friends, search for a partner, "upload a photo" (they borrow the T-shirt, the target and the gift now).
+
+## The thirty floors of the Tower (one drawn place and one window picture each, six original masters)
+The picture of a floor shows what its line says. Data: `assets/data/arena.json`, tower.floors; the climb is `src/spire_screen.gd`.
+
+| # | Floor | Line | Master |
+|---|---|---|---|
+| 1 | Вестибюль | Лифт не работает. Лестница работает против тебя. |  |
+| 2 | Гардероб | Пальто шевелятся. В некоторых ещё кто-то есть. |  |
+| 3 | Почта мёртвых | Письма не дошли. Адресаты пришли за ними сами. |  |
+| 4 | Кухня | Суп варится третий месяц. Повар всё ещё пробует. |  |
+| 5 | Шахта лифта | Кнопку вызова нажал не ты. Но едут к тебе. | ЛИФТЁР |
+| 6 | Прачечная | Саваны стирают отдельно. Красное тоже отдельно. |  |
+| 7 | Студия эха | Здесь записывали тишину. Потом кто-то закричал. |  |
+| 8 | Детская | Игрушки заведены. Завёл их не ты. |  |
+| 9 | Аквариум | Стекло треснуло ещё до тебя. Рыбы научились ходить. |  |
+| 10 | Зимний сад | Цветы поливали каждый день. Не водой. | САДОВНИК НОЧИ |
+| 11 | Кинозал | Сеанс давно закончился. Зрители остались. |  |
+| 12 | Музей льда | Экспонаты просили не трогать. Теперь трогают сами. |  |
+| 13 | Тринадцатый этаж | На кнопках его нет. На лестнице он есть. |  |
+| 14 | Лазарет | Приём без очереди. Выписки не бывает. |  |
+| 15 | Театр кукол | Главную роль дали тебе. Реплик нет, только пульс. | ПРИМА |
+| 16 | Морозильник | Дверь закрывается снаружи. Обычно. |  |
+| 17 | Каток под крышей | Музыка играет для тех, кто уже не упадёт. |  |
+| 18 | Птичник | Птицы улетели. Клетки заняты. |  |
+| 19 | Часовня на ветру | Венчают всех, кто вошёл. По очереди и друг с другом. |  |
+| 20 | Часовой механизм | Часы стоят. Часовщик всё ещё ходит. | ЧАСОВЩИК |
+| 21 | Соты | Мёд тёплый. Лучше не думать, почему. |  |
+| 22 | Кольцевой зал | Идёшь прямо и видишь впереди свою спину. |  |
+| 23 | Карцер | Дверь заперли от тех, кто внутри. Ты внутри. |  |
+| 24 | Арсенал великанов | Всё оружие здесь не по руке. Великаны по руке. |  |
+| 25 | Сердце башни | Башня живая. Ты сейчас в самом горячем месте. | СЕРДЦЕ БАШНИ |
+| 26 | Обсерватория | Луну отсюда видно хорошо. Ей тебя тоже. |  |
+| 27 | Антенная | Отсюда всем желали спокойной ночи. Навсегда. |  |
+| 28 | Лестница в облаках | Стены кончились, этажи нет. Вниз не смотри. |  |
+| 29 | Последняя дверь | За ней тихо. Так тихо бывает, когда ждут. |  |
+| 30 | Крыша мира | Выше только луна. И тот, кто тебя звал. | ХОЗЯИН БАШНИ |
+
+Also: the stone of the tower and its roof, the sky (street, clouds, stars), the heap of crystals on the top, an icon of the mode.

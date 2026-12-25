@@ -36,7 +36,7 @@ const CAMPAIGN_PATH := "res://assets/data/campaign.json"
 const Account := preload("res://src/account.gd")
 const Packs := preload("res://src/packs.gd")
 var packs: Packs
-const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "abilities", "preview", "shop", "settings", "scene", "coop", "friends", "trail"]
+const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "abilities", "preview", "shop", "settings", "scene", "coop", "friends", "trail", "spire"]
 
 var tuning: Dictionary = {}
 var rng := RandomNumberGenerator.new()
@@ -100,6 +100,7 @@ const MENU_PIC := Vector2(1560, 720)          # size of the pictures of the titl
 const ARMORY := ["pistol", "rifle", "shotgun", "katana", "grenade", "minigun", "plasma", "flamer", "tesla", "cryo", "armor"]
 var chapter_sel := 0       # location chosen on the world map
 var card_sel := 0          # card chosen inside the location
+var floor_no := 1             # the floor of the Tower chosen last
 var game_mode := "campaign" # campaign | rogue | bosses | timed | daily
 var mod := ""              # condition of this run (assets/data/meta.json, mods)
 var meta: Meta             # everything kept between fights
@@ -744,7 +745,7 @@ func _set_mode(id: String) -> void:
 		_set_stage(coop.stage())
 		return
 	if id in ["tower", "event"]:
-		_set_stage(arena.tower_floor(int(meta.s.tower) + 1) if id == "tower" else arena.event_stage(day))
+		_set_stage(arena.tower_floor(floor_no) if id == "tower" else arena.event_stage(day))
 		return
 	match id:
 		"bosses":
@@ -917,6 +918,9 @@ func leave_results(next: bool) -> void:
 			mode = "loadout"
 		else:
 			mode = "map" if next else "missions"
+			if game_mode == "tower" and not next:
+				ui.screens.spire.open()
+				return
 		show_chapter(tuning.missions[cur_mission].id)
 	var id: String = meta.story.after.get(coop.mission() if game_mode == "coop" else tuning.missions[cur_mission].id, "")
 	if (game_mode == "campaign" or game_mode == "coop" and id != "") and result.get("win", false) and meta.scene_new(id):
@@ -996,20 +1000,21 @@ func _finish_mode(win: bool) -> void:
 					extra = int(meta.d.daily.gems)
 					rec = Words.t("Награда дня: +%d монет и +%d кр.") % [int(meta.d.daily.coins), extra]
 		"tower":
-			var n: int = coop.level if shared else int(meta.s.tower) + 1
+			var n: int = coop.level if shared else floor_no
 			g = int(coins * float(tuning.death_coin_frac)) if not win else coins
 			head = Words.t("ЭТАЖ %d ПРОЙДЕН") % n if win else Words.t("ВРЕМЯ ВЫШЛО") if stage.late else head
 			line = Words.t("Башня, этаж %d") % n
 			rec = Words.t("Рекорд: этаж %d") % int(meta.s.tower)
+			if win and n > int(meta.s.tower) - 5:          # the low ones are too easy for the task of the day
+				meta.add("floors")
 			if win and n == int(meta.s.tower) + 1:
 				var pay := arena.tower_pay(n)
 				meta.s.tower = n
 				meta.best("tower", n)
-				meta.add("floors")
 				g += int(pay.coins)
-				extra = int(pay.get("gems", 0))
-				meta.s.plans += int(pay.get("plans", 0))
-				rec = Words.t("Награда этажа: +%d монет") % int(pay.coins)
+				extra = int(pay.gems)
+				meta.s.plans += int(pay.plans)
+				rec = Words.t("Башня покорена! +%d монет и +%d кр.") % [int(pay.coins), extra] if n == arena.top() else Words.t("Награда этажа: +%d монет и +%d кр.") % [int(pay.coins), extra]
 		"event":
 			var pts := arena.event_points(kills, best_combo, stage.crowned)
 			g = int(coins * float(arena.d.event.coin_frac))
@@ -1778,6 +1783,8 @@ func step(dt: float) -> void:
 					leave_results(false)
 				else:
 					if game_mode == "tower":         # the next floor, or the same one again
+						if result.get("win", false):
+							floor_no = mini(arena.top(), floor_no + 1)
 						_set_mode("tower")
 					set_out()
 			elif ui.consume("menu"):
@@ -2465,7 +2472,7 @@ func _menu_update() -> void:
 		ui.screens.act()
 		return
 	if ui.consume("back"):
-		mode = "coop" if game_mode == "coop" else "missions"
+		mode = "coop" if game_mode == "coop" else "spire" if game_mode == "tower" else "missions"
 		return
 	if ui.consume("ability"):
 		gear.turn()

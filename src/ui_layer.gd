@@ -75,8 +75,8 @@ func _layout() -> Dictionary:
 		var next: bool = main.mode == "win" and main.game_mode == "campaign"
 		if next:
 			L["next"] = {"rect": Rect2(830, 594, 320, 92), "label": Words.t("ДАЛЬШЕ"), "kind": "gold", "ic": "play", "col": Color.WHITE}
-		L["retry"] = {"rect": Rect2(130 if next else 300, 594, 320, 92), "label": Words.t("В ЛОББИ") if main.game_mode == "coop" else Words.t("ВЫШЕ") if main.game_mode == "tower" and main.result.get("win", false) else Words.t("ЕЩЁ РАЗ"), "kind": "grey" if next else "red", "col": Color.WHITE}
-		L["menu"] = {"rect": Rect2(480 if next else 660, 594, 320, 92), "label": Words.t("МИССИИ") if main.game_mode != "coop" else Words.t("НА КАРТУ"), "col": Color.WHITE}
+		L["retry"] = {"rect": Rect2(130 if next else 300, 594, 320, 92), "label": Words.t("В ЛОББИ") if main.game_mode == "coop" else Words.t("ВЫШЕ") if main.game_mode == "tower" and main.result.get("win", false) and main.floor_no < main.arena.top() else Words.t("ЕЩЁ РАЗ"), "kind": "grey" if next else "red", "col": Color.WHITE}
+		L["menu"] = {"rect": Rect2(480 if next else 660, 594, 320, 92), "label": Words.t("БАШНЯ") if main.game_mode == "tower" else Words.t("МИССИИ") if main.game_mode != "coop" else Words.t("НА КАРТУ"), "col": Color.WHITE}
 		return L
 	if main.mode == "loadout":
 		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": Words.t("НАЗАД"), "col": Color(0.55, 0.55, 0.65)}
@@ -195,10 +195,11 @@ func _press(id: int, p: Vector2) -> void:
 	var b := _button_at((p - _at) / _k)
 	if main.mode != "play" and _grip.is_empty() and screens.ask.is_empty():
 		var g: String = screens.show.grabs((p - _at) / _k)
-		if g != "" and (b == "" or b.begins_with("tier_") or b.begins_with("card_")):    # it may become a drag: the button waits for the finger to lift
+		if g != "" and (b == "" or b.begins_with("tier_") or b.begins_with("card_") or b.begins_with("flr_")):    # it may become a drag: the button waits for the finger to lift
 			_grip = {"id": id, "what": g, "at": p, "from": p, "b": b, "moved": false, "t": _t}
 			_down[b] = b != ""
 			screens.show.speed = 0.0
+			screens.spire.speed = 0.0
 			screens.show.yaw_v = 0.0
 			return
 	_pointers[id] = b
@@ -283,6 +284,7 @@ func _process(dt: float) -> void:
 		if _scr == "missions":
 			screens.show.centre_card(main.card_sel, screens.cards(screens.chapter()).size(), true)
 	screens.show.tick(dt)
+	screens.spire.tick(dt)
 	_insets_t -= dt
 	if _insets_t < 0.0:
 		_insets_t = 0.7

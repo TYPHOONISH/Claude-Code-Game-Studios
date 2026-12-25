@@ -38,6 +38,7 @@ var show: RefCounted            # the season pass and the showroom (src/showroom
 var invited := false            # the link of a friend was followed
 var lobby: RefCounted           # the lobby, the profile and the friends, src/lobby.gd
 var way: RefCounted             # the screens of the expedition, src/trail_screen.gd
+var spire: RefCounted           # the climb of the Tower, src/spire_screen.gd
 var how_back := false           # the how-to was opened from the settings
 var _dots := {}
 var _dots_at := -1.0
@@ -49,6 +50,8 @@ func _init() -> void:
 	show.screens = self
 	way = load("res://src/trail_screen.gd").new()
 	way.screens = self
+	spire = load("res://src/spire_screen.gd").new()
+	spire.screens = self
 	lobby = load("res://src/lobby.gd").new()
 	lobby.screens = self
 
@@ -221,6 +224,7 @@ func layout() -> Dictionary:
 		"coop": lobby.layout(L)
 		"friends": lobby.layout_friends(L)
 		"trail": way.layout(L)
+		"spire": spire.layout(L)
 	if m == "map":
 		L["gear"] = {"rect": Rect2(1170 + ui._ox * 0.72, 8, 84, 84), "label": "", "col": Color.WHITE, "round": "gear"}
 	elif m != "title" and not (m == "settings" and back_to == "pause"):
@@ -553,7 +557,7 @@ func act() -> void:
 		if main.mode == "friends" and back_to == "coop":
 			lobby.enter()
 			return
-		if main.mode == "trail":
+		if main.mode in ["trail", "spire"]:
 			main.game_mode = "campaign"
 			main.mode = "missions"
 			return
@@ -593,6 +597,7 @@ func act() -> void:
 		"coop": lobby.act()
 		"friends": lobby.act_friends()
 		"trail": way.act()
+		"spire": spire.act()
 		"scene":
 			if ui.consume("skip"):
 				main.scene_next(true)
@@ -678,6 +683,9 @@ func _a_place() -> void:
 func _begin(c: Dictionary) -> void:
 	if c.get("mode", "") == "rogue" and main.trail.on():
 		main.trail.open()
+		return
+	if c.get("mode", "") == "tower":
+		spire.open()
 		return
 	if c.has("mission"):
 		main._set_mission(c.mission)
@@ -1112,6 +1120,7 @@ func draw() -> void:
 		"coop": lobby.draw()
 		"friends": lobby.draw_friends()
 		"trail": way.draw()
+		"spire": spire.draw()
 	if m != "scene" and not (m == "heroes" and gallery >= 0):
 		_chrome()
 	if note_t > 0.0 and note != "":

@@ -1276,11 +1276,77 @@ func _test_stage(g: Node3D) -> void:
 	g.mode = "title"
 
 
+## Thirty floors, each in a place of its own; they grow harder and pay more; a floor pays once; the screen leads there.
+func _test_tower(g: Node3D, a: RefCounted) -> void:
+	var kept := [g.meta.s.tower, g.total_gems, g.total_coins, g.meta.s.plans]
+	var places := {}
+	check(a.top() == 30, "thirty floors")
+	for n in range(1, a.top() + 1):
+		var f: Dictionary = a.tower_floor(n)
+		places[f.place] = true
+		check(ResourceLoader.exists("res://assets/world/thumb_%s.webp" % f.place), "a picture for floor %d" % n)
+		check(f.has("boss_name") == a.master(n), "a master on every fifth floor, %d" % n)
+		check(not f.has("mod") or g.meta.d.mods.has(f.mod), "a known condition on floor %d" % n)
+		if n > 1:
+			var low: Dictionary = a.tower_floor(n - 1)
+			check(float(f.hp) > float(low.hp) and float(f.dmg) >= float(low.dmg), "floor %d is harder than the one below" % n)
+			check(int(a.tower_pay(n).coins) > int(a.tower_pay(n - 1).coins), "and pays more")
+		if n > 5 and a.master(n):
+			check(int(a.tower_pay(n).gems) > int(a.tower_pay(n - 5).gems), "every master pays more than the last")
+	check(places.size() == a.top(), "every floor has its own place")
+	check(int(a.tower_pay(a.top()).gems) == 2000, "two thousand crystals at the top")
+	var sp: RefCounted = g.ui.screens.spire
+	g.meta.s.tower = 4
+	sp._seen = 0
+	sp.open()
+	check(g.mode == "spire" and sp.sel == 5 and g.ui.screens.layout().has("climb"), "the Tower opens at the next floor")
+	sp.scroll = 300.0
+	check(g.ui.screens.show.grabs(Vector2(480, 300)) == "climb" and g.ui.screens.show.grabs(Vector2(1000, 300)) == "", "only the tower itself is dragged")
+	g.ui.screens.show.drag("climb", Vector2(0, 90), 0.016)
+	check(sp.scroll == 390.0 and sp.held, "the finger pulls it down")
+	g.ui.screens.show.let_go()
+	for i in range(200):
+		sp.scroll = maxf(sp.scroll, sp.reach() + 50.0) if i == 0 else sp.scroll
+		sp.tick(0.033)
+	check(sp.scroll <= sp.reach() + 1.0, "and it never glides past its top")
+	sp.sel = 6
+	check(not g.ui.screens.layout().has("climb") and g.ui.screens.layout().has("mine"), "a floor above it is closed")
+	sp.sel = 5
+	g.ui._edges["climb"] = true
+	sp.act()
+	check(g.mode == "loadout" and g.game_mode == "tower" and g.floor_no == 5 and g.stage.m.id == "tower_5", "the button leads to the fight of that floor")
+	var gems: int = g.total_gems
+	g._start_run()
+	g._win()
+	check(g.meta.s.tower == 5 and g.total_gems - gems >= 25, "the first victory counts and pays")
+	gems = g.total_gems
+	g.floor_no = 5
+	g._set_mode("tower")
+	g._start_run()
+	g._win()
+	check(g.meta.s.tower == 5 and g.total_gems - gems < 25, "the second one does not pay again")
+	g.leave_results(false)
+	check(g.mode == "spire" and sp.sel == 6, "after the results the hunter is back in the Tower")
+	g.meta.s.tower = a.top()
+	check(a.next_floor() == a.top(), "nothing above the top")
+	sp.open()
+	check(g.ui.screens.layout().has("climb"), "the top may be fought again")
+	g.meta.s.tower = 47
+	a.new_day(g.day)
+	check(g.meta.s.tower == a.top() - 1, "who climbed the old endless Tower still has the top to win")
+	g.meta.s.tower = kept[0]
+	g.total_gems = kept[1]
+	g.total_coins = kept[2]
+	g.meta.s.plans = kept[3]
+	sp._seen = 0
+	g.floor_no = 1
+
+
 ## The Tower grows, the event of the week changes, contracts and the chest pay once.
 func _test_arena(g: Node3D) -> void:
 	var a: RefCounted = g.arena
 	check(JSON.stringify(a.tower_floor(7)) == JSON.stringify(a.tower_floor(7)), "a floor is the same for everybody")
-	check(float(a.tower_floor(40).hp) > float(a.tower_floor(5).hp), "higher floors are harder")
+	_test_tower(g, a)
 	check(a.event(g.day).id != a.event(g.day + 7).id, "a new event every week")
 	check(a.event_left(g.day) >= 1 and a.event_left(g.day) <= 7, "a week has seven days")
 	for id in ["tower", "event"]:

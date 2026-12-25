@@ -513,7 +513,7 @@ func _introduce() -> void:
 ## How far I have come: what the lobby may choose from, and how strong the enemies have to be.
 func _ranks() -> Dictionary:
 	main.mission_unlocked(0)
-	return {"horde": main.meta.stat("coop") + 1, "front": main._front, "tower": int(main.meta.s.tower) + 1, "power": _might()[0]}
+	return {"horde": main.meta.stat("coop") + 1, "front": main._front, "tower": main.arena.next_floor(), "power": _might()[0]}
 
 
 func _say_ready() -> void:
@@ -588,7 +588,7 @@ func about() -> Dictionary:
 
 ## The floor for all: that of the one who has climbed least.
 func floor_now() -> int:
-	var n := int(main.meta.s.tower) + 1
+	var n: int = main.arena.next_floor()
 	for m in mates.values():
 		n = mini(n, int(m.get("tower", n)))
 	return n

@@ -5,7 +5,7 @@
 **Player fantasy.** Alone in a dead city; every minute a choice: go for the weapon or stay unseen, fight or leave, use the passage now or wait.
 
 **Rules**
-- Matchmaking waits 15 s; bots take the free places. Everybody starts with the same pistol, spread over the places.
+- Matchmaking waits 15 s; bots take the free places, and no text in the game speaks of it (the user's rule). Everybody starts with the same pistol, spread over the places.
 - Weapons (three pockets), ammunition, armour, medkits and grenades lie on the ground; tables and rarity per place. Nothing found is kept after the match.
 - Passages are things one walks to (gate, tunnel, bridge, door, metro). The server checks reach, pause and infection.
 - Infection takes the places one by one along one of six prepared orders: safe, warning, infected, critical; at the end the last place shrinks.

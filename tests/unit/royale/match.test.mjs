@@ -83,6 +83,7 @@ for (const k of Object.keys(d.chests)) { const [m, a] = duel(false, 25); m.stow(
   check(m.items.filter((i) => d.guns[i.kind]).length === 1 && m.items.length === 1 + d.chests[k].small.length, k + ' holds one gun and small things');
   check(m.items.every((i) => i.q >= (d.guns[i.kind] ? d.chests[k].least : 0)) && a.ev.some((e) => e[0] === 'open'), k + ' is as rare as it looks');
   run(m, d.lie + 2); check(!m.items.length, 'what nobody takes does not litter the ground'); }
+for (const [id, p] of Object.entries(d.places)) check(p.loot.every((x) => [...p.cover, ...p.hide, ...p.nests, ...p.doors, ...p.exits.map((e) => e[1])].every((o) => Math.abs(o - x) >= 1.5)), id + ': no chest is hidden behind something');
 // the infected never come out of thin air
 { const kinds = new Set(); let bad = 0;
   for (let s = 1; s <= 4; s++) { const m = new Match(d, s); m.fill(); m.begin(); const old = m.born.bind(m);

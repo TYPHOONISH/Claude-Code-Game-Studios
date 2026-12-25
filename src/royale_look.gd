@@ -161,6 +161,8 @@ func _exit(e: Array, r: Node, clock: float) -> void:
 	if z > 2 and not _pic("growth", x, 0.0, Color.WHITE, 0.02 * sin(clock * 1.5)):      # grown over
 		for i in range(7):
 			Living.spot(_c, at(x + 1.3 * sin(i * 2.1), 0.4 + 0.42 * i), 46.0 + 12.0 * sin(clock * 2.0 + i), Color(0.55, 0.1, 0.6, 0.8))
+	if r.clock < 5.0:                              # the first words of the match stand there
+		return
 	# the board over it: where it leads, in the colour of that place
 	var beat := 0.75 + 0.25 * sin(clock * 3.2)
 	_box(x, -1.7, 3.75, 3.4, 0.74, Color(0.08, 0.06, 0.13))
@@ -362,7 +364,10 @@ func _cover(x: float, kind: String) -> void:
 
 
 func _bush(x: float, r: Node, clock: float) -> void:
-	var a: float = 0.55 if r.hid and absf(x - r.main.hero_x) < 1.6 else 1.0
+	var a: float = 0.55 if absf(x - r.main.hero_x) < (1.6 if r.hid else 0.8) else 1.0
+	for e in r.main.enemies:                       # whoever attacks me is seen through it
+		if absf(x - e.x) < 1.5:
+			a = minf(a, 0.55)
 	var dry: bool = r.place in ["lab", "base", "factory", "gas", "hospital", "mall", "metro"]
 	var sway_x := 0.012 * sin(clock * 1.3 + x)
 	if _pic("tarp" if dry else "bush", x, 0.0, Color(1, 1, 1, a), sway_x):

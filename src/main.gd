@@ -3551,6 +3551,8 @@ func cam_half_w() -> float:
 
 ## The hero says a short line (tuning.barks) over his head; one at a time unless forced.
 func _bark(kind: String, force := false) -> void:
+	if hunt.on():                                # the words over a hunt are advice, nothing lies on them
+		return
 	if bark_t > 0.0 and not force:
 		return
 	var lines: Array = tuning.barks.get(kind, [])

@@ -310,6 +310,7 @@ func _test_gear(g: Node3D) -> void:
 	g.mode = "title"
 
 
+const Place3D := preload("res://src/world_3d.gd")
 const KINDS := ["walker", "runner", "sieve", "boss", "krasnukh", "hooded", "spitter", "hound", "coffin", "bride", "granny"]
 
 
@@ -1545,6 +1546,13 @@ func _test_hunt(g: Node3D) -> void:
 
 ## Thirty floors, each in a place of its own; they grow harder and pay more; a floor pays once; the screen leads there.
 func _test_tower(g: Node3D, a: RefCounted) -> void:
+	var walls := {}
+	for f in g.arena.d.tower.floors:                 # thirty floors, thirty places, all their pictures here
+		walls[f.place] = true
+		check(Place3D.here(f.place) and ResourceLoader.exists("res://assets/world/thumb_%s.webp" % f.place), "%s is painted" % f.place)
+		var life: Array = Place3D.places()[f.place].get("life", [])
+		check(not life.any(func(l: Dictionary) -> bool: return l.kind == "draft"), "only what rides has a draft: " + f.place)
+	check(walls.size() == g.arena.d.tower.floors.size(), "no two floors look the same")
 	var kept := [g.meta.s.tower, g.total_gems, g.total_coins, g.meta.s.plans]
 	var places := {}
 	check(a.top() == 30, "thirty floors")

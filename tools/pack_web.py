@@ -29,6 +29,8 @@ for key, one in told["art"].items():
     later[key] = sorted(glob.glob(os.path.join(root, "assets", "sprites", os.path.dirname(one), "*.webp")))
 for look in told["looks"]:
     later["look_" + look] = sorted(glob.glob(os.path.join(root, "assets", "sprites", "cast", look, "*.png")))
+# the crouching and crawling poses are worn in the royale only
+later["royale"] += [f for f in sorted(glob.glob(os.path.join(root, "assets", "sprites", "cast", "*", "low.png"))) if os.path.basename(os.path.dirname(f)) not in told["looks"]]
 later = {k: [os.path.relpath(f, root) for f in v] for k, v in later.items()}
 presets = os.path.join(root, "export_presets.cfg")
 plain_presets = open(presets, encoding="utf-8").read()
@@ -68,7 +70,7 @@ pck = open(os.path.join(out, "index.pck"), "rb").read()
 packed = gzip.compress(wasm, 9, mtime=0)
 open(os.path.join(out, "data_wasm.js"), "w").write('window.__GD_WASM_GZ="%s";' % b64(packed))
 whole = b64(pck)
-PARTS = 5                                              # Cloudflare takes no file above 25 MiB
+PARTS = 6                                              # Cloudflare takes no file above 25 MiB
 part = len(whole) // (PARTS * 4) * 4 + 4               # a cut at 4 characters keeps every part valid base64
 for k in range(PARTS):
     text = whole[k * part:(k + 1) * part]

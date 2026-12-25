@@ -137,7 +137,7 @@ func setup(look: String, height: float, dye := Color(0, 0, 0, 0)) -> void:
 	sheets = _data[look].sheets.duplicate()
 	if _data[look].has("down"):
 		sheets["down"] = _data[look].down
-	if _data[look].has("low"):
+	if _data[look].has("low") and ResourceLoader.exists(DIR + look + "/low.png"):      # comes with the royale part (tools/pack_web.py)
 		sheets["low"] = _data[look].low
 	ps = height / float(_data[look].tall)
 	if _shader == null:

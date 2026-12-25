@@ -157,7 +157,14 @@ func _way(x: float, y: float, down: float, r: Node) -> void:
 ## The cellar I am in: the street over it goes dark, the room stands out of the earth.
 func _below(p: Dictionary, r: Node) -> void:
 	var cam: float = r.main.cam.position.x
-	_c.draw_rect(Rect2(at(cam - 16.0, 14.0), Vector2(32, 24) * U), Color(0.035, 0.03, 0.045, minf(1.0, r.under * 1.2)))
+	var k := minf(1.0, r.under * 1.2)
+	_c.draw_rect(Rect2(at(cam - 16.0, 14.0), Vector2(32, 14) * U), Color(0.03, 0.025, 0.05, 0.74 * k))      # the empty street, far off
+	_c.draw_rect(Rect2(at(cam - 16.0, 0.0), Vector2(32, 10) * U), Color(0.045, 0.035, 0.045, k))            # earth
+	for i in range(34):                            # with stones in it
+		var x := floorf(cam) - 17.0 + i
+		var h := fposmod(sin(x * 12.9898) * 43758.5, 1.0)
+		_c.draw_circle(at(x + h, -0.5 - h * 4.6), (0.07 + 0.13 * fposmod(h * 7.0, 1.0)) * U, Color(0.10, 0.08, 0.10, k))
+	_c.draw_line(at(cam - 16.0, 0.0), at(cam + 16.0, 0.0), Color(0.16, 0.13, 0.17, k), 7.0)
 	for f in p.get("floors", []):
 		if float(f.y) < 0.0:
 			_pic(f.k, float(f.x), float(f.y), Color(1.25, 1.25, 1.25, r.under))

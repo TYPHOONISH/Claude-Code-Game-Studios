@@ -972,6 +972,9 @@ func crammed() -> bool:
 
 func blocked(face: int, from: float, s: float, gap: float) -> float:
 	var far := gap
+	var pit := cellar(main.hero_x) if y < -0.6 else {}
+	if not pit.is_empty():                         # the wall of a cellar
+		far = minf(far, float(pit.x) + face * float(pit.w) * 0.5 - main.hero_x if face > 0 else main.hero_x - float(pit.x) + float(pit.w) * 0.5)
 	for f in _floors():
 		var h := float(f.y) - y
 		if float(f.y) < float(d.climb.solid) or s == 0.0:

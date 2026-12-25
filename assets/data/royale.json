@@ -150,6 +150,7 @@
   "time": 2.2
  },
  "lie": 45,
+ "open": 0.9,
  "chests": {
   "chest": {
    "share": 80,

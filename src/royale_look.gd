@@ -24,13 +24,13 @@ var _c: CanvasItem
 
 
 ## Paints a thing if its picture is there. up: how far above its place; tone: its light.
-func _pic(id: String, x: float, up := 0.0, tone := Color.WHITE, turn := 0.0) -> bool:
+func _pic(id: String, x: float, up := 0.0, tone := Color.WHITE, turn := 0.0, tall := 1.0) -> bool:
 	var t := HeroCast.picture("res://assets/sprites/royale/%s.webp" % id)
 	if t == null:
 		return false
 	var h: Array = HIGH[id]
 	var k := float(h[0]) * U / t.get_height()
-	var size := t.get_size() * k
+	var size := t.get_size() * k * Vector2(1.0 / sqrt(tall), tall)
 	_c.draw_set_transform(at(x, up + (float(h[1]) if h.size() > 1 else 0.0)), turn)
 	_c.draw_texture_rect(t, Rect2(-size.x * 0.5, -size.y + (2.0 if h.size() < 2 else 0.0), size.x, size.y), false, tone)
 	_c.draw_set_transform(Vector2.ZERO)
@@ -91,7 +91,7 @@ func behind(c: CanvasItem, r: Node, clock: float) -> void:
 		_truck(r.truck, clock)
 	for m in r.marks:
 		if m[0] == "open":
-			_pic("vault_open" if m[3] != "chest" else "chest_open", m[1], 0.0, Color(1, 1, 1, minf(1.0, m[2] * 1.6)), 0.0)
+			_opened(m[3], m[1], m[2], clock)
 	for t in r.things:
 		_thing(t, r, clock)
 
@@ -235,19 +235,71 @@ func _bar(x: float, left: float) -> void:
 
 
 ## A closed chest; the rare one glows and now and then moves its lid.
-func _chest(id: String, x: float, clock: float) -> void:
+func _chest(id: String, x: float, r: Node, clock: float) -> void:
 	var fine := id != "chest"
+	var col := Color(0.45, 1.0, 0.5) if fine else Color(1.0, 0.8, 0.35)
 	var knock := maxf(0.0, sin(clock * 1.7 + x)) ** 24
+	var busy := 0.0                                # somebody is at it: the lid jumps, light comes out of the crack
+	if r.opening > 0.0 and absf(x - r.main.hero_x) < 1.6:
+		busy = 0.3 + 0.7 * float(r.opening)
+	for q in r.people.values():
+		if q.open and absf(x - q.x) < 1.6:
+			busy = maxf(busy, 0.6)
 	_shade(x, 1.3)
-	_c.draw_texture_rect(Living.puff(), Rect2(at(x, 0.6) - Vector2(120, 85), Vector2(240, 170)), false, Color(Color(0.45, 1.0, 0.5) if fine else Color(1.0, 0.8, 0.35), 0.3 + 0.1 * sin(clock * 2.4 + x)))
-	_pic(id, x, 0.05 * knock, Color.WHITE, 0.05 * knock * sin(clock * 40.0))
+	_c.draw_texture_rect(Living.puff(), Rect2(at(x, 0.6) - Vector2(120, 85) * (1.0 + 0.5 * busy), Vector2(240, 170) * (1.0 + 0.5 * busy)), false, Color(col, 0.3 + 0.1 * sin(clock * 2.4 + x) + 0.4 * busy))
+	if busy > 0.0:
+		_rays(at(x, 0.72), col, busy * 0.55, 60.0 + 80.0 * busy, clock)
+	_pic(id, x, 0.05 * knock + 0.09 * busy * absf(sin(clock * 21.0)), Color.WHITE, 0.05 * knock * sin(clock * 40.0) + 0.07 * busy * sin(clock * 34.0))
+
+
+## The first moments of an open chest: the lid flies back, light shoots out, then it fades. left: seconds it still stands.
+func _opened(kind: String, x: float, left: float, clock: float) -> void:
+	var age := 2.6 - left
+	var fine := kind != "chest"
+	var col := Color(0.45, 1.0, 0.5) if fine else Color(1.0, 0.8, 0.35)
+	var a := minf(1.0, left * 1.6)
+	var pop := 1.0 + 0.35 * exp(-age * 7.0) * cos(age * 22.0)
+	var lit := maxf(0.0, 1.0 - age / 1.3)
+	if lit > 0.0:
+		_rays(at(x, 0.8), col, lit, 150.0 + 140.0 * minf(1.0, age * 4.0), clock)
+		_c.draw_texture_rect(Living.puff(), Rect2(at(x, 0.9) - Vector2(190, 160), Vector2(380, 320)), false, Color(col, 0.6 * lit))
+	_shade(x, 1.3)
+	_pic("vault_open" if fine else "chest_open", x, 0.0, Color(1, 1, 1, a), 0.0, pop)
+
+
+## Beams out of one point, upwards.
+func _rays(p: Vector2, col: Color, a: float, far: float, clock: float) -> void:
+	for i in range(7):
+		var turn := -PI * 0.5 + (i - 3) * 0.36 + 0.07 * sin(clock * 2.0 + i * 1.7)
+		var l := far * (0.75 + 0.25 * sin(clock * 5.0 + i * 2.3))
+		_c.draw_polygon(PackedVector2Array([p, p + Vector2.from_angle(turn - 0.07) * l, p + Vector2.from_angle(turn + 0.07) * l]), PackedColorArray([Color(col, 0.75 * a), Color(col, 0.0), Color(col, 0.0)]))
+
+
+## In front of everybody: the ring over the chest I am at, and what flies into my pocket.
+func _loot(r: Node) -> void:
+	if r.opening > 0.0:
+		var p := at(r.main.hero_x + r.main.hero_face * 0.7, 2.05)
+		_c.draw_circle(p, 27.0, Color(0.06, 0.04, 0.1, 0.8))
+		_c.draw_arc(p, 21.0, -PI * 0.5, -PI * 0.5 + TAU * float(r.opening), 32, Color(1.0, 0.82, 0.3), 9.0, true)
+	for q in r.grabs:
+		var u: float = clampf(q[3] / r.GRAB, 0.0, 1.0)
+		var id: String = q[0]
+		var gun: bool = r.d.guns.has(id)
+		var pic: Texture2D = r.main.ui._item_icon(id) if gun else HeroCast.picture("res://assets/sprites/icons/armor.png" if id == "armor" else PROPS + id + ".png")
+		if pic == null:
+			continue
+		var p := at(lerpf(q[1], r.main.hero_x, u * u), lerpf(0.45, 1.5, u) + sin(u * PI) * 0.8)
+		var k := (110.0 if gun else 66.0) / maxf(pic.get_width(), pic.get_height()) * (1.15 - 0.75 * u * u)
+		_c.draw_set_transform(p, (-PI * 0.5 if gun else 0.0) + u * 2.6 * signf(r.main.hero_x - q[1] + 0.01), Vector2(k, k))
+		_c.draw_texture(pic, -pic.get_size() * 0.5, Color(1, 1, 1, 1.0 - maxf(0.0, u - 0.75) * 3.0))
+		_c.draw_set_transform(Vector2.ZERO)
 
 
 func _thing(t: Array, r: Node, clock: float) -> void:
 	var id := String(t[1])
 	var x := float(t[2])
 	if r.d.chests.has(id):
-		_chest(id, x, clock)
+		_chest(id, x, r, clock)
 		return
 	var y := 0.42 + 0.07 * sin(clock * 2.6 + x)
 	if r.jumps.has(t[0]):
@@ -320,6 +372,7 @@ func before(c: CanvasItem, r: Node, clock: float) -> void:
 		_c.draw_arc(Vector2.ZERO, size, 0.0, TAU, 48, Color(0.55, 0.95, 1.0, (0.55 + 0.2 * sin(clock * 6.0)) * _shield), 5.0, true)
 		_c.draw_arc(Vector2.ZERO, size * 0.93, clock * 2.0, clock * 2.0 + 1.1, 14, Color(1, 1, 1, 0.5 * _shield), 4.0, true)
 		_c.draw_set_transform(Vector2.ZERO)
+	_loot(r)
 	_fog(r, clock)
 	_laser(r, clock)
 	_murk(r, clock)

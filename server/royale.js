@@ -151,7 +151,7 @@ export class Match {
 			id: ++this.ids, name: card.name, hero: card.hero, skin: card.skin || "", bot, here: true, place: "", x: 0, face: 1, dir: 0, fire: false,
 			hp: this.d.hp, armor: 0, guns: [{ id: "pistol", q: 0, mag: this.d.guns.pistol.mag, ammo: 0 }, null, null], slot: 0,
 			med: this.d.start.meds, nade: 0, kills: 0, foes: 0, dealt: 0, alive: true, rank: 0, shot: 0, load: 0, dash: 0, dash_cd: 0, safe: 0,
-			go: null, go_cd: 0, heal: 0, hid: false, low: 0, slope: 0, aim: 0, loud: 0, inside: 0, bite: 0, ev: [], seen: {}, known: null, frail: 0.15 + 3 * this.rnd() ** 3, mind: { t: this.rnd(), goal: null },
+			go: null, go_cd: 0, heal: 0, hid: false, low: 0, slope: 0, aim: 0, loud: 0, open: null, inside: 0, bite: 0, ev: [], seen: {}, known: null, frail: 0.15 + 3 * this.rnd() ** 3, mind: { t: this.rnd(), goal: null },
 		};
 		this.players.set(p.id, p);
 		return p;
@@ -231,7 +231,10 @@ export class Match {
 			case "load": this.reload(p); break;
 			case "take": {
 				const i = this.items.filter((o) => o.place === p.place && Math.abs(o.x - p.x) < 1.5).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x)).find((o) => this.d.guns[o.kind] || this.d.chests[o.kind]);
-				if (i) this.take(p, i);
+				if (i && this.d.chests[i.kind]) {
+					if (!p.open || p.open.item !== i) p.open = { item: i, t: this.d.open };
+					if (i.x !== p.x) p.face = Math.sign(i.x - p.x);
+				} else if (i) this.take(p, i);
 				break;
 			}
 			case "med": if (p.med > 0 && p.hp < this.d.hp && !p.heal) p.heal = this.d.medkit.time; break;
@@ -603,6 +606,10 @@ export class Match {
 			this.show(to, ["came", p.id, r2(p.x)]);
 			return;
 		}
+		if (p.open) {                                  // on his knees at a chest: whoever moves or fires lets go of it
+			if (p.dir || p.fire || p.dash > 0 || !this.items.includes(p.open.item)) p.open = null;
+			else if ((p.open.t -= dt) <= 0) { const i = p.open.item; p.open = null; this.take(p, i); }
+		}
 		const g = p.guns[p.slot], w = this.d.guns[g.id];
 		if (p.dash > 0) {
 			p.dash -= dt;
@@ -738,8 +745,8 @@ export class Match {
 	/** Only what this player can see: whoever is hidden, far off or elsewhere is not in it, so there is nothing to spy on. */
 	view(p) {
 		const h = this.places[p.place];
-		const out = { t: "s", c: r2(this.t), n: this.alive().length, me: [r2(p.x), p.face, Math.ceil(p.hp), Math.ceil(p.armor), p.slot, p.guns.map((g) => g && [g.id, g.q, g.mag, g.ammo]), p.med, p.nade, p.kills, r2(p.load), r2(p.dash_cd), r2(p.go_cd), p.heal ? r2(p.heal) : 0, +p.hid, +p.alive, p.go ? p.go.to : "", p.place, +(p.safe > 0), p.low] };
-		out.p = this.in(p.place).filter((o) => o !== p && this.sees(p, o)).map((o) => [o.id, r2(o.x), o.face, o.guns[o.slot].id, Math.ceil(o.hp), o.dash > 0 ? 2 : o.dir ? 1 : 0, +o.fire, o.low, r2(o.slope)]);
+		const out = { t: "s", c: r2(this.t), n: this.alive().length, me: [r2(p.x), p.face, Math.ceil(p.hp), Math.ceil(p.armor), p.slot, p.guns.map((g) => g && [g.id, g.q, g.mag, g.ammo]), p.med, p.nade, p.kills, r2(p.load), r2(p.dash_cd), r2(p.go_cd), p.heal ? r2(p.heal) : 0, +p.hid, +p.alive, p.go ? p.go.to : "", p.place, +(p.safe > 0), p.low, p.open ? r2(1 - p.open.t / this.d.open) : 0] };
+		out.p = this.in(p.place).filter((o) => o !== p && this.sees(p, o)).map((o) => [o.id, r2(o.x), o.face, o.guns[o.slot].id, Math.ceil(o.hp), o.dash > 0 ? 2 : o.dir ? 1 : 0, +o.fire, o.low, r2(o.slope), +!!o.open]);
 		out.z = this.foes.filter((z) => z.place === p.place && Math.abs(z.x - p.x) < 18).map((z) => [z.id, z.kind, r2(z.x), z.face, Math.ceil(z.hp / z.max * 100), z.wind > 0 ? 1 : 0]);
 		if (this.truck && this.truck.place === p.place) out.k = [r2(this.truck.x), Math.ceil(this.truck.hp / this.truck.max * 100)];
 		if (this.crate && this.crate.place === p.place) out.b = [r2(this.crate.x), r2(this.crate.t)];

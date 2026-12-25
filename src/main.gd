@@ -3243,6 +3243,7 @@ func _sync_nodes(dt: float) -> void:
 	hero.visible = not gear.riding() and not (inv > 0.0 and int(inv * 18.0) % 2 == 0)
 	if game_mode != "royale":
 		gun.stance = 0
+		gun.busy = false
 		gun.tilt = 0.0
 	var aura: Dictionary = tuning.skins.get(costume(), {}).get("aura", {})
 	if not aura.is_empty() and mode == "play" and hero.visible and rng_fx.randf() < dt * float(aura.rate):

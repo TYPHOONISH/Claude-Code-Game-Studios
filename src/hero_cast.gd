@@ -71,6 +71,7 @@ var slain := false            # he will not sit up again
 var raised := 0.0             # 0..1: how far a friend has got him up
 var helping := false          # he kneels at a fallen friend
 var stance := 0               # 0 stands, 1 crouches, 2 lies on his belly (Dead Royale)
+var busy := false             # his hands are at a chest: the gun is a lever and follows `tilt`
 var tilt := 0.0               # the slope of his own aim, up or down
 var bitten := false           # something gnaws at him
 # outputs, world units from the hero's feet, facing right
@@ -422,7 +423,7 @@ func _solve_low() -> void:
 	var grip: Vector2                              # px of the picture, which hangs muzzle down
 	var end: Vector2
 	var size := 1.0
-	var turn := PI * 0.5 + (tilt if aim > 0.4 else 0.0) - 0.45 * bent
+	var turn := PI * 0.5 + (tilt if aim > 0.4 or busy else 0.0) - 0.45 * bent
 	if blade != "":
 		for path in [PROPS.replace("props", "weapons") + blade + ".png", "res://assets/sprites/hero/w_katana.png"]:
 			tex = picture(path)
@@ -520,7 +521,7 @@ func solve() -> void:
 	var at := Vector2(-_kick * 0.035, belt + bob)
 	var lean := -0.05 * walk_w - 0.2 * dash + hurt * 0.14 + _kick * 0.035 + breath * 0.006
 	lean += _snap * _snap * (0.1 if blade == "" else 0.05)
-	lean = lean * (1.0 - _flat) + (tilt if aim > 0.4 else 0.0) * 0.8 - 0.06 * _duck - (0.62 - 0.3 * aim) * _flat
+	lean = lean * (1.0 - _flat) + (tilt if aim > 0.4 or busy else 0.0) * 0.8 - 0.06 * _duck - (0.62 - 0.3 * aim) * _flat
 	_show(_low, low, f, at, -1.42 * _flat + 0.07 * sin(clock * 9.0) * walk_w * _flat, bend, -_drag * 9.0 + sin(clock * 2.0) * 3.0 * (1.0 - walk_w))
 	_show(_up, sheet, upper, at, lean, 1.0 + breath * 0.007)
 	var over := patch_of(blade if blade != "" else id)

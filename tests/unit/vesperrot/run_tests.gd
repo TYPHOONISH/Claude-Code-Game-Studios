@@ -1389,6 +1389,22 @@ func _test_royale_words(g: Node3D) -> void:
 	g.gun.stance = 0
 	r.leave()
 	check(r.bodies.is_empty(), "nobody is left lying there after the match")
+	r.place = "city"
+	r.things = [[7, "rifle", g.hero_x + 1.0, 2]]
+	r._event(["took", "rifle", 2])
+	check(r.grabs.size() == 1 and is_equal_approx(r.grabs[0][1], g.hero_x + 1.0), "what I take flies to me from where it lay")
+	g.ui._down.clear()                                               # no finger of an earlier test is left on the screen
+	g.ui._brief.clear()
+	r.hand = false
+	g.moving = false
+	r.opening = 0.5
+	g.hp = 50.0
+	r.step(0.016)
+	check(g.gun.stance == 1 and r.opening > 0.5, "he kneels at the chest while it opens")
+	r.opening = 0.0
+	r.grabs.clear()
+	r.things.clear()
+	r.place = ""
 	for way in r.d.director.rise:
 		var e: Dictionary = r._stand([50, "walker", 14.0, -1, 100, 0])
 		e.way = way

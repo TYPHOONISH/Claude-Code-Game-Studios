@@ -3,6 +3,7 @@
 ## server's word, and the pictures. Numbers for both: assets/data/royale.json. Screens and the panel: src/royale_screen.gd.
 extends Node
 
+const GRAB := 0.38            # seconds a thing flies into the pocket
 const Words := preload("res://src/words.gd")
 const HeroCast := preload("res://src/hero_cast.gd")
 const Look := preload("res://src/royale_look.gd")
@@ -54,6 +55,10 @@ var veil := 0.0                # 0..1, the picture is dark while a passage is wa
 var murk := 0.0                # how thick the infection is here
 var dim := [0.0, 0.0]          # the fog of war on my left and right, 0..1
 var dim_x := [0.0, 0.0]        # and the cover it begins at
+var opening := 0.0             # how far I am with a chest, 0..1
+var grabs: Array = []          # what flies from the ground to whoever has taken it: [what, from x, rarity, how long ago]
+var _knock := 0.0
+var _bow := 0.0                # a short bend for a gun on the ground
 var jumps: Dictionary = {}     # what jumps out of a chest: its number -> [from where, how long ago]
 var marks: Array = []          # fresh things to draw: [kind, x, s]
 var lag := 0.12                # s from my thumb to the server and back, measured
@@ -178,6 +183,8 @@ func _clear() -> void:
 	pings.clear()
 	marks.clear()
 	jumps.clear()
+	grabs.clear()
+	opening = 0.0
 	_flying.clear()
 	_left.clear()
 	_no_bodies()
@@ -333,6 +340,8 @@ func _enter(id: String, x: float, first: bool) -> void:
 	people.clear()
 	marks.clear()
 	jumps.clear()
+	grabs.clear()
+	opening = 0.0
 	_flying.clear()
 	_left.clear()
 	_no_bodies()
@@ -394,6 +403,7 @@ func _seen(m: Dictionary) -> void:
 	heal = float(a[12])
 	hid = int(a[13]) == 1
 	safe = int(a[17]) == 1                         # a shield is drawn; he neither blinks nor flinches, nobody has hit him
+	opening = float(a[19]) if a.size() > 19 else 0.0
 	hear(clock, now())
 	_pull = 0.0
 	if _calm <= 0.0 and go == "" and not _path.is_empty():      # he speaks of the moment my thumb of `lag` s ago had reached him
@@ -513,6 +523,7 @@ func _others(list: Array) -> void:
 		p.moving = int(q[5]) == 1
 		p.fire = int(q[6]) == 1
 		p.low = int(q[7])
+		p.open = q.size() > 9 and int(q[9]) == 1
 		p.slope = float(q[8])
 	for id in people.keys():
 		if not there.has(id):
@@ -533,7 +544,7 @@ func _puppet(id: int, x: float) -> Dictionary:
 	root.setup(main.packs.look(String(sd.get("look", "")), String(h.look)), float(main.tuning.hero.height) * float(h.tall), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
 	main._add_shadow(root, float(main.tuning.hero.height) * 0.5)
 	main.add_child(root)
-	return {"id": id, "node": root, "x": x, "px": x, "path": [[clock, x]], "face": 1, "gun": "pistol", "hp": 100, "dash": false, "moving": false, "fire": false, "low": 0, "slope": 0.0, "gone": 0.0, "hurt": 0.0, "cut": 0.0, "aim_t": 0.0, "name": name_of(id)}
+	return {"id": id, "node": root, "x": x, "px": x, "path": [[clock, x]], "face": 1, "gun": "pistol", "hp": 100, "dash": false, "moving": false, "fire": false, "open": false, "low": 0, "slope": 0.0, "gone": 0.0, "hurt": 0.0, "cut": 0.0, "aim_t": 0.0, "name": name_of(id)}
 
 
 func name_of(id: int) -> String:
@@ -599,6 +610,13 @@ func _event(e: Array) -> void:
 			if absf(x - main.hero_x) < 11.0:
 				sfx.play("chest")
 		"took":
+			var from: Array = []
+			for t in things:
+				if t[1] == str(e[1]) and (from.is_empty() or absf(float(t[2]) - main.hero_x) < absf(float(from[2]) - main.hero_x)):
+					from = t
+			grabs.append([str(e[1]), float(from[2]) if not from.is_empty() else main.hero_x, int(e[2]), 0.0])
+			if d.guns.has(str(e[1])):
+				_bow = 0.25
 			sfx.play("ammo" if str(e[1]) in ["ammo", "grenade", "armor"] else "heal" if str(e[1]) == "medkit" else "rack")
 			main._floater(main.hero_x, 3.4, thing(str(e[1])), rare(int(e[2])))
 		"load":
@@ -782,7 +800,7 @@ func _way() -> float:
 ## What can be done where I stand: [[wish, words, picture], ...], the nearest use first.
 func acts() -> Array:
 	var out: Array = []
-	if main.hp <= 0.0 or go != "" or place == "":
+	if main.hp <= 0.0 or go != "" or place == "" or opening > 0.0:
 		return out
 	var near: Array = []
 	for t in things:
@@ -916,8 +934,24 @@ func step(dt: float) -> void:
 	if fire and _dash_t <= 0.0 and _cd <= 0.0 and main.reload_t <= 0.0:
 		_fire()
 	_talk(int(way), fire, side, dt)
-	main.gun.stance = low
+	_bow = maxf(0.0, _bow - dt)
+	for q in grabs:
+		q[3] += dt
+	grabs = grabs.filter(func(q: Array) -> bool: return q[3] < GRAB)
+	if opening > 0.0:                              # between two words it goes on by itself
+		opening = 0.0 if way != 0.0 or fire or _dash_t > 0.0 else minf(1.0, opening + dt / float(d.open))
+		_knock += dt
+		if _knock > 0.24 and opening > 0.0:
+			_knock = 0.0
+			main.sfx.play("rack", randf_range(0.7, 0.9), -8.0)
+			main.fxl.dust(main.hero_x + main.hero_face * 0.7, 0.0, 0.6)
+	main.gun.stance = maxi(low, 1) if opening > 0.0 or _bow > 0.0 else low
 	main.gun.tilt = clampf(atan(slope if hand else 0.0), -0.6, 0.6) if aiming else 0.0
+	main.gun.busy = opening > 0.0 or _bow > 0.0
+	if opening > 0.0:                              # prises the lid open
+		main.gun.tilt = -0.42 + 0.16 * sin(clock * 21.0)
+	elif _bow > 0.0:
+		main.gun.tilt = -0.5
 	_crowd_step(dt)
 	_people_step(dt)
 	_flights(dt)
@@ -1094,8 +1128,9 @@ func _people_step(dt: float) -> void:
 		g.scale.x = float(p.face)
 		g.hold("" if p.gun == "katana" else p.gun)
 		g.hold_blade("katana" if p.gun == "katana" else "")
-		g.stance = p.low
-		g.tilt = clampf(atan(p.slope), -0.6, 0.6)
+		g.stance = maxi(p.low, 1) if p.open else p.low
+		g.busy = p.open
+		g.tilt = clampf(atan(p.slope), -0.6, 0.6) if not p.open else -0.42 + 0.16 * sin(clock * 21.0)
 		g.cut = 1.0 - p.cut / main.SLASH_TIME
 		g.aim = move_toward(g.aim, 1.0 if p.fire or p.aim_t > 0.0 else 0.0, dt * 8.0)
 		g.dash = move_toward(g.dash, 1.0 if p.dash else 0.0, dt * 9.0)

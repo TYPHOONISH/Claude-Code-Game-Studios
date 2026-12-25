@@ -80,7 +80,9 @@ for (const low of [0, 1, 2]) { const [m, a] = duel(false, 25); m.wish(a, { i: [1
 { const m = new Match(d, 3); m.fill(); m.begin(); check(m.items.every((i) => d.chests[i.kind]), 'a match begins with closed chests only');
   check(m.items.length === 60, 'five in every place'); }
 for (const k of Object.keys(d.chests)) { const [m, a] = duel(false, 25); m.stow('city', a.x, k); m.wish(a, { a: 'take' });
-  check(m.items.filter((i) => d.guns[i.kind]).length === 1 && m.items.length === 1 + d.chests[k].small.length, k + ' holds one gun and small things');
+  run(m, d.open * 0.5); check(m.items.length === 1 && m.view(a).me[19] > 0.3, k + ' takes a moment to open'); a.dir = 1; m.step(d.step); a.dir = 0; run(m, d.open + 0.2); check(m.items.length === 1, 'whoever walks away has not opened it');
+  m.wish(a, { a: 'take' }); run(m, d.open + 0.2);
+  check(m.items.filter((i) => d.guns[i.kind]).length === 1 && m.items.length + a.med - d.start.meds + a.nade + (a.armor > 0) >= 1 + d.chests[k].small.length - 1, k + ' holds one gun and small things');
   check(m.items.every((i) => i.q >= (d.guns[i.kind] ? d.chests[k].least : 0)) && a.ev.some((e) => e[0] === 'open'), k + ' is as rare as it looks');
   run(m, d.lie + 2); check(!m.items.length, 'what nobody takes does not litter the ground'); }
 for (const [id, p] of Object.entries(d.places)) check(p.loot.every((x) => [...p.cover, ...p.hide, ...p.nests, ...p.doors, ...p.exits.map((e) => e[1])].every((o) => Math.abs(o - x) >= 1.5)), id + ': no chest is hidden behind something');

@@ -1089,7 +1089,7 @@ func _pay_hunt(win: bool) -> Dictionary:
 	var torn := hunt.torn()
 	if not win:
 		var left := clampf(float(hunt.e.hp) / float(hunt.e.hpmax), 0.0, 1.0) if not hunt.e.is_empty() else 1.0
-		return {"coins": 0, "gems": 0, "line": Words.t("У него осталось %d%% здоровья") % ceili(left * 100.0), "rec": Words.t("Частей тела сломано: %d из %d") % [torn, hunt.PARTS.size()]}
+		return {"coins": int(float(hunt.bounty(id).coins) * float(hunt.d["try"]) * (1.0 - left)), "gems": 0, "line": Words.t("У него осталось %d%% здоровья") % ceili(left * 100.0), "rec": Words.t("Частей тела сломано: %d из %d") % [torn, hunt.PARTS.size()]}
 	var pay := hunt.bounty(id, torn)
 	var first := hunt.beaten(id) == 0
 	meta.s.hunt[id] = mini(hunt.beaten(id) + 1, int(hunt.d.ranks))

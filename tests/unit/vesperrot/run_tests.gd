@@ -1355,6 +1355,9 @@ func _test_hunt(g: Node3D) -> void:
 		check(h.move.is_empty() or not h.danger(g.hero_x), "walking is enough against " + m.id)
 		h.move = {}
 	h.phase = 0
+	e.hp = e.hpmax * 0.5
+	var some: int = g._pay_hunt(false).coins
+	check(some > 0 and some < int(h.bounty("butcher").coins) / 2 and h.beaten("butcher") == 0, "a lost hunt pays for the harm done")
 	e.hp = e.hpmax * 0.6
 	h.act(0.016)
 	check(h.phase == 1 and h.change > 0.0, "at two thirds he changes")

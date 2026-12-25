@@ -36,6 +36,7 @@ A hunter who has studied the beast. The victory comes from standing in the right
 - Health = `hp` (7400) x boss `hp` x stage `hp` x (1 + 0.3 x victories over him).
 - Damage = blow `dmg` x stage `dmg` x (1 + 0.14 x victories). In the mode the stage numbers are those of the player's place in the story.
 - Bounty = `coins` x (1 + 0.35 x victories) x (1 + 0.1 x torn parts); crystals without the last factor. After 5 victories: 30 % of the coins, no crystals, no plans.
+- A lost hunt pays 30 % of the bounty x the share of his health taken away, no crystals.
 - Trophy: each boss beaten once gives +2 % damage in the hunt.
 - Measured with the bot (`tools/play_campaign.gd ... mode=bosses boss=king`, skill 0.6): 60 to 107 s a fight at stages 0 to 478.
 

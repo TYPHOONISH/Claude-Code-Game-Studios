@@ -42,7 +42,7 @@ func setup(numbers: Dictionary) -> void:
 	var at := Vector2(cfg.logo[0], cfg.logo[1])
 	_logo = Sprite2D.new()
 	_logo.texture = load(LOGO)
-	_logo.position = at + _logo.texture.get_size() * 0.5
+	_logo.position = at + _logo.texture.get_size() * 0.5 / float(cfg.fine)
 	add_child(_logo)
 	_fire = Sprite2D.new()
 	_fire.texture = _logo.texture
@@ -72,7 +72,7 @@ func _process(dt: float) -> void:
 		_storm = _rng.randf_range(cfg.storm[0], cfg.storm[1])
 		_strike()
 	var beat := _heart()
-	_logo.scale = Vector2.ONE * (1.004 + 0.016 * beat)
+	_logo.scale = Vector2.ONE * (1.0 + 0.022 * beat) / float(cfg.fine)      # the letters and their town are one piece
 	_logo.rotation = 0.004 * sin(clock * 0.9)
 	_fire_mat.set_shader_parameter("t", clock)
 	if _lit != button:

@@ -133,18 +133,18 @@ func _mode_card(id: String) -> Dictionary:
 	if id == "daily":
 		var t: Dictionary = main.trial()
 		var md: Dictionary = main.meta.d.mods[t.mod]
-		return {"mode": "daily", "name": Words.t("Испытание дня"), "sub": Words.t("Награда получена") if int(main.meta.s.daily_day) >= day else Words.t("Награда: 150 монет, 2 кр."), "place": t.place, "icon": "calendar",
+		return {"mode": "daily", "name": Words.t("Испытание дня"), "sub": Words.t("Награда получена") if int(main.meta.s.daily_day) >= day else Words.t("Награда: 150 монет, 2 кр."), "place": t.place, "icon": "calendar", "pic": "m_daily",
 			"about": Words.t("Убей %d. Условие «%s»: %s.") % [int(main.meta.d.daily.target), md.name, md.about], "open": main.won("metro_platform"), "daily": true, "left": Words.t("ещё %d ч") % ceili(main.meta.to_reset() / 3600.0)}
 	var m: Dictionary = main.meta.d.modes[id]
-	var out := {"mode": id, "name": m.name, "sub": m.sub, "place": m.place, "about": m.about, "open": main.won(m.get("after", "")), "icon": m.icon, "air": ""}
+	var out := {"mode": id, "name": m.name, "sub": m.sub, "place": m.place, "about": m.about, "open": main.won(m.get("after", "")), "icon": m.icon, "air": "", "pic": "royale" if id == "royale" else "m_" + id}
 	if id == "tower":
 		var n := int(main.meta.s.tower) + 1
 		var f: Dictionary = main.arena.tower_floor(n)
 		var pay: Dictionary = main.arena.tower_pay(n)
 		out.merge({"name": Words.t("Башня: этаж %d") % n, "sub": main.Stage.task(f), "place": f.place, "air": f.air,
 			"about": Words.t("За победу: %d монет") % int(pay.coins) + (Words.t(", %d кр. и чертёж") % int(pay.gems) if pay.has("gems") else "") + ". " + m.about}, true)
-	elif id == "bosses" and main.meta.stat("hunt") > 0:
-		out.sub = Words.t("Уничтожено целей: %d из %d") % [main.meta.stat("hunt"), main.hunt.d.bosses.size()]
+	elif id == "bosses" and main.meta.stat("hunt") > 0:       # the count of old saves knows more of them than there are
+		out.sub = Words.t("Уничтожено целей: %d из %d") % [mini(main.meta.stat("hunt"), main.hunt.d.bosses.size()), main.hunt.d.bosses.size()]
 	elif id == "royale" and main.meta.stat("royale") > 0:
 		out.sub = Words.t("Матчей: %d · побед: %d") % [main.meta.stat("royale"), main.meta.stat("royale_won")]
 	elif id == "rogue" and main.trail.on():
@@ -154,7 +154,7 @@ func _mode_card(id: String) -> Dictionary:
 	elif id == "event":
 		var e: Dictionary = main.arena.event(day)
 		var next: Dictionary = main.arena.event_next()
-		out.merge({"name": e.name, "icon": e.icon, "place": e.place, "air": e.air, "daily": true, "left": Words.t("ещё %d дн.") % main.arena.event_left(day),
+		out.merge({"name": e.name, "icon": e.icon, "pic": "m_" + e.id, "place": e.place, "air": e.air, "daily": true, "left": Words.t("ещё %d дн.") % main.arena.event_left(day),
 			"sub": Words.t("Очки: %d / %d") % [int(main.meta.s.event_pts), int(next.at)] if not next.is_empty() else Words.t("Все награды недели получены"),
 			"about": Words.t("Событие недели, осталось дней: %d. ") % main.arena.event_left(day) + e.about}, true)
 	return out
@@ -309,7 +309,7 @@ func _l_arena(L: Dictionary, list: Array) -> void:
 		var gap := 14.0 if i < big else 8.0
 		var w: float = (wide - gap * (n - 1) - (0.0 if i < big else APART)) / n
 		var k := i if i < big else i - big
-		L["card_%d" % i] = {"rect": Rect2(left + k * (w + gap) + (APART if k >= brief and i >= big else 0.0), 122.0 if i < big else 428.0, w, 262.0 if i < big else 118.0), "label": "", "col": Color.WHITE, "card": list[i]}
+		L["card_%d" % i] = {"rect": Rect2(left + k * (w + gap) + (APART if k >= brief and i >= big else 0.0), 122.0 if i < big else 428.0, w, 262.0 if i < big else 130.0), "label": "", "col": Color.WHITE, "card": list[i]}
 	if main.card_sel < list.size() and list[main.card_sel].open:
 		L["start"] = _b(960, 624, 280, 84, Words.t("НАЧАТЬ"), "gold", {"ic": "play"})
 
@@ -1347,22 +1347,10 @@ func _d_arena() -> void:
 		ui._frame("slot_on" if on else "slot", r)
 		if i < big:
 			var th := Rect2(r.position + Vector2(17, 17), r.size - Vector2(34, 34))
-			ui._thumb("royale" if k.mode == "royale" else k.place, th, i)
-			ui._pill(Rect2(th.position.x, th.end.y - 92, th.size.x, 92), Color(0.05, 0.02, 0.12, 0.78), 14.0)
+			ui._thumb(k.pic, th, i)
+			ui._pill(Rect2(th.position.x, th.end.y - 82, th.size.x, 82), Color(0.05, 0.02, 0.12, 0.74), 14.0)
 			var at := Vector2(r.get_center().x, th.position.y + 82.0)
-			var dim := Color.WHITE if k.open else Color(0.35, 0.35, 0.45)
-			var foot: float = th.end.y - 92.0
-			match k.mode:                                 # who waits there, alive
-				"rogue":
-					ui._walker("walker", Vector2(at.x - 118.0, foot), 140.0, 1.0, dim, 130.0)
-					ui._walker("runner", Vector2(at.x + 118.0, foot), 140.0, -1.0, dim, 130.0)
-				"tower": ui._walker("boss", Vector2(at.x + 104.0, foot), 134.0, -1.0, dim, 150.0)
-				"bosses":
-					ui._walker("krasnukh", Vector2(at.x - 112.0, foot), 150.0, 1.0, dim, 140.0)
-					ui._walker("granny", Vector2(at.x + 112.0, foot), 140.0, -1.0, dim, 140.0)
-			if k.open:
-				ui._icon(k.icon, at - Vector2(70.0 if k.mode == "tower" else 0.0, 0.0), 54.0 + 2.0 * sin(ui._t * 2.4 + i * 1.7))
-			else:
+			if not k.open:
 				ui._pill(th, Color(0.0, 0.03, 0.04, 0.5), 14.0)
 				ui._lock(at, 40)
 			ui._fit(k.name, Vector2(at.x, th.end.y - 48), 38, th.size.x - 30, tone)
@@ -1371,20 +1359,20 @@ func _d_arena() -> void:
 				ui._glint(th, 1.0)
 		else:
 			var th := Rect2(r.position + Vector2(11, 11), r.size - Vector2(22, 22))
-			ui._thumb(k.place, th, i)
-			ui._pill(th, Color(0.03, 0.01, 0.09, 0.62), 12.0)
-			if k.open:
-				ui._icon(k.icon, Vector2(r.get_center().x, th.position.y + (24 if k.has("left") else 30)), 21 if k.has("left") else 24)
-			else:
+			ui._thumb(k.pic, th, i)
+			var band: float = 46.0 if k.has("left") and k.open else 31.0
+			ui._pill(Rect2(th.position.x, th.end.y - band, th.size.x, band), Color(0.05, 0.02, 0.12, 0.74), 12.0)
+			if not k.open:
+				ui._pill(th, Color(0.0, 0.03, 0.04, 0.5), 12.0)
 				ui._lock(Vector2(r.get_center().x, th.position.y + 30), 17)
 			if k.has("left") and k.open:                   # how long it stays
 				ui._fit(k.left, Vector2(r.get_center().x, th.end.y - 9), 16, th.size.x - 14, GOLD)
-			ui._fit(k.name, Vector2(r.get_center().x, th.end.y - (30 if k.has("left") and k.open else 16)), 20, th.size.x - 14, Color(0.6, 1.0, 0.7) if k.get("daily", false) and k.open else tone)
+			ui._fit(k.name, Vector2(r.get_center().x, th.end.y - (30 if k.has("left") and k.open else 14)), 20, th.size.x - 14, Color(0.6, 1.0, 0.7) if k.get("daily", false) and k.open else tone)
 		ui._pop()
 	if main.card_sel < list.size():
 		var k: Dictionary = list[main.card_sel]
 		var tail: String = "" if main.card_sel < big else String(k.sub) + ". "
-		ui._para(tail + k.about if k.open else Words.t("Сначала пройди предыдущую миссию."), Rect2(150, 554, 980, 60), 22, Color.WHITE, true)
+		ui._para(tail + k.about if k.open else Words.t("Сначала пройди предыдущую миссию."), Rect2(150, 564, 980, 60), 22, Color.WHITE, true)
 
 
 func _d_place() -> void:

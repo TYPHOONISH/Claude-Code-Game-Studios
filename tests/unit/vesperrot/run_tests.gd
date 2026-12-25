@@ -524,6 +524,8 @@ func _test_dismember(g: Node3D) -> void:
 
 ## The menu pictures have their motion maps, and their lamps fit the shader.
 func _test_living_pictures(g: Node3D) -> void:
+	for id in g.meta.d.modes.keys() + g.arena.d.event.list.map(func(e: Dictionary) -> String: return e.id):       # every card of the arena has a painting of its own
+		check(id in ["event", "royale"] or ResourceLoader.exists("res://assets/world/thumb_m_%s.webp" % id), "a card for the mode " + id)
 	var spec: Dictionary = g.LivingPicture.spec()
 	for k in spec:
 		check(ResourceLoader.exists("res://assets/backgrounds/live/%s_a.png" % k) and ResourceLoader.exists("res://assets/backgrounds/live/%s_b.png" % k), "motion maps of " + k)

@@ -258,7 +258,7 @@ def web(path, **how):
     return "data:image/webp;base64," + b64(b.getvalue())
 SITE = json.load(open(os.path.join(root, "assets", "data", "meta.json"), encoding="utf-8"))["coop"]["site"]
 css = open(os.path.join(root, "src", "web", "gate.css"), encoding="utf-8").read()
-for name, data in (("TITLE", web("title.jpg", quality=80)), ("PANEL", web("frames_art/panel.png", quality=88)),
+for name, data in (("TITLE", loader_page._inline(loader_page.title(), quality=80)), ("PANEL", web("frames_art/panel.png", quality=88)),
                    ("GOLD", web("frames_art/gold.png", quality=88)), ("GREY", web("frames_art/grey.png", quality=88)),
                    ("FONT", "data:font/ttf;base64," + b64(open(os.path.join(root, "assets", "fonts", "RussoOne-Regular.ttf"), "rb").read()))):
     css = css.replace("%" + name + "%", data)

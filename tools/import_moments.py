@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Cuts the sheets of four illustrations (white lines between them) and the full pictures of menus.
 usage: python3 tools/import_moments.py story    design/art/sources/st_<n>.webp -> assets/ui/story/s_<scene>.webp, packs.json "story"
-       python3 tools/import_moments.py menus    ev1, ev2, bg_trail, bg_lobby -> assets/ui/events, trail.webp, lobby.webp"""
+       python3 tools/import_moments.py menus    ev1, ev2, bg_trail, bg_lobby -> assets/ui/events, trail.webp, lobby.webp
+       python3 tools/import_moments.py modes    modes_1 (2 x 2), modes_2, modes_3 (3 x 2), modes_4 -> assets/world/thumb_m_<mode or event>.webp"""
 import json, os, sys
 import numpy as np
 from PIL import Image
@@ -10,6 +11,29 @@ from import_world import STUB
 
 SRC = "design/art/sources/"
 EVENTS = {"ev1": ["fire", "chest", "card", "doctor"], "ev2": ["vend", "train", "mirror", "kids"]}
+
+MODES = {"rogue": (1, 0, 0), "tower": (1, 1, 0), "bosses": (1, 0, 1),        # sheet, column, row; the small ones: where the strip begins
+         "daily": (2, 0, 0, 0.36), "gold": (2, 1, 0, 0.22), "timed": (2, 2, 0, 0.2), "escape": (2, 0, 1, 0.32), "escort": (2, 1, 1, 0.17), "defend": (2, 2, 1, 0.24),
+         "dogs": (3, 0, 0, 0.26), "wedding": (3, 1, 0, 0.13), "parade": (3, 2, 0, 0.18), "army": (3, 0, 1, 0.26), "storm": (3, 1, 1, 0.24), "choir": (3, 2, 1, 0.14),
+         "flood": (4, 0, 0, 0.2)}
+
+
+def modes():
+    """The cards of the arena: a big one keeps its whole panel, a small one is a strip of it."""
+    for name, (sheet, x, y, *strip) in MODES.items():
+        path = SRC + "modes_%d.webp" % sheet
+        if not os.path.exists(path):
+            continue
+        im = Image.open(path).convert("RGB")
+        cols, rows = {1: (2, 2), 2: (3, 2), 3: (3, 2), 4: (1, 1)}[sheet]
+        w, h, e = im.width / cols, im.height / rows, 9 if sheet < 4 else 0
+        im = im.crop((round(x * w) + e, round(y * h) + e, round((x + 1) * w) - e, round((y + 1) * h) - e))
+        size = (690, 460)
+        if strip:
+            size = (480, 250)
+            tall = im.width * size[1] / size[0]
+            im = im.crop((0, round(strip[0] * im.height), im.width, round(strip[0] * im.height + tall)))
+        save(im, "assets/world/thumb_m_%s.webp" % name, size)
 
 
 def four(path):
@@ -64,4 +88,4 @@ def menus():
 
 
 if __name__ == "__main__":
-    {"story": story, "menus": menus}[sys.argv[1]]()
+    {"story": story, "menus": menus, "modes": modes}[sys.argv[1]]()

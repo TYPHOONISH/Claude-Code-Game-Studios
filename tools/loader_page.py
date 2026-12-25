@@ -12,6 +12,15 @@ def _inline(im, **how):
     return "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
 
 
+def title():
+    """The first picture of the game with its logo on it, as the game shows it (tools/make_title_logo.py keeps them apart)."""
+    ui, at = os.path.join(root, "assets", "ui"), json.load(open(os.path.join(root, "assets", "data", "living.json"), encoding="utf-8"))["title"]["scene"]
+    back, logo = Image.open(os.path.join(ui, "title.jpg")).convert("RGB"), Image.open(os.path.join(ui, "title_logo.webp"))
+    logo = logo.resize((round(logo.width / at["fine"]), round(logo.height / at["fine"])), Image.LANCZOS)
+    back.paste(logo, tuple(at["logo"]), logo)
+    return back
+
+
 def picture():
     """The loader with its pictures inside, so it is up before anything else has come."""
     ring = json.load(open(os.path.join(root, "assets", "data", "loader.json"), encoding="utf-8"))
@@ -20,7 +29,7 @@ def picture():
         w, h = ring.get(name, [0, 0, 1, 1])[2:]
         return _inline(Image.open(os.path.join(root, "assets", "ui", "load", name + ".webp")).resize((px, int(px * h / w)), Image.LANCZOS), quality=84)
 
-    back = Image.open(os.path.join(root, "assets", "ui", "title.jpg")).convert("RGB")
+    back = title()
     put = {"BACK": _inline(back.resize((640, round(640 * back.height / back.width)), Image.LANCZOS), quality=45),
            "RING": painted("ring", 480), "UPPER": painted("skull", 230), "LOWER": painted("jaw", 230),
            "R": "%.2f" % (ring["radius"] * 200), "BAND": "%.2f" % (ring["band"] * 200)}

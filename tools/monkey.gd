@@ -36,7 +36,7 @@ func _initialize() -> void:
 				g.meta.s.scenes[id] = true
 	var last := ""
 	var kinds: Array = g.meta.d.modes.keys() if g.meta.d.modes is Dictionary else []
-	kinds = kinds.filter(func(x: String) -> bool: return x != "coop" and not x.begins_with("_"))
+	kinds = kinds.filter(func(x: String) -> bool: return not x in ["coop", "royale"] and not x.begins_with("_"))
 	var round := 0
 	for k in range(int(a[1])):
 		if wealth == "hunt" and k % 90 == 0:             # one of the huge ones after another

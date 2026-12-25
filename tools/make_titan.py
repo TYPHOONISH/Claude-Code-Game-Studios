@@ -36,6 +36,25 @@ def warm(a):
     return a
 
 
+def match(a, who, part):
+    """The skin of a painted arm gets the colour of the skin of the body it hangs on."""
+    rgb = a[..., :3].astype(float) / 255
+    v = rgb.max(2)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    violet = np.clip((np.minimum(r, b) - g) / 0.05, 0, 1) * np.clip((b - 0.7 * r) / 0.08, 0, 1)
+    if who == "butcher":
+        w, skin = violet, v[..., None] * np.array([0.92, 0.70, 0.62])
+    elif who == "king":                                                      # grey stone -> the pale violet of his face
+        w, skin = np.clip((0.16 - (v - rgb.min(2))) / 0.06, 0, 1) * np.clip((v - 0.3) / 0.15, 0, 1), v[..., None] * np.array([0.88, 0.74, 0.96])
+    elif who == "stoker" and part == "arm2":                                 # as dark as the first sheet
+        w, skin = violet, v[..., None] * np.array([0.60, 0.48, 0.66])
+    else:
+        return a
+    a = a.copy()
+    a[..., :3] = ((rgb * (1 - w[..., None]) + skin.clip(0, 1) * w[..., None]) * 255).astype(np.uint8)
+    return a
+
+
 # the shoulder ring of the torso: from the middle and from the top, world units
 SHOULDER = {"butcher": [4.3, -2.35], "stoker": [4.2, -2.2], "king": [4.15, -2.1], "bell": [4.25, -2.3]}
 # the piece of the platform between two equal posts, share of 768: it is repeated until the platform is as long as the arena
@@ -44,7 +63,9 @@ SPAN = {"butcher": (236, 524), "stoker": (288, 481), "king": (229, 521), "bell":
 
 def picture(who, part):
     a = key(SRC + "%s_%s.webp" % (who, part)) if who in ("butcher", "king") or part in ("head", "torso") else cut_green(SRC + "%s_%s.webp" % (who, part))
-    return warm(a) if who == "butcher" and part in ("torso", "arm1", "arm2") else a
+    if part in ("arm1", "arm2"):
+        return match(a, who, part)
+    return warm(a) if who == "butcher" and part == "torso" else a
 
 
 def pack(who, part, figs, names, wide):

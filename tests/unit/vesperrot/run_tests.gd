@@ -1407,6 +1407,18 @@ func _test_titans(g: Node3D) -> void:
 		h.change = 0.0
 		h.head.lie = 1.0
 		check(h.worth("head") > 1.5, "while it lies it hurts more")
+		h.head.lie = 0.0                             # the head never leaves the neck, whatever it does (seen by the user on 2026-12-25)
+		var neck: float = h.art._up(h, 0.0, float(h.d.titan.high)) - float(h.head.y)
+		h._start(h.b.moves.filter(func(m: Dictionary) -> bool: return m.kind == "bite")[0] if h.b.moves.any(func(m: Dictionary) -> bool: return m.kind == "bite") else h.b.moves[-1])
+		var whole := true
+		for step in range(150):
+			g.hero_x = 4.0 + 10.0 * float(step / 40 % 2)
+			g.hp = g.hp_max
+			h.tick(1.0 / 60.0)
+			whole = whole and is_equal_approx(float(h.head.x), float(h.torso.x)) and is_equal_approx(h.art.chest(h, 0.0).x, float(h.head.x)) and is_equal_approx(h.art._up(h, 0.0, float(h.d.titan.high)) - float(h.head.y), neck)
+		check(whole, q.id + ": head and body are one piece")
+		h.move = {}
+		h.head.lie = 0.0
 		var n := 0
 		while h.fin <= 0.0 and n < 99:
 			h.e.hp -= h.strike(float(h.e.hpmax) * 0.05, "bullet")

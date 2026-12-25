@@ -1175,7 +1175,7 @@
    "arm_r": 0.28,
    "head": 0.44
   },
-  "hand": [6.0, 0.2], "arm": 3.7, "reach": 5.4, "shoulder": 4.25, "stretch": 2.9, "lift": 4.3, "plank": 0.0062,
+  "hand": [6.6, 0.2], "arm": 5.0, "reach": 5.4, "shoulder": 4.25, "stretch": 2.9, "lift": 4.3, "plank": 0.0062,
   "high": 3.35,
   "low": 2.8,
   "first": 2.6,

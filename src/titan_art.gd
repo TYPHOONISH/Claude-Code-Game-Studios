@@ -32,21 +32,31 @@ func drop() -> void:
 	tex = {}
 
 
-## Where the torso is now: it breathes, follows the head a little and bends down with it.
+## The body hangs on the head: whatever the head does, bite, dodge or fall, the whole body does with it, the neck never opens.
 func chest(h: RefCounted, clock: float) -> Vector2:
-	return Vector2(float(h.torso.x), minf(0.0, (float(h.head.y) - float(h.d.titan.high)) * 0.85) + 0.05 * sin(clock * 1.6))
+	return Vector2(float(h.head.x), float(h.head.y) - float(h.d.titan.high) + 0.06 * sin(clock * 1.6))
+
+
+## How much nearer to us he is when he leans over the platform: head, body and shoulders grow together.
+func near(h: RefCounted) -> float:
+	return 1.0 + 0.07 * clampf(float(h.d.titan.high) - float(h.head.y), 0.0, 2.0)
+
+
+## The height of something of the body that is `up` over the floor while he stands straight.
+func _up(h: RefCounted, clock: float, up: float) -> float:
+	return chest(h, clock).y + float(h.d.titan.high) + (up - float(h.d.titan.high)) * near(h)
 
 
 func body(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted) -> void:
-	var at := chest(h, clock)
+	var at := chest(h, clock) + Vector2(_jolt(h, clock) / U, 0.0)
 	var tone := Color(String(h.b.tone))
 	var hurt: float = float(h.head.hurt)
 	var shade := Color(0.6, 0.57, 0.68).lerp(Color(1.0, 0.5, 0.45), 0.35 if h.fin > 0.0 else 0.0)
 	if tex.has("torso"):
 		var q: Dictionary = cut.torso
-		var w: float = float(q.wide) * U
+		var w: float = float(q.wide) * U * near(h)
 		var size: Vector2 = tex.torso.get_size() * (w / tex.torso.get_size().x)
-		c.draw_texture_rect(tex.torso, Rect2(l.at(at.x, at.y + float(q.top)) - Vector2(w * 0.5, 0.0), size), false, shade)
+		c.draw_texture_rect(tex.torso, Rect2(l.at(at.x, _up(h, clock, float(q.top))) - Vector2(w * 0.5, 0.0), size), false, shade)
 	else:
 		var pts := PackedVector2Array()
 		for p in [[-6.6, -0.5], [-6.4, 2.2], [-4.6, 3.6], [-1.6, 3.7], [0, 3.3], [1.6, 3.7], [4.6, 3.6], [6.4, 2.2], [6.6, -0.5]]:
@@ -56,16 +66,21 @@ func body(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted) -> vo
 	_head(c, l, U, clock, h, tone, shade.lerp(Color(1.6, 1.3, 1.3), hurt * 0.5))
 
 
+## The shiver of a hit, px: the whole giant feels it.
+func _jolt(h: RefCounted, clock: float) -> float:
+	return float(h.head.hurt) * 6.0 * sin(clock * 90.0)
+
+
 func _head(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted, tone: Color, shade: Color) -> void:
-	var p: Vector2 = l.at(h.head.x, float(h.head.y) + 0.06 * sin(clock * 1.6 + 0.6))
-	var jolt: float = float(h.head.hurt) * 6.0 * sin(clock * 90.0)
+	var p: Vector2 = l.at(h.head.x, float(h.head.y) + 0.06 * sin(clock * 1.6))
+	var jolt := _jolt(h, clock)
 	if tex.has("head"):
 		var q: Dictionary = cut.head
 		var which: String = "open" if float(h.head.jaw) > 0.35 else "hurt" if h.change > 0.0 or h.fin > 0.0 else "calm"
 		var r: Array = q[which]
 		var k: float = float(q.tall) * U / float(q.calm[3])
 		var size := Vector2(float(r[2]), float(r[3])) * k
-		c.draw_set_transform(p + Vector2(jolt, 0.0), 0.03 * sin(clock * 1.1), Vector2.ONE * (1.0 + 0.04 * float(h.head.jaw)))
+		c.draw_set_transform(p + Vector2(jolt, 0.0), 0.0, Vector2.ONE * near(h) * (1.0 + 0.02 * float(h.head.jaw)))
 		c.draw_texture_rect_region(tex.head, Rect2(-size * 0.5, size), Rect2(r[0], r[1], r[2], r[3]), shade)
 		c.draw_set_transform(Vector2.ZERO)
 		return
@@ -94,25 +109,29 @@ func _whole_arm(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted,
 	var k: float = float(h.d.titan.arm) / float(a.tall) * U
 	var flip := Vector2(-s, 1.0)
 	var at: Array = cut.torso.arm
-	var ring: Vector2 = l.at(t.x + s * float(at[0]), t.y + float(cut.torso.top) + float(at[1]))
+	var ring: Vector2 = l.at(t.x + s * float(at[0]) * near(h), _up(h, clock, float(cut.torso.top) + float(at[1])))
 	var ring_px := Vector2(r[4], r[5])
 	var hand_px := Vector2(r[6], r[7])
 	var turn := 0.05 * sin(clock * 1.7 + s)
 	var long := 1.0
+	var along := 0.0
 	var pin: Vector2 = ring_px
 	var where: Vector2 = ring
 	if pose != "stump":
 		var bone := (ring_px - hand_px) * flip * k
 		var want := ring - to
 		turn = clampf(wrapf(want.angle() - bone.angle(), -PI, PI), -1.6, 1.6)
-		long = clampf(want.length() / bone.length(), 0.8, 1.35)
+		long = clampf(want.length() / bone.length(), 0.6, 1.35)
 		pin = hand_px
+		along = bone.angle()
 		where = to
-	c.draw_set_transform_matrix(Transform2D(turn, where) * Transform2D(0.0, flip * k * long, 0.0, Vector2.ZERO))
+	# an arm that comes at us is shorter, not thinner: it is squeezed along the bone only
+	var press := Transform2D(along, Vector2.ZERO) * Transform2D(0.0, Vector2(long, maxf(long, lerpf(long, 1.0, 0.6))), 0.0, Vector2.ZERO) * Transform2D(-along, Vector2.ZERO)
+	c.draw_set_transform_matrix(Transform2D(turn, where) * press * Transform2D(0.0, flip * k, 0.0, Vector2.ZERO))
 	c.draw_texture_rect_region(tex.arm, Rect2(-pin, Vector2(r[2], r[3])), Rect2(r[0], r[1], r[2], r[3]), shade)
 	c.draw_set_transform(Vector2.ZERO)
 	if tex.has("pad"):
-		var size: Vector2 = tex.pad.get_size() * (float(cut.pad.wide) * U / float(tex.pad.get_size().x))
+		var size: Vector2 = tex.pad.get_size() * (float(cut.pad.wide) * near(h) * U / float(tex.pad.get_size().x))
 		c.draw_set_transform(ring, turn * 0.25, Vector2(-s, 1.0))
 		c.draw_texture_rect(tex.pad, Rect2(-size * 0.5, size), false, shade.lerp(Color.WHITE, 0.35))
 		c.draw_set_transform(Vector2.ZERO)
@@ -171,7 +190,7 @@ func arm(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted, which:
 	var way := from - to
 	var far := maxf(way.length(), 0.6 * U)
 	var turn := way.angle() + PI * 0.5
-	var near: float = 1.0 + 0.16 * clampf(1.0 - float(q.y) / 3.0, 0.0, 1.0)      # a hand on the floor is nearer to us
+	var big: float = 1.0 + 0.16 * clampf(1.0 - float(q.y) / 3.0, 0.0, 1.0)      # a hand on the floor is nearer to us
 	var shade := Color.WHITE.lerp(Color(1.7, 1.3, 1.3), float(q.hurt) * 0.5)
 	if q.lie > 0.0:
 		shade = shade.lerp(Color(1.25, 1.2, 1.1), 0.5 + 0.5 * sin(clock * 9.0))
@@ -180,7 +199,7 @@ func arm(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted, which:
 		return
 	var tone := Color(String(h.b.tone)).darkened(0.5) * shade
 	var side := way.normalized().orthogonal() * U
-	var bone := PackedVector2Array([to + side * 0.55 * near, from + side * 0.75, from - side * 0.75, to - side * 0.55 * near])
+	var bone := PackedVector2Array([to + side * 0.55 * big, from + side * 0.75, from - side * 0.75, to - side * 0.55 * big])
 	c.draw_colored_polygon(bone, tone)
 	bone.append(bone[0])
 	c.draw_polyline(bone, DARK, 9.0)
@@ -188,9 +207,9 @@ func arm(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted, which:
 		c.draw_circle(to, 0.62 * U, DARK)
 		c.draw_circle(to, 0.5 * U, Color(0.55, 0.05, 0.1))
 		return
-	c.draw_circle(to, 1.0 * U * near, DARK)
-	c.draw_circle(to, 0.9 * U * near, tone)
+	c.draw_circle(to, 1.0 * U * big, DARK)
+	c.draw_circle(to, 0.9 * U * big, tone)
 	for i in range(4):
-		var f := to + Vector2((i - 1.5) * 0.5, 0.5 + 0.12 * sin(i * 2.0)) * U * near
+		var f := to + Vector2((i - 1.5) * 0.5, 0.5 + 0.12 * sin(i * 2.0)) * U * big
 		c.draw_circle(f, 0.33 * U, DARK)
 		c.draw_circle(f, 0.25 * U, tone.lightened(0.15))

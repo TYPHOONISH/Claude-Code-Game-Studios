@@ -215,7 +215,7 @@ func _follow() -> void:
 	torso.gx = clampf(to, mid() - 5.4, mid() + 5.4)
 
 
-## Nothing comes off: the shoulder keeps within an arm's length of the busy hand, the head stays on the neck.
+## Nothing comes off: the shoulder keeps within an arm's length of the busy hand, head and body are one piece.
 func _join() -> void:
 	var far := float(d.titan.stretch)
 	for id in ARMS:
@@ -224,9 +224,9 @@ func _join() -> void:
 		var off: float = float(hands[id].x) - (float(torso.x) + side(id) * float(d.titan.shoulder))
 		torso.x += off - clampf(off, -far, far)
 	if head.lie > 0.0 or not move.is_empty() and move.d.kind == "bite":
-		torso.x = clampf(torso.x, float(head.x) - 0.8, float(head.x) + 0.8)
+		torso.x = head.x
 	else:
-		head.x = clampf(float(head.x), float(torso.x) - 0.6, float(torso.x) + 0.6)
+		head.x = torso.x
 
 
 ## The hand goes back to the edge of the platform.
@@ -262,7 +262,7 @@ func act(dt: float) -> void:
 		return
 	var calm: bool = head.lie <= 0.0
 	if calm:
-		head.gx = float(torso.gx) + clampf((main.hero_x - float(torso.gx)) * 0.2, -0.7, 0.7)
+		head.gx = float(torso.gx)
 		head.gy = float(d.titan.low if phase == 2 else d.titan.high)
 		head.pace = 2.2
 	_next -= dt
@@ -393,7 +393,7 @@ func _work(dt: float) -> void:
 				_done(m)
 		"breath":
 			head.jaw = 1.0
-			head.gx = float(torso.gx) + float(move.dir) * 0.8
+			head.gx = float(torso.gx)
 			if move.t > 0.0:
 				return
 			if not move.on:
@@ -654,9 +654,9 @@ func draw_on(c: CanvasItem, l: Node2D, U: float, clock: float) -> void:
 			art.arm(c, l, U, clock, self, id)
 
 
-## Is this hand before the figures? While it strikes, not while it lies.
+## Is this hand before the figures? While it strikes, not while it lies or hangs raised over the hero.
 func _over(id: String) -> bool:
-	return not move.is_empty() and move.get("arm", "") == id and hands[id].lie <= 0.0
+	return not move.is_empty() and move.get("arm", "") == id and hands[id].lie <= 0.0 and float(hands[id].y) < 2.6
 
 
 ## The round shadow of what comes down there.

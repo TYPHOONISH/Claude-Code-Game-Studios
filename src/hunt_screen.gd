@@ -321,7 +321,7 @@ func take() -> void:
 		var body: bool = screens.ui.consume("aim_" + id)
 		if not screens.ui.consume("plate_" + id) and not body:
 			continue
-		screens.main.sfx.play("tick", 1.4)
+		screens.main.sfx.play("click", 1.4)
 		if id == "back":                               # it cannot be reached from the front: say what to do
 			if not h.behind():
 				screens.main._floater(screens.main.hero_x, 3.3, Words.t("ЗАЙДИ ЗА СПИНУ!"), Color(1.0, 0.8, 0.3))

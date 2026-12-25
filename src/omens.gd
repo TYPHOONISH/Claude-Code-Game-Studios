@@ -196,7 +196,7 @@ func _train(dt: float) -> void:
 		train.beep -= dt
 		if train.beep <= 0.0:
 			train.beep = 0.4
-			main.sfx.play("tick", 0.8, -4.0)
+			main.sfx.play("click", 0.8, -4.0)
 		return
 	train.x += train.dir * float(d.speed) * dt
 	main.bg_pic.train_at(tex, train.x, train.dir)

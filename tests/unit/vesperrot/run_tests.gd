@@ -549,9 +549,12 @@ func _test_places(g: Node3D) -> void:
 ## Every sound the code asks for exists, and nothing plays when the sound is off.
 func _test_sounds(g: Node3D) -> void:
 	var re := RegEx.create_from_string('sfx\\.(?:play|later)\\((?:[0-9.]+, )?"([a-z_]+)"')
-	for f in ["main", "fx_layer"]:
-		for hit in re.search_all(FileAccess.get_file_as_string("res://src/%s.gd" % f)):
-			check(g.sfx.has(hit.get_string(1)), "sound " + hit.get_string(1))
+	for f in DirAccess.get_files_at("res://src"):    # all of them: the buttons of the lobby were silent until 2026-12-25
+		if f.ends_with(".gd"):
+			for hit in re.search_all(FileAccess.get_file_as_string("res://src/" + f)):
+				check(g.sfx.has(hit.get_string(1)), "sound %s of %s" % [hit.get_string(1), f])
+	for q in g.hunt.d.bosses:
+		check(not q.titan.voice.is_empty() and q.titan.voice.all(func(v: Array) -> bool: return g.sfx.has(v[0])), q.id + " has a voice of his own")
 	for k in ["shot", "rifle", "shotgun", "minigun", "plasma", "gore", "growl", "big", "brass", "hull", "mag_drop", "crow", "bats", "train", "pump", "pistol_in", "pistol_out", "spin", "deny", "ammo"]:
 		check(g.sfx.has(k), "sound " + k)
 	for pair in [[1, "+1 кристалл"], [3, "+3 кристалла"], [5, "+5 кристаллов"], [12, "+12 кристаллов"], [22, "+22 кристалла"]]:

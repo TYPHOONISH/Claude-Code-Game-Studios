@@ -904,7 +904,7 @@ func _event(ev: Array, mate: Dictionary) -> void:
 				what = str(ev[1])
 				nth = clampi(int(ev[2]), -1, main.tuning.missions.size() - 1)
 				_unready()
-				main.sfx.play("tap", 1.2)
+				main.sfx.play("click", 1.2)
 				if host:                                    # when two choose at once, all end with what the leader heard last
 					tell(["pick", what, nth])
 			return
@@ -915,7 +915,7 @@ func _event(ev: Array, mate: Dictionary) -> void:
 					mate[k] = int(ev[4].get(k, 1))
 			mate.packs = ev[5] if ev[5] is Array else []
 			if mate.ready:
-				main.sfx.play("tap", 1.4)
+				main.sfx.play("click", 1.4)
 				_word(Words.t("%s: готов! Тебя ждут в лобби") % name_of(mate))
 			_try_start()
 			return
@@ -944,7 +944,7 @@ func _event(ev: Array, mate: Dictionary) -> void:
 		"say" when n >= 2:
 			var all: Array = _d().phrases
 			said[mate.seat] = [Words.t(all[clampi(int(ev[1]), 0, all.size() - 1)]), 3.0]
-			main.sfx.play("tap", 1.3)
+			main.sfx.play("click", 1.3)
 			return
 	if not mate.fights:
 		return

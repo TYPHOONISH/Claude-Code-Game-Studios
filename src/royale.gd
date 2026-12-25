@@ -716,13 +716,16 @@ func _wishes() -> void:
 		_say({"a": "med"})
 	if ui.consume("rnade"):
 		_say({"a": "nade"})
+		main.sfx.play("nade_throw")
 	for k in [1, 2]:
 		if ui.consume("rlow%d" % k):
 			low = 0 if low == k else k
+			main.sfx.play("fall" if low == 2 else "wear", 1.3, -6.0)
 	var can := acts()
 	for i in range(2):
 		if ui.consume("ract%d" % i) and i < can.size():
 			_say({"a": can[i][0]})
+			main.sfx.play({"go": "page", "hide": "wear"}.get(can[i][0], "click"), 0.9, -3.0)
 	if (ui.consume("rdash") or Input.is_physical_key_pressed(KEY_K)) and _dash_cd <= 0.0:
 		_say({"a": "dash"})
 		_dash_cd = float(d.dash.every)

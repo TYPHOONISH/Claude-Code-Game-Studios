@@ -306,6 +306,8 @@ func _start(m: Dictionary) -> void:
 	var arm := _free() if m.kind in ["slam", "sweep"] else ""
 	move = {"d": m, "t": float(m.warn), "full": float(m.warn), "x": main.hero_x, "dir": 1.0, "i": 0, "arm": arm, "hit": false, "on": false, "way": 0.0}
 	main.sfx.play("roar" if m.get("strong", false) else "rage", 0.6 if m.get("strong", false) else 0.8, -3.0)
+	for v in b.get("voice", []):                 # every one of them also sounds like himself: steam, a bell, roots, chains
+		main.sfx.later(float(v[2]), String(v[0]), float(v[1]), -2.0)
 	match m.kind:
 		"sweep":
 			move.dir = -side(arm)

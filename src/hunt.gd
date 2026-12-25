@@ -505,7 +505,7 @@ func _show(m: Dictionary, q: Array) -> void:
 	main.shake = maxf(main.shake, 1.0 if strong else 0.55)
 	main.buzz(60 if strong else 30)
 	main.bg_pic.startle()
-	main.sfx.play({"fire": "fire", "bell": "horn", "steam": "boom", "root": "slam", "claw": "katana", "hook": "dash"}.get(m.look, "slam"), 0.8)
+	main.sfx.play({"fire": "fire", "bell": "horn", "steam": "boom", "root": "slam", "claw": "slash", "hook": "dash"}.get(m.look, "slam"), 0.8)
 	if m.look == "bell":
 		main.sfx.play("boom", 0.6, -4.0)
 	var far := minf(q[1], 11.0)

@@ -40,6 +40,7 @@ var lobby: RefCounted           # the lobby, the profile and the friends, src/lo
 var way: RefCounted             # the screens of the expedition, src/trail_screen.gd
 var spire: RefCounted           # the climb of the Tower, src/spire_screen.gd
 var board: RefCounted           # the board of the boss hunt and the files on it, src/hunt_screen.gd
+var royal: RefCounted           # the screens of the dead city, src/royale_screen.gd
 var how_back := false           # the how-to was opened from the settings
 var _dots := {}
 var _dots_at := -1.0
@@ -55,6 +56,8 @@ func _init() -> void:
 	spire.screens = self
 	board = load("res://src/hunt_screen.gd").new()
 	board.screens = self
+	royal = load("res://src/royale_screen.gd").new()
+	royal.screens = self
 	lobby = load("res://src/lobby.gd").new()
 	lobby.screens = self
 
@@ -142,6 +145,8 @@ func _mode_card(id: String) -> Dictionary:
 			"about": Words.t("За победу: %d монет") % int(pay.coins) + (Words.t(", %d кр. и чертёж") % int(pay.gems) if pay.has("gems") else "") + ". " + m.about}, true)
 	elif id == "bosses" and main.meta.stat("hunt") > 0:
 		out.sub = Words.t("Уничтожено целей: %d из %d") % [main.meta.stat("hunt"), main.hunt.d.bosses.size()]
+	elif id == "royale" and main.meta.stat("royale") > 0:
+		out.sub = Words.t("Матчей: %d · побед: %d") % [main.meta.stat("royale"), main.meta.stat("royale_won")]
 	elif id == "rogue" and main.trail.on():
 		out.sub = Words.t("Вылазка не закончена: круг %d") % (int(main.trail.run().circle) + 1)
 	elif id == "rogue" and main.rogue_best > 0:
@@ -231,6 +236,7 @@ func layout() -> Dictionary:
 		"trail": way.layout(L)
 		"spire": spire.layout(L)
 		"hunt": board.layout(L)
+		"royale": royal.layout(L)
 	if m == "map":
 		L["gear"] = {"rect": Rect2(1170 + ui._ox * 0.72, 8, 84, 84), "label": "", "col": Color.WHITE, "round": "gear"}
 	elif m != "title" and not (m == "settings" and back_to == "pause"):
@@ -566,7 +572,10 @@ func act() -> void:
 		if main.mode == "hunt" and board.file != "":     # from the file back to the board
 			board.file = ""
 			return
-		if main.mode in ["trail", "spire", "hunt"]:
+		if main.mode == "royale" and main.royale.state != main.royale.OFF:      # out of the hall or the table, back to the choice
+			royal.open()
+			return
+		if main.mode in ["trail", "spire", "hunt", "royale"]:
 			main.game_mode = "campaign"
 			main.mode = "missions"
 			return
@@ -608,6 +617,7 @@ func act() -> void:
 		"trail": way.act()
 		"spire": spire.act()
 		"hunt": board.act()
+		"royale": royal.act()
 		"scene":
 			if ui.consume("skip"):
 				main.scene_next(true)
@@ -699,6 +709,9 @@ func _begin(c: Dictionary) -> void:
 		return
 	if c.get("mode", "") == "bosses":
 		board.open()
+		return
+	if c.get("mode", "") == "royale":
+		royal.open()
 		return
 	if c.has("mission"):
 		main._set_mission(c.mission)
@@ -1135,6 +1148,7 @@ func draw() -> void:
 		"trail": way.draw()
 		"spire": spire.draw()
 		"hunt": board.draw()
+		"royale": royal.draw()
 	if m != "scene" and not (m == "heroes" and gallery >= 0):
 		_chrome()
 	if note_t > 0.0 and note != "":
@@ -1342,6 +1356,9 @@ func _d_arena() -> void:
 				"rogue":
 					ui._walker("walker", Vector2(at.x - 118.0, foot), 140.0, 1.0, dim, 130.0)
 					ui._walker("runner", Vector2(at.x + 118.0, foot), 140.0, -1.0, dim, 130.0)
+				"royale":
+					ui._walker("walker", Vector2(at.x - 100.0, foot), 140.0, 1.0, dim, 120.0)
+					ui._walker("hound", Vector2(at.x + 100.0, foot), 96.0, -1.0, dim, 120.0)
 				"tower": ui._walker("boss", Vector2(at.x + 104.0, foot), 134.0, -1.0, dim, 150.0)
 				"bosses":
 					ui._walker("krasnukh", Vector2(at.x - 112.0, foot), 150.0, 1.0, dim, 140.0)

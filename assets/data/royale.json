@@ -1,0 +1,815 @@
+{
+ "_note": "DEAD ROYALE, one file for the server (server/royale.js) and the phone (src/royale.gd). Units of the lane, seconds. Design: design/gdd/dead-royale.md.",
+ "players": 12,
+ "wait": 15,
+ "step": 0.05,
+ "tell": 2,
+ "wide": 44,
+ "speed": 3.75,
+ "hp": 100,
+ "armor": 50,
+ "sight": 13,
+ "sight_fog": 7,
+ "heard": 22,
+ "dash": {
+  "speed": 14,
+  "time": 0.22,
+  "every": 2.5,
+  "safe": 0.25
+ },
+ "pass": {
+  "time": 0.9,
+  "every": 6,
+  "safe": 1.2,
+  "reach": 1.6
+ },
+ "hide": {
+  "reach": 1.4,
+  "near": 1.6
+ },
+ "start": {
+  "apart": 9,
+  "calm": 7,
+  "meds": 1
+ },
+ "guns": {
+  "pistol": {
+   "kind": "common",
+   "dmg": 7,
+   "rate": 3.2,
+   "range": 11,
+   "mag": 12,
+   "reload": 1.2,
+   "ammo": 0
+  },
+  "shotgun": {
+   "kind": "common",
+   "dmg": 36,
+   "rate": 1.1,
+   "range": 5.5,
+   "mag": 6,
+   "reload": 2.0,
+   "ammo": 18,
+   "fade": 0.75
+  },
+  "rifle": {
+   "kind": "auto",
+   "dmg": 5,
+   "rate": 8,
+   "range": 12,
+   "mag": 30,
+   "reload": 1.8,
+   "ammo": 90
+  },
+  "minigun": {
+   "kind": "heavy",
+   "dmg": 4,
+   "rate": 14,
+   "range": 11,
+   "mag": 100,
+   "reload": 3.4,
+   "ammo": 200,
+   "slow": 0.7
+  },
+  "plasma": {
+   "kind": "lab",
+   "dmg": 14,
+   "rate": 2.6,
+   "range": 12,
+   "mag": 14,
+   "reload": 2.0,
+   "ammo": 42,
+   "through": 2
+  },
+  "tesla": {
+   "kind": "lab",
+   "dmg": 9,
+   "rate": 3.6,
+   "range": 7.5,
+   "mag": 24,
+   "reload": 2.2,
+   "ammo": 72,
+   "through": 3
+  },
+  "flamer": {
+   "kind": "heavy",
+   "dmg": 3,
+   "rate": 12,
+   "range": 4.4,
+   "mag": 60,
+   "reload": 2.4,
+   "ammo": 180,
+   "through": 9
+  },
+  "katana": {
+   "kind": "melee",
+   "dmg": 26,
+   "rate": 1.7,
+   "range": 2.3,
+   "mag": 0,
+   "reload": 0,
+   "ammo": 0,
+   "through": 9
+  }
+ },
+ "rare": [
+  {
+   "id": "common",
+   "k": 1.0,
+   "share": 60,
+   "col": "#c9c9d6"
+  },
+  {
+   "id": "rare",
+   "k": 1.15,
+   "share": 25,
+   "col": "#4aa3ff"
+  },
+  {
+   "id": "epic",
+   "k": 1.3,
+   "share": 11,
+   "col": "#b45cff"
+  },
+  {
+   "id": "legend",
+   "k": 1.5,
+   "share": 4,
+   "col": "#ffb52e"
+  }
+ ],
+ "grenade": {
+  "dmg": 62,
+  "r": 2.6,
+  "throw": 5.5,
+  "fuse": 0.8
+ },
+ "medkit": {
+  "heal": 45,
+  "time": 2.2
+ },
+ "most": {
+  "med": 3,
+  "nade": 3
+ },
+ "miss": {
+  "from": 3.5,
+  "far": 0.4,
+  "moving": 0.15
+ },
+ "foes": {
+  "walker": {
+   "hp": 42,
+   "speed": 1.35,
+   "dmg": 9,
+   "every": 1.3,
+   "reach": 1.2,
+   "tall": 2.75
+  },
+  "runner": {
+   "hp": 28,
+   "speed": 3.0,
+   "dmg": 7,
+   "every": 1.0,
+   "reach": 1.1,
+   "tall": 2.7
+  },
+  "hound": {
+   "hp": 24,
+   "speed": 3.6,
+   "dmg": 6,
+   "every": 0.9,
+   "reach": 1.1,
+   "tall": 1.85
+  },
+  "krasnukh": {
+   "hp": 170,
+   "speed": 1.1,
+   "dmg": 19,
+   "every": 1.8,
+   "reach": 1.6,
+   "big": true,
+   "tall": 3.75
+  },
+  "boss": {
+   "hp": 1700,
+   "speed": 1.5,
+   "dmg": 26,
+   "every": 1.7,
+   "reach": 2.4,
+   "big": true,
+   "boss": true,
+   "tall": 4.7
+  }
+ },
+ "director": {
+  "all": 54,
+  "place": 12,
+  "look": 1.0,
+  "calm": [
+   9,
+   16
+  ],
+  "apart": 6.5,
+  "rise": 1.1,
+  "base": 2,
+  "per_player": 1.6,
+  "per_min": 0.45,
+  "zone": [
+   0,
+   1,
+   3,
+   4
+  ],
+  "see": 9,
+  "nest": {
+   "hp": 130,
+   "every": 9,
+   "most": 3
+  },
+  "horde": {
+   "n": 8,
+   "every": 150
+  }
+ },
+ "zone": {
+  "names": [
+   "Безопасно",
+   "Предупреждение",
+   "Заражение",
+   "Критическое заражение"
+  ],
+  "dmg": [
+   0,
+   0,
+   2,
+   7
+  ],
+  "grace": [
+   0,
+   0,
+   7,
+   2
+  ],
+  "angry": [
+   1,
+   1,
+   1.2,
+   1.4
+  ],
+  "warn": 60,
+  "worse": 110,
+  "times": [
+   120,
+   240,
+   360,
+   480,
+   600
+  ],
+  "final": 720,
+  "shrink": [
+   24,
+   60
+  ],
+  "end": 810,
+  "orders": [
+   [
+    "cemetery",
+    "gas",
+    "lab",
+    "city",
+    "factory",
+    "base"
+   ],
+   [
+    "lab",
+    "base",
+    "cemetery",
+    "gas",
+    "city",
+    "factory"
+   ],
+   [
+    "factory",
+    "cemetery",
+    "base",
+    "lab",
+    "gas",
+    "city"
+   ],
+   [
+    "base",
+    "factory",
+    "gas",
+    "cemetery",
+    "lab",
+    "city"
+   ],
+   [
+    "city",
+    "lab",
+    "factory",
+    "base",
+    "cemetery",
+    "gas"
+   ],
+   [
+    "gas",
+    "cemetery",
+    "city",
+    "factory",
+    "base",
+    "lab"
+   ]
+  ]
+ },
+ "events": {
+  "first": 75,
+  "every": [
+   55,
+   85
+  ],
+  "kinds": [
+   "drop",
+   "convoy",
+   "horde",
+   "boss"
+  ],
+  "drop": {
+   "fall": 6,
+   "n": 3
+  },
+  "convoy": {
+   "hp": 420,
+   "speed": 1.5,
+   "n": 4
+  },
+  "boss": {
+   "after": 300,
+   "n": 4
+  }
+ },
+ "places": {
+  "cemetery": {
+   "name": "Кладбище",
+   "world": "cemetery",
+   "danger": 1,
+   "exits": [
+    [
+     "city",
+     41,
+     "gate"
+    ],
+    [
+     "lab",
+     16,
+     "tunnel"
+    ]
+   ],
+   "holes": [
+    9,
+    24,
+    33
+   ],
+   "doors": [
+    20
+   ],
+   "nests": [],
+   "fog": true,
+   "hide": [
+    6,
+    28
+   ],
+   "radio": 0,
+   "loot": [
+    5,
+    12,
+    18,
+    23,
+    30,
+    37
+   ],
+   "table": {
+    "katana": 5,
+    "medkit": 5,
+    "pistol+": 1,
+    "shotgun": 1,
+    "armor": 1
+   },
+   "kinds": {
+    "walker": 6,
+    "hound": 2
+   },
+   "cover": [
+    8,
+    14,
+    21,
+    27,
+    35
+   ]
+  },
+  "city": {
+   "name": "Город",
+   "world": "street",
+   "danger": 1.2,
+   "exits": [
+    [
+     "cemetery",
+     3,
+     "gate"
+    ],
+    [
+     "base",
+     22,
+     "metro"
+    ],
+    [
+     "gas",
+     41,
+     "bridge"
+    ]
+   ],
+   "holes": [
+    13,
+    34
+   ],
+   "doors": [
+    8,
+    18,
+    28
+   ],
+   "nests": [],
+   "fog": false,
+   "hide": [
+    11,
+    31
+   ],
+   "radio": 26,
+   "loot": [
+    6,
+    10,
+    15,
+    20,
+    25,
+    30,
+    36
+   ],
+   "table": {
+    "shotgun": 5,
+    "pistol+": 4,
+    "medkit": 2,
+    "rifle": 1,
+    "grenade": 1
+   },
+   "kinds": {
+    "walker": 6,
+    "runner": 3
+   },
+   "cover": [
+    7,
+    16,
+    24,
+    33,
+    38
+   ]
+  },
+  "gas": {
+   "name": "Заправка",
+   "world": "highway",
+   "danger": 1,
+   "exits": [
+    [
+     "city",
+     3,
+     "bridge"
+    ],
+    [
+     "factory",
+     41,
+     "gate"
+    ]
+   ],
+   "holes": [
+    20
+   ],
+   "doors": [
+    12,
+    30
+   ],
+   "nests": [],
+   "fog": true,
+   "hide": [
+    17,
+    35
+   ],
+   "radio": 0,
+   "loot": [
+    7,
+    13,
+    19,
+    25,
+    32,
+    37
+   ],
+   "table": {
+    "ammo": 5,
+    "grenade": 5,
+    "shotgun": 2,
+    "flamer": 1
+   },
+   "kinds": {
+    "walker": 5,
+    "runner": 3
+   },
+   "cover": [
+    9,
+    15,
+    22,
+    28,
+    34
+   ]
+  },
+  "base": {
+   "name": "Военная база",
+   "world": "armory",
+   "danger": 1.6,
+   "exits": [
+    [
+     "city",
+     22,
+     "metro"
+    ],
+    [
+     "lab",
+     41,
+     "door"
+    ]
+   ],
+   "holes": [],
+   "doors": [
+    7,
+    16,
+    33
+   ],
+   "nests": [],
+   "fog": false,
+   "hide": [
+    12
+   ],
+   "radio": 29,
+   "loot": [
+    4,
+    10,
+    18,
+    26,
+    31,
+    37
+   ],
+   "table": {
+    "rifle": 5,
+    "armor": 5,
+    "ammo": 2,
+    "minigun": 1
+   },
+   "kinds": {
+    "walker": 4,
+    "runner": 3,
+    "krasnukh": 1
+   },
+   "cover": [
+    6,
+    13,
+    20,
+    24,
+    35
+   ]
+  },
+  "lab": {
+   "name": "Лаборатория",
+   "world": "lab",
+   "danger": 1.7,
+   "exits": [
+    [
+     "base",
+     3,
+     "door"
+    ],
+    [
+     "cemetery",
+     24,
+     "tunnel"
+    ],
+    [
+     "factory",
+     41,
+     "door"
+    ]
+   ],
+   "holes": [],
+   "doors": [
+    10,
+    32
+   ],
+   "nests": [
+    15,
+    36
+   ],
+   "fog": false,
+   "hide": [
+    29
+   ],
+   "radio": 0,
+   "loot": [
+    6,
+    12,
+    19,
+    27,
+    33,
+    38
+   ],
+   "table": {
+    "plasma": 4,
+    "tesla": 4,
+    "medkit": 3,
+    "armor": 1
+   },
+   "kinds": {
+    "runner": 4,
+    "walker": 3,
+    "krasnukh": 1
+   },
+   "cover": [
+    9,
+    17,
+    22,
+    31
+   ]
+  },
+  "factory": {
+   "name": "Фабрика",
+   "world": "warehouse",
+   "danger": 1.8,
+   "exits": [
+    [
+     "gas",
+     3,
+     "gate"
+    ],
+    [
+     "lab",
+     41,
+     "door"
+    ]
+   ],
+   "holes": [
+    14
+   ],
+   "doors": [
+    24
+   ],
+   "nests": [
+    31
+   ],
+   "fog": true,
+   "hide": [
+    20
+   ],
+   "radio": 10,
+   "loot": [
+    6,
+    12,
+    18,
+    26,
+    34,
+    38
+   ],
+   "table": {
+    "minigun": 4,
+    "flamer": 3,
+    "ammo": 3,
+    "grenade": 2,
+    "armor": 1
+   },
+   "kinds": {
+    "walker": 4,
+    "krasnukh": 2,
+    "runner": 2
+   },
+   "cover": [
+    8,
+    16,
+    22,
+    28,
+    36
+   ]
+  }
+ },
+ "bots": {
+  "mercy": [0.35, 240],
+  "names": [
+   "Ворон",
+   "Сойка",
+   "Мятный",
+   "Гвоздь",
+   "Туман",
+   "Кира",
+   "Лунатик",
+   "Пепел",
+   "Рысь",
+   "Штиль",
+   "Дрозд",
+   "Искра",
+   "Немой",
+   "Хвоя",
+   "Барсук",
+   "Оникс"
+  ],
+  "heroes": [
+   "vesper",
+   "lisa",
+   "mefody",
+   "grom",
+   "yuki"
+  ],
+  "think": 0.25,
+  "aim": 0.5,
+  "see": 10,
+  "brave": [
+   0.1,
+   0.8
+  ],
+  "brave_at": [
+   60,
+   600
+  ],
+  "mood": 25,
+  "soft": [
+   0.05,
+   0.4
+  ],
+  "soft_at": [
+   60.0,
+   840.0
+  ],
+  "hide": 0.3
+ },
+ "pay": {
+  "place": [
+   900,
+   520,
+   380,
+   280,
+   230,
+   190,
+   160,
+   130,
+   110,
+   90,
+   75,
+   60
+  ],
+  "kill": 45,
+  "foe": 2,
+  "gems": [
+   12,
+   6,
+   3
+  ]
+ },
+ "_note2": "body: height of a standing, crouching, lying hero, where the muzzle is, how fast he moves and from how far he is seen. cover: things on the lane a bullet does not pass below `tall`. aim: the two kinds of a match.",
+ "body": {
+  "tall": [
+   2.85,
+   2.2,
+   1.2
+  ],
+  "muzzle": [
+   2.09,
+   1.59,
+   0.69
+  ],
+  "speed": [
+   1,
+   0.5,
+   0.22
+  ],
+  "seen": [
+   13,
+   9.5,
+   5.5
+  ],
+  "loud": 3
+ },
+ "cover": {
+  "wide": 0.55,
+  "tall": 1.75,
+  "hp": 160
+ },
+ "aim": {
+  "slope": 1.2,
+  "head": 0.78,
+  "head_dmg": 1.6,
+  "spread": 0.02,
+  "width": 0.45
+ }
+}

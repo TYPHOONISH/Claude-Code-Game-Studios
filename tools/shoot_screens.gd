@@ -155,6 +155,9 @@ func _show(s: String) -> void:
 	if s.begins_with("hunt"):
 		_hunt(s)
 		return
+	if s.begins_with("royale"):
+		_royale(s)
+		return
 	if s == "tower_win":
 		g._set_mode("tower")
 		g.result.merge({"rogue": true, "head": Words.t("ЭТАЖ %d ПРОЙДЕН") % 12, "line": Words.t("Башня, этаж %d") % 12, "rec": Words.t("Награда этажа: +%d монет и +%d кр.") % [460, 3]})
@@ -522,3 +525,54 @@ func _pals(me: String) -> void:
 	a.pals = {"asks": [{"nick": "Night_Owl", "face": "yuki", "level": 4}], "sent": ["Shadow"], "calls": [], "list": [
 		{"nick": "Alisa_77", "face": "lisa", "level": 9, "ago": 5, "doing": "lobby"}, {"nick": "Bogdan", "face": "grom", "level": 14, "ago": 3, "doing": "fight"},
 		{"nick": "Tymko", "face": "vesper", "level": 21, "ago": 8, "doing": "menu"}, {"nick": "Zlata", "face": "yuki", "level": 6, "ago": 780, "doing": ""}, {"nick": "Mykola_the_Great", "face": "mefody", "level": 3, "ago": 190000, "doing": ""}]}
+
+
+## The dead city without a server: the words of one are put into the mouth of src/royale.gd.
+func _royale(s: String) -> void:
+	var r: Node = g.royale
+	r.set_process(false)
+	r.leave()
+	g.ui.screens.royal.open()
+	if s == "royale":
+		return
+	r.me = 1
+	r.hand = s in ["royale_hand", "royale_hall"]
+	r.who = {1: ["Ворон", "vesper", ""], 2: ["Kira", "lisa", ""], 3: ["Bolt", "grom", ""], 4: ["Мефодий", "mefody", ""]}
+	if s == "royale_hall":
+		r.state = r.WAIT
+		r.here = 4
+		r.left = 9
+		return
+	if s == "royale_end":
+		r.state = r.DONE
+		r.rank = 1
+		r.kills = 3
+		r.clock = 803.0
+		r.pay = {"coins": 420, "gems": 6}
+		r.table = []
+		for i in range(12):
+			r.table.append([i + 1, "", "vesper", i + 1, 5 - i / 3, 40 - i * 3, 900 - i * 60, i > 3])
+		return
+	var where: String = {"royale_gas": "gas", "royale_base": "base", "royale_lab": "lab", "royale_factory": "factory", "royale_hand": "city", "royale_zone": "city"}.get(s, "cemetery")
+	var x := 14.0
+	var p: Dictionary = r.d.places[where]
+	if s == "royale_exit":
+		x = float(p.exits[0][1])
+	r.state = r.WAIT
+	r._set_out()
+	r._ws = WebSocketPeer.new()
+	var low: int = {"royale_hand": 1, "royale_base": 2}.get(s, 0)
+	var things := [[1, "rifle", x + 2.5, 2], [2, "medkit", x - 2.0, 0], [3, "ammo", x - 3.2, 0], [4, "tesla", x + 0.6, 3], [5, "armor", x - 4.4, 0]]
+	r._got({"t": "s", "c": 260.0, "n": 7, "me": [x, 1, 62.0, 30.0, 1, [["pistol", 0, 12, -1], ["rifle", 2, 21, 60], null], 2, 1, 3, 0, 0, 0, 0, 0, 1, "", where, 0, low],
+		"p": [[2, x + 5.5, -1, "shotgun", 64, 0, 1, 1, 0.0], [3, x - 5.0, 1, "rifle", 100, 1, 0, 0, 0.0], [4, x + 8.0, -1, "pistol", 100, 0, 0, 2, 0.0]],
+		"z": [[11, "walker", x + 7.0, -1, 80, 0], [12, "hound", x - 7.0, 1, 100, 0], [13, "runner", x + 3.8, -1, 50, 0]],
+		"g": things, "o": [x + 9.0] if s == "royale_lab" else [], "r": 1, "v": [x + 1.7, x - 6.0, x + 7.0],
+		"k": [x - 4.0, 70] if s == "royale_gas" else [], "b": [x + 3.0, 2.0] if s == "royale_factory" else [], "w": [x - 6.0, x + 6.0] if s == "royale_zone" else [],
+		"e": [["zone", "gas", 1], ["zone", "lab", 2], ["zone", "factory", 3], ["zone", where, 2] if s == "royale_zone" else ["noise", "base"], ["event", "boss", "base", 20.0], ["fell", 7, 2, 7]]})
+	g.phase = "royale"
+	r.low = low
+	r.people[2].hurt = 9.0
+	if s == "royale_zone":
+		r.murk = 1.0
+	if s == "royale_hand":
+		r.slope = 0.3

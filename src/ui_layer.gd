@@ -42,6 +42,7 @@ var _bang := 0.0                 # the ammo counter jumps with every shot
 var _was_clip := 0
 var screens: RefCounted          # the menus (src/screens.gd)
 var font: FontFile
+var thumb := Vector2.ZERO        # of the finger on the fire button, in its radii
 var _insets := Vector4.ZERO      # px of the view hidden by the phone's own bars: left, top, right, bottom
 var _insets_t := 0.0
 var _k := 1.0                    # scale of the 1280x720 space
@@ -132,6 +133,11 @@ func _layout() -> Dictionary:
 		if main.coop.saying:
 			for i in range(main.meta.d.coop.phrases.size()):
 				L["say%d" % i] = {"rect": Rect2(116 - side, 186 + i * 60, 230, 54), "label": Words.t(main.meta.d.coop.phrases[i]), "kind": "grey", "size": 22, "col": Color.WHITE}
+	if main.royale.on():
+		screens.royal.pad(L, side, big)
+		if main.hp <= 0.0:
+			return {"pause": L.pause}
+		return L
 	if main.hunt.on():                                # only left and right; a tap on his body chooses the part
 		L.erase("dash")
 		screens.board.spots(L)
@@ -206,6 +212,8 @@ func _press(id: int, p: Vector2) -> void:
 			screens.show.yaw_v = 0.0
 			return
 	_pointers[id] = b
+	if b == "fire":
+		_aim_thumb(p)
 	if b != "":
 		tap_sound = true
 		_down[b] = true
@@ -249,6 +257,9 @@ func _input(event: InputEvent) -> void:
 			return
 		if main.mode != "play":                    # in a menu a finger that slides presses nothing new
 			return
+		if _pointers.get(event.index, "") == "fire" and main.royale.on() and main.royale.hand:      # the button is a stick there
+			_aim_thumb(event.position)
+			return
 		var b := _button_at((event.position - _at) / _k)
 		var old: String = _pointers.get(event.index, "")
 		if b == "" and old in ["left", "right", "fire"]:
@@ -265,8 +276,17 @@ func _input(event: InputEvent) -> void:
 			_press(-1, event.position)
 		else:
 			_release(-1)
+	elif event is InputEventMouseMotion and _pointers.get(-1, "") == "fire" and main.mode == "play":
+		_aim_thumb(event.position)
 	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION and _grip.get("id", -99) == -1:
 		_slide(event.position)
+
+
+## Where the thumb is on the fire button, its radius being 1.
+func _aim_thumb(p: Vector2) -> void:
+	var o: Dictionary = _layout().get("fire", {})
+	if not o.is_empty():
+		thumb = ((p - _at) / _k - (o.c as Vector2)) / float(o.r)
 
 
 func _process(dt: float) -> void:
@@ -667,6 +687,11 @@ func _draw_screen() -> void:
 	if main.mode == "loadout":
 		_draw_loadout()
 		return
+	if main.royale.on() or main.game_mode == "royale":
+		screens.royal.hud()
+		_draw_danger(clampf(main.hp / main.hp_max, 0.0, 1.0))
+		_draw_buttons()
+		return
 	_sx = -_ox * 0.85
 	_pop()
 	# health bar: round hero portrait + slanted bar (arcade HUD layout)
@@ -769,6 +794,10 @@ func _draw_screen() -> void:
 	if main.mode == "perk":
 		_draw_perks()
 		return
+	_draw_buttons()
+
+
+func _draw_buttons() -> void:
 	if main.mode == "pause":
 		_veil(0.7)
 		_frame("panel", Rect2(380, 96, 520, 490))
@@ -809,6 +838,9 @@ func _draw_screen() -> void:
 				draw_arc(b.c, b.r - 5, -PI * 0.5, -PI * 0.5 + TAU * full, 44, Color(0.35, 0.8, 1.0) if full < 1.0 or main.gear.busy() else Color(0.75, 1.0, 1.0), 7.0)
 			if full >= 1.0 and not main.gear.busy():   # it calls to be pressed
 				draw_arc(b.c, b.r + 4.0 + 9.0 * fposmod(_t * 1.2, 1.0), 0.0, TAU, 44, Color(0.5, 0.95, 1.0, 1.0 - fposmod(_t * 1.2, 1.0)), 5.0)
+		elif b.get("wait", 0.0) > 0.0:
+			Living.spot(self, b.c, b.r, Color(0.02, 0.05, 0.08, 0.55))
+			draw_arc(b.c, b.r - 5, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - clampf(b.wait, 0.0, 1.0)), 40, Color(0.6, 1.0, 1.0), 7.0)
 		elif n == "dash" and main.dash_cd > 0.0:       # the ring fills up again
 			Living.spot(self, b.c, b.r, Color(0.02, 0.05, 0.08, 0.55))
 			draw_arc(b.c, b.r - 5, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - clampf(main.dash_cd / main.dash_cd_full(), 0.0, 1.0)), 40, Color(0.6, 1.0, 1.0), 7.0)
@@ -820,7 +852,7 @@ func _draw_screen() -> void:
 			var u: float = 1.0 - main.reload_t / main.reload_d
 			draw_arc(b.c, b.r - 8, -PI * 0.5, -PI * 0.5 + TAU * u, 48, Color(1.0, 0.82, 0.23), 10.0)
 		_pop()
-	if not touch_seen and main.mode == "play" and main.radio_t <= 0.0:
+	if not touch_seen and main.mode == "play" and main.game_mode != "royale" and main.radio_t <= 0.0:
 		if not DisplayServer.is_touchscreen_available():
 			_text(Words.t("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты"), Vector2(640, 158), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 

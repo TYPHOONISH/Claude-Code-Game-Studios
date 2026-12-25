@@ -1,6 +1,8 @@
 // Vesperrot: serves the game files, keeps the players' accounts with their progress, and joins up to three players in a room.
 // The room only passes messages between them, the fight itself is counted on the phones (src/coop.gd).
 import { DurableObject } from "cloudflare:workers";
+import { Match } from "./royale.js";
+import ROYALE from "../assets/data/royale.json";
 
 const CODE = /^\d{5}$/;
 const SEATS = 3;
@@ -69,6 +71,16 @@ export default {
 			const origin = request.headers.get("Origin");
 			if (origin && !welcome(origin, url.host)) return new Response("wrong page", { status: 403 });
 			return env.ROOM.get(env.ROOM.idFromName(code)).fetch(request);
+		}
+		if (url.pathname === "/royale") {
+			if (request.headers.get("Upgrade") !== "websocket") return new Response("match?", { status: 400 });
+			const origin = request.headers.get("Origin");
+			if (origin && !welcome(origin, url.host)) return new Response("wrong page", { status: 403 });
+			const hand = url.searchParams.get("hand") === "1";
+			let id = url.searchParams.get("match") || "";       // back into the match he was cut off from
+			if (!MATCH.test(id)) id = await env.ROYALE.get(env.ROYALE.idFromName(hand ? "gate-hand" : "gate")).seat(hand);
+			url.searchParams.set("room", id);
+			return env.ROYALE.get(env.ROYALE.idFromName(id)).fetch(new Request(url, request));
 		}
 		if (url.pathname.startsWith("/api/")) return open(request.headers.get("Origin"), await api(request, env, url));
 		return env.ASSETS.fetch(request);
@@ -234,6 +246,146 @@ export class Room extends DurableObject {
 		const still = all.filter((h) => h.until > Date.now());
 		await this.hold(still);
 		for (const h of all) if (!still.includes(h)) await this.empty(h.seat);
+	}
+}
+
+const MATCH = /^m[01]-[0-9a-f]{16}$/;
+const SKIN = /^[a-z0-9_]{0,24}$/;
+const WISHES = 45;                                    // messages a second a phone may send in a match
+
+/**
+ * DEAD ROYALE. The object named "gate" (one for each kind of aim) sends everybody who comes within the same few seconds
+ * into the same match; every other object is a match: it alone counts it (server/royale.js), and tells each phone what
+ * its player sees. Bots take the empty places, and the place of whoever is cut off until he is back.
+ */
+export class Royale extends DurableObject {
+	constructor(ctx, env) {
+		super(ctx, env);
+		this.lines = new Map();                       // line -> {p, key, s, n}
+		this.keys = new Map();
+		this.match = null;
+		this.open = null;
+	}
+
+	/** The gate: the match that still waits for players. */
+	async seat(hand) {
+		const now = Date.now();
+		if (!this.open || now > this.open.until || this.open.n >= ROYALE.players) this.open = { id: `m${+hand}-${hex(crypto.getRandomValues(new Uint8Array(8)))}`, until: now + (ROYALE.wait - 2) * 1000, n: 0 };
+		this.open.n++;
+		return this.open.id;
+	}
+
+	send(ws, what) { try { ws.send(JSON.stringify(what)); } catch {} }
+
+	async fetch(request) {
+		const ask = new URL(request.url).searchParams;
+		const key = KEY.test(ask.get("key") || "") ? ask.get("key") : "";
+		const pair = new WebSocketPair(), ws = pair[1];
+		ws.accept();
+		const answer = new Response(null, { status: 101, webSocket: pair[0] });
+		const old = key && this.keys.get(key);
+		if (!this.match) {
+			if (ask.get("match")) { this.send(ws, { t: "none" }); setTimeout(() => { try { ws.close(4000, "none"); } catch {} }, 1000); return answer; }
+			const hand = ask.get("hand") === "1";
+			this.match = new Match(ROYALE, crypto.getRandomValues(new Uint32Array(1))[0], hand);
+			this.wait = ROYALE.wait;
+			this.begun = false;
+			this.alone = 0;
+			this.last = Date.now();
+			this.tick = setInterval(() => this.beat(), ROYALE.step * 1000);
+		}
+		if (!old && (this.begun || this.match.players.size >= ROYALE.players)) {
+			this.send(ws, { t: "late" });
+			setTimeout(() => { try { ws.close(4000, "late"); } catch {} }, 1000);
+			return answer;
+		}
+		const nick = (ask.get("nick") || "").trim();
+		const hero = ROYALE.bots.heroes.includes(ask.get("hero")) ? ask.get("hero") : "vesper";
+		const p = old || this.match.join({ name: NICK.test(nick) ? nick : "", hero, skin: SKIN.test(ask.get("skin") || "") ? ask.get("skin") : "" });
+		if (old) for (const [w, l] of this.lines) if (l.p === p) { this.lines.delete(w); try { w.close(4002, "again"); } catch {} }
+		p.here = true;
+		p.known = null;
+		p.dir = 0;
+		p.fire = false;
+		if (key) this.keys.set(key, p);
+		this.lines.set(ws, { p, s: 0, n: 0 });
+		ws.addEventListener("message", (e) => this.heard(ws, e.data));
+		for (const what of ["close", "error"]) ws.addEventListener(what, () => this.lost(ws));
+		this.send(ws, { t: "hello", me: p.id, id: ask.get("room"), hand: this.match.hand, begun: this.begun });
+		if (this.begun) this.send(ws, this.start());
+		return answer;
+	}
+
+	heard(ws, text) {
+		const l = this.lines.get(ws);
+		if (!l) return;
+		const s = Math.floor(Date.now() / 1000);
+		l.n = l.s === s ? l.n + 1 : 1;
+		l.s = s;
+		if (typeof text !== "string" || text.length > 400 || l.n > WISHES) { this.lost(ws); try { ws.close(4001, "too much"); } catch {} return; }
+		if (text === "ping") { try { ws.send("pong"); } catch {} return; }
+		if (text === "bye") {
+			if (this.begun && l.p.alive && !this.match.over) this.match.fall(l.p, null, "left");
+			this.lost(ws);
+			try { ws.close(1000, "bye"); } catch {}
+			return;
+		}
+		let m;
+		try { m = JSON.parse(text); } catch { return; }
+		if (this.begun && m && typeof m === "object") this.match.wish(l.p, m);
+	}
+
+	lost(ws) {
+		const l = this.lines.get(ws);
+		if (!l) return;
+		this.lines.delete(ws);
+		l.p.here = false;
+		if (!this.begun) { this.match.players.delete(l.p.id); for (const [k, p] of this.keys) if (p === l.p) this.keys.delete(k); }
+	}
+
+	start() { return { t: "start", who: [...this.match.players.values()].map((p) => [p.id, p.name, p.hero, p.skin, +p.bot]) }; }
+
+	beat() {
+		const now = Date.now(), dt = Math.min(0.2, (now - this.last) / 1000);
+		this.last = now;
+		const m = this.match;
+		if (!this.begun) {
+			const was = Math.ceil(this.wait);
+			this.wait -= dt;
+			if (!this.lines.size) return this.wait < 0 ? this.stop() : undefined;
+			if (m.players.size >= ROYALE.players) this.wait = Math.min(this.wait, 1);
+			if (this.wait > 0) {
+				if (Math.ceil(this.wait) !== was) for (const ws of this.lines.keys()) this.send(ws, { t: "wait", n: m.players.size, left: Math.ceil(this.wait) });
+				return;
+			}
+			m.fill();
+			m.begin();
+			this.begun = true;
+			for (const ws of this.lines.keys()) this.send(ws, this.start());
+		}
+		m.step(dt);
+		this.alone = this.lines.size ? 0 : this.alone + dt;
+		this.odd = !this.odd;
+		if (this.odd || m.over) for (const [ws, l] of this.lines) {
+			if (l.told) continue;
+			this.send(ws, m.view(l.p));
+			if (!l.p.alive || m.over) {
+				l.told = true;
+				this.send(ws, { t: "end", rank: l.p.rank, pay: m.pay(l.p), table: m.table(), time: Math.round(m.t) });
+			}
+		}
+		const waiting = [...this.keys.values()].some((p) => p.alive && !p.here) && this.alone < 25;
+		if (m.over || !waiting && ![...this.lines.values()].some((l) => l.p.alive)) this.stop();
+	}
+
+	/** Nobody needs the match any more. */
+	stop() {
+		clearInterval(this.tick);
+		const lines = [...this.lines.keys()];
+		setTimeout(() => { for (const ws of lines) try { ws.close(1000, "end"); } catch {} }, 3000);
+		this.match = null;
+		this.lines.clear();
+		this.keys.clear();
 	}
 }
 

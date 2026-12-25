@@ -171,3 +171,13 @@ The five parts (head, far arm, working arm, back, chest) must be readable, and t
 
 Also: the hunt board (wood, posters, pins, red thread), four photographs for the posters, four arenas in two states (whole and
 broken: a fallen wall, fire, growth), a picture of the way to the hunting ground, a trophy for each boss, an icon for each part.
+
+## DEAD ROYALE (all of it is drawn in code now, src/royale_look.gd)
+1. **Poses of the five heroes: lying down and crouching** (the user: the one lying down looks awful). Lying: on the belly, propped on the elbows, gun forward, legs stretched out behind; crawling needs 2-4 frames of the legs. Crouching: one knee down, body low, gun forward; 2-4 frames of a crouched walk.
+2. Two new places: gas station, factory (now `highway` and `warehouse` stand in for them).
+3. Ways out: gate, tunnel, bridge, sliding steel door, metro stairs; each open and overgrown with infection.
+4. Cover per place: gravestone, waste bin, tyres, sandbags, lab crate, concrete block; and broken.
+5. Places to hide: bush, torn tarpaulin. Manhole, boarded door (shut, burst open).
+6. Infected nest, army radio, infected lorry, supply crate with a parachute.
+7. Fog of the infection: a wall, clouds, spores and growths for walls and floor.
+8. Icons: crouch, lie down, hide, radio, passage; the picture of the mode for its card.

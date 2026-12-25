@@ -1,0 +1,25 @@
+# Dead Royale ("Мёртвый город")
+
+**Overview.** Online battle royale: 12 players, six linked places, one survivor, about 13 minutes. The server counts everything (`server/royale.js`), the phone sends wishes and draws (`src/royale.gd`, `src/royale_look.gd`, `src/royale_screen.gd`). All numbers of both: `assets/data/royale.json`.
+
+**Player fantasy.** Alone in a dead city; every minute a choice: go for the weapon or stay unseen, fight or leave, use the passage now or wait.
+
+**Rules**
+- Matchmaking waits 15 s; bots take the free places. Everybody starts with the same pistol, spread over the places.
+- Weapons (three pockets), ammunition, armour, medkits and grenades lie on the ground; tables and rarity per place. Nothing found is kept after the match.
+- Passages are things one walks to (gate, tunnel, bridge, door, metro). The server checks reach, pause and infection.
+- Infection takes the places one by one along one of six prepared orders: safe, warning, infected, critical; at the end the last place shrinks.
+- The director brings infected from manholes, doors, fog, nests and events, with limits for the match and for each place.
+- Events: supply drop, radio, infected convoy, wandering mutant, horde.
+- Cover stops rounds and breaks. Standing, one shoots over it; crouching or lying one is hidden behind it. Low bodies are slower and seen from less far.
+- Two matches: **auto aim** (the game turns and aims) and **own aim** (the fire button is a stick; past 0.62 of its radius the gun fires; a round into the head does x1.6). They never mix.
+
+**Formulas.** Speed = 3.75 x [1, 0.5, 0.22] by stance x weapon x 0.45 while healing. Rounds hit the first body whose height contains `muzzle + slope x distance`. Bots hurt a player x(0.35 -> 1 over 240 s). Bots wear each other down x `frail` x lerp(0.05, 0.4, ((t-60)/780)^2), so a match lasts.
+
+**Edge cases.** Cut off: 22 s to come back to the same body, else the match goes on without him. Pause does not stop the match. Leaving is a death. More than 45 letters a second: the server hangs up (the phone sends at most 25).
+
+**Dependencies.** Hero, weapons and enemies of the main game, `Packs`, the room server (Durable Object `Royale`).
+
+**Tuning knobs.** `zone.times`, `director`, `bots.mercy`, `bots.soft`, `places.*.table`, `aim`, `cover`, `pay`.
+
+**Acceptance.** `node tests/unit/royale/match.test.mjs`; `node tests/integration/vesperrot/royale.js ws://...`; `tests/integration/vesperrot/royale_player.gd` plays a match with the real game without script errors.

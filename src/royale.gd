@@ -1,0 +1,899 @@
+## DEAD ROYALE on the phone: the line to the match (server/worker.js, Royale) and what this player sees of it. The server
+## alone counts the match (server/royale.js); here are only the wishes of the thumbs, the own hero a moment ahead of the
+## server's word, and the pictures. Numbers for both: assets/data/royale.json. Screens and the panel: src/royale_screen.gd.
+extends Node
+
+const Words := preload("res://src/words.gd")
+const HeroCast := preload("res://src/hero_cast.gd")
+const Look := preload("res://src/royale_look.gd")
+enum { OFF, CALL, WAIT, PLAY, DONE }
+const PULSE := 0.1              # s between two words of the server
+
+var main: Node3D
+var d: Dictionary = {}
+var look := Look.new()
+var state := OFF
+var note := ""                 # why there is no match
+var hand := false              # everybody in this match aims himself
+var me := 0                    # my number in the match
+var who := {}                  # number -> [name, hero, skin]
+var here := 0                  # players in the hall before the start
+var left := 0                  # s until the start
+var place := ""
+var zones := {}                # place -> 0 safe .. 3 lost
+var clock := 0.0               # of the match, s
+var alive := 12
+var kills := 0
+var armor := 0.0
+var guns: Array = [null, null, null]
+var slot := 0
+var med := 0
+var nade := 0
+var heal := 0.0
+var go := ""                   # on the way there
+var go_cd := 0.0
+var low := 0                   # 0 stands, 1 crouches, 2 lies
+var hid := false
+var things: Array = []         # on the ground here: [number, what, x, rarity]
+var nests: Array = []
+var covers: Array = []
+var radio := false
+var truck: Array = []
+var crate: Array = []
+var edge: Array = []
+var people := {}               # number -> the puppet of another player
+var feed: Array = []           # [text, colour, s left]
+var pings := {}                # place -> [icon, s left]: all that is known of the others
+var slope := 0.0               # of my own aim
+var aiming := false
+var table: Array = []
+var pay := {}
+var rank := 0
+var veil := 0.0                # 0..1, the picture is dark while a passage is walked
+var murk := 0.0                # how thick the infection is here
+var marks: Array = []          # fresh things to draw: [kind, x, s]
+var lag := 0.12
+
+var _ws: WebSocketPeer
+var _key := ""
+var _match := ""
+var _heard := 0.0
+var _again := 0.0
+var _asked := 0.0
+var _sent: Array = []
+var _sent_t := 0.0
+var _cd := 0.0
+var _dash_t := 0.0
+var _dash_cd := 0.0
+var _calm := 0.0               # s in which the server's word about my place is old news
+var _mag := 0
+var _shot_t := 9.0
+var _flying: Array = []
+var _over := false
+
+
+func _ready() -> void:
+	d = Words.tell(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/royale.json")))
+
+
+## Is the fight on the screen this match?
+func on() -> bool:
+	return main.game_mode == "royale" and state == PLAY
+
+
+func wide() -> float:
+	return float(d.wide)
+
+
+## The enemies that can come, for the curtain.
+func kinds() -> Array:
+	return d.foes.keys()
+
+
+## The parts of the game all six places need.
+func parts() -> Array:
+	var out: Array = main.Packs.of_foes(kinds())
+	for id in d.places:
+		for k in main.Packs.of_fight(d.places[id].world):
+			if not k in out:
+				out.append(k)
+	return out
+
+
+# ---------------------------------------------------------------- the line
+## Looks for a match; `own`: one in which everybody aims himself.
+func seek(own: bool) -> void:
+	leave()
+	hand = own
+	state = CALL
+	note = ""
+	here = 0
+	left = int(d.wait)
+	_match = ""
+	_key = "%08x%08x" % [randi(), randi()]
+	_dial()
+
+
+func _dial() -> void:
+	_heard = 0.0
+	_ws = WebSocketPeer.new()
+	_ws.inbound_buffer_size = 1 << 18
+	var nick := String(main.account.nick)
+	var ask := "key=%s&hand=%d&hero=%s&skin=%s&nick=%s" % [_key, int(hand), main.meta.hero().id, main.costume(), nick.uri_encode()]
+	if _match != "":
+		ask += "&match=" + _match
+	if _ws.connect_to_url("%s/royale?%s" % [main.coop.address(), ask]) != OK:
+		_broken(Words.t("Не получилось связаться с сервером"))
+
+
+## Out of the match, for good.
+func leave() -> void:
+	if _ws != null:
+		if _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+			_ws.send_text("bye")
+		_ws.close()
+	_ws = null
+	state = OFF
+	_clear()
+
+
+func _broken(why: String) -> void:
+	var fought := state == PLAY
+	leave()
+	note = why
+	if fought and main.game_mode == "royale":
+		main.mode = "royale"
+
+
+func _clear() -> void:
+	for p in people.values():
+		p.node.queue_free()
+	people.clear()
+	things.clear()
+	feed.clear()
+	pings.clear()
+	marks.clear()
+	_flying.clear()
+	truck = []
+	crate = []
+	edge = []
+
+
+func _process(dt: float) -> void:
+	if state == OFF or state == DONE:
+		return
+	if _ws == null:                              # cut off: my hero waits, played by the server
+		_asked += dt
+		_again -= dt
+		if _asked > 22.0:
+			_broken(Words.t("Связь прервалась"))
+		elif _again <= 0.0:
+			_again = 2.0
+			_dial()
+		return
+	_ws.poll()
+	_heard += dt
+	while _ws != null and _ws.get_available_packet_count() > 0:
+		var m = JSON.parse_string(_ws.get_packet().get_string_from_utf8())
+		_heard = 0.0
+		_asked = 0.0
+		if m is Dictionary:
+			_got(m)
+	if _ws == null:
+		return
+	if _ws.get_ready_state() == WebSocketPeer.STATE_CLOSED or _heard > 7.0:
+		if OS.get_environment("VESPERROT_SERVER") != "":
+			print("[royale] cut: code %d, silent %.1f s" % [_ws.get_close_code(), _heard])
+		_ws.close()
+		_ws = null
+		if state == CALL or state == WAIT:
+			_broken(Words.t("Сервер не отвечает"))
+		else:
+			_again = 0.3
+
+
+func _say(m: Dictionary) -> void:
+	if _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_ws.send_text(JSON.stringify(m))
+
+
+func _got(m: Dictionary) -> void:
+	match str(m.get("t", "")):
+		"hello":
+			me = int(m.me)
+			_match = str(m.id)
+			hand = bool(m.hand)
+			if state == CALL:
+				state = WAIT
+		"wait":
+			here = int(m.n)
+			left = int(m.left)
+		"start":
+			who.clear()
+			for w in m.who:
+				who[int(w[0])] = [Words.t(str(w[1])) if int(w[4]) == 1 else str(w[1]), str(w[2]), str(w[3])]
+			if state == WAIT:
+				_set_out()
+		"s":
+			if state == PLAY:
+				_seen(m)
+		"end":
+			_results(m)
+		"none", "late":
+			_broken(Words.t("Матч уже закончился"))
+
+
+## The match begins: the first place comes with the first word about me.
+func _set_out() -> void:
+	_clear()
+	state = PLAY
+	place = ""
+	clock = 0.0
+	low = 0
+	hid = false
+	go = ""
+	_over = false
+	rank = 0
+	alive = int(d.players)
+	kills = 0
+	zones.clear()
+	for id in d.places:
+		zones[id] = 0
+	murk = 0.0
+	_sent = []
+
+
+## Shows place `id`; `first`: with the curtain, the hero and the rest of a new fight.
+func _enter(id: String, x: float, first: bool) -> void:
+	place = id
+	var world: String = d.places[id].world
+	for p in people.values():
+		p.node.queue_free()
+	people.clear()
+	marks.clear()
+	_flying.clear()
+	main.nades.clear()
+	if first:
+		main.game_mode = "royale"
+		main.stage.take({})
+		main.mod = ""
+		main.dark = false
+		main.cur_waves = []
+		main.goal = "waves"
+		main.goal_target = 0
+		main.loadout = main.HELD.duplicate()
+		main._apply_hero_skin()
+		main._build_background(world)
+		main._start_run()
+		main.phase = "royale"
+	else:
+		for e in main.enemies + main.dying:
+			e.node.queue_free()
+		main.enemies.clear()
+		main.dying.clear()
+		main.bullets.clear()
+		main.fxl.clear()
+		main._build_background(world)
+		main.sfx.play("page", 0.7)
+	main.hero_x = x
+	main.hero_px = x
+	main.left_edge = -main.CAM_OVER
+	main.cam.position.x = main.cam_goal()
+	_calm = 0.0
+
+
+# ---------------------------------------------------------------- the word of the server
+func _seen(m: Dictionary) -> void:
+	var a: Array = m.me
+	var first := place == ""
+	clock = float(m.c)
+	alive = int(m.n)
+	var x := float(a[0])
+	go = str(a[15])
+	if place != str(a[16]):
+		_enter(str(a[16]), x, first)
+	main.hp_max = float(d.hp)
+	main.hp = float(a[2])
+	armor = float(a[3])
+	_hold(int(a[4]), a[5])
+	med = int(a[6])
+	nade = int(a[7])
+	kills = int(a[8])
+	main.kills = kills
+	if float(a[9]) <= 0.0:
+		main.reload_t = 0.0
+	go_cd = float(a[11])
+	heal = float(a[12])
+	hid = int(a[13]) == 1
+	if int(a[17]) == 1:
+		main.inv = maxf(main.inv, 0.15)
+	if _calm <= 0.0 and go == "":                  # where I am when his word has come: a little further than he says
+		var speed: float = float(d.speed) * float(d.body.speed[low]) * _slow()
+		var at := x + _way() * speed * lag
+		var off := at - float(main.hero_x)
+		if absf(off) > 2.5:
+			main.hero_x = at
+		elif absf(off) > 0.12:
+			main.hero_x += off * (0.3 if _way() == 0.0 else 0.12)
+	_crowd(m.get("z", []))
+	_others(m.get("p", []))
+	truck = m.get("k", [])
+	crate = m.get("b", [])
+	edge = m.get("w", [])
+	if m.has("g"):
+		things = m.g
+		nests = m.o
+		radio = int(m.r) == 1
+		covers = m.v
+	for e in m.get("e", []):
+		_event(e)
+
+
+func _hold(s: int, list: Array) -> void:
+	slot = s
+	guns = list
+	var g: Array = list[s]
+	var id: String = g[0]
+	if main.sel != id:
+		main.sel = id
+		_mag = int(g[2])
+	if _shot_t > 0.45 or absi(_mag - int(g[2])) > 3:
+		_mag = int(g[2])
+	main.clip[id] = _mag
+	main.ammo[id] = _mag + int(g[3]) if float(d.guns[id].ammo) > 0.0 else -1
+
+
+func _crowd(list: Array) -> void:
+	var there := {}
+	for z in list:
+		there[int(z[0])] = z
+	for e in main.enemies.duplicate():
+		if not there.has(e.rid):
+			main.enemies.erase(e)
+			e.node.queue_free()
+	for e in main.enemies:
+		var z: Array = there[e.rid]
+		there.erase(e.rid)
+		e.from = e.x
+		e.to = float(z[2])
+		e.u = 0.0
+		e.face = int(z[3])
+		var hp: float = float(z[4]) / 100.0 * float(e.hpmax)
+		if hp < e.hp - 0.5:
+			e.flash = 0.08
+			if _shot_t < 0.5 and main.meta.s.set.numbers:
+				main._floater(e.x, 2.2 if not main.is_boss(e.kind) else 4.2, str(int(round(e.hp - hp))), Color(1.0, 0.9, 0.3))
+			main._blood(e.x, 1.4, 4)
+			main.sfx.play("hit")
+		e.hp = maxf(1.0, hp)
+		if int(z[5]) == 1 and not e.wind:
+			e.cd = main.WINDUP
+			if main.tuning[e.kind].has("slam_radius"):
+				e.slam = float(main.tuning[e.kind].windup)
+		elif int(z[5]) == 0 and e.wind:
+			e.atk = 0.4
+			e.slam = 0.0
+			if main.is_boss(e.kind):
+				main.fxl.slam(e.x + e.face * 1.4, 2.0)
+				main.sfx.play("slam")
+				main.shake = maxf(main.shake, 0.6)
+		e.wind = int(z[5]) == 1
+	for id in there:
+		_stand(there[id])
+
+
+func _stand(z: Array) -> Dictionary:
+	var kind: String = z[1]
+	var t: Dictionary = main.tuning[kind]
+	var e: Dictionary = main._put_enemy(kind, float(z[2]), float(t.get("height", 2.4)), Color.WHITE, float(d.foes[kind].hp))
+	e.merge({"rid": int(z[0]), "from": e.x, "to": e.x, "u": 1.0, "wind": false, "grow": 1.0}, true)
+	e.face = int(z[3])
+	e.cd = 9.0
+	e.hp = maxf(1.0, float(z[4]) / 100.0 * e.hpmax)
+	return e
+
+
+func _others(list: Array) -> void:
+	var there := {}
+	for q in list:
+		var id := int(q[0])
+		there[id] = true
+		if not people.has(id):
+			people[id] = _puppet(id, float(q[1]))
+		var p: Dictionary = people[id]
+		p.gone = 0.0
+		p.from = p.x
+		p.to = float(q[1])
+		p.u = 0.0
+		p.face = int(q[2])
+		p.gun = str(q[3])
+		if int(q[4]) < p.hp:
+			p.hurt = 2.5
+			if _shot_t < 0.5 and main.meta.s.set.numbers:
+				main._floater(p.x, 2.9, str(int(p.hp) - int(q[4])), Color(1.0, 0.5, 0.35))
+		p.hp = int(q[4])
+		p.dash = int(q[5]) == 2
+		p.moving = int(q[5]) == 1
+		p.fire = int(q[6]) == 1
+		p.low = int(q[7])
+		p.slope = float(q[8])
+	for id in people.keys():
+		if not there.has(id):
+			people[id].gone += PULSE
+			if people[id].gone > 0.25:
+				people[id].node.queue_free()
+				people.erase(id)
+
+
+func _puppet(id: int, x: float) -> Dictionary:
+	var w: Array = who.get(id, ["", "vesper", ""])
+	var h: Dictionary = main.coop._hero(w[1])
+	var sd: Dictionary = main.tuning.skins.get(w[2], {})
+	var root := HeroCast.new()
+	root.setup(main.packs.look(String(sd.get("look", "")), String(h.look)), float(main.tuning.hero.height) * float(h.tall), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
+	main._add_shadow(root, float(main.tuning.hero.height) * 0.5)
+	main.add_child(root)
+	return {"id": id, "node": root, "x": x, "px": x, "from": x, "to": x, "u": 1.0, "face": 1, "gun": "pistol", "hp": 100, "dash": false, "moving": false, "fire": false, "low": 0, "slope": 0.0, "gone": 0.0, "hurt": 0.0, "cut": 0.0, "aim_t": 0.0, "name": name_of(id)}
+
+
+func name_of(id: int) -> String:
+	var n: String = who.get(id, ["", "", ""])[0]
+	return n if n != "" else Words.t("Охотник %d") % id
+
+
+func _event(e: Array) -> void:
+	var sfx: Node = main.sfx
+	var fxl: Node2D = main.fxl
+	match str(e[0]):
+		"shot": _shot(e)
+		"throw": _flying.append({"from": _place_of(int(e[1])), "to": float(e[2]), "t": 0.0})
+		"boom":
+			fxl.boom(float(e[1]), 2.8)
+			sfx.play("boom")
+			main.shake = maxf(main.shake, 0.8)
+			main.bg_pic.flare(float(e[1]), 1.0, Color(1.0, 0.6, 0.2), 14.0, 6.0, 3.0)
+		"crash":
+			for i in range(5):
+				fxl.splinters(float(e[1]) + randf_range(-0.4, 0.4), randf_range(0.4, 1.4))
+			fxl.dust(float(e[1]), 0.0, 2.0)
+			sfx.play("boom", 1.7, -8.0)
+		"born": _born(e)
+		"dead":
+			for z in main.enemies.duplicate():
+				if z.rid == int(e[1]):
+					z.hp = 0.0
+					if z.kind != "boss":
+						main._dismember(z, "shotgun" if _shot_t < 0.4 and main.sel == "shotgun" else "bullet")
+					fxl.gore(z.x, 2)
+					sfx.play("gore")
+					sfx.play("zdie")
+					main._bury()
+		"left", "came":
+			if int(e[1]) != me:
+				fxl.dust(_place_of(int(e[1])) if e.size() < 3 else float(e[2]), 0.0, 2.0)
+		"hurt":
+			sfx.play("hurt")
+			main.gun.hurt = 1.0
+			main.shake = maxf(main.shake, 0.35)
+			main.buzz(40)
+			if float(e[2]) >= 0.0:
+				marks.append(["from", float(e[2]), 1.2])
+		"burn":
+			main.gun.hurt = maxf(main.gun.hurt, 0.5)
+			sfx.play("steam", 1.3, -6.0)
+		"healed":
+			fxl.sparkle(main.hero_x, 1.2, Color(0.4, 1.0, 0.5))
+			sfx.play("heal")
+		"took":
+			sfx.play("ammo" if str(e[1]) in ["ammo", "grenade", "armor"] else "heal" if str(e[1]) == "medkit" else "rack")
+			main._floater(main.hero_x, 3.4, thing(str(e[1])), rare(int(e[2])))
+		"load":
+			main.reload_d = float(e[1])
+			main.reload_t = main.reload_d
+		"radio":
+			var text := Words.t("Радио: безопаснее всего здесь: %s") % d.places[e[4]].name
+			if str(e[1]) != "":
+				text = Words.t("Радио: %s, редкое оружие: %s") % [d.places[e[1]].name, thing(str(e[2]))]
+				pings[str(e[1])] = ["star", 40.0]
+			tell(text, Color(0.6, 1.0, 0.75), 8.0)
+			sfx.play("radio")
+		"noise": pings[str(e[1])] = ["sound", 8.0]
+		"shut": tell(Words.t("Проход закрыт: там заражение"), Color(1.0, 0.45, 0.45))
+		"zone":
+			zones[str(e[1])] = int(e[2])
+			var n := int(e[2])
+			if n > 0:
+				tell("%s: %s" % [d.places[e[1]].name, String(d.zone.names[n]).to_lower()], look.zone_color(n))
+			if str(e[1]) == place and n > 0:
+				sfx.play("horn", 0.8 + 0.1 * n)
+				main.buzz(120)
+		"event":
+			var kind := str(e[1])
+			pings[str(e[2])] = [{"drop": "gift", "convoy": "wings", "horde": "horde", "boss": "king"}[kind], 30.0]
+			tell(Words.t({"drop": "Сброс припасов: %s", "convoy": "Заражённый конвой: %s", "horde": "Орда идёт сюда: %s", "boss": "Мутант вышел на охоту: %s"}[kind]) % d.places[e[2]].name, Color(1.0, 0.82, 0.3), 6.0)
+			sfx.play("horn" if kind != "boss" else "roar")
+		"land":
+			fxl.slam(float(e[1]), 1.6)
+			sfx.play("slam")
+		"bossdead": tell(Words.t("Мутант убит: %s") % name_of(int(e[2])), Color(1.0, 0.82, 0.3))
+		"fell":
+			var dead := int(e[1])
+			var by := int(e[2])
+			var line := Words.t("%s убит, убийца: %s") % [name_of(dead), name_of(by)] if by > 0 else Words.t("%s не выжил") % name_of(dead)
+			tell(line, Color(0.55, 1.0, 0.6) if by == me else Color(1, 1, 1, 0.9))
+			if by == me and dead != me:
+				sfx.play("combo", 1.2)
+				main._floater(main.hero_x, 3.9, Words.t("УСТРАНЁН"), Color(1.0, 0.8, 0.25))
+			if people.has(dead):
+				fxl.blood(people[dead].x, 1.4, 14)
+				sfx.play("fall")
+			if dead == me:
+				main.gun.fall(true)
+				sfx.play("lose")
+
+
+func tell(text: String, col: Color, time := 4.5) -> void:
+	feed.push_front([text, col, time])
+	if feed.size() > 2:
+		feed.pop_back()
+
+
+func thing(id: String) -> String:
+	return Words.t({"ammo": "Патроны", "armor": "Броня", "medkit": "Аптечка", "grenade": "Граната"}.get(id, main.ITEM_NAMES.get(id, id)))
+
+
+func rare(q: int) -> Color:
+	return Color(String(d.rare[clampi(q, 0, 3)].col))
+
+
+func _place_of(id: int) -> float:
+	return main.hero_x if id == me else float(people[id].x) if people.has(id) else float(main.hero_x)
+
+
+## Somebody comes out of the ground, a door, the fog.
+func _born(e: Array) -> void:
+	var x := float(e[3])
+	var how := str(e[4])
+	for z in main.enemies:
+		if z.rid == int(e[1]):
+			z.grow = 0.0
+	marks.append([how, x, 1.6])
+	if absf(x - main.hero_x) < 12.0:
+		main.sfx.play("growl" if main.sfx.has("growl") else "wave", 1.0, -6.0)
+	for i in range(4):
+		main.fxl.dust(x + randf_range(-0.5, 0.5), randf_range(-1.0, 1.0), 1.6)
+	if how == "door":
+		for i in range(4):
+			main.fxl.splinters(x + randf_range(-0.4, 0.4), randf_range(0.6, 2.2))
+
+
+# ---------------------------------------------------------------- shots
+func _shot(e: Array) -> void:
+	var id := int(e[1])
+	var x := _place_of(id)
+	for h in e[6]:                                 # where it went in
+		for z in main.enemies:
+			if z.rid == int(h[0]):
+				main.fxl.strike(z.x - int(e[3]) * 0.3, 1.5, float(e[3]), str(e[2]))
+				if int(h[1]) == 1 and id == me:
+					main._floater(z.x, 3.3, Words.t("В ГОЛОВУ!"), Color(1.0, 0.45, 0.3))
+		if people.has(int(h[0])):
+			main.fxl.blood(people[int(h[0])].x, 1.5, 6, float(e[3]))
+			if int(h[1]) == 1 and id == me:
+				main._floater(people[int(h[0])].x, 3.3, Words.t("В ГОЛОВУ!"), Color(1.0, 0.45, 0.3))
+		if int(h[0]) == me:
+			main.fxl.blood(main.hero_x, 1.5, 6, float(e[3]))
+	if id == me or not people.has(id):
+		return
+	var p: Dictionary = people[id]
+	p.aim_t = 0.6
+	if str(e[2]) == "katana":
+		p.cut = main.SLASH_TIME
+		p.node.blade_up = not p.node.blade_up
+		main._arc_fx(p.x, int(e[3]), p.node.blade_up, "katana")
+		main.shot_voice("katana", "katana", 0.95, -4.0)
+		return
+	p.node.hold(str(e[2]))
+	p.node.aim_now()
+	p.node.solve()
+	p.node.fired()
+	_round(x, int(e[3]), Vector2(x + int(e[3]) * p.node.muzzle.x, p.node.muzzle.y), float(e[5]), str(e[2]), str(e[2]), float(e[4]))
+	main.shot_voice(str(e[2]), str(e[2]), 0.95, -4.0)
+
+
+## The flight of a round that has already been decided.
+func _round(x: float, face: int, mz: Vector2, s: float, id: String, art: String, far: float) -> void:
+	main.fxl.flash(mz.x, mz.y, float(face), id, art)
+	if id == "tesla":
+		main.fxl.bolt(mz, Vector2(x + face * maxf(far, 1.4), maxf(0.1, mz.y + s * far)), art)
+		return
+	var t: Dictionary = main.tuning[id]
+	var n := int(t.get("pellets", 1))
+	for i in range(n):
+		var v := float(t.bullet_speed) * (randf_range(0.88, 1.12) if n > 1 else 1.0)
+		main.bullets.append({"x": x + face * 0.2, "x0": mz.x, "y": mz.y, "base": mz.y, "slope": s, "off": (randf() - 0.5) * 0.9 if n > 1 else 0.0, "v": face * v, "life": maxf(0.05, far / v), "age": 0.0, "gun": id, "dmg": 0.0,
+			"pierce": 1, "hit": main.enemies.duplicate(), "fake": true, "look": art})
+
+
+## What a round from here would meet: [way, slope]. The same sum as Match.shoot on the server.
+func ray(face: int, own: bool) -> Array:
+	var w: Dictionary = d.guns[main.sel]
+	var from := float(d.body.muzzle[low])
+	var line: Array = []
+	for e in main.enemies:
+		line.append([(e.x - main.hero_x) * face, float(d.foes[e.kind].tall), 0.8 if e.hpmax > 100.0 else 0.45, true])
+	for p in people.values():
+		line.append([(p.x - main.hero_x) * face, float(d.body.tall[p.low]), 0.45, true])
+	for x in nests:
+		line.append([(float(x) - main.hero_x) * face, 2.2, 0.8, true])
+	if not truck.is_empty():
+		line.append([(float(truck[0]) - main.hero_x) * face, 3.4, 2.4, true])
+	for x in covers:
+		line.append([(float(x) - main.hero_x) * face, float(d.cover.tall), float(d.cover.wide), false])
+	line.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var s := slope if own else 0.0
+	if not own:
+		for q in line:
+			if q[3] and q[0] > 0.0 and q[0] < float(w.range):
+				s = (q[1] * 0.62 - from) / maxf(0.8, q[0])
+				break
+	for q in line:
+		if q[0] < (0.1 if not q[3] else -q[2]) or q[0] - q[2] > float(w.range):
+			continue
+		var y: float = from + s * maxf(0.0, q[0])
+		if y >= 0.0 and y <= q[1]:
+			return [maxf(0.3, q[0] - (q[2] if not q[3] else 0.0)), s]
+	return [minf(float(w.range), from / -s) if s < 0.0 else float(w.range), s]
+
+
+# ---------------------------------------------------------------- a step of the fight
+func _slow() -> float:
+	return float(d.guns[main.sel].get("slow", 1.0)) * (0.45 if heal > 0.0 else 1.0)
+
+
+func _way() -> float:
+	return signf(main.axis()) if absf(main.axis()) > 0.1 and main.mode == "play" and main.hp > 0.0 and go == "" else 0.0
+
+
+## What can be done where I stand: [[wish, words, picture], ...], the nearest use first.
+func acts() -> Array:
+	var out: Array = []
+	if main.hp <= 0.0 or go != "" or place == "":
+		return out
+	for t in things:
+		if d.guns.has(t[1]) and absf(float(t[2]) - main.hero_x) < 1.4:
+			out.append(["take", Words.t("ВЗЯТЬ: %s") % thing(t[1]), String(t[1]), rare(int(t[3]))])
+			break
+	var p: Dictionary = d.places[place]
+	for e in p.exits:
+		if absf(float(e[1]) - main.hero_x) < float(d.pass.reach):
+			var shut: bool = zones.get(e[0], 0) > 2
+			out.append(["go", Words.t("ЗАКРЫТО") if shut else d.places[e[0]].name if go_cd <= 0.0 else "%d" % ceili(go_cd), "", look.zone_color(zones.get(e[0], 0))])
+	if radio and absf(float(p.radio) - main.hero_x) < 1.6:
+		out.append(["radio", Words.t("ВКЛЮЧИТЬ РАДИО"), "", Color(0.6, 1.0, 0.75)])
+	for x in p.hide:
+		if absf(float(x) - main.hero_x) < float(d.hide.reach):
+			out.append(["hide", Words.t("ВЫЙТИ") if hid else Words.t("СПРЯТАТЬСЯ"), "", Color(0.7, 0.8, 1.0)])
+	return out.slice(0, 2)
+
+
+func _wishes() -> void:
+	var ui: Control = main.ui
+	for i in range(3):
+		if ui.consume("rslot%d" % i) or Input.is_physical_key_pressed(KEY_1 + i) and i != slot:
+			if i == slot:
+				_say({"a": "load"})
+			elif guns[i] != null:
+				_say({"a": "slot", "v": i})
+				main.sfx.play("rack", 1.2, -4.0)
+	if ui.consume("rmed"):
+		_say({"a": "med"})
+	if ui.consume("rnade"):
+		_say({"a": "nade"})
+	for k in [1, 2]:
+		if ui.consume("rlow%d" % k):
+			low = 0 if low == k else k
+	var can := acts()
+	for i in range(2):
+		if ui.consume("ract%d" % i) and i < can.size():
+			_say({"a": can[i][0]})
+	if (ui.consume("rdash") or Input.is_physical_key_pressed(KEY_K)) and _dash_cd <= 0.0:
+		_say({"a": "dash"})
+		_dash_cd = float(d.dash.every)
+		_dash_t = float(d.dash.time)
+		_calm = _dash_t + lag * 2.0
+		low = 0
+		if _way() != 0.0:
+			main.hero_face = int(_way())
+		main.sfx.play("dash")
+
+
+## Called by main.step for every step of this mode.
+func step(dt: float) -> void:
+	if place == "":
+		return
+	veil = move_toward(veil, 1.0 if go != "" else 0.0, dt * (1.6 if go != "" else 3.0))
+	murk = move_toward(murk, [0.0, 0.18, 0.62, 1.0][zones.get(place, 0)], dt * 0.25)
+	main.play_time += dt
+	clock += dt
+	for f in feed:
+		f[2] -= dt
+	feed = feed.filter(func(f: Array) -> bool: return f[2] > 0.0)
+	for k in pings.keys():
+		pings[k][1] -= dt
+		if pings[k][1] <= 0.0:
+			pings.erase(k)
+	for q in marks:
+		q[2] -= dt
+	marks = marks.filter(func(q: Array) -> bool: return q[2] > 0.0)
+	_cd = maxf(0.0, _cd - dt)
+	_dash_cd = maxf(0.0, _dash_cd - dt)
+	_dash_t = maxf(0.0, _dash_t - dt)
+	_calm = maxf(0.0, _calm - dt)
+	go_cd = maxf(0.0, go_cd - dt)
+	_shot_t += dt
+	main.idle_t += dt
+	main.inv = maxf(0.0, main.inv - dt)
+	main.reload_t = maxf(0.0, main.reload_t - dt)
+	main.dash_t = _dash_t
+	main.dash_cd = _dash_cd
+	var live: bool = main.hp > 0.0 and main.mode == "play"
+	if live:
+		_wishes()
+	var way := _way() if live else 0.0
+	var fire := false
+	aiming = false
+	if live:
+		if hand:
+			var aim: Array = main.ui.screens.royal.thumb()        # [held, side, slope, fires]
+			aiming = aim[0]
+			fire = aim[3]
+			if aiming:
+				slope = aim[2]
+				main.idle_t = 0.0
+		else:
+			fire = main.fire_held()
+			aiming = fire
+	main.moving = way != 0.0 and _dash_t <= 0.0
+	if _dash_t > 0.0:
+		main.hero_x += main.hero_face * float(d.dash.speed) * dt
+		main.fxl.rush(main.hero_x, float(main.hero_face))
+	elif way != 0.0:
+		main.hero_face = int(way)
+		main.hero_x += way * float(d.speed) * float(d.body.speed[low]) * _slow() * dt
+	main.hero_x = clampf(main.hero_x, 0.6, wide() - 0.6)
+	var side := 0
+	if hand and aiming:
+		side = main.ui.screens.royal.thumb()[1]
+		main.hero_face = side
+	elif fire and _dash_t <= 0.0:
+		var near := _nearest()
+		if near != 0:
+			main.hero_face = near
+	if fire and _dash_t <= 0.0 and _cd <= 0.0 and main.reload_t <= 0.0:
+		_fire()
+	_talk(int(way), fire, side, dt)
+	main.gun.stance = low
+	main.gun.tilt = clampf(atan(slope if hand else 0.0), -0.6, 0.6) if aiming else 0.0
+	_crowd_step(dt)
+	_people_step(dt)
+	_flights(dt)
+	main._bullets_update(dt)
+	main._fx_update(dt)
+
+
+func _nearest() -> int:
+	var best := float(d.sight)
+	var out := 0
+	for q in main.enemies + people.values():
+		if absf(q.x - main.hero_x) < best:
+			best = absf(q.x - main.hero_x)
+			out = 1 if q.x >= main.hero_x else -1
+	return out
+
+
+## My own shot is seen at once; whether it hits, the server says.
+func _fire() -> void:
+	var id: String = main.sel
+	var w: Dictionary = d.guns[id]
+	if float(w.mag) > 0.0 and _mag <= 0:
+		return
+	_cd = 1.0 / float(w.rate)
+	_shot_t = 0.0
+	main.idle_t = 0.0
+	var art: String = main.skin.get(id, id)
+	main.shot_voice(id, art)
+	if id == "katana":
+		main.slash_fx = main.SLASH_TIME
+		main.gun.blade_up = not main.gun.blade_up
+		main._arc_fx(main.hero_x, main.hero_face, main.gun.blade_up, art)
+		return
+	_mag -= 1
+	main.clip[id] = _mag
+	main._dress_gun()
+	main.gun.aim_now()
+	main.gun.solve()
+	main.gun.fired()
+	var hit := ray(main.hero_face, hand)
+	_round(main.hero_x, main.hero_face, Vector2(main.hero_x + main.hero_face * main.gun.muzzle.x, main.gun.muzzle.y), hit[1], id, art, hit[0])
+	main.fxl.brass(main.hero_x + main.hero_face * main.gun.eject.x, main.gun.eject.y, float(main.hero_face), main.gun.g.case)
+	main.shake = maxf(main.shake, 0.3 if id == "shotgun" else 0.1)
+
+
+## Tells the server what the thumbs want: at once when it changes, else once a second.
+func _talk(way: int, fire: bool, side: int, dt: float) -> void:
+	_sent_t += dt
+	var now := [way, int(fire), low, side, snappedf(slope, 0.04) if side != 0 else 0.0]
+	var turned := _sent.is_empty() or now.slice(0, 4) != _sent.slice(0, 4)
+	if turned and _sent_t > 0.04 or _sent_t > 1.0 or not _sent.is_empty() and now[4] != _sent[4] and _sent_t > 0.1:
+		_sent = now
+		_sent_t = 0.0
+		_say({"i": now})
+
+
+func _crowd_step(dt: float) -> void:
+	for e in main.enemies:
+		e.u = minf(1.6, e.u + dt / PULSE)
+		var x: float = lerpf(e.from, e.to, e.u)
+		e.moving = absf(e.to - e.from) > 0.02
+		e.x = x
+		e.flash = maxf(0.0, e.flash - dt)
+		e.slam = maxf(0.0, e.slam - dt)
+		e.cd = maxf(0.0, e.cd - dt) if e.wind else 9.0
+		e.grow = minf(1.0, e.grow + dt / 0.9)
+		e.node.scale.y = 0.05 + 0.95 * smoothstep(0.0, 1.0, e.grow)
+
+
+func _people_step(dt: float) -> void:
+	for p in people.values():
+		p.u = minf(1.5, p.u + dt / PULSE)
+		p.x = lerpf(p.from, p.to, p.u)
+		p.hurt = maxf(0.0, p.hurt - dt)
+		p.cut = maxf(0.0, p.cut - dt)
+		p.aim_t = maxf(0.0, p.aim_t - dt)
+		var g: Node3D = p.node
+		g.position = Vector3(p.x, 0.0, -0.03)
+		g.scale.x = float(p.face)
+		g.hold("" if p.gun == "katana" else p.gun)
+		g.hold_blade("katana" if p.gun == "katana" else "")
+		g.stance = p.low
+		g.tilt = clampf(atan(p.slope), -0.6, 0.6)
+		g.cut = 1.0 - p.cut / main.SLASH_TIME
+		g.aim = move_toward(g.aim, 1.0 if p.fire or p.aim_t > 0.0 else 0.0, dt * 8.0)
+		g.dash = move_toward(g.dash, 1.0 if p.dash else 0.0, dt * 9.0)
+		g.tick(dt, p.moving, (p.x - p.px) * p.face)
+		g.events.clear()
+		p.px = p.x
+
+
+## Grenades in the air: an arc from the hand to where the server will let it go off.
+func _flights(dt: float) -> void:
+	main.nades.clear()
+	for n in _flying:
+		n.t += dt
+		var u: float = minf(1.0, float(n.t) / 0.6)
+		main.nades.append({"x": lerpf(n.from, n.to, u), "y": 1.4 * (1.0 - u) + sin(u * PI) * 2.0, "t": n.t})
+	_flying = _flying.filter(func(n: Dictionary) -> bool: return n.t < float(d.grenade.fuse) + 0.1)
+
+
+# ---------------------------------------------------------------- the end
+func _results(m: Dictionary) -> void:
+	rank = int(m.rank)
+	table = m.table
+	pay = m.pay
+	main.meta.add("royale")
+	if rank == 1:
+		main.meta.add("royale_won")
+	main.meta.best("royale_kills", kills)
+	if not _over:
+		_over = true
+		main.grant({"coins": int(pay.coins), "gems": int(pay.gems)} if int(pay.gems) > 0 else {"coins": int(pay.coins)})
+	if _ws != null:
+		_ws.close()
+	_ws = null
+	state = DONE
+	get_tree().create_timer(1.8).timeout.connect(func() -> void:
+		if state == DONE and main.game_mode == "royale" and main.mode in ["play", "pause", "settings"]:
+			_clear()
+			main.mode = "royale"
+			main.sfx.play("win" if rank <= 3 else "page"))

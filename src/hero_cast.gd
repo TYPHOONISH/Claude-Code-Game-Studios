@@ -70,6 +70,8 @@ var fallen := -1.0            # s since he was knocked down; below 0 he stands
 var slain := false            # he will not sit up again
 var raised := 0.0             # 0..1: how far a friend has got him up
 var helping := false          # he kneels at a fallen friend
+var stance := 0               # 0 stands, 1 crouches, 2 lies on his belly (Dead Royale)
+var tilt := 0.0               # the slope of his own aim, up or down
 var bitten := false           # something gnaws at him
 # outputs, world units from the hero's feet, facing right
 var muzzle := Vector2.ZERO
@@ -97,6 +99,8 @@ var _pump := 1.0
 var _snap := 0.0              # a new pose arrives with a little swing
 var _was := -1.0
 var _drag := 0.0
+var _duck := 0.0              # 0..1 on the way into a crouch
+var _flat := 0.0              # 0..1 on the way to the ground
 var _rise := 0.0              # s left of getting to his feet
 var _seen := [null, null, null]
 
@@ -395,6 +399,8 @@ func tick(dt: float, moving: bool, fwd: float) -> void:
 	_kick = maxf(0.0, _kick - dt * 9.0)
 	_pump = minf(1.0, _pump + dt / 0.42)
 	_snap = maxf(0.0, _snap - dt * 9.0)
+	_duck = move_toward(_duck, 1.0 if stance == 1 else 0.0, dt * 7.0)
+	_flat = move_toward(_flat, 1.0 if stance == 2 else 0.0, dt * 5.0)
 	walk_w = move_toward(walk_w, 1.0 if moving else 0.0, dt * 8.0)
 	phase = fposmod(phase + fwd / STRIDE, 1.0)
 	_drag = lerpf(_drag, clampf(fwd / maxf(dt, 0.001) * 0.1, -1.0, 1.0), minf(1.0, dt * 7.0))
@@ -432,15 +438,23 @@ func solve() -> void:
 		f = CROUCH
 	elif aim > 0.4 or reload >= 0.0 or blade != "":
 		f = BRACED
+	if _flat > 0.5:                                # he crawls: the legs only push a little
+		low = "stand"
+		f = STAND
+	elif stance == 1 and low == "stand":
+		f = CROUCH
 	lower = low + str(f)
 	var lf: Dictionary = sheets[low][f]
 	var breath := sin(clock * 2.4) * (1.0 - walk_w)
-	var belt := (float(lf.rect[3]) - float(lf.at[1])) * ps          # soles on the ground
+	var bend := 1.0 - (0.34 if low == "legs" else 0.24) * _duck
+	var belt := (float(lf.rect[3]) - float(lf.at[1])) * ps * bend          # soles on the ground
+	belt = lerpf(belt, 0.34 + 0.03 * sin(clock * 9.0) * walk_w, _flat)
 	var bob := absf(sin(phase * TAU)) * 0.05 * walk_w if low == "legs" else 0.0
 	var at := Vector2(-_kick * 0.035, belt + bob)
 	var lean := -0.05 * walk_w - 0.2 * dash + hurt * 0.14 + _kick * 0.035 + breath * 0.006
 	lean += _snap * _snap * (0.1 if blade == "" else 0.05)
-	_show(_low, low, f, at, 0.0, 1.0, -_drag * 9.0 + sin(clock * 2.0) * 3.0 * (1.0 - walk_w))
+	lean = lean * (1.0 - _flat) + (tilt if aim > 0.4 else 0.0) * 0.8 - 0.06 * _duck - (0.62 - 0.3 * aim) * _flat
+	_show(_low, low, f, at, -1.42 * _flat + 0.07 * sin(clock * 9.0) * walk_w * _flat, bend, -_drag * 9.0 + sin(clock * 2.0) * 3.0 * (1.0 - walk_w))
 	_show(_up, sheet, upper, at, lean, 1.0 + breath * 0.007)
 	var over := patch_of(blade if blade != "" else id)
 	_bare(over, upper)

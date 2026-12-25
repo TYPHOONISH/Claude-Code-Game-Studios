@@ -31,13 +31,14 @@ const Stage := preload("res://src/stage.gd")
 const Arena := preload("res://src/arena.gd")
 const Trail := preload("res://src/trail.gd")
 const Hunt := preload("res://src/hunt.gd")
+const Royale := preload("res://src/royale.gd")
 const Weather := preload("res://src/weather.gd")
 const Quality := preload("res://src/quality.gd")
 const CAMPAIGN_PATH := "res://assets/data/campaign.json"
 const Account := preload("res://src/account.gd")
 const Packs := preload("res://src/packs.gd")
 var packs: Packs
-const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "abilities", "preview", "shop", "settings", "scene", "coop", "friends", "trail", "spire", "hunt"]
+const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "abilities", "preview", "shop", "settings", "scene", "royale", "coop", "friends", "trail", "spire", "hunt"]
 
 var tuning: Dictionary = {}
 var rng := RandomNumberGenerator.new()
@@ -166,6 +167,7 @@ var shots: Shots            # the 3D bodies of dressed rounds, shards, trails of
 var stage: Stage             # the rules of the stage being played
 var trail: Trail              # the expedition, the roguelike
 var hunt: Hunt                # one huge boss, distance, parts that break (src/hunt.gd)
+var royale: Royale            # twelve in a dead city, counted by the server (src/royale.gd)
 var hunt_id := "butcher"      # the one chosen on the board
 var lean := 1.0               # how close the picture is
 var arena: Arena              # the Tower, the event of the week, contracts
@@ -218,6 +220,9 @@ func _ready() -> void:
 	coop = Coop.new()
 	coop.main = self
 	add_child(coop)
+	royale = Royale.new()
+	royale.main = self
+	add_child(royale)
 	outline_mat = ShaderMaterial.new()
 	outline_mat.shader = OUTLINE_SHADER
 	packs = Packs.new()
@@ -1245,7 +1250,7 @@ func _build_background(place: String, sky := "") -> void:
 			bg_pic.car.queue_free()
 		bg_pic.queue_free()
 	bg_pic = Place3D.new()
-	lane = goal_target + 8.0 if goal == "reach" else WORLD_W
+	lane = royale.wide() if game_mode == "royale" else goal_target + 8.0 if goal == "reach" else WORLD_W
 	bg_pic.right = lane + 14.0
 	bg_layer.add_child(bg_pic)
 	bg_layer.move_child(bg_pic, 0)
@@ -1319,6 +1324,8 @@ func _place_pictures() -> void:
 
 ## The enemies that the coming run can send.
 func _run_kinds() -> Array:
+	if game_mode == "royale":
+		return royale.kinds()
 	var kinds := {}
 	if cur_waves.is_empty():             # endless waves are made up as they come
 		for k in ["walker", "sieve", "runner", "spitter", "krasnukh", "hooded", "boss"] + tuning.rogue.locals.get(bg, []):
@@ -1573,6 +1580,8 @@ func _add_shadow(node: Node3D, width: float) -> void:
 ## Where the camera wants to be for the hero's place.
 func cam_goal() -> float:
 	var ahead := 2.2 if goal == "reach" else (1.5 if not camp.is_empty() else 0.0)      # the way matters more than what is behind
+	if game_mode == "royale":
+		return clampf(hero_x + hero_face * 1.4, cam_half_w() + left_edge, lane - cam_half_w() + CAM_OVER)
 	if hunt.on():                                # both of them in one picture
 		ahead = hunt.look()
 	if lift_t >= 0.0 and rule() != "ride":       # the picture follows the plane a little way
@@ -1705,7 +1714,7 @@ func _process(dt: float) -> void:
 
 ## The later parts of the game this fight cannot do without.
 func _parts() -> Array:
-	var out := Packs.of_fight(bg) + Packs.of_foes(_run_kinds())
+	var out: Array = royale.parts() if game_mode == "royale" else Packs.of_fight(bg) + Packs.of_foes(_run_kinds())
 	var dress := Packs.of_look(String(tuning.skins.get(costume(), {}).get("look", "")))
 	return out if dress == "" else out + [dress]
 
@@ -1788,6 +1797,9 @@ func step(dt: float) -> void:
 		day = meta.today()                        # the night came while a menu was open
 		_new_day()
 	if mode == "pause":
+		if game_mode == "royale":                 # the match does not wait
+			royale.step(dt)
+			_sync_nodes(dt)
 		_pause_update()
 		return
 	if mode == "howto":
@@ -1832,6 +1844,10 @@ func step(dt: float) -> void:
 		return
 	if ui.consume("pause"):
 		mode = "pause"
+		return
+	if game_mode == "royale":
+		royale.step(dt)
+		_sync_nodes(dt)
 		return
 	if ui.consume("say"):
 		coop.saying = not coop.saying
@@ -2489,6 +2505,9 @@ func _pause_update() -> void:
 		trail.fled()
 	elif ui.consume("quit"):
 		mode = "missions"
+		if game_mode == "royale":
+			royale.leave()
+			mode = "royale"
 		if game_mode == "coop":
 			mode = "map"
 			coop.leave()
@@ -3185,6 +3204,9 @@ func _sync_nodes(dt: float) -> void:
 	coop.sync(dt)
 	gear.sync(dt)
 	hero.visible = not gear.riding() and not (inv > 0.0 and int(inv * 18.0) % 2 == 0)
+	if game_mode != "royale":
+		gun.stance = 0
+		gun.tilt = 0.0
 	var aura: Dictionary = tuning.skins.get(costume(), {}).get("aura", {})
 	if not aura.is_empty() and mode == "play" and hero.visible and rng_fx.randf() < dt * float(aura.rate):
 		fxl.aura(hero_x - hero_face * 0.12, 2.35, aura, -hero_face if moving else 0)

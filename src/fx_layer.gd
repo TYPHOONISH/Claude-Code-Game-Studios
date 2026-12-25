@@ -464,6 +464,8 @@ func _draw_ground() -> void:
 			Living.spot(ground, Vector2.ZERO, 9.0 * m.s * grow, Color(m.c, 0.85 * a))
 			Living.spot(ground, Vector2(9.0 * m.s, 5.0), 4.0 * m.s * grow, Color(m.c, 0.85 * a))
 			ground.draw_set_transform(Vector2.ZERO)
+	if main.game_mode == "royale":
+		main.royale.look.behind(ground, main.royale, clock)
 	main.omens.draw_on(ground, self, U, clock)
 	main.moves.draw_on(ground, self, U, clock)
 	main.hunt.draw_on(ground, self, U, clock)
@@ -557,6 +559,8 @@ func _draw() -> void:
 				draw_colored_polygon(PackedVector2Array([Vector2(-10, 5), Vector2(-7, -7), Vector2(4, -9), Vector2(10, 1), Vector2(5, 8)]), Color(0.08, 0.05, 0.1, a))
 				draw_colored_polygon(PackedVector2Array([Vector2(-7, 3), Vector2(-5, -5), Vector2(3, -6), Vector2(7, 0), Vector2(3, 5)]), Color(b.c if b.c != Color.WHITE else Color(0.5, 0.45, 0.55), a))
 				draw_set_transform(Vector2.ZERO)
+	if main.game_mode == "royale":
+		main.royale.look.before(self, main.royale, clock)
 
 
 func _draw_light() -> void:

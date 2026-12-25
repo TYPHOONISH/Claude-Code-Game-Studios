@@ -1226,9 +1226,9 @@ func _test_cards(g: Node3D) -> void:
 		check(s.act_now() == n and g.ui._layout().has("act") == (n < 4) and g.ui._layout().has("act_back") == (n > 1), "act %d has its map" % n)
 		check(g.meta.d.chapters.filter(func(c: Dictionary) -> bool: return int(c.act) == n).size() == 6, "and six locations")
 	s.open_place(true)
-	check(s.cards(s.chapter()).size() == 9, "nine modes")
+	check(s.cards(s.chapter()).size() == 10, "ten modes")
 	var tabs: Dictionary = g.ui._layout()
-	check(tabs.card_2.rect.get_area() > tabs.card_3.rect.get_area() * 4.0 and s.cards(s.chapter()).slice(0, 3).map(func(k: Dictionary) -> String: return k.mode) == ["rogue", "tower", "bosses"], "three of them are the main ones")
+	check(tabs.card_3.rect.get_area() > tabs.card_4.rect.get_area() * 3.0 and s.cards(s.chapter()).slice(0, 4).map(func(k: Dictionary) -> String: return k.mode) == ["royale", "rogue", "tower", "bosses"], "four of them are the main ones")
 	for i in range(9):
 		check(g.ui.whole().encloses(tabs["card_%d" % i].rect) and not tabs["card_%d" % i].rect.intersects(tabs.start.rect) and not tabs["card_%d" % i].rect.intersects(tabs.back.rect), "mode %d lies whole on the screen" % i)
 	for k in s.cards(s.chapter()):
@@ -2049,7 +2049,7 @@ func _test_words(g: Node3D) -> void:
 					said[m.get_string(1).c_unescape()] = f
 	for own in g.Words.ALL.values():                     # said in the language they name
 		said.erase(own)
-	for f in ["meta", "story", "tuning", "campaign", "arena", "hunt"]:
+	for f in ["meta", "story", "tuning", "campaign", "arena", "hunt", "royale"]:
 		_phrases(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/%s.json" % f)), f, ru, said)
 	check(said.size() > 700, "the phrases are found: %d" % said.size())
 	var alien := {"uk": RegEx.create_from_string("[ЁёЪъЫыЭэЎў]"), "be": RegEx.create_from_string("[ИиЩщЪъЇїЄєҐґ]")}      # letters this language does not have

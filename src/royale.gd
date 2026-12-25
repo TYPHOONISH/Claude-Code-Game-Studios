@@ -54,6 +54,7 @@ var veil := 0.0                # 0..1, the picture is dark while a passage is wa
 var murk := 0.0                # how thick the infection is here
 var dim := [0.0, 0.0]          # the fog of war on my left and right, 0..1
 var dim_x := [0.0, 0.0]        # and the cover it begins at
+var jumps: Dictionary = {}     # what jumps out of a chest: its number -> [from where, how long ago]
 var marks: Array = []          # fresh things to draw: [kind, x, s]
 var lag := 0.12                # s from my thumb to the server and back, measured
 var bodies: Array = []         # players who have just fallen: they lie here for a while
@@ -176,6 +177,7 @@ func _clear() -> void:
 	feed.clear()
 	pings.clear()
 	marks.clear()
+	jumps.clear()
 	_flying.clear()
 	_left.clear()
 	_no_bodies()
@@ -330,6 +332,7 @@ func _enter(id: String, x: float, first: bool) -> void:
 		p.node.queue_free()
 	people.clear()
 	marks.clear()
+	jumps.clear()
 	_flying.clear()
 	_left.clear()
 	_no_bodies()
@@ -410,7 +413,14 @@ func _seen(m: Dictionary) -> void:
 	crate = m.get("b", [])
 	edge = m.get("w", [])
 	if m.has("g"):
+		var old := {}
+		for t in things:
+			old[t[0]] = true
 		things = m.g
+		for t in things:                           # what jumps out of a chest that has just been opened
+			for q in marks:
+				if q[0] == "open" and q[2] > 2.2 and not old.has(t[0]) and absf(float(t[2]) - q[1]) < 3.0:
+					jumps[t[0]] = [q[1], 0.0]
 		nests = m.o
 		radio = int(m.r) == 1
 		covers = m.v
@@ -474,7 +484,7 @@ func _stand(z: Array) -> Dictionary:
 	var kind: String = z[1]
 	var t: Dictionary = main.tuning[kind]
 	var e: Dictionary = main._put_enemy(kind, float(z[2]), float(t.get("height", 2.4)), Color.WHITE, float(d.foes[kind].hp))
-	e.merge({"rid": int(z[0]), "path": [[clock, e.x]], "walks": 0.0, "wind": false, "grow": 1.0}, true)
+	e.merge({"rid": int(z[0]), "path": [[clock, e.x]], "walks": 0.0, "wind": false, "way": "", "age": 0.0}, true)
 	e.face = int(z[3])
 	e.cd = 9.0
 	e.hp = maxf(1.0, float(z[4]) / 100.0 * e.hpmax)
@@ -553,6 +563,7 @@ func _event(e: Array) -> void:
 				if z.rid == int(e[1]):
 					if _shot_t < 0.5 and main.meta.s.set.numbers and z.hp > 1.0:
 						main._floater(z.x, 2.2 if not main.is_boss(z.kind) else 4.2, str(int(round(z.hp))), Color(1.0, 0.9, 0.3))
+					_came(z)
 					z.hp = 0.0
 					if z.kind != "boss":
 						main._dismember(z, "shotgun" if _shot_t < 0.4 and main.sel == "shotgun" else "bullet")
@@ -580,6 +591,13 @@ func _event(e: Array) -> void:
 		"healed":
 			fxl.sparkle(main.hero_x, 1.2, Color(0.4, 1.0, 0.5))
 			sfx.play("heal")
+		"open":
+			var x := float(e[1])
+			marks.append(["open", x, 2.6, str(e[2])])
+			fxl.sparkle(x, 0.8, rare(1 if str(e[2]) == "chest" else 3))
+			fxl.dust(x, 0.0, 1.4)
+			if absf(x - main.hero_x) < 11.0:
+				sfx.play("chest")
 		"took":
 			sfx.play("ammo" if str(e[1]) in ["ammo", "grenade", "armor"] else "heal" if str(e[1]) == "medkit" else "rack")
 			main._floater(main.hero_x, 3.4, thing(str(e[1])), rare(int(e[2])))
@@ -641,7 +659,7 @@ func tell(text: String, col: Color, time := 4.5) -> void:
 
 
 func thing(id: String) -> String:
-	return Words.t({"ammo": "Патроны", "armor": "Броня", "medkit": "Аптечка", "grenade": "Граната"}.get(id, main.ITEM_NAMES.get(id, id)))
+	return Words.t({"ammo": "Патроны", "armor": "Броня", "medkit": "Аптечка", "grenade": "Граната", "chest": "Сундук", "vault": "Редкий сундук", "supply": "Сундук с парашюта"}.get(id, main.ITEM_NAMES.get(id, id)))
 
 
 func rare(q: int) -> Color:
@@ -652,19 +670,23 @@ func _place_of(id: int) -> float:
 	return main.hero_x if id == me else float(people[id].x) if people.has(id) else float(main.hero_x)
 
 
-## Somebody comes out of the ground, a door, the fog.
+## Somebody comes out of the ground, a door, a nest, a passage or down from a roof.
 func _born(e: Array) -> void:
 	var x := float(e[3])
 	var how := str(e[4])
 	for z in main.enemies:
 		if z.rid == int(e[1]):
-			z.grow = 0.0
+			z.way = how
+			z.age = 0.0
+			_come(z, 0.0001)
 	marks.append([how, x, 1.6])
 	if absf(x - main.hero_x) < 12.0:
 		main.sfx.play("growl" if main.sfx.has("growl") else "wave", 1.0, -6.0)
-	for i in range(4):
-		main.fxl.dust(x + randf_range(-0.5, 0.5), randf_range(-1.0, 1.0), 1.6)
+	if how == "nest":
+		main.fxl.gore(x, 2)
+		main.sfx.play("splash", 1.2, -9.0)
 	if how == "door":
+		main.sfx.play("hit", 0.6, -4.0)
 		for i in range(4):
 			main.fxl.splinters(x + randf_range(-0.4, 0.4), randf_range(0.6, 2.2))
 
@@ -762,10 +784,15 @@ func acts() -> Array:
 	var out: Array = []
 	if main.hp <= 0.0 or go != "" or place == "":
 		return out
+	var near: Array = []
 	for t in things:
-		if d.guns.has(t[1]) and absf(float(t[2]) - main.hero_x) < 1.4:
-			out.append(["take", Words.t("ВЗЯТЬ: %s") % thing(t[1]), String(t[1]), rare(int(t[3]))])
-			break
+		if (d.guns.has(t[1]) or d.chests.has(t[1])) and absf(float(t[2]) - main.hero_x) < 1.4 and (near.is_empty() or absf(float(t[2]) - main.hero_x) < absf(float(near[2]) - main.hero_x)):
+			near = t
+	if not near.is_empty():
+		if d.chests.has(near[1]):
+			out.append(["take", Words.t("ОТКРЫТЬ СУНДУК"), "", rare(1 if near[1] == "chest" else 3)])
+		else:
+			out.append(["take", Words.t("ВЗЯТЬ: %s") % thing(near[1]), String(near[1]), rare(int(near[3]))])
 	var p: Dictionary = d.places[place]
 	for e in p.exits:
 		if absf(float(e[1]) - main.hero_x) < float(d.pass.reach):
@@ -831,6 +858,10 @@ func step(dt: float) -> void:
 	for q in marks:
 		q[2] -= dt
 	marks = marks.filter(func(q: Array) -> bool: return q[2] > 0.0)
+	for id in jumps.keys():
+		jumps[id][1] += dt
+		if jumps[id][1] > 0.6:
+			jumps.erase(id)
 	_cd = maxf(0.0, _cd - dt)
 	_dash_cd = maxf(0.0, _dash_cd - dt)
 	_dash_t = maxf(0.0, _dash_t - dt)
@@ -953,8 +984,73 @@ func _crowd_step(dt: float) -> void:
 		e.flash = maxf(0.0, e.flash - dt)
 		e.slam = maxf(0.0, e.slam - dt)
 		e.cd = maxf(0.0, e.cd - dt) if e.wind else 9.0
-		e.grow = minf(1.0, e.grow + dt / 0.9)
-		e.node.scale.y = 0.05 + 0.95 * smoothstep(0.0, 1.0, e.grow)
+		if e.way != "":
+			_come(e, dt)
+
+
+## The first second of whoever climbs out of a hole, breaks through a door, drops from a roof, leaps from a nest or
+## walks in through a passage. Nobody ever comes out of thin air.
+func _come(e: Dictionary, dt: float) -> void:
+	var was: float = e.age
+	var rig: Node3D = e.node
+	var tall := float(d.foes[e.kind].tall)
+	e.age = was + dt
+	var k: float = e.age / float(d.director.rise[e.way])
+	if k >= 1.0:
+		_came(e)
+		return
+	var lit := 1.0
+	var size := 1.0
+	var flat := 1.0
+	match e.way:
+		"hole":                                    # one heave to the chest, a rest on the elbows, the second heave
+			e.lift = -tall * (1.0 - 0.5 * smoothstep(0.0, 0.35, k) - 0.5 * smoothstep(0.55, 0.95, k))
+			rig.set_ground(-0.06)
+			for at in [0.0, 0.55]:
+				if was / float(d.director.rise.hole) <= at and k > at:
+					rig.strike = 0.0
+					for i in range(4):
+						main.fxl.dust(e.x + randf_range(-0.6, 0.6), randf_range(-1.0, 1.0), 1.3)
+		"roof":
+			var u := minf(1.0, k / 0.5)
+			e.lift = 6.4 * (1.0 - u * u)
+			flat = 1.0 if u < 1.0 else 1.0 - 0.32 * sin((k - 0.5) / 0.5 * PI)
+			if u < 1.0:
+				rig.strike = 0.0
+			elif was / float(d.director.rise.roof) < 0.5:
+				var near := absf(e.x - main.hero_x) < 9.0
+				main.fxl.slam(e.x, 2.2 if e.kind == "boss" else 1.1)
+				if near:
+					main.sfx.play("slam", 1.0 if e.kind == "boss" else 1.5, 0.0 if e.kind == "boss" else -9.0)
+					main.shake = maxf(main.shake, 0.7 if e.kind == "boss" else 0.18)
+		"nest":
+			size = lerpf(0.35, 1.0, smoothstep(0.0, 0.7, k))
+			e.lift = sin(minf(1.0, k / 0.8) * PI) * 0.9 + 0.5 * (1.0 - minf(1.0, k / 0.8))
+			lit = lerpf(0.4, 1.0, k)
+		_:                                         # out of the dark behind a door or a passage, towards us
+			size = lerpf(0.72, 1.0, smoothstep(0.0, 1.0, k))
+			e.lift = 0.3 * (1.0 - smoothstep(0.0, 1.0, k))
+			lit = smoothstep(-0.05, 0.8, k)
+			e.moving = true
+			rig.phase = fposmod(rig.phase + dt * 1.1, 1.0)
+	rig.scale.y = size * flat
+	rig.squeeze = size
+	rig.set_tint(Color(e.tone.r * lit, e.tone.g * lit, e.tone.b * lit, e.tone.a))
+	var q: Node3D = rig.get_meta("shadow")
+	q.visible = e.way != "hole"
+	q.position.y = 0.02 - float(e.lift) / rig.scale.y
+
+
+## He is here: an ordinary monster from now on.
+func _came(e: Dictionary) -> void:
+	e.way = ""
+	e.lift = 0.0
+	e.node.scale.y = 1.0
+	e.node.squeeze = 1.0
+	e.node.set_ground(-100.0)
+	e.node.set_tint(e.tone)
+	e.node.get_meta("shadow").visible = true
+	e.node.get_meta("shadow").position.y = 0.02
 
 
 ## Down behind a cover I do not see past it (the server does not tell me either).

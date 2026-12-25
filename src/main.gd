@@ -1597,6 +1597,7 @@ func _add_shadow(node: Node3D, width: float) -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	q.material_override = mat
+	node.set_meta("shadow", q)
 	node.add_child(q)
 
 
@@ -3168,7 +3169,7 @@ func _bury() -> void:
 func _animate_enemy(e: Dictionary, dt: float) -> void:
 	var d: Dictionary = tuning[e.kind]
 	var rig: EnemyCast = e.node
-	rig.scale.x = float(e.face)
+	rig.scale.x = float(e.face) * rig.squeeze
 	if e.atk > 0.0:                              # set to 0.4 at the moment of the blow
 		if e.atk == 0.4:
 			rig.strike = 0.0
@@ -3248,7 +3249,7 @@ func _sync_nodes(dt: float) -> void:
 		fxl.aura(hero_x - hero_face * 0.12, 2.35, aura, -hero_face if moving else 0)
 	for e in enemies:
 		var jump: float = sin(clampf(e.hop / float(tuning[e.kind].leap_time), 0.0, 1.0) * PI) * 0.75 if e.hop > 0.0 else 0.0
-		e.node.position = Vector3(e.x + (rng_fx.randf_range(-0.05, 0.05) if e.zap > 0.0 else 0.0), jump, e.z)
+		e.node.position = Vector3(e.x + (rng_fx.randf_range(-0.05, 0.05) if e.zap > 0.0 else 0.0), jump + float(e.get("lift", 0.0)), e.z)
 		_animate_enemy(e, dt)
 	shots.show_rounds(bullets + spits, elements.falls)
 	for f in fx:

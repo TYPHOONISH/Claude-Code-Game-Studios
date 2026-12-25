@@ -1389,6 +1389,26 @@ func _test_royale_words(g: Node3D) -> void:
 	g.gun.stance = 0
 	r.leave()
 	check(r.bodies.is_empty(), "nobody is left lying there after the match")
+	for way in r.d.director.rise:
+		var e: Dictionary = r._stand([50, "walker", 14.0, -1, 100, 0])
+		e.way = way
+		r._come(e, 0.0001)
+		check({"hole": e.lift < -2.0, "roof": e.lift > 6.0}.get(way, e.node.squeeze < 0.9), "%s: at first he is not here yet" % way)
+		var steps := 0
+		while e.way != "" and steps < 200:
+			r._come(e, 0.016)
+			steps += 1
+		check(steps < 110 and e.lift == 0.0 and e.node.squeeze == 1.0 and float(e.node._mat.get_shader_parameter("ground")) < -50.0, "%s: then he is an ordinary one" % way)
+		g.enemies.erase(e)
+		e.node.queue_free()
+	r.place = "city"
+	r.things = [[1, "vault", g.hero_x + 0.5, 2], [2, "rifle", g.hero_x + 1.2, 0]]
+	r.radio = false
+	r.go = ""
+	g.hp = 50.0
+	check(r.acts()[0][0] == "take" and r.acts()[0][1] == load("res://src/words.gd").t("ОТКРЫТЬ СУНДУК"), "the nearest thing is the chest: open it")
+	r.things.clear()
+	r.place = ""
 	for e in g.dying:
 		e.node.queue_free()
 	g.dying.clear()

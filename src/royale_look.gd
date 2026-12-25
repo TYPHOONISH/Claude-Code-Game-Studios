@@ -16,7 +16,7 @@ const COVER := {"cemetery": "stone", "city": "bin", "gas": "tyres", "base": "bag
 ## How high the painted things stand, world units (a picture with a second number hangs or lies that far above the ground).
 const HIGH := {"stone": [1.95], "bin": [1.85], "tyres": [1.85], "bags": [1.85], "crate": [1.85], "block": [1.85], "cart": [2.0], "vend": [1.9],
 	"cargo": [1.85], "bed": [1.9], "ticket": [1.9], "pipe": [1.8], "gate": [3.7], "tunnel": [3.5], "bridge": [3.6], "metro": [3.3], "door": [3.5],
-	"shut": [2.9], "burst": [2.9], "bush": [2.5], "tarp": [2.6], "nest": [1.9], "radio": [2.6], "truck": [3.3], "parachute": [3.4], "supply": [1.25],
+	"shut": [2.9], "burst": [2.9], "bush": [2.5], "tarp": [2.6], "nest": [1.9], "radio": [2.6], "truck": [3.3], "parachute": [3.4], "supply": [1.25], "chest": [1.05], "chest_open": [1.45], "vault": [1.1], "vault_open": [1.5],
 	"hole": [0.62, -0.3], "growth": [1.5, 2.2]}
 
 var _shield := 0.0            # the light round whoever has just come
@@ -89,6 +89,9 @@ func behind(c: CanvasItem, r: Node, clock: float) -> void:
 		_radio(float(p.radio), r.radio, clock)
 	if not r.truck.is_empty():
 		_truck(r.truck, clock)
+	for m in r.marks:
+		if m[0] == "open":
+			_pic("vault_open" if m[3] != "chest" else "chest_open", m[1], 0.0, Color(1, 1, 1, minf(1.0, m[2] * 1.6)), 0.0)
 	for t in r.things:
 		_thing(t, r, clock)
 
@@ -229,10 +232,26 @@ func _bar(x: float, left: float) -> void:
 	_c.draw_rect(Rect2(at(x - 1.57, 3.77), Vector2(314.0 * left / 100.0, 12)), Color(1.0, 0.45, 0.2))
 
 
+## A closed chest; the rare one glows and now and then moves its lid.
+func _chest(id: String, x: float, clock: float) -> void:
+	var fine := id != "chest"
+	var knock := maxf(0.0, sin(clock * 1.7 + x)) ** 24
+	_shade(x, 1.3)
+	_c.draw_texture_rect(Living.puff(), Rect2(at(x, 0.6) - Vector2(120, 85), Vector2(240, 170)), false, Color(Color(0.45, 1.0, 0.5) if fine else Color(1.0, 0.8, 0.35), 0.3 + 0.1 * sin(clock * 2.4 + x)))
+	_pic(id, x, 0.05 * knock, Color.WHITE, 0.05 * knock * sin(clock * 40.0))
+
+
 func _thing(t: Array, r: Node, clock: float) -> void:
 	var id := String(t[1])
 	var x := float(t[2])
+	if r.d.chests.has(id):
+		_chest(id, x, clock)
+		return
 	var y := 0.42 + 0.07 * sin(clock * 2.6 + x)
+	if r.jumps.has(t[0]):
+		var u: float = minf(1.0, float(r.jumps[t[0]][1]) / 0.55)
+		x = lerpf(r.jumps[t[0]][0], x, u)
+		y += sin(u * PI) * 1.7 + 0.5 * (1.0 - u)
 	var gun: bool = r.d.guns.has(id)
 	var col: Color = r.rare(int(t[3])) if gun else {"medkit": Color(1.0, 0.4, 0.42), "armor": Color(0.4, 0.7, 1.0)}.get(id, Color(1.0, 0.8, 0.35))
 	_c.draw_texture_rect(Living.puff(), Rect2(at(x, 0.4) - Vector2(85, 70), Vector2(170, 140)), false, Color(col, 0.4))
@@ -263,10 +282,10 @@ func before(c: CanvasItem, r: Node, clock: float) -> void:
 	for x in p.hide:
 		_bush(float(x), r, clock)
 	for q in r.marks:
-		if q[0] == "hole" or q[0] == "fog":
+		if q[0] == "hole":
 			for i in range(5):
 				var a: float = clampf(q[2], 0.0, 1.0)
-				_c.draw_texture_rect(Living.puff(), Rect2(at(q[1] + sin(i * 2.0 + clock) * 0.9, 0.4 + i * 0.4) - Vector2(110, 60), Vector2(220, 120)), false, Color(0.6, 0.6, 0.72, 0.5 * a) if q[0] == "fog" else Color(0.35, 0.28, 0.26, 0.5 * a))
+				_c.draw_texture_rect(Living.puff(), Rect2(at(q[1] + sin(i * 2.0 + clock) * 0.9, 0.4 + i * 0.4) - Vector2(110, 60), Vector2(220, 120)), false, Color(0.35, 0.28, 0.26, 0.5 * a))
 	if not r.crate.is_empty():
 		var x := float(r.crate[0])
 		var up := float(r.crate[1]) * 1.6

@@ -624,6 +624,31 @@ func _royale(s: String) -> void:
 		"e": [["zone", "gas", 1], ["zone", "lab", 2], ["zone", "factory", 3], ["zone", where, 2] if s == "royale_zone" else ["noise", "base"], ["event", "boss", "base", 20.0], ["fell", 7, 2, 7]]})
 	g.phase = "royale"
 	r.low = low
+	if s.begins_with("royale_come"):               # the ways of the infected into a place, at the moment after the colon (0..1)
+		r._crowd([])
+		r.covers = []
+		r.people[2].node.position.y = 0.0
+		var k := s.get_slice(":", 1).to_float()
+		for way in r.d.director.rise:                 # time all but stands still for the picture
+			r.d.director.rise[way] *= 1000.0
+		for id in r.people.keys():
+			r.people[id].node.queue_free()
+			r.people.erase(id)
+		r.things = []
+		var list: Array = []
+		for i in range(5):
+			list.append([30 + i, ["walker", "runner", "runner", "hound", "walker"][i], [10.0, 12.2, 15.6, 17.6, 19.4][i], -1, 100, 0])
+		r._crowd(list)
+		for i in range(5):
+			var e: Dictionary = g.enemies[i]
+			e.way = ["hole", "roof", "door", "nest", "gate"][i]
+			r._come(e, 0.0001)
+			for n in range(20):
+				r._come(e, k * float(r.d.director.rise[e.way]) / 20.0)
+	if s == "royale_chests":
+		r.covers = []
+		r.things = [[1, "chest", x - 5.0, 0], [2, "vault", x + 2.2, 2], [3, "supply", x + 5.0, 2], [4, "rifle", x - 2.0, 2], [5, "medkit", x - 0.9, 0]]
+		r.marks.append(["open", x - 2.0, 2.6, "chest"])
 	if s.begins_with("royale_poses"):              # low, with every kind of weapon, to both sides, after a painted sword has been in the hands
 		var i := 0
 		for q in [["pistol", 1, -1.0], ["katana_wave", 1, 1.0], ["pistol", 1, 0.5], ["rifle", 2, -1.0], ["katana_wave", 2, -1.0], ["shotgun", 2, 0.5], ["minigun", 1, -1.0]]:

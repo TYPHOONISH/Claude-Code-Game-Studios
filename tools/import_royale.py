@@ -15,9 +15,10 @@ SHEETS = {
     "cover1": ["stone", "bin", "tyres", "bags"], "cover2": ["crate", "block", "cart", "vend"], "cover3": ["cargo", "bed", "ticket", "pipe"],
     "exit1": ["gate", "tunnel", "bridge"], "exit2": ["metro", "door", "shut", "burst"],
     "things1": ["bush", "tarp", "nest", "radio"], "things2": ["truck", "parachute", "supply", "hole", "growth"],
+    "chests": ["chest", "chest_open", "vault", "vault_open"],
 }
 PX = {"truck": 460, "gate": 520, "tunnel": 520, "bridge": 520, "metro": 480, "door": 500, "shut": 420, "burst": 420, "bush": 360, "tarp": 380,
-      "nest": 300, "radio": 380, "parachute": 420, "supply": 210, "hole": 120, "growth": 240}      # height, px; everything else 300
+      "nest": 300, "radio": 380, "parachute": 420, "supply": 210, "hole": 120, "growth": 240, "chest": 190, "chest_open": 260, "vault": 190, "vault_open": 260}      # height, px; everything else 300
 
 
 def main(names):

@@ -32,7 +32,9 @@ uniform float coated = 0.0;
 uniform vec4 gun = vec4(0.0);       // the barrels of the robot, uv: root, top, the gap between them, bottom
 uniform vec2 slide = vec2(0.0);     // how far the upper and the lower one have run back, uv
 uniform vec2 hot = vec2(0.0);       // how brightly each burns after its shot
+uniform float ground = -100.0;      // nothing of it is seen below this height, world units: it is still in the hole
 varying vec2 at;
+varying float high;
 float rnd(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float noise(vec2 p) {
 	vec2 i = floor(p);
@@ -44,6 +46,7 @@ void vertex() {
 	at = VERTEX.xy * span + vec2(grain);
 	VERTEX.x += sway * (1.0 + VERTEX.y) / span.x;
 	UV = part.xy + UV * part.zw;
+	high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 void fragment() {
 	vec2 uv = UV;
@@ -71,7 +74,7 @@ void fragment() {
 		col = mix(col, texture(coat, at * 0.42).rgb * (0.4 + 0.95 * lum) + vec3(0.12) * smoothstep(0.45, 0.8, lum), edge * smoothstep(0.05, 0.16, lum) * 0.88);
 	}
 	ALBEDO = mix(col, vec3(1.0, 0.92, 0.88), flash);
-	ALPHA = c.a * tint.a * step(gone, noise(at * 14.0) * 0.98 + 0.015);
+	ALPHA = c.a * tint.a * step(gone, noise(at * 14.0) * 0.98 + 0.015) * step(ground, high);
 }
 """
 
@@ -93,6 +96,7 @@ var shown := ""               # sheet and picture shown now, for tests
 var headless := false
 var torn := ""                # what it has lost and lives on without: "arm" or "legs"
 var stance := ""             # a pose that is held: "pods", "land" or "open" (the robot)
+var squeeze := 1.0            # how wide it is drawn: whoever comes out of the depth of a door is still small
 var feed := false             # on its knees over the fallen
 var tugs := 0                 # how often it has torn at him
 var burst := false            # nothing left but the pieces
@@ -189,6 +193,11 @@ static func _layer() -> MeshInstance3D:
 
 func set_tint(c: Color) -> void:
 	_mat.set_shader_parameter("tint", c)
+
+
+## Hides whatever of it is below this height (world units): it climbs out of a hole.
+func set_ground(y: float) -> void:
+	_mat.set_shader_parameter("ground", y)
 
 
 func set_flash(w: float) -> void:

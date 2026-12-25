@@ -26,6 +26,7 @@ export class Match {
 		this.ids = 0;
 		this.players = new Map();
 		this.foes = [];
+		this.coming = [];                              // who comes out next, one after another
 		this.items = [];
 		this.nades = [];
 		this.places = {};
@@ -39,7 +40,7 @@ export class Match {
 		this.ranks = [];
 		for (const [id, p] of Object.entries(data.places)) {
 			this.places[id] = { id, p, zone: 0, calm: this.between(data.director.calm), rev: 1, nests: p.nests.map((x) => ({ x, hp: data.director.nest.hp, t: 0 })), radio: p.radio > 0, cover: p.cover.map((x) => ({ x, hp: data.cover.hp })) };
-			for (const x of p.loot) this.drop(id, x, this.weighed(p.table));
+			for (const x of p.loot) this.stow(id, x, this.weighed(Object.fromEntries(Object.entries(data.chests).map(([k, c]) => [k, c.share]))));
 		}
 	}
 
@@ -74,10 +75,30 @@ export class Match {
 		let kind = what;
 		if (kind === "pistol+") { kind = "pistol"; least = Math.max(least, 1); }
 		if (q < 0) q = this.d.guns[kind] ? Math.max(least, this.d.rare.findIndex((r) => r.id === this.weighed(Object.fromEntries(this.d.rare.map((r) => [r.id, r.share]))))) : 0;
-		const item = { id: ++this.ids, place, x: r2(clamp(x, 1, this.d.wide - 1)), kind, q, ammo };
+		return this.lay({ place, x, kind, q, ammo, left: this.d.lie });
+	}
+
+	lay(item) {
+		item.id = ++this.ids;
+		item.x = r2(clamp(item.x, 1, this.d.wide - 1));
 		this.items.push(item);
-		this.places[place].rev++;
+		this.places[item.place].rev++;
 		return item;
+	}
+
+	/** Guns do not lie about: they are in chests. kind: a line of `chests`. */
+	stow(place, x, kind) { return this.lay({ place, x, kind, q: this.d.chests[kind].least, ammo: -1, left: 1e9 }); }
+
+	/** Whoever stands at a chest opens it: a gun and small things jump out. What nobody takes is gone after a while. */
+	unseal(item) {
+		const c = this.d.chests[item.kind], guns = c.guns || Object.keys(this.places[item.place].p.table).filter((k) => this.d.guns[k.replace("+", "")]);
+		this.away(item);
+		this.show(item.place, ["open", item.x, item.kind]);
+		const table = this.places[item.place].p.table;
+		const gun = c.guns ? this.pick(guns) : this.weighed(Object.fromEntries(guns.map((k) => [k, table[k]])));
+		this.drop(item.place, item.x, gun, c.least);
+		c.small.forEach((s, i) => this.drop(item.place, item.x + (i % 2 ? -1 : 1) * (1.1 + 0.4 * Math.floor(i / 2)), Array.isArray(s) ? this.pick(s) : s));
+		return true;
 	}
 
 	away(item) {
@@ -87,6 +108,7 @@ export class Match {
 
 	/** Takes what lies there; a gun that has no pocket is changed for the one in the hands. */
 	take(p, item) {
+		if (this.d.chests[item.kind]) return this.unseal(item);
 		const m = this.d.most;
 		if (item.kind === "medkit") { if (p.med >= m.med) return false; p.med++; }
 		else if (item.kind === "grenade") { if (p.nade >= m.nade) return false; p.nade++; }
@@ -114,6 +136,7 @@ export class Match {
 
 	/** Is the gun on the ground better than what he has? */
 	better(p, item) {
+		if (this.d.chests[item.kind]) return true;
 		const g = this.d.guns[item.kind];
 		if (!g) return item.kind === "medkit" ? p.med < this.d.most.med : item.kind === "grenade" ? p.nade < this.d.most.nade : item.kind === "armor" ? p.armor < this.d.armor * 0.6 : p.guns.some((w) => w && this.d.guns[w.id].ammo && w.ammo < this.d.guns[w.id].ammo);
 		const worth = (id, q) => this.d.guns[id].dmg * this.d.guns[id].rate * this.d.rare[q].k * (this.d.guns[id].range < 6 ? 0.7 : 1);
@@ -207,7 +230,7 @@ export class Match {
 			case "slot": if (p.guns[m.v]) { p.slot = m.v; p.load = 0; p.shot = Math.max(p.shot, 0.25); } break;
 			case "load": this.reload(p); break;
 			case "take": {
-				const i = this.items.filter((o) => o.place === p.place && Math.abs(o.x - p.x) < 1.5).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x)).find((o) => this.d.guns[o.kind]);
+				const i = this.items.filter((o) => o.place === p.place && Math.abs(o.x - p.x) < 1.5).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x)).find((o) => this.d.guns[o.kind] || this.d.chests[o.kind]);
 				if (i) this.take(p, i);
 				break;
 			}
@@ -250,7 +273,7 @@ export class Match {
 		if (!h.radio || Math.abs(h.p.radio - p.x) > 1.6) return;
 		h.radio = false;
 		h.rev++;
-		const best = this.items.filter((i) => this.d.guns[i.kind] && i.place !== p.place).sort((a, b) => b.q - a.q)[0];
+		const best = this.items.filter((i) => (this.d.guns[i.kind] || this.d.chests[i.kind]) && i.place !== p.place).sort((a, b) => b.q - a.q)[0];
 		const safe = this.order.filter((id) => this.places[id].zone === 0).pop() || this.end;
 		this.tell(p, ["radio", best ? best.place : "", best ? best.kind : "", best ? best.q : 0, safe]);
 		this.news(["noise", p.place, "radio"]);
@@ -369,9 +392,15 @@ export class Match {
 	}
 
 	// ------------------------------------------------------------ the infected
+	/** Somebody will come out at x in `t` seconds: they leave one hole one after another. how: hole, door, roof, nest, gate. */
+	send(place, kind, x, how, t = 0) {
+		if (t > 0) this.coming.push({ place, kind, x, how, t });
+		else return this.born(place, kind, x, how);
+	}
+
 	born(place, kind, x, how) {
 		const f = this.d.foes[kind];
-		const z = { id: ++this.ids, kind, place, x: clamp(x, 0.5, this.d.wide - 0.5), hp: f.hp, max: f.hp, face: 1, hit: 0, wind: 0, wake: 0, rise: this.d.director.rise, to: 0, way: this.rnd() < 0.5 ? -1 : 1, turn: 1 + this.rnd() * 4 };
+		const z = { id: ++this.ids, kind, place, x: clamp(x, 0.5, this.d.wide - 0.5), hp: f.hp, max: f.hp, face: 1, hit: 0, wind: 0, wake: 0, rise: this.d.director.rise[how], to: 0, way: this.rnd() < 0.5 ? -1 : 1, turn: 1 + this.rnd() * 4 };
 		this.foes.push(z);
 		this.show(place, ["born", z.id, kind, r2(z.x), how]);
 		return z;
@@ -404,8 +433,8 @@ export class Match {
 
 	/** The director: looks at each place once a second and decides whether somebody should come, and from where. */
 	direct(h) {
-		const D = this.d.director, here = this.in(h.id), n = this.foes.filter((z) => z.place === h.id).length;
-		if (this.foes.length >= D.all || n >= D.place) return;
+		const D = this.d.director, here = this.in(h.id), n = this.crowd(h.id);
+		if (this.foes.length + this.coming.length >= D.all || n >= D.place) return;
 		const mins = this.t / 60;
 		const want = Math.min(D.place, here.length ? (D.base + D.per_player * here.length + D.per_min * mins) * h.p.danger + D.zone[h.zone] : D.base * 0.5 * h.p.danger);
 		for (const s of h.nests) if (s.hp > 0 && here.length && (s.t -= D.look) <= 0) {
@@ -416,11 +445,11 @@ export class Match {
 		if (h.calm > 0 || n >= want) return;
 		h.calm = this.between(D.calm) / (1 + mins * 0.05);
 		const free = (x) => here.every((p) => Math.abs(p.x - x) >= D.apart);
-		const from = [...h.p.holes.map((x) => [x, "hole"]), ...h.p.doors.map((x) => [x, "door"]), ...(h.p.fog || h.zone > 1 ? [[2 + this.rnd() * (this.d.wide - 4), "fog"]] : [])].filter(([x]) => free(x));
+		const from = [...h.p.holes.map((x) => [x, "hole"]), ...h.p.doors.map((x) => [x, "door"]), ...h.p.roofs.map((x) => [x, "roof"]), ...(h.p.fog || h.zone > 1 ? h.p.exits.map((e) => [e[1], "gate"]) : [])].filter(([x]) => free(x));
 		if (!from.length) return;
 		const [x, how] = this.pick(from);
 		const some = Math.min(1 + Math.floor(this.rnd() * 3), Math.ceil(want - n));
-		for (let i = 0; i < some; i++) this.born(h.id, this.weighed(h.p.kinds), x + (i - (some - 1) / 2) * 0.9, how);
+		for (let i = 0; i < some; i++) this.send(h.id, this.weighed(h.p.kinds), x, how, i * D.gap);
 	}
 
 	foe(z, dt) {
@@ -500,18 +529,21 @@ export class Match {
 		const x = 6 + this.rnd() * (this.d.wide - 12);
 		if (kind === "drop") this.crate = { place: h.id, x, t: E.drop.fall };
 		if (kind === "convoy") this.truck = { place: h.id, x: 0, hp: E.convoy.hp, max: E.convoy.hp };
-		if (kind === "boss") { this.boss = true; this.born(h.id, "boss", this.far(h, x), "fog"); }
+		if (kind === "boss") { this.boss = true; this.born(h.id, "boss", this.far(h, h.p.roofs), "roof"); }
 		if (kind === "horde") {
-			const side = this.far(h, 0) < this.d.wide / 2 ? 1 : this.d.wide - 1;
-			for (let i = 0; i < this.d.director.horde.n && this.foes.length < this.d.director.all && this.foes.filter((z) => z.place === h.id).length < this.d.director.place + 8; i++) this.born(h.id, i % 3 ? "walker" : "runner", side + (side < 9 ? 1 : -1) * i * 0.8, "event").wake = 12;
+			const D = this.d.director, gate = this.far(h, h.p.exits.map((e) => e[1]));
+			for (let i = 0; i < D.horde.n && this.foes.length + this.coming.length < D.all && this.crowd(h.id) < D.place + 8; i++) this.send(h.id, i % 3 ? "walker" : "runner", gate, "gate", 0.01 + i * D.gap);
 		}
 		this.news(["event", kind, h.id, r2(x)]);
 	}
 
-	/** Of the point and both ends of the lane the one farthest from everybody. */
-	far(h, x) {
+	/** How many infected are in a place or about to come out there. */
+	crowd(place) { return [...this.foes, ...this.coming].filter((z) => z.place === place).length; }
+
+	/** Of these points the one farthest from everybody. */
+	far(h, xs) {
 		const near = (a) => Math.min(99, ...this.in(h.id).map((p) => Math.abs(p.x - a)));
-		return [x, 2, this.d.wide - 2].sort((a, b) => near(b) - near(a))[0];
+		return [...xs].sort((a, b) => near(b) - near(a))[0];
 	}
 
 	// ------------------------------------------------------------ time
@@ -520,6 +552,8 @@ export class Match {
 		this.t += dt;
 		for (const p of this.alive()) this.live(p, dt);
 		if (this.over) return;
+		for (const c of this.coming) if ((c.t -= dt) <= 0) { const z = this.born(c.place, c.kind, c.x, c.how); if (c.how === "gate") z.wake = 12; }
+		this.coming = this.coming.filter((c) => c.t > 0);
 		for (const z of [...this.foes]) this.foe(z, dt);
 		for (const n of this.nades) if ((n.t -= dt) <= 0) this.burst(n);
 		this.nades = this.nades.filter((n) => n.t > 0);
@@ -527,9 +561,7 @@ export class Match {
 			const c = this.crate;
 			this.crate = null;
 			this.show(c.place, ["land", r2(c.x)]);
-			this.drop(c.place, c.x, this.pick(["rifle", "minigun", "plasma", "tesla"]), 2);
-			this.drop(c.place, c.x - 1.3, "armor");
-			this.drop(c.place, c.x + 1.3, "medkit");
+			this.stow(c.place, c.x, "supply");
 		}
 		if (this.truck && (this.truck.x += this.d.events.convoy.speed * dt) > this.d.wide) this.truck = null;
 		const sec = Math.floor(this.t) !== Math.floor(this.t - dt);
@@ -539,6 +571,7 @@ export class Match {
 				if (h.zone === 3 && !this.in(h.id).length) this.foes = this.foes.filter((z) => z.place !== h.id);      // nobody sees them any more
 			}
 			this.happen();
+			for (const i of [...this.items]) if ((i.left -= 1) <= 0) this.away(i);
 		}
 		this.infect(dt);
 	}
@@ -598,7 +631,7 @@ export class Match {
 			if (w.ammo) g.ammo -= n;
 		}
 		if (p.fire && p.shot <= 0 && p.load <= 0 && p.dash <= 0) this.shoot(p);
-		for (const i of this.items) if (i.place === p.place && !this.d.guns[i.kind] && Math.abs(i.x - p.x) < 0.8 && this.take(p, i)) break;
+		for (const i of this.items) if (i.place === p.place && !this.d.guns[i.kind] && !this.d.chests[i.kind] && Math.abs(i.x - p.x) < 0.8 && this.take(p, i)) break;
 	}
 
 	// ------------------------------------------------------------ those who play for whoever is missing

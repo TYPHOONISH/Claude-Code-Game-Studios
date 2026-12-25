@@ -18,8 +18,8 @@ check(places.length === 12 && places.length === d.players, 'a place for each of 
 for (const [id, p] of Object.entries(d.places)) {
   check(p.exits.length >= 2 && p.exits.length <= 3, id + ' has two or three exits');
   for (const e of p.exits) check(d.places[e[0]].exits.some((q) => q[0] === id && q[2] === e[2]), `${id}-${e[0]} leads both ways through the same thing`);
-  check(p.cover.length >= 7 && p.loot.length >= 8, id + ' has cover and loot');
-  for (const k of ['cover', 'loot', 'holes', 'doors', 'nests', 'hide']) check(p[k].every((x) => x > 1 && x < d.wide - 1), `${id}: ${k} lies on the lane`);
+  check(p.cover.length >= 7 && p.loot.length >= 5, id + ' has cover and loot');
+  for (const k of ['cover', 'loot', 'holes', 'doors', 'nests', 'hide', 'roofs']) check(p[k].every((x) => x > 1 && x < d.wide - 1), `${id}: ${k} lies on the lane`);
   const c = [0, ...p.cover, d.wide]; check(c.every((x, i) => !i || x - c[i - 1] <= 13), id + ' has no long bare stretch');
   for (const k of Object.keys(p.table)) check(d.guns[k.replace('+', '')] || ['medkit', 'armor', 'ammo', 'grenade'].includes(k), `${id}: ${k} exists`);
 }
@@ -76,6 +76,21 @@ for (const low of [0, 1, 2]) { const [m, a] = duel(false, 25); m.wish(a, { i: [1
 { const [m, a] = duel(false, 12); a.x = 36; a.hp = 40; a.guns[1] = { id: 'rifle', q: 2, mag: 7, ammo: 50 }; m.wish(a, { a: 'go' }); check(a.go && a.go.to === 'fair', 'the bridge'); run(m, 1.1);
   check(a.place === 'fair' && Math.abs(a.x - 36) < 1 && a.hp === 40 && a.guns[1].mag === 7, 'the same man on the other side'); m.wish(a, { a: 'go' }); check(!a.go, 'no hopping to and fro'); run(m, 6); m.places.city.zone = 3; m.wish(a, { a: 'go' }); check(!a.go, 'nobody walks into a lost place'); }
 { const [m, a, b] = duel(false, 25); const id = m.order[0]; a.place = b.place = id; m.t = d.zone.times[0] + 1; run(m, 5); check(a.hp === 100, 'a moment to leave'); run(m, 6); check(a.hp < 100, 'then the infection bites'); }
+// chests: nothing lies about until one of them is opened
+{ const m = new Match(d, 3); m.fill(); m.begin(); check(m.items.every((i) => d.chests[i.kind]), 'a match begins with closed chests only');
+  check(m.items.length === 60, 'five in every place'); }
+for (const k of Object.keys(d.chests)) { const [m, a] = duel(false, 25); m.stow('city', a.x, k); m.wish(a, { a: 'take' });
+  check(m.items.filter((i) => d.guns[i.kind]).length === 1 && m.items.length === 1 + d.chests[k].small.length, k + ' holds one gun and small things');
+  check(m.items.every((i) => i.q >= (d.guns[i.kind] ? d.chests[k].least : 0)) && a.ev.some((e) => e[0] === 'open'), k + ' is as rare as it looks');
+  run(m, d.lie + 2); check(!m.items.length, 'what nobody takes does not litter the ground'); }
+// the infected never come out of thin air
+{ const kinds = new Set(); let bad = 0;
+  for (let s = 1; s <= 4; s++) { const m = new Match(d, s); m.fill(); m.begin(); const old = m.born.bind(m);
+    m.born = (place, kind, x, how) => { const p = d.places[place]; kinds.add(how);
+      const at = { hole: p.holes, door: p.doors, roof: p.roofs, nest: p.nests, gate: p.exits.map((e) => e[1]) }[how] || []; if (!at.includes(x)) bad++;
+      const z = old(place, kind, x, how); if (!(z.rise > 0.5)) bad++; return z; };
+    run(m, 240); }
+  check(bad === 0 && kinds.size === 5, 'everybody comes through a hole, a door, a nest, a passage or from a roof: ' + [...kinds]); }
 // loot
 { const [m, a] = duel(false, 25); for (const g of ['rifle', 'shotgun', 'minigun']) m.take(a, m.drop('city', a.x, g, 1)); check(a.guns.map((g) => g.id).join() === 'pistol,rifle,minigun', 'two pockets, the third gun is changed for the one in the hands'); check(m.items.some((i) => i.kind === 'shotgun'), 'which lies on the ground');
   a.med = d.most.med; check(!m.take(a, m.drop('city', a.x, 'medkit')), 'no more than three medkits'); }

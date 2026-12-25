@@ -903,6 +903,8 @@ func _mount(s: Array) -> void:
 	climb = [s[1], float(d.climb[s[0].by])]
 	main.hero_x = float(s[0].way)
 	low = 0
+	if s[0].by == "lift":
+		main.sfx.play("steam", 0.7, -8.0)
 	_calm = maxf(_calm, absf(climb[0] - y) / climb[1] + lag * 2.0)
 
 
@@ -1254,6 +1256,7 @@ func _crowd_step(dt: float) -> void:
 		e.moving = e.walks > 0.0
 		e.x = x
 		e.y = along(e.ypath, c)
+		e.node.visible = (e.y < -0.6) == (under > 0.5)        # through the ceiling nobody is seen
 		e.flash = maxf(0.0, e.flash - dt)
 		e.slam = maxf(0.0, e.slam - dt)
 		e.cd = maxf(0.0, e.cd - dt) if e.wind else 9.0
@@ -1369,6 +1372,7 @@ func _people_step(dt: float) -> void:
 		p.y = along(p.ypath, c)
 		g.position = Vector3(p.x, p.y + (SLIP if p.dash else 0.0), -0.03)
 		g.rotation.z = lean_of(p.face, p.dash)
+		g.visible = (p.y < -0.6) == (under > 0.5)
 		var flies: bool = not p.climb and absf(p.y - support(p.x, p.y + 0.1)) > 0.12
 		g.air = (0.12 if p.y > was else 0.62) if flies else 0.0
 		g.climb = p.climb and lift_at(p.x).is_empty()

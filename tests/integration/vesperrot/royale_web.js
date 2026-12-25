@@ -16,7 +16,7 @@ const HAND = process.env.HAND;
   await tap(640, 626, 2000); for (let i = 0; i < 7; i++) await tap(640, 480, 500);     // the gifts of the story
   await shot('map');
   await tap(123, 582); await shot('modes');
-  await tap(175, 250, 600); await tap(1070, 650); await shot('menu');
+  await tap(175, 250, 600); await shot('menu');
   await tap(HAND ? 1004 : 520, 654, 2500); await shot('hall'); await p.waitForTimeout(15000); await shot('start');
   const drag = async (dx, dy, t) => { await p.mouse.move(X(1150 + 121), 570 * k); await p.mouse.down(); await p.mouse.move(X(1150 + 121 + dx), (570 + dy) * k); await p.waitForTimeout(t); await p.mouse.up(); };
   const hold = async (x, y, t) => { await p.mouse.move(X(x), y * k); await p.mouse.down(); await p.waitForTimeout(t); await p.mouse.up(); };

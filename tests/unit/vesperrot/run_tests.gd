@@ -1384,6 +1384,12 @@ func _test_royale_heights(g: Node3D, r: Node) -> void:
 		air += 0.02
 		top = maxf(top, r.y)
 	check(r.y == 1.55 and top > 1.7 and top < 2.6 and air < 1.1, "a jump ends on the roof of a car: %.2f up, %.2f s" % [top, air])
+	r.under = 1.0
+	var above: Dictionary = r._stand([91, "walker", 20.0, 1, 100, 0, 0.0, 0])
+	r._crowd_step(0.02)
+	check(not above.node.visible, "from a cellar nobody sees who walks over it")
+	r.under = 0.0
+	r._crowd([])
 	r.d.places.erase("_try")
 	r.place = held.place
 	r.y = 0.0

@@ -429,6 +429,8 @@ func before(c: CanvasItem, r: Node, clock: float) -> void:
 		_c.draw_arc(Vector2.ZERO, 95.0 + 12.0 * sin(clock * 6.0), 0.0, TAU, 40, Color(1.0, 0.8, 0.3, 0.9), 8.0)
 		_c.draw_set_transform(Vector2.ZERO)
 	for q in r.people.values():                    # the name and what is left of whoever I have hurt
+		if not q.node.visible:
+			continue
 		var top := at(q.x, q.y + float(r.d.body.tall[q.low]) + 0.35)
 		var f: Font = r.main.ui.font
 		_c.draw_string_outline(f, top + Vector2(-120, 0), q.name, HORIZONTAL_ALIGNMENT_CENTER, 240, 24, 7, INK)

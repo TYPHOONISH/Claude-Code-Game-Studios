@@ -29,7 +29,9 @@ func _initialize() -> void:
 		g.hero_x = 8.0
 		var line: Array = ["walker"] + kinds
 		for q in range(line.size()):
-			g._put_enemy(line[q], 11.0 + q * 2.6, 2.4, Color.WHITE, 9000.0)["id"] = q + 1
+			var kind: String = String(line[q]).get_slice("/", 0)          # kind/body shows a boss at his full height
+			var body: String = String(line[q]).get_slice("/", 1) if "/" in String(line[q]) else ""
+			g._put_enemy(kind, 11.0 + q * (2.6 if body == "" else 4.4), 2.4 if body == "" else float(g.tuning[kind].height) * (1.0 if kind == "boss" else float(g.tuning.champions.marked_height)), Color.WHITE, 9000.0, body)["id"] = q + 1
 		print(home, " ", kinds)
 		var t := 0.0
 		for at in [0.5, 1.9, 3.4]:

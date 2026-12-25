@@ -111,11 +111,12 @@ func _titan(id: String, rc: Rect2, span: float, tone: Color) -> Dictionary:
 	var wide := torso.get_width() * part
 	ui.draw_texture_rect_region(torso, Rect2(mid - wide * k * 0.5, top, wide * k, tall * k), Rect2((torso.get_width() - wide) * 0.5, 0, wide, tall), tone.darkened(0.25))
 	var out := {}
-	var hand: Array = q.arm.open
-	var a := float(q.arm.wide) * u / float(hand[2])
+	var hand: Array = q.arm.hold
+	var big := 3.0
+	var a := big * u / float(hand[2])
 	if span > 9.0:                                   # both hands are in the picture, too
 		for s in [-1.0, 1.0]:
-			var c := Vector2(mid + s * (span * 0.5 - float(q.arm.wide) * 0.55) * u, rc.end.y - float(hand[3]) * a)
+			var c := Vector2(mid + s * (span * 0.5 - big * 0.5) * u, rc.end.y - float(hand[3]) * a)
 			ui.draw_set_transform_matrix(ui._base() * Transform2D(0.0, Vector2(-s, 1.0), 0.0, c))
 			ui.draw_texture_rect_region(ui._bg_tex(from + "arm.webp"), Rect2(-float(hand[2]) * a * 0.5, 0, float(hand[2]) * a, float(hand[3]) * a), Rect2(hand[0], hand[1], hand[2], hand[3]), tone)
 			ui._pop()

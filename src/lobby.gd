@@ -57,8 +57,8 @@ func layout(L: Dictionary) -> void:
 		return
 	if sheet == "plus":
 		L["shut"] = _b(918, 184, 62, 58, "", "red", {"ic": "back", "size": 22})
-		L["pals"] = _b(360, 270, 560, 104, Words.t("ДРУЗЬЯ"), "gold", {"ic": "skins", "size": 36})
-		L["seek"] = _b(360, 394, 560, 104, Words.t("НАЙТИ НАПАРНИКА"), "violet", {"ic": "aim", "size": 36})
+		L["pals"] = _b(360, 270, 560, 104, Words.t("ДРУЗЬЯ"), "gold", {"ic": "friends", "size": 36})
+		L["seek"] = _b(360, 394, 560, 104, Words.t("НАЙТИ НАПАРНИКА"), "violet", {"ic": "seek", "size": 36})
 		return
 	if sheet == "pals":
 		L["shut"] = _b(1010, 104, 62, 58, "", "red", {"ic": "back", "size": 22})
@@ -71,7 +71,7 @@ func layout(L: Dictionary) -> void:
 			var i := page * CALLS + k
 			if i < _rows.size() and String(_rows[i].doing) != "":
 				L["call%d" % k] = _b(876, 189 + k * 80, 170, 60, Words.t("ПОЗВАТЬ"), "gold", {"size": 22})
-		L["add"] = _b(465, 512, 350, 74, Words.t("ДОБАВИТЬ ДРУГА"), "grey", {"ic": "skins", "size": 24})
+		L["add"] = _b(465, 512, 350, 74, Words.t("ДОБАВИТЬ ДРУГА"), "grey", {"ic": "friend_add", "size": 24})
 		if _rows.size() > CALLS:
 			L["fprev"] = _b(226, 516, 74, 66, "", "grey", {"arrow": -1.0})
 			L["fnext"] = _b(980, 516, 74, 66, "", "grey", {"arrow": 1.0})
@@ -194,8 +194,9 @@ func draw() -> void:
 	var ui := _ui()
 	var c := _c()
 	var about: Dictionary = c.about()
-	ui._thumb(about.place, ui.whole())
-	ui._pill(ui.whole(), Color(0.03, 0.01, 0.09, 0.45), 0.0)
+	if not ui._scenery("res://assets/ui/lobby.webp"):
+		ui._thumb(about.place, ui.whole())
+		ui._pill(ui.whole(), Color(0.03, 0.01, 0.09, 0.45), 0.0)
 	screens._title(Words.t("ЛОББИ"))
 	match c.state:
 		c.OFF:
@@ -401,12 +402,12 @@ func layout_friends(L: Dictionary) -> void:
 		for i in range(OURS.size()):
 			L["face%d" % i] = {"rect": Rect2(238 + (i % 6) * 136, 180 + (i / 6) * 108, 124, 104), "label": "", "hidden": true, "col": Color.WHITE}
 		if a.ranked:
-			L["photo"] = _b(652, 514, 396, 78, Words.t("ЗАГРУЗИТЬ ФОТО"), "gold", {"ic": "gift", "size": 27})
+			L["photo"] = _b(652, 514, 396, 78, Words.t("ЗАГРУЗИТЬ ФОТО"), "gold", {"ic": "photo", "size": 27})
 		L["as_hero"] = _b(232, 514, 396, 78, Words.t("КАК У ГЕРОЯ"), "violet", {"ic": "skins", "size": 27})
 		return
 	L["mug"] = {"rect": Rect2(60, 118, 116, 120), "label": "", "hidden": true, "col": Color.WHITE}
 	L["new_mug"] = _b(196, 190, 224, 50, Words.t("СМЕНИТЬ АВАТАР"), "gold", {"size": 18})
-	L["name_door"] = _b(60, 556, 360, 66, Words.t("АККАУНТ"), "violet", {"ic": "skins", "size": 24, "off": not a.ranked})
+	L["name_door"] = _b(60, 556, 360, 66, Words.t("АККАУНТ"), "violet", {"ic": "card", "size": 24, "off": not a.ranked})
 	if not a.signed():
 		return
 	_rows = rows()
@@ -425,7 +426,7 @@ func layout_friends(L: Dictionary) -> void:
 			if String(_rows[i].doing) != "":
 				L["bid%d" % k] = _b(1000, y + 8, 154, 56, Words.t("В ЛОББИ"), "gold", {"size": 20})
 			L["drop%d" % k] = _b(1164, y + 8, 56, 56, "", "grey", {"ic": "trash", "size": 20})
-	L["add"] = _b(740, 556, 350, 66, Words.t("ДОБАВИТЬ ДРУГА"), "gold", {"ic": "skins", "size": 24})
+	L["add"] = _b(740, 556, 350, 66, Words.t("ДОБАВИТЬ ДРУГА"), "gold", {"ic": "friend_add", "size": 24})
 	if _rows.size() > ROWS:
 		L["fprev"] = _b(480, 556, 70, 62, "", "grey", {"arrow": -1.0})
 		L["fnext"] = _b(1150, 556, 70, 62, "", "grey", {"arrow": 1.0})

@@ -1354,6 +1354,27 @@ func _run_kinds() -> Array:
 	return kinds.keys()
 
 
+## The body the boss of this fight wears, "" for the one of his kind (tools/boss_bodies.py): that of the stage, elsewhere one of
+## those he has met, another one after every win.
+func boss_body(kind: String, marked := false) -> String:
+	var own := String(stage.m.get("body", ""))
+	if own != "":
+		return own if marked or kind == "boss" else ""
+	if kind != "boss" or stage.m.has("mission") or hunt.on():
+		return ""
+	var met: Array = tuning.missions.filter(func(m: Dictionary) -> bool: return m.has("body") and not m.has("foe") and (won(m.id) or String(m.id).get_slice("_", 0) in ["metro", "cemetery", "city", "drain"])).map(func(m: Dictionary) -> String: return m.body)
+	return "" if met.is_empty() else met[posmod(hash(game_mode) + meta.stat(game_mode) + day, met.size())]
+
+
+## The pictures of the coming enemies: their kinds and the body of the boss.
+func _run_looks() -> Array:
+	var kinds := _run_kinds()
+	for b in [boss_body("boss") if kinds.has("boss") else "", boss_body("", true)]:
+		if b != "":
+			kinds.append(b)
+	return kinds
+
+
 ## Swaps the hero for the equipped colour skin (or the default look).
 func _apply_hero_skin() -> void:
 	var old := hero
@@ -1401,7 +1422,7 @@ func _start_run() -> void:
 	fxl.adult = adult()
 	HeroCast.keep_only([gun.look_id])
 	ui.free_pictures()
-	EnemyCast.expect(_run_kinds())
+	EnemyCast.expect(_run_looks())
 	EnemyCast.also(_run_things())
 	load_all = EnemyCast.left() + 1 if curtain else 0
 	load_wait = 3
@@ -1655,7 +1676,7 @@ func _spawn(kind: String) -> void:
 		buzz(80)
 		sfx.play("roar", 1.15)
 		_floater(x, 4.4, Words.t(stage.m.boss_name), Color(1.0, 0.75, 0.3))
-	var e := _put_enemy(kind, x, h, tone, float(d.hp) * hmul)
+	var e := _put_enemy(kind, x, h, tone, float(d.hp) * hmul, boss_body(kind, marked) if marked or kind == "boss" else "")
 	if not stage.m.is_empty():
 		stage.crown(e, marked)
 		if e.get("trait", "") != "":
@@ -1663,17 +1684,19 @@ func _spawn(kind: String) -> void:
 	coop.spawned(e, h)
 
 
-## Stands an enemy on the lane.
-func _put_enemy(kind: String, x: float, h: float, tone: Color, life: float) -> Dictionary:
+## Stands an enemy on the lane; `body` names other pictures than those of its kind.
+func _put_enemy(kind: String, x: float, h: float, tone: Color, life: float, body := "") -> Dictionary:
 	var rig := EnemyCast.new()
-	rig.setup(kind, h)
+	if not EnemyCast.data().has(body) or not ResourceLoader.exists(EnemyCast.file(body, "act")):
+		body = ""
+	rig.setup(kind if body == "" else body, h)
 	rig.set_tint(tone)
 	rig.phase = rng.randf()
 	rig.clock = rng.randf() * 10.0
 	_add_shadow(rig, float(tuning[kind].get("height", 2.4)) * 0.55)
 	add_child(rig)
 	enemies.append({"node": rig, "px": x, "z": -0.05 - rng.randf() * 0.3, "atk": 0.0, "moving": false, "x": x, "hp": life, "hpmax": life, "cd": 1.0 + rng.randf(),
-		"face": 1, "flash": 0.0, "tone": tone, "lit": 0.0, "slam": 0.0, "tele": null, "phase2": false, "spot": 0.0, "feed": false, "kind": kind, "seed": rng.randf() * 10.0,
+		"face": 1, "flash": 0.0, "tone": tone, "lit": 0.0, "slam": 0.0, "tele": null, "phase2": false, "spot": 0.0, "feed": false, "kind": kind, "seed": rng.randf() * 10.0, "body": body,
 		"burn": 0.0, "ice": 0.0, "zap": 0.0, "lick": 0.0, "look": "", "coat_t": 0.0, "hop": 0.0, "bit": false, "turn": 0, "volley": 0, "volley_t": 0.0})
 	return enemies.back()
 
@@ -1716,7 +1739,7 @@ func _process(dt: float) -> void:
 
 ## The later parts of the game this fight cannot do without.
 func _parts() -> Array:
-	var out: Array = royale.parts(true) if game_mode == "royale" else Packs.of_fight(bg) + Packs.of_foes(_run_kinds())
+	var out: Array = royale.parts(true) if game_mode == "royale" else Packs.of_fight(bg) + Packs.of_foes(_run_looks())
 	if hunt.on() and hunt.vast() and Packs.data().art.has("titan"):
 		out.append("titan")
 	var dress := Packs.of_look(String(tuning.skins.get(costume(), {}).get("look", "")))
@@ -2838,6 +2861,8 @@ func _dismember(e: Dictionary, how: String) -> void:
 		return
 	var gr: Dictionary = tuning.gore
 	var rig: EnemyCast = e.node
+	if not rig.cfg.has("parts"):                 # the bosses of the stages stay in one piece
+		return
 	var dir := signf(e.x - hero_x) if e.x != hero_x else 1.0
 	if gr.burst.has(how):
 		rig.burst = true
@@ -2873,6 +2898,8 @@ func _maim(e: Dictionary, how: String) -> void:
 
 func _tear(e: Dictionary, part: String, dir: float, force: float) -> void:
 	var rig: EnemyCast = e.node
+	if not rig.cfg.has("parts"):
+		return
 	var limb := rig.piece(part)
 	if limbs.size() >= 24:
 		limbs.pop_front().node.queue_free()

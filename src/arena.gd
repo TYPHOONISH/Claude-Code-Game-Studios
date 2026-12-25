@@ -93,6 +93,8 @@ func tower_floor(n: int) -> Dictionary:
 			s.merge({"boss_name": f.boss_name, "boss_hp": lerpf(t.boss_hp[0], t.boss_hp[1], float(n) / top())})
 			waves.append({"boss": 1, "walker": 4})
 	s.waves = waves
+	if f.has("body"):
+		s.body = f.body
 	return s
 
 

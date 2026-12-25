@@ -1128,6 +1128,17 @@ func my_face() -> String:
 	return id if _maybe(FACES + id + ".png") != null else "hero"
 
 
+## A picture over the whole phone that drifts a little; false when there is none.
+func _scenery(path: String) -> bool:
+	var t: Texture2D = _maybe(path)
+	if t == null:
+		return false
+	var full := whole()
+	var far := t.get_size() * maxf(full.size.x / t.get_width(), full.size.y / t.get_height()) * 1.04
+	draw_texture_rect(t, Rect2(full.get_center() - far * 0.5 + Vector2(sin(_t * 0.15), cos(_t * 0.11)) * 0.45 * (far - full.size), far), false)
+	return true
+
+
 ## A part of a picture that fills `rc`, with round corners.
 func _crop(t: Texture2D, rc: Rect2, at := 0.5, radius := 18.0, down := 0.5) -> void:
 	if minf(rc.size.x, rc.size.y) < 4.0:                # still growing out of nothing

@@ -128,7 +128,7 @@
   "boots": {
    "name": "Чужие кроссовки",
    "about": "+10% к скорости бега",
-   "icon": "speed",
+   "icon": "sneaker",
    "rare": 0,
    "most": 3,
    "eff": {
@@ -138,7 +138,7 @@
   "heart": {
    "name": "Второе сердце",
    "about": "+15% к здоровью",
-   "icon": "maxhp",
+   "icon": "heart2",
    "rare": 0,
    "most": 5,
    "eff": {
@@ -148,7 +148,7 @@
   "fang": {
    "name": "Клык",
    "about": "Каждый убитый лечит на 0,6% здоровья",
-   "icon": "vampire",
+   "icon": "fang",
    "rare": 1,
    "most": 3,
    "eff": {
@@ -158,7 +158,7 @@
   "plate": {
    "name": "Дорожный знак",
    "about": "-10% получаемого урона",
-   "icon": "armor",
+   "icon": "sign",
    "rare": 0,
    "most": 4,
    "eff": {
@@ -188,7 +188,7 @@
   "cell": {
    "name": "Батарейка",
    "about": "Способность копится на 30% быстрее",
-   "icon": "skills",
+   "icon": "battery",
    "rare": 0,
    "most": 3,
    "eff": {
@@ -198,7 +198,7 @@
   "powder": {
    "name": "Порох в карманах",
    "about": "14% убитых взрываются среди своих",
-   "icon": "flame",
+   "icon": "powder",
    "rare": 1,
    "most": 2,
    "eff": {
@@ -208,7 +208,7 @@
   "match": {
    "name": "Последняя спичка",
    "about": "10% попаданий поджигают",
-   "icon": "rage",
+   "icon": "match",
    "rare": 1,
    "most": 3,
    "eff": {
@@ -218,7 +218,7 @@
   "ice": {
    "name": "Иней",
    "about": "5% попаданий замораживают",
-   "icon": "ab_stasis",
+   "icon": "frost",
    "rare": 1,
    "most": 3,
    "eff": {
@@ -238,7 +238,7 @@
   "grin": {
    "name": "Злая улыбка",
    "about": "Ярость копится на 40% быстрее",
-   "icon": "combo",
+   "icon": "grin",
    "rare": 0,
    "most": 2,
    "eff": {
@@ -248,7 +248,7 @@
   "purse": {
    "name": "Дырявый мешок",
    "about": "+40% черепов. Дыра маленькая",
-   "icon": "coins",
+   "icon": "purse",
    "rare": 0,
    "most": 2,
    "eff": {
@@ -268,7 +268,7 @@
   "edge": {
    "name": "На краю",
    "about": "+45% урона, когда здоровья меньше 40%",
-   "icon": "blood",
+   "icon": "edge",
    "rare": 1,
    "most": 2,
    "eff": {
@@ -278,7 +278,7 @@
   "thorn": {
    "name": "Колючая куртка",
    "about": "Кто ударил тебя, получает сдачи",
-   "icon": "hard",
+   "icon": "thorns",
    "rare": 1,
    "most": 2,
    "eff": {
@@ -288,7 +288,7 @@
   "bread": {
    "name": "Сухой паёк",
    "about": "После каждого боя +8% здоровья",
-   "icon": "regen",
+   "icon": "bread",
    "rare": 0,
    "most": 3,
    "eff": {
@@ -298,7 +298,7 @@
   "phoenix": {
    "name": "Перо Жар-птицы",
    "about": "Один раз за вылазку поднимет тебя с половиной здоровья",
-   "icon": "wings",
+   "icon": "feather",
    "rare": 2,
    "most": 1,
    "eff": {
@@ -308,7 +308,7 @@
   "song": {
    "name": "Песня метро",
    "about": "+1,5% урона за каждое комбо, до +60%",
-   "icon": "music",
+   "icon": "gramophone",
    "rare": 2,
    "most": 1,
    "eff": {
@@ -318,7 +318,7 @@
   "glass": {
    "name": "Стеклянный череп",
    "about": "+70% урона, но -30% здоровья",
-   "icon": "skull",
+   "icon": "glass_skull",
    "rare": 2,
    "most": 1,
    "eff": {
@@ -329,7 +329,7 @@
   "storm": {
    "name": "Глаз бури",
    "about": "+20% шанса двойного урона и +15% темпа",
-   "icon": "aim",
+   "icon": "storm_eye",
    "rare": 2,
    "most": 1,
    "eff": {
@@ -340,7 +340,7 @@
   "weak": {
    "name": "Проклятие: дрожь",
    "about": "-12% урона",
-   "icon": "trash",
+   "icon": "shake",
    "rare": -1,
    "most": 3,
    "eff": {
@@ -350,7 +350,7 @@
   "thin": {
    "name": "Проклятие: тонкая кожа",
    "about": "+15% получаемого урона",
-   "icon": "trash",
+   "icon": "thin_skin",
    "rare": -1,
    "most": 3,
    "eff": {
@@ -360,7 +360,7 @@
   "lead": {
    "name": "Проклятие: ватные ноги",
    "about": "-8% скорости бега",
-   "icon": "trash",
+   "icon": "lead_boots",
    "rare": -1,
    "most": 2,
    "eff": {

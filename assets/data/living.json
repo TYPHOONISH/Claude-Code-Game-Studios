@@ -385,13 +385,7 @@
  },
  "title": {
   "file": "res://assets/ui/title.jpg",
-  "scene": {
-   "_note": "src/title_scene.gd. road: far and near foot of the dead, px; tall: their height there and px more per px nearer; from: where they climb out; near: where the hunter lets nobody past; king: the crowned one, half the gap of the eyes, their height",
-   "logo": [412, 36], "moon": [1257, 98, 330], "king": [805, 290, 8, -27], "muzzle": [437, 437],
-   "dead": ["walker", "runner", "granny"], "crowd": 7, "pace": 34, "road": [452, 548], "tall": [118, 1.05], "from": [720, 1060], "near": 560,
-   "rest": [0.9, 2.2], "storm": [6, 12], "bolts": [[372, -10, 420, 250], [1470, -10, 1440, 120], [560, 20, 660, 300], [1120, 40, 1010, 300]],
-   "fog": ["#8a74ff", 0.34, 10], "embers": 110
-  },
+  "scene": {"_note": "src/title_scene.gd. king: the crowned one, half the gap of the eyes, their height; bats, leaves, flies: how many", "logo": [412, 36], "moon": [1257, 98, 330], "king": [805, 290, 8, -27], "storm": [6, 12], "bolts": [[372, -10, 420, 250], [1470, -10, 1440, 120], [560, 20, 660, 300], [1120, 40, 1010, 300]], "fog": ["#8a74ff", 0.34, 10], "embers": 110, "bats": 9, "leaves": 16, "flies": 22},
   "lamps": [
    {
     "kind": "candle",

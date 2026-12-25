@@ -68,7 +68,9 @@ static func has(key: String) -> bool:
 		return ResourceLoader.exists("res://assets/sprites/cast/%s/pistol.png" % key.trim_prefix("look_"))
 	if data().art.has(key):
 		return ResourceLoader.exists("res://assets/sprites/" + data().art[key])
-	if key.begins_with("foes"):
+	if data().get("story", {}).has(key):
+		return ResourceLoader.exists("res://assets/ui/story/s_%s.webp" % data().story[key][0])
+	if data().foes.has(key):
 		return ResourceLoader.exists(EnemyCast.file(data().foes[key][0], "act"))
 	var first: String = "res://assets/world/" + data().acts[key][0]
 	return ResourceLoader.exists(first + "_p0.webp") or ResourceLoader.exists(first + "_wall.webp")
@@ -123,6 +125,8 @@ func _process(dt: float) -> void:
 	elif main.mode in ["map", "missions", "loadout"]:          # what the next fight will want is fetched while he chooses
 		for key in main._parts():
 			ask(key)
+	elif main.mode == "scene":
+		main.ui.screens._want_moments(main.scene_id)
 	elif main.mode == "royale" or main.royale.on():
 		for k in main.royale.parts():
 			ask(k)

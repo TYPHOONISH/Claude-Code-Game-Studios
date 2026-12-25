@@ -608,6 +608,8 @@ func needs() -> Array:
 		kinds.merge(w)
 	if s.has("foe"):
 		kinds[s.foe] = true
+	if s.has("body"):
+		kinds[s.body] = true
 	return main.Packs.of_fight(s.place) + main.Packs.of_foes(kinds.keys())
 
 
@@ -619,7 +621,7 @@ func wants() -> Array:
 			act = maxi(act, int(c.act))
 	var out: Array = needs()
 	for a in range(1, act + 1):
-		for key in ["act%d" % a, "more%d" % a, "foes%d" % a]:
+		for key in ["act%d" % a, "more%d" % a, "foes%d" % a, "boss%d" % a]:
 			if main.Packs.data().acts.has(key) or main.Packs.data().foes.has(key):
 				out.append(key)
 	return out
@@ -869,7 +871,7 @@ func spawned(e: Dictionary, h: float) -> void:
 
 
 func _card(e: Dictionary) -> Array:
-	return [e.id, e.kind, snappedf(e.x, 0.01), snappedf(e.get("h", 2.4), 0.01), e.tone.to_html(), snappedf(e.hpmax, 0.1), e.get("trait", ""), int(e.get("marked", false))]
+	return [e.id, e.kind, snappedf(e.x, 0.01), snappedf(e.get("h", 2.4), 0.01), e.tone.to_html(), snappedf(e.hpmax, 0.1), e.get("trait", ""), int(e.get("marked", false)), e.get("body", "")]
 
 
 # ---------------------------------------------------------------- what comes in
@@ -1083,7 +1085,7 @@ func _place_enemy(c: Array) -> void:
 	var kind := str(c[1])
 	if not main.tuning.get(kind) is Dictionary or not main.tuning[kind].has("hp"):
 		return
-	var e: Dictionary = main._put_enemy(kind, float(c[2]), clampf(float(c[3]), 0.5, 9.0), Color.from_string(str(c[4]), Color.WHITE), maxf(1.0, float(c[5])))
+	var e: Dictionary = main._put_enemy(kind, float(c[2]), clampf(float(c[3]), 0.5, 9.0), Color.from_string(str(c[4]), Color.WHITE), maxf(1.0, float(c[5])), str(c[8]) if c.size() > 8 else "")
 	e.id = int(c[0])
 	e.nx = e.x
 	if c.size() > 7:

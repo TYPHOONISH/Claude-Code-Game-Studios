@@ -8,13 +8,13 @@ const DIM := Color(0.72, 0.72, 0.86)
 const BONE := Color(0.93, 0.9, 0.8)
 ## [disc, icon, name, what waits there]
 const KINDS := {
-	"fight": ["disc_red", "horde", "Бой", "Две-три волны, потом трофей на выбор."],
-	"elite": ["disc_violet", "crit", "Сильный враг", "Меченый с охраной. Больнее, зато трофей будет редким."],
-	"shop": ["disc_gold", "coins", "Торговец", "Мефодий меняет вещи на черепа. Откуда вещи, не спрашивай."],
-	"event": ["disc_blue", "scroll", "Неизвестность", "Там кто-то есть. Или что-то. Или никого, и это хуже."],
-	"fire": ["disc_green", "flame", "Костёр", "Можно отдохнуть или наточить трофей."],
-	"chest": ["disc_gold", "gift", "Тайник", "Редкий трофей, если повезёт."],
-	"boss": ["disc_red", "king", "Хозяин круга", "Пути назад нет. Победишь, получишь легенду."]}
+	"fight": ["disc_red", "t_fight", "Бой", "Две-три волны, потом трофей на выбор."],
+	"elite": ["disc_violet", "t_elite", "Сильный враг", "Меченый с охраной. Больнее, зато трофей будет редким."],
+	"shop": ["disc_gold", "t_shop", "Торговец", "Мефодий меняет вещи на черепа. Откуда вещи, не спрашивай."],
+	"event": ["disc_blue", "t_event", "Неизвестность", "Там кто-то есть. Или что-то. Или никого, и это хуже."],
+	"fire": ["disc_green", "t_fire", "Костёр", "Можно отдохнуть или наточить трофей."],
+	"chest": ["disc_gold", "t_chest", "Тайник", "Редкий трофей, если повезёт."],
+	"boss": ["disc_red", "t_boss", "Хозяин круга", "Пути назад нет. Победишь, получишь легенду."]}
 const GRADES := {-1: Color(0.62, 0.7, 0.5), 0: Color(0.55, 0.85, 1.0), 1: Color(0.86, 0.5, 1.0), 2: Color(1.0, 0.72, 0.2)}
 
 var screens: RefCounted
@@ -165,7 +165,10 @@ func draw() -> void:
 	if _was != _view():                          # every page of the run comes in anew
 		_was = _view()
 		ui._scr_t = 0.0
-	ui._veil(0.62 if _was == "map" else 0.8)
+	if ui._scenery("res://assets/ui/trail.webp"):
+		ui._veil(0.2 if _was == "map" else 0.6)
+	else:
+		ui._veil(0.62 if _was == "map" else 0.8)
 	match _was:
 		"map": _d_map()
 		"trophy": _d_trophy()
@@ -359,12 +362,11 @@ func _d_event() -> void:
 	_purse()
 	ui._frame("panel", Rect2(40, 140, 590, 480))
 	var c := Vector2(335, 256 + 3.0 * sin(ui._t * 1.9))
-	_glow(c, 72.0, Color(1.0, 0.55, 0.2) if e.id == "fire" else Color(0.55, 0.45, 1.0), 40.0 + (6.0 * sin(ui._t * 7.0) if e.id == "fire" else 4.0 * sin(ui._t * 2.0)))
-	if e.face != "":
-		ui._face(e.face, c, 74.0)
+	var pic: Texture2D = ui._maybe("res://assets/ui/events/%s.webp" % e.id)
+	if pic != null:
+		ui._crop(pic, Rect2(64, 160, 542, 192), 0.5 + 0.04 * sin(ui._t * 0.4), 18.0, 0.08)
 	else:
-		ui._disc(kd[0], c, 74.0)
-		ui._icon(kd[1], c, 50)
+		_event_disc(e, kd, c)
 	ui._fit(e.name, Vector2(335, 384), 36, 480, GOLD)
 	ui._para(e.text, Rect2(86, 402, 498, 176), 24, Color.WHITE, true)
 	if t.run().said != "":
@@ -381,6 +383,17 @@ func _d_event() -> void:
 		ui._icon(o.icon, r.position + Vector2(66, 58), 32, Color.WHITE if ok else Color(0.4, 0.4, 0.5))
 		_words(o.name, Rect2(r.position + Vector2(118, 22), Vector2(440, 72)), 25, Color.WHITE if ok else DIM)
 		ui._pop()
+
+
+## A meeting whose picture is not painted: the face of the one who waits there, or the sign of the place.
+func _event_disc(e: Dictionary, kd: Array, c: Vector2) -> void:
+	var ui: Control = _ui()
+	_glow(c, 72.0, Color(1.0, 0.55, 0.2) if e.id == "fire" else Color(0.55, 0.45, 1.0), 40.0 + 4.0 * sin(ui._t * 2.0))
+	if e.face != "":
+		ui._face(e.face, c, 74.0)
+	else:
+		ui._disc(kd[0], c, 74.0)
+		ui._icon(kd[1], c, 50)
 
 
 func _d_clear() -> void:

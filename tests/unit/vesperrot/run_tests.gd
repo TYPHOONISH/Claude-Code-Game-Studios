@@ -39,6 +39,7 @@ func _initialize() -> void:
 	_test_quick_tap(game)
 	_test_coop(game)
 	_test_foes(game)
+	_test_bodies(game)
 	_test_gear(game)
 	_test_menus(game)
 	_test_showroom(game)
@@ -226,7 +227,8 @@ func _test_monsters(g: Node3D) -> void:
 func _test_foes(g: Node3D) -> void:
 	var foes: Array = []
 	for key in g.Packs.data().foes:
-		foes += g.Packs.data().foes[key]
+		if key.begins_with("foes"):
+			foes += g.Packs.data().foes[key]
 	check(foes.size() == 48, "two monsters for each of the 24 locations")
 	var met := {}
 	for i in range(g.tuning.missions.size()):
@@ -246,6 +248,41 @@ func _test_foes(g: Node3D) -> void:
 			check(g.tuning.throws.has(d.look), "%s throws something known" % k)
 	for m in g.tuning.missions:
 		check(not g.tuning.rogue.locals.get(m.place, []).filter(func(k: String) -> bool: return k in foes).is_empty(), "%s has a monster of its own" % m.place)
+
+
+## The bosses of the stages: each has a body of his own that nobody of the crowd wears (tools/boss_bodies.py).
+func _test_bodies(g: Node3D) -> void:
+	var worn := {}
+	for m in g.tuning.missions:
+		if not m.has("boss_name"):
+			continue
+		var b: String = m.get("body", "")
+		if b == "":
+			check(m.id in ["lab_heart", "roof_third"], "%s has a boss of his own" % m.id)
+			continue
+		check(not worn.has(b) and not g.tuning.has(b), "%s is met once" % b)
+		worn[b] = true
+		var c: Dictionary = g.EnemyCast.data().get(b, {})
+		check(c.get("walk", []).size() == 4 and c.get("act", []).size() == 8 and ResourceLoader.exists(g.EnemyCast.file(b, "walk")), "%s has all his pictures" % b)
+		check(g.Packs.of_foes([b]).size() == 1, "%s is in one part" % b)
+	var i: int = g.mission_index("metro_08")
+	g._set_mission(i)
+	g.mode = "play"
+	g._start_run()
+	g.enemies.clear()
+	check("b_metro_08" in g._run_looks() and not "b_metro_08" in g._run_kinds(), "his pictures are loaded, his strength is that of his kind")
+	g._spawn("foe")
+	var e: Dictionary = g.enemies.back()
+	check(e.kind == "sieve" and e.node.kind == "b_metro_08", "the inspector wears his own body")
+	e.node.headless = false
+	g._dismember(e, "katana")
+	check(not e.node.headless, "and stays in one piece")
+	g._spawn("sieve")
+	check(g.enemies.back().node.kind == "sieve", "the crowd does not")
+	g.enemies.clear()
+	g.game_mode = "horde"
+	check(g.boss_body("boss").begins_with("b_"), "the endless night borrows one of them")
+	g._set_mission(i)
 
 
 ## The six abilities: opened by the story, charged by kills, paid for, and what each does.

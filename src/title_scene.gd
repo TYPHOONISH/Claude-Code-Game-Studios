@@ -1,9 +1,8 @@
-## What happens on the first screen, on top of its painted picture: the dead come out of the fog and the hunter shoots
-## them down, lightning strikes over the mountain, the logo beats and burns, embers fly. Lies in the coordinates of the
+## What happens on the first screen, on top of its painted picture; nobody fights there: fog drifts, bats cross the moon,
+## leaves blow past, fireflies wander, lightning strikes over the mountain, the logo beats and burns, embers fly. Lies in the coordinates of the
 ## picture (1560 x 720). Numbers: TITLE in assets/data/living.json.
 extends Node2D
 
-const EnemyCast := preload("res://src/enemy_cast.gd")
 const Living := preload("res://src/living_picture.gd")
 const LOGO := "res://assets/ui/title_logo.webp"
 const GLOW := "res://assets/ui/title_glow.png"
@@ -17,15 +16,6 @@ var thrift := 0.0                     # 0 everything, 1 the least (weak phones)
 var cfg := {}
 var clock := 0.0
 var _rng := RandomNumberGenerator.new()
-var _dead: Array = []                 # who is on the road: {kind, x, y, at, hp, fall, step}
-var _next := 0.4
-var _line := 0
-var _kind := 0
-var _aim := 1.6                       # until the next burst
-var _burst := 0                       # shots left in it
-var _flash := 0.0                     # of the muzzle
-var _tracers: Array = []              # [from, to, age]
-var _bits: Array = []                 # [at, speed, age, life, size, colour]
 var _bolt := PackedVector2Array()
 var _bolt_t := 9.0
 var _storm := 2.5                     # until the next lightning
@@ -34,7 +24,6 @@ var _light: Node2D                    # everything that shines
 var _logo: Sprite2D
 var _fire: Sprite2D
 var _fire_mat: ShaderMaterial
-var _sheets := {}
 var _hearth: Polygon2D                # the fire round the button
 var _hearth_mat: ShaderMaterial
 var _lit := Rect2()                   # the button it is laid round
@@ -72,38 +61,16 @@ func setup(numbers: Dictionary) -> void:
 		_embers.append([_rng.randf(), _rng.randf(), _rng.randf(), _rng.randf()])
 
 
-## The pictures of the dead come one by one while the screen is already alive.
-func _fetch() -> void:
-	if clock > 0.5 + 0.4 * _sheets.size():
-		var k: String = cfg.dead[_sheets.size()]
-		_sheets[k] = load(EnemyCast.file(k, "walk"))
-
-
 func _process(dt: float) -> void:
 	if not is_visible_in_tree():
-		_sheets.clear()                          # their pictures are heavy: the phone needs the room elsewhere
-		_dead.clear()
 		return
 	dt = minf(dt, 0.05)
 	clock += dt
-	if _sheets.size() < cfg.dead.size():
-		_fetch()
-	_walk(dt)
-	_shoot(dt)
 	_bolt_t += dt
 	_storm -= dt
 	if _storm < 0.0:
 		_storm = _rng.randf_range(cfg.storm[0], cfg.storm[1])
 		_strike()
-	for b in _bits:
-		b[1].y += b[6] * dt
-		b[0] += b[1] * dt
-		b[2] += dt
-	_bits = _bits.filter(func(b: Array) -> bool: return b[2] < b[3])
-	for s in _tracers:
-		s[2] += dt
-	_tracers = _tracers.filter(func(s: Array) -> bool: return s[2] < 0.12)
-	_flash = maxf(0.0, _flash - dt * 9.0)
 	var beat := _heart()
 	_logo.scale = Vector2.ONE * (1.004 + 0.016 * beat)
 	_logo.rotation = 0.004 * sin(clock * 0.9)
@@ -128,85 +95,6 @@ func _heart() -> float:
 	return exp(-pow((u - 0.15) * 11.0, 2.0)) + 0.6 * exp(-pow((u - 0.42) * 11.0, 2.0))
 
 
-func _tall(y: float) -> float:
-	return float(cfg.tall[0]) + (y - float(cfg.road[0])) * float(cfg.tall[1])
-
-
-func _walk(dt: float) -> void:
-	_next -= dt
-	var most := int(cfg.crowd) - int(round(2.0 * thrift))
-	if _next < 0.0 and not _sheets.is_empty() and _dead.size() < most:
-		_next = _rng.randf_range(0.5, 1.4)
-		_line = (_line + 2) % 5                        # five tracks from far to near, never the same twice in a row
-		var y := lerpf(cfg.road[0], cfg.road[1], (_line + _rng.randf() * 0.6) / 4.6)
-		_kind = (_kind + _rng.randi_range(1, 2)) % _sheets.size()
-		_dead.append({"kind": _sheets.keys()[_kind], "x": _rng.randf_range(cfg.from[0], cfg.from[1]) + (y - float(cfg.road[0])) * 0.9, "y": y, "age": 0.0, "hp": _rng.randi_range(2, 3), "fall": -1.0, "hit": 0.0, "step": _rng.randf() * 8.0, "pace": _rng.randf_range(0.8, 1.25)})
-		for i in range(6):
-			_puff(Vector2(_dead.back().x, y), Color(0.55, 0.35, 0.95, 0.5))
-	for e in _dead:
-		e.age += dt
-		e.hit = maxf(0.0, e.hit - dt * 6.0)
-		if e.fall >= 0.0:
-			e.fall += dt
-		elif e.age > 0.9:
-			var v: float = float(cfg.pace) * e.pace * _tall(e.y) / 150.0
-			for o in _dead:                             # nobody treads on the heels of the one in front
-				if o != e and o.fall < 0.0 and o.x < e.x and e.x - o.x < 95.0 and absf(o.y - e.y) < 40.0:
-					v *= 0.35
-			e.x -= v * dt * (1.0 - 0.8 * e.hit)
-			e.y += v * dt * 0.10
-			e.step += dt * 9.0 * e.pace * (1.0 - e.hit)
-	_dead = _dead.filter(func(e: Dictionary) -> bool: return e.fall < 1.1 and e.x > float(cfg.near) - 60.0)
-	_dead.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.y < b.y)
-
-
-## The nearest of those who stand, the hunter's next target; empty when nobody is near.
-func _target() -> Dictionary:
-	var best := {}
-	for e in _dead:
-		if e.fall < 0.0 and e.age > 1.2 and (best.is_empty() or e.x < best.x):
-			best = e
-	return best
-
-
-func _shoot(dt: float) -> void:
-	_aim -= dt
-	if _aim > 0.0:
-		return
-	var e := _target()
-	if e.is_empty():
-		_aim = 0.4
-		_burst = 0
-		return
-	if _burst <= 0:
-		_burst = _rng.randi_range(3, 5)
-	_burst -= 1
-	_aim = 0.11 if _burst > 0 else _rng.randf_range(cfg.rest[0], cfg.rest[1])
-	var from := Vector2(cfg.muzzle[0], cfg.muzzle[1])
-	var h := _tall(e.y)
-	var to := Vector2(e.x + _rng.randf_range(-8, 8), e.y - h * _rng.randf_range(0.45, 0.8))
-	_flash = 1.0
-	_tracers.append([from, to, 0.0])
-	heard.emit("shot")
-	e.hit = 1.0
-	e.x += 5.0
-	e.hp -= 1
-	for i in range(7):
-		var a := _rng.randf_range(-0.9, 0.9)
-		_bits.append([to, Vector2(cos(a), sin(a) - 0.3) * _rng.randf_range(90, 330), 0.0, _rng.randf_range(0.25, 0.5), _rng.randf_range(5, 11), Color(1.0, _rng.randf_range(0.35, 0.8), 0.2), 500.0])
-	_bits.append([from + Vector2(-60, -6), Vector2(_rng.randf_range(-90, -40), -210), 0.0, 0.55, 7.0, Color(1.0, 0.8, 0.3), 900.0])
-	if e.hp <= 0:
-		e.fall = 0.0
-		_burst = 0
-		_aim = _rng.randf_range(cfg.rest[0], cfg.rest[1])
-		for i in range(int(16.0 - 8.0 * thrift)):
-			_bits.append([Vector2(e.x + _rng.randf_range(-24, 24), e.y - h * _rng.randf()), Vector2(_rng.randf_range(-40, 90), _rng.randf_range(-150, -30)), -_rng.randf() * 0.4, _rng.randf_range(0.7, 1.4), _rng.randf_range(6, 15), Color(0.75, 0.3, 1.0) if i % 3 > 0 else Color(1.0, 0.35, 0.5), -40.0])
-
-
-func _puff(at: Vector2, col: Color) -> void:
-	_bits.append([at + Vector2(_rng.randf_range(-30, 30), 0), Vector2(_rng.randf_range(-40, 40), _rng.randf_range(-90, -20)), 0.0, _rng.randf_range(0.5, 1.0), _rng.randf_range(14, 30), col, 20.0])
-
-
 func _strike() -> void:
 	_bolt_t = 0.0
 	_bolt.clear()
@@ -219,37 +107,36 @@ func _strike() -> void:
 	heard.emit("thunder")
 
 
-## The dead with their shadows, and the fog between them and in front.
+## Fog, bats before the moon and leaves in the wind.
 func _draw() -> void:
 	var fog := Color(cfg.fog[0])
 	for i in range(int(cfg.fog[2]) - int(3.0 * thrift)):
 		var u := fposmod(clock * (0.010 + 0.004 * (i % 3)) + i * 0.137, 1.0)
 		_soft(self, Vector2(-200.0 + 1960.0 * u, 428.0 + 9.0 * sin(clock * 0.5 + i * 2.0)), Vector2(230, 46), Color(fog, float(cfg.fog[1]) * sin(u * PI)), Living.puff())
-	for e in _dead:
-		var d: Dictionary = EnemyCast.data()[e.kind]
-		var f: Dictionary = d.walk[int(e.step) % d.walk.size()]
-		var h := _tall(e.y)
-		var k := h / float(d.tall)
-		var up := clampf(e.age / 0.9, 0.0, 1.0)                    # climbs out of the fog
-		var a := up
-		var turn := 0.0
-		var foot := Vector2(e.x, e.y)
-		if e.fall >= 0.0:
-			var u: float = clampf(e.fall / 0.42, 0.0, 1.0)
-			turn = u * u * 1.45
-			foot.x += 26.0 * u
-			a = 1.0 - smoothstep(0.55, 1.05, e.fall)
-		_soft(self, foot, Vector2(h * 0.36, h * 0.07), Color(0, 0, 0, 0.55 * a), Living.puff())
-		var far := 1.0 - clampf((e.y - float(cfg.road[0])) / (float(cfg.road[1]) - float(cfg.road[0])), 0.0, 1.0)
-		var col := Color(0.80, 0.78, 0.95).lerp(Color.WHITE, 1.0 - 0.75 * far)
-		col = col.lerp(Color(2.2, 1.5, 1.3), e.hit * 0.6)
-		var src := Rect2(f.rect[0], f.rect[1], f.rect[2], f.rect[3])
-		draw_set_transform_matrix(Transform2D(turn, foot + Vector2(0, 14.0 * (1.0 - up))) * Transform2D(0.0, Vector2(-k, k), 0.0, Vector2.ZERO))
-		draw_texture_rect_region(_sheets[e.kind], Rect2(-Vector2(f.at[0], f.at[1]), src.size), src, Color(col, a))
-		draw_set_transform_matrix(Transform2D.IDENTITY)
 	for i in range(int(cfg.fog[2]) - int(3.0 * thrift)):
 		var u := fposmod(clock * (0.018 + 0.006 * (i % 3)) + i * 0.171, 1.0)
 		_soft(self, Vector2(1800.0 - 2040.0 * u, 575.0 + 30.0 * (i % 3) + 12.0 * sin(clock * 0.6 + i)), Vector2(300, 60), Color(fog, float(cfg.fog[1]) * 0.8 * sin(u * PI)), Living.puff())
+	for i in range(int(cfg.bats)):                         # a flock crosses the moon, then the sky is empty for a while
+		var u := fposmod(clock * 0.045 + 0.55, 1.0) * 1.9 - 0.1 * float(i % 4) - 0.02 * i
+		if u < 0.0 or u > 1.0:
+			continue
+		var w := (0.7 + 0.12 * (i * 7 % 5)) * (1.25 - 0.55 * u)
+		var at := Vector2(1640.0 - 1050.0 * u, 60.0 + 26.0 * (i * 5 % 7) + 34.0 * sin(u * 7.0 + i * 1.9))
+		var flap := sin(clock * (13.0 + i % 3) + i * 1.3)
+		for s in [-1.0, 1.0]:
+			var top := at + Vector2(s * 13.0, -9.0 * flap - 3.0) * w      # a wing: two pieces, whatever way it is folded
+			var low := at + Vector2(s * 9.0, 5.0 - 2.0 * flap) * w
+			for piece in [[at + Vector2(0, -3) * w, top, low, at + Vector2(0, 7) * w], [top, at + Vector2(s * 27.0, -15.0 * flap + 3.0) * w, at + Vector2(s * 18.0, 4.0 - 5.0 * flap) * w, low]]:
+				draw_primitive(PackedVector2Array(piece), PackedColorArray([Color(0.05, 0.03, 0.1)]), PackedVector2Array())
+	for i in range(int(float(cfg.leaves) * (1.0 - 0.6 * thrift))):
+		var u := fposmod(clock * (0.07 + 0.02 * (i % 4)) + i * 0.217, 1.0)
+		var at := Vector2(1680.0 - 1840.0 * u, 250.0 + 63.0 * (i * 5 % 8) + 60.0 * sin(u * 8.0 + i * 2.1))
+		var size := 6.0 + 2.2 * (i * 3 % 4)
+		draw_set_transform(at, clock * (1.2 + 0.4 * (i % 3)) + i, Vector2(1.0, 0.35 + 0.65 * absf(sin(clock * 2.3 + i))))
+		var tone := Color(0.55, 0.2, 0.1, sin(u * PI)) if i % 2 == 0 else Color(0.66, 0.36, 0.1, sin(u * PI))
+		draw_colored_polygon(PackedVector2Array([Vector2(-1.3, 0) * size, Vector2(-0.7, -0.45) * size, Vector2(0.0, -0.55) * size, Vector2(0.7, -0.35) * size, Vector2(1.4, 0) * size, Vector2(0.7, 0.35) * size, Vector2(0.0, 0.55) * size, Vector2(-0.7, 0.45) * size]), tone)
+		draw_line(Vector2(-2.0, 0) * size, Vector2(1.1, 0) * size, tone.darkened(0.45), 1.6)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## All that shines: the moon, the crown on the mountain, the logo's halo, lightning, shots, embers.
@@ -283,24 +170,11 @@ func _draw_light() -> void:
 			on.draw_polyline(_bolt, Color(0.6, 0.45, 1.0, 0.5 * v), 13.0)
 			on.draw_polyline(_bolt, Color(0.95, 0.9, 1.0, v), 4.0)
 			_soft(on, _bolt[0], Vector2(170, 120), Color(0.7, 0.55, 1.0, 0.7 * v))
-	# the shot
-	if _flash > 0.0:
-		var m := Vector2(cfg.muzzle[0], cfg.muzzle[1])
-		_soft(on, m, Vector2.ONE * 150.0 * _flash, Color(1.0, 0.55, 0.15, 0.55))
-		for i in range(5):
-			_ray(on, m, 0.25 + (i - 2) * 0.42, 0.15, 0.0, (74.0 - 16.0 * absi(i - 2)) * _flash, Color(1.0, 0.8, 0.35, 0.95))
-		_soft(on, m, Vector2.ONE * 22.0 * _flash, Color(1, 1, 0.9, 1.0))
-		_soft(on, m + Vector2(-130, -60), Vector2(130, 240), Color(1.0, 0.5, 0.15, 0.20 * _flash))
-	for s in _tracers:
-		var u: float = s[2] / 0.12
-		var from: Vector2 = s[0].lerp(s[1], clampf(u * 1.4 - 0.4, 0.0, 1.0))
-		var to: Vector2 = s[0].lerp(s[1], clampf(u * 2.2, 0.0, 1.0))
-		on.draw_line(from, to, Color(1.0, 0.6, 0.2, 0.5), 9.0)
-		on.draw_line(from, to, Color(1.0, 0.95, 0.7, 0.95), 3.0)
-	for b in _bits:
-		if b[2] >= 0.0:
-			var u: float = b[2] / b[3]
-			_soft(on, b[0], Vector2.ONE * float(b[4]) * (1.0 - 0.5 * u), Color(b[5], b[5].a * (1.0 - u)))
+	for i in range(int(float(cfg.flies) * (1.0 - 0.6 * thrift))):          # fireflies over the graves
+		var c := Vector2(520.0 + 1000.0 * fposmod(i * 0.377, 1.0) + 60.0 * sin(clock * 0.37 + i * 1.7), 400.0 + 130.0 * fposmod(i * 0.619, 1.0) + 34.0 * sin(clock * 0.53 + i * 2.9))
+		var v := pow(maxf(0.0, sin(clock * 1.1 + i * 1.31)), 2.0)
+		_soft(on, c, Vector2.ONE * 19.0, Color(0.3, 1.0, 0.45, 0.5 * v))
+		_soft(on, c, Vector2.ONE * 4.0, Color(0.9, 1.0, 0.7, v))
 	# embers: the far ones small and slow, a few big blurred ones right before the eyes
 	for i in range(int(_embers.size() * (1.0 - 0.6 * thrift))):
 		var p: Array = _embers[i]

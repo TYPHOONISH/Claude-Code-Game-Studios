@@ -34,7 +34,7 @@ func drop() -> void:
 
 ## Where the torso is now: it breathes, follows the head a little and bends down with it.
 func chest(h: RefCounted, clock: float) -> Vector2:
-	return Vector2(lerpf(h.mid(), float(h.head.x), 0.35), minf(0.0, (float(h.head.y) - float(h.d.titan.high)) * 0.55) + 0.05 * sin(clock * 1.6))
+	return Vector2(float(h.torso.x), minf(0.0, (float(h.head.y) - float(h.d.titan.high)) * 0.85) + 0.05 * sin(clock * 1.6))
 
 
 func body(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted) -> void:
@@ -80,6 +80,86 @@ func _head(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted, tone
 	c.draw_set_transform(Vector2.ZERO)
 
 
+## The arm is one painting for every pose, from the shoulder ring to the finger tips: it is turned and a little stretched so that
+## the hand is where it has to be and the ring sits on the shoulder. The rest is done by the body, which comes along.
+func _whole_arm(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted, q: Dictionary, s: float, t: Vector2, to: Vector2, shade: Color) -> void:
+	var a: Dictionary = cut.arm
+	var pose := String(q.pose)
+	match pose:
+		"open": pose = "hold"
+		"fist": pose = "raised" if float(q.y) > 2.6 else "smash"
+		"flat": pose = "palm" if float(q.lie) > 0.0 else "sweep"
+		_: pose = "stump"
+	var r: Array = a[pose]
+	var k: float = float(h.d.titan.arm) / float(a.tall) * U
+	var flip := Vector2(-s, 1.0)
+	var at: Array = cut.torso.arm
+	var ring: Vector2 = l.at(t.x + s * float(at[0]), t.y + float(cut.torso.top) + float(at[1]))
+	var ring_px := Vector2(r[4], r[5])
+	var hand_px := Vector2(r[6], r[7])
+	var turn := 0.05 * sin(clock * 1.7 + s)
+	var long := 1.0
+	var pin: Vector2 = ring_px
+	var where: Vector2 = ring
+	if pose != "stump":
+		var bone := (ring_px - hand_px) * flip * k
+		var want := ring - to
+		turn = clampf(wrapf(want.angle() - bone.angle(), -PI, PI), -1.6, 1.6)
+		long = clampf(want.length() / bone.length(), 0.8, 1.35)
+		pin = hand_px
+		where = to
+	c.draw_set_transform_matrix(Transform2D(turn, where) * Transform2D(0.0, flip * k * long, 0.0, Vector2.ZERO))
+	c.draw_texture_rect_region(tex.arm, Rect2(-pin, Vector2(r[2], r[3])), Rect2(r[0], r[1], r[2], r[3]), shade)
+	c.draw_set_transform(Vector2.ZERO)
+	if tex.has("pad"):
+		var size: Vector2 = tex.pad.get_size() * (float(cut.pad.wide) * U / float(tex.pad.get_size().x))
+		c.draw_set_transform(ring, turn * 0.25, Vector2(-s, 1.0))
+		c.draw_texture_rect(tex.pad, Rect2(-size * 0.5, size), false, shade.lerp(Color.WHITE, 0.35))
+		c.draw_set_transform(Vector2.ZERO)
+
+
+## The depth under the arena: it hides the floor of the place, the platform hangs over it.
+func deep(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted) -> void:
+	var tone := Color(String(h.b.tone))
+	var dark := tone.lerp(Color(0.1, 0.08, 0.16), 0.75).darkened(0.72)
+	var a: Vector2 = l.at(-9.0, 1.5)
+	var b: Vector2 = l.at(float(h.d.titan.wide) + 9.0, 0.1)
+	var low: float = l.at(0.0, -4.0).y
+	c.draw_polygon(PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]), PackedColorArray([Color(dark, 0.0), Color(dark, 0.0), dark, dark]))
+	c.draw_rect(Rect2(a.x, b.y, b.x - a.x, low - b.y), dark)
+	for i in range(9):
+		var x := fposmod(i * 3.7 + clock * (0.16 + 0.05 * (i % 3)), float(h.d.titan.wide) + 8.0) - 4.0
+		c.draw_set_transform(l.at(x, -0.5 - 0.35 * (i % 3)), 0.0, Vector2(1.0, 0.36))
+		l.Living.spot(c, Vector2.ZERO, 2.6 * U, Color(tone.darkened(0.6), 0.22))
+	c.draw_set_transform(Vector2.ZERO)
+
+
+## The hanging platform the hero stands on, as long as the arena; its middle piece is repeated.
+func stage(c: CanvasItem, l: Node2D, U: float, h: RefCounted) -> void:
+	if not tex.has("platform"):
+		return
+	var q: Dictionary = cut.platform
+	var w := float(q.all[2])
+	var tall := float(q.all[3])
+	var a := float(q.again[0])
+	var b := float(q.again[1])
+	var room := float(h.d.titan.wide) + 1.4
+	var n := maxi(0, roundi((room / float(h.d.titan.plank) - w) / (b - a)))
+	var k := room / (w + n * (b - a)) * U
+	var p: Vector2 = l.at(-0.7, 0.0) - Vector2(0.0, float(q.top) * k)
+	var parts: Array = [[0.0, b]]
+	for i in range(n):
+		parts.append([a, b])
+	parts.append([b, w])
+	for part in parts:
+		var size := Vector2(part[1] - part[0], tall)
+		if part[0] == 0.0 or part[1] == w:             # the chains go on out of the picture
+			var up := float(q.top) * 0.6
+			c.draw_texture_rect_region(tex.platform, Rect2(p - Vector2(0.0, up * k - 1.0), Vector2(size.x, up) * k), Rect2(part[0], 0.0, size.x, up))
+		c.draw_texture_rect_region(tex.platform, Rect2(p, size * k + Vector2(1.0, 0.0)), Rect2(part[0], 0.0, size.x, tall))
+		p.x += size.x * k
+
+
 ## One arm: the hand keeps its shape, the elbow stands up and out, the bones stretch only when the hand is too far.
 func arm(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted, which: String) -> void:
 	var s: float = h.side(which)
@@ -96,39 +176,7 @@ func arm(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted, which:
 	if q.lie > 0.0:
 		shade = shade.lerp(Color(1.25, 1.2, 1.1), 0.5 + 0.5 * sin(clock * 9.0))
 	if tex.has("arm"):
-		var a: Dictionary = cut.arm
-		var r: Array = a[q.pose]
-		var k: float = float(a.wide) * U / float(a.open[2]) * near
-		var wrist: float = float(r[4])                 # above it the picture may be stretched, below it is the hand
-		var hand := Rect2(r[0], r[1] + wrist, r[2], r[3] - wrist)
-		var bone := Rect2(r[0], r[1], r[2], wrist)
-		var w: float = float(r[2]) * k
-		var tall: float = hand.size.y * k
-		var fore := bone.size.y * k + tall * 0.75     # from the elbow to the middle of the hand
-		var upper := bone.size.y * k * 0.85
-		from = l.at(t.x + s * float(cut.torso.get("arm", [5.6, 2.3])[0]), t.y + float(cut.torso.get("arm", [5.6, 2.3])[1]))
-		var span := clampf(from.distance_to(to), 1.0, 9999.0)
-		var over := maxf(1.0, span / (fore + upper) * 1.02)
-		fore *= over
-		upper *= over
-		var on := clampf((span * span + upper * upper - fore * fore) / (2.0 * span), -upper, upper)
-		var dir := (to - from) / span
-		var out := Vector2(-dir.y, dir.x)
-		if out.y > 0.0:
-			out = -out
-		var elbow := from + dir * on + out * sqrt(maxf(0.0, upper * upper - on * on))
-		var up := from - elbow
-		c.draw_set_transform(elbow, up.angle() - PI * 0.5, Vector2(-s, 1.0))
-		var full: Array = a.open                       # the upper arm wears the sleeve of the forearm, darker
-		var wide_up: float = float(full[2]) * k * 1.05
-		c.draw_texture_rect_region(tex.arm, Rect2(-wide_up * 0.5, -wide_up * 0.12, wide_up, up.length() + wide_up * 0.2), Rect2(full[0], full[1], full[2], full[4]), Color(shade.r * 0.62, shade.g * 0.58, shade.b * 0.66))
-		way = elbow - to
-		far = way.length()
-		turn = way.angle() + PI * 0.5
-		c.draw_set_transform(to, turn, Vector2(-s, 1.0))
-		c.draw_texture_rect_region(tex.arm, Rect2(-w * 0.5, -far, w, maxf(4.0, far - tall * 0.75 + 1.0)), bone, shade)
-		c.draw_texture_rect_region(tex.arm, Rect2(-w * 0.5, -tall * 0.75, w, tall), hand, shade)
-		c.draw_set_transform(Vector2.ZERO)
+		_whole_arm(c, l, U, clock, h, q, s, t, to, shade)
 		return
 	var tone := Color(String(h.b.tone)).darkened(0.5) * shade
 	var side := way.normalized().orthogonal() * U

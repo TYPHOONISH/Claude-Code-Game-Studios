@@ -97,7 +97,22 @@ def main():
     rgb = np.where(outside[..., None], door[..., :3], door[..., :3] * a + haze * (1 - a))
     full = np.dstack([rgb, np.where(outside, door[..., 3], 255)]).astype(np.uint8)
     W.put(sized(trim(Image.fromarray(full)), 860), "carriage_exit")
+    drawn()
+
+
+def drawn():
+    """The second drawing of the seats and of the passage between two cars takes the place of the first."""
+    for sheet, names, high in (("d_seats", ["b0", "b1"], 420), ("d_front", ["f0", "f2"], 420), ("d_side", ["p0", "p1"], 320)):
+        found = sorted((p for p in pieces_at(cut(sheet), 6) if p[0].height > 90), key=lambda p: p[1])
+        assert len(found) == 2, (sheet, len(found))
+        for (im, *_), name in zip(found, names):
+            if sheet != "d_side":
+                a = np.asarray(im).astype(float)
+                a[..., :3] = 255 * np.clip(a[..., :3] / 255 * 1.12, 0, 1) ** (0.72 if sheet == "d_front" else 0.9)
+                im = Image.fromarray(a.astype(np.uint8))
+            W.put(sized(trim(im), high), "carriage_" + name)
+    W.put(Image.fromarray(cut("d_gang")).resize((1023, 1120), Image.LANCZOS), "carriage_gang")
 
 
 if __name__ == "__main__":
-    main()
+    drawn() if "drawn" in sys.argv else main()

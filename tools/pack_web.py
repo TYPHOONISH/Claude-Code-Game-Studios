@@ -27,6 +27,8 @@ for key, kinds in told["foes"].items():
     later[key] = [f for k in kinds for f in sorted(glob.glob(os.path.join(root, "assets", "sprites", "cast", "enemies", k + "_*.webp")))]
 for key, one in told["art"].items():
     later[key] = sorted(glob.glob(os.path.join(root, "assets", "sprites", os.path.dirname(one), "*.webp")))
+for key, scenes in told.get("story", {}).items():
+    later[key] = [os.path.join(root, "assets", "ui", "story", "s_%s.webp" % s) for s in scenes]
 for look in told["looks"]:
     later["look_" + look] = sorted(glob.glob(os.path.join(root, "assets", "sprites", "cast", look, "*.png")))
 # the crouching and crawling poses are worn in the royale only

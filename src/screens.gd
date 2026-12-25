@@ -271,7 +271,7 @@ func _l_map(L: Dictionary) -> void:
 	if act > 1:
 		L["act_back"] = _b(874, 12, 54, 58, "", "violet", {"arrow": -1.0})
 	L["modes"] = _b(150 - ui._ox * 0.72, 542, 236, 78, Words.t("РЕЖИМЫ"), "violet", {"ic": "cup", "size": 27, "dot": "modes"})
-	L["duo"] = _b(150 - ui._ox * 0.72, 628, 236, 78, Words.t("ЛОББИ"), "red", {"ic": "skins", "size": 28})
+	L["duo"] = _b(150 - ui._ox * 0.72, 628, 236, 78, Words.t("ЛОББИ"), "red", {"ic": "friends", "size": 28})
 	L["profile"] = {"rect": Rect2(12, 8, 318, 62), "label": "", "hidden": true, "col": Color.WHITE}
 	L["go_title"] = {"rect": Rect2(26 - ui._ox * 0.72, 624, 84, 84), "label": "", "col": Color.WHITE, "round": "home"}
 	if chapter_open(spot()):
@@ -514,7 +514,7 @@ func _l_settings(L: Dictionary) -> void:
 	L["how"] = _b(660, 456, 554, 74, Words.t("КАК ИГРАТЬ"), "grey", {"ic": "book", "size": 24})
 	L["gfx"] = _b(340, 456, 274, 74, Words.t(main.Quality.label(int(main.meta.s.set.gfx))), "violet", {"size": 26})
 	if known:
-		L["account"] = _b(76, 542, 538, 74, Words.t("АККАУНТ"), "violet", {"ic": "skins", "size": 24})
+		L["account"] = _b(76, 542, 538, 74, Words.t("АККАУНТ"), "violet", {"ic": "card", "size": 24})
 	if back_to == "pause":
 		L["to_pause"] = _b(660, 542, 554, 74, Words.t("НАЗАД"), "red", {"ic": "back", "size": 26})
 	else:
@@ -2004,7 +2004,10 @@ func _d_diary() -> void:
 		var th := Rect2(r.position + Vector2(16, 16), Vector2(r.size.x - 32, r.size.y - 68))
 		var pic := String(sc.lines[0].get("pic", ""))
 		var mi: int = main.scene_mission(id) if not id.begins_with("meet_") else -1
-		if pic != "" and ui._maybe(FACE_DIR + pic + ".webp") != null:
+		_want_moments(id)
+		if moment(id) != null:
+			ui._crop(moment(id), th)
+		elif pic != "" and ui._maybe(FACE_DIR + pic + ".webp") != null:
 			ui._crop(ui._maybe(FACE_DIR + pic + ".webp"), th)
 		elif mi >= 0:
 			ui._thumb(main.tuning.missions[mi].place, th, mi)
@@ -2130,6 +2133,18 @@ func _line_time() -> float:
 	return String(_line().text).length() / 42.0
 
 
+## The painted moment of a scene, null when it has none or its part (story1 to story4) is still on its way.
+func moment(id: String) -> Texture2D:
+	return ui._maybe(FACE_DIR + "s_" + id + ".webp")
+
+
+## Fetches the moments of the act a scene belongs to.
+func _want_moments(id: String) -> void:
+	for key in main.Packs.data().story:
+		if main.Packs.data().story[key].has(id):
+			main.packs.ask(key)
+
+
 func _d_scene() -> void:
 	var ln := _line()
 	var full: Rect2 = ui.whole()
@@ -2142,7 +2157,11 @@ func _d_scene() -> void:
 		var off := Vector2(sin(ui._t * 0.17) * 0.4, cos(ui._t * 0.13) * 0.4) * (sz - full.size) * 0.5
 		ui.draw_texture_rect(pic, Rect2(full.get_center() - sz * 0.5 + off, sz), false)
 	else:
-		ui._veil(0.35)
+		var art := moment(main.scene_id)
+		if art != null:
+			var far := art.get_size() * maxf(full.size.x / art.get_width(), full.size.y / art.get_height()) * (1.05 + 0.03 * sin(ui._t * 0.21))
+			ui.draw_texture_rect(art, Rect2(full.get_center() - far * 0.5 + Vector2(sin(ui._t * 0.17) * 0.4, 0.0) * (far - full.size) * 0.5, far), false)
+		ui._veil(0.35 if art == null else 0.12)
 		var cast := []                               # everyone who speaks in this scene stands on the stage
 		for l in main.meta.story.scenes[main.scene_id].lines:
 			var w := String(l.get("who", ""))
@@ -2150,6 +2169,8 @@ func _d_scene() -> void:
 				cast.append(w)
 		cast.erase("hero")
 		cast.push_front("hero")
+		if art != null:                              # they are in the painting already
+			cast.clear()
 		for i in range(cast.size()):
 			var on: bool = cast[i] == who
 			var x := 230.0 if i == 0 else (1050.0 if i == 1 or cast[i] == who else 1190.0)

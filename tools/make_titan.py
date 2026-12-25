@@ -4,21 +4,24 @@
     python3 tools/make_titan.py butcher [stoker ...]
 
 Sources: design/art/sources/titan_<id>_{head,torso,arm}.webp on flat magenta: three heads in a row (calm, open, hurt),
-one torso without head and arms, four arms in a row (open, fist, flat, stump), each with the hand at the bottom.
+one torso without head and arms; arm1 and arm2: three whole arms each (hold, raised, smash / palm, sweep, stump), shoulder ring
+at the right; platform. The stoker and the bell have their arms and platform on green.
 Output: assets/sprites/titan/<id>_{head,torso,arm}.webp and the rectangles in assets/data/titan.json."""
 import json, os, sys
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_hero import key, figures
+from make_enemies import cut_green
+from import_world import STUB
 
 SRC = "design/art/sources/titan_"
 OUT = "assets/sprites/titan/"
 DATA = "assets/data/titan.json"
-WIDE = {"head": 1400, "torso": 1280, "arm": 1200}      # px of the finished sheets
+WIDE = {"head": 1400, "torso": 1280}      # px of the finished sheets
 # world units: how tall the calm head is, how wide the torso and where its top is, how wide the open hand's sheet cell is
-SIZE = {"head": {"tall": 3.7}, "torso": {"wide": 12.6, "top": 4.0}, "arm": {"wide": 2.7, "wrist": 0.56}}
-NAMES = {"head": ["calm", "open", "hurt"], "torso": ["all"], "arm": ["open", "fist", "flat", "stump"]}
+SIZE = {"head": {"tall": 3.4}, "torso": {"wide": 9.6, "top": 4.7}}
+NAMES = {"head": ["calm", "open", "hurt"], "torso": ["all"]}
 
 
 def warm(a):
@@ -33,30 +36,92 @@ def warm(a):
     return a
 
 
-def sheet(who, part, own):
-    a = key(SRC + "%s_%s.webp" % (who, part))
-    figs = figures(warm(a) if who == "butcher" and part != "head" else a, len(NAMES[part]), row=True)
-    k = min(1.0, WIDE[part] / sum(f.shape[1] + 4 for f in figs))
+# the shoulder ring of the torso: from the middle and from the top, world units
+SHOULDER = {"butcher": [4.3, -2.35], "stoker": [4.2, -2.2], "king": [4.15, -2.1], "bell": [4.25, -2.3]}
+# the piece of the platform between two equal posts, share of 768: it is repeated until the platform is as long as the arena
+SPAN = {"butcher": (236, 524), "stoker": (288, 481), "king": (229, 521), "bell": (270, 500)}
+
+
+def picture(who, part):
+    a = key(SRC + "%s_%s.webp" % (who, part)) if who in ("butcher", "king") or part in ("head", "torso") else cut_green(SRC + "%s_%s.webp" % (who, part))
+    return warm(a) if who == "butcher" and part in ("torso", "arm1", "arm2") else a
+
+
+def pack(who, part, figs, names, wide):
+    k = min(1.0, wide / sum(f.shape[1] + 4 for f in figs))
     ims = [Image.fromarray(f) for f in figs]
     ims = [im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS) for im in ims]
     out = Image.new("RGBA", (sum(im.width + 4 for im in ims), max(im.height for im in ims)))
-    d = dict(SIZE[part], **own.get(part, {}))
-    x = 0
-    for name, im in zip(NAMES[part], ims):
+    d, x = {}, 0
+    for name, im in zip(names, ims):
         out.paste(im, (x, 0))
         d[name] = [x, 0, im.width, im.height]
-        if part == "arm":                                  # where the hand begins, px from the top of the cell
-            d[name].append(round(im.height * (d["wrist"] if name != "stump" else 0.8)))
         x += im.width + 4
     os.makedirs(OUT, exist_ok=True)
-    out.save(OUT + "%s_%s.webp" % (who, part), quality=88, method=6)
-    print("%-8s %-6s %s %s" % (who, part, out.size, os.path.getsize(OUT + "%s_%s.webp" % (who, part))))
+    path = OUT + "%s_%s.webp" % (who, part)
+    out.save(path, quality=88, method=6)
+    if not os.path.exists(path + ".import"):
+        open(path + ".import", "w").write(STUB % 0.86)
+    print("%-8s %-6s %s %s" % (who, part, out.size, os.path.getsize(path)))
+    return d, ims
+
+
+def arms(who):
+    """Six whole arms, each painted in one piece; for each where the shoulder ring and where the hand is, px in the cell."""
+    figs = figures(picture(who, "arm1"), 3, row=True) + figures(picture(who, "arm2"), 3, row=True)
+    names = ["hold", "raised", "smash", "palm", "sweep", "stump"]
+    d, ims = pack(who, "arm", figs, names, 2000)
+    for name, im in zip(names, ims):
+        a = np.asarray(im)[..., 3] > 60
+        h, w = a.shape
+        low = name == "raised"                                              # the ring is at the right end, above or below the hand
+        half = a[int(h * 0.5):] if low else a[:int(h * 0.5)]
+        ys, xs = np.nonzero(half)
+        right = xs.max()
+        ys = ys[xs > right - w * 0.06]
+        d[name] += [round(right - w * 0.1), int((ys.min() + ys.max()) / 2) + (int(h * 0.5) if low else 0)]
+        if name == "raised":
+            xs = np.nonzero(a[: int(h * 0.25)].any(0))[0]
+            d[name] += [int((xs.min() + xs.max()) / 2), round(h * 0.14)]
+        else:
+            xs = np.nonzero(a[int(h * 0.8):].any(0))[0]
+            d[name] += [int((xs.min() + xs.max()) / 2), round(h * 0.95)]
+    d["tall"] = d["hold"][3]
     return d
+
+
+def pads():
+    """The four shoulder plates of one sheet, each into its own small file: they cover the joint of the arm and the body."""
+    figs = figures(key(SRC + "pads.webp"), 4, row=True)
+    for who, f in zip(("butcher", "stoker", "king", "bell"), figs):
+        pack(who, "pad", [f], ["all"], 260)
+
+
+def platform(who):
+    """The hanging platform; "top": the middle of the surface the hero walks on, px from the top."""
+    a = picture(who, "platform").copy()
+    rgb = a[..., :3].astype(int)                                              # nothing on the platforms is as green as the ground
+    a[(rgb[..., 1] > 110) & (rgb[..., 1] > 1.7 * np.maximum(rgb[..., 0], rgb[..., 2])), 3] = 0
+    ys, xs = np.nonzero(a[..., 3] > 60)
+    a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    solid = (a[..., 3] > 60)[:, int(a.shape[1] * 0.2):int(a.shape[1] * 0.8)].mean(1)
+    first = int(np.nonzero(solid > 0.9)[0][0])
+    d, ims = pack(who, "platform", [a], ["all"], 1536)
+    w = ims[0].width
+    return {"all": d["all"], "top": round((first + 34) * w / a.shape[1]), "again": [round(x * w / 768) for x in SPAN[who]]}
 
 
 if __name__ == "__main__":
     data = json.load(open(DATA)) if os.path.exists(DATA) else {}
+    pads()
     for who in sys.argv[1:]:
-        own = data.get("_own", {}).get(who, {})
-        data[who] = {part: sheet(who, part, own) for part in NAMES}
+        old = data.get(who, {})
+        for part in ("head", "torso"):
+            d, _ = pack(who, part, figures(picture(who, part), len(NAMES[part]), row=True), NAMES[part], WIDE[part])
+            old[part] = dict(SIZE[part], **d)
+        old["torso"]["arm"] = SHOULDER[who]
+        old["arm"] = arms(who)
+        old["platform"] = platform(who)
+        old["pad"] = {"wide": 2.0}
+        data[who] = old
     json.dump(data, open(DATA, "w"), ensure_ascii=False, indent=1)

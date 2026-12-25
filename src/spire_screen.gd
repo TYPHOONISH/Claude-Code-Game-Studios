@@ -209,7 +209,7 @@ func _floor(n: int) -> void:
 		ui._pill(glass, Color(0.05, 0.02, 0.14, 0.3), 8.0)
 	var foot := glass.end.y - 4.0
 	if master:
-		var who: String = f.get("foe", "boss")
+		var who: String = f.get("body", f.get("foe", "boss"))
 		if not done and screens.main.Packs.has("".join(screens.main.Packs.of_foes([who]).slice(0, 1))):
 			ui._walker(who, Vector2(c.x + 46.0, foot), 98.0, -1.0, Color.WHITE if open else Color(0.03, 0.01, 0.08), 170.0)
 	ui._pill(Rect2(glass.position + Vector2(6, 6), Vector2(58, 34)), Color(0.05, 0.02, 0.12, 0.85), 10.0)

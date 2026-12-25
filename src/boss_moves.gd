@@ -8,6 +8,7 @@ extends RefCounted
 const Words := preload("res://src/words.gd")
 const TIPS := {"charge": "ТАРАН! РЫВОК!", "rain": "ВЫЙДИ ИЗ КРУГА!", "wave": "ВОЛНА! РЫВОК!", "call": "ЩИТ! СНАЧАЛА СВИТА"}
 
+var _pics := {}                       # the drawn effects, loaded when first needed
 var main: Node3D
 var falls: Array = []          # {x, t, full, r}
 var waves: Array = []          # {x, dir, way, hit}
@@ -245,39 +246,33 @@ func draw_on(c: CanvasItem, l: Node2D, U: float, clock: float) -> void:
 			c.draw_set_transform(Vector2.ZERO)
 
 
+## One drawn thing (assets/sprites/moves), `wide` px, turned; `stand`: `p` is its foot, not its middle.
+func _stamp(c: CanvasItem, what: String, p: Vector2, wide: float, turn: float, tone: Color, flip := Vector2.ONE, stand := false) -> void:
+	if not _pics.has(what):
+		_pics[what] = load("res://assets/sprites/moves/%s.webp" % what)
+	var tex: Texture2D = _pics[what]
+	var size: Vector2 = tex.get_size() * (wide / tex.get_width())
+	c.draw_set_transform(p, turn, flip)
+	c.draw_texture_rect(tex, Rect2(Vector2(-size.x * 0.5, -size.y if stand else -size.y * 0.5), size), false, tone)
+	c.draw_set_transform(Vector2.ZERO)
+
+
 ## What falls and runs, the shield and the stars, in front of the figures.
 func draw_over(c: CanvasItem, l: Node2D, U: float, clock: float) -> void:
-	var tones: Array = _d().rain.tones[clampi(int(main.cur_mission / 120.0), 0, 3) if main.game_mode == "campaign" else 0]
+	var act: int = clampi(int(main.cur_mission / 120.0), 0, 3) if main.game_mode == "campaign" else 0
 	for f in falls:
 		var left: float = f.t / 0.42
 		if left > 1.0:
 			continue
 		var p: Vector2 = l.at(f.x, 0.35 + 8.5 * left)
-		c.draw_colored_polygon(PackedVector2Array([p + Vector2(-0.34 * U, 0), p + Vector2(0.34 * U, 0), p + Vector2(0, -2.4 * U)]), Color(Color(tones[1]), 0.35))
-		for k in range(2):
-			var pts := PackedVector2Array()
-			for i in range(9):
-				pts.append(p + Vector2.from_angle(f.spin + clock * 5.0 + i * TAU / 9.0) * U * (0.47 - 0.08 * k) * (1.0 - 0.2 * ((i * 5) % 3) * 0.5))
-			c.draw_colored_polygon(pts, Color(0.05, 0.03, 0.08) if k == 0 else Color(tones[0]))
-		c.draw_circle(p + Vector2(-0.1, -0.12) * U, 0.13 * U, Color(tones[1]))
+		_stamp(c, "lump%d" % act, p, 1.3 * U, 0.35 * sin(f.spin + clock * 3.0), Color.WHITE)
 	for w in waves:
 		var a: float = minf(1.0, (float(_d().wave.reach) - w.way) * 0.6)
 		var p: Vector2 = l.at(w.x, 0.0)
-		var low := Color(Color(tones[0]).darkened(0.45), a)
-		for k in [4, 3, 2, 0, 1]:                    # a comb of broken ground leaning forward, the second tooth in front
-			var h: float = [0.95, 1.4, 1.1, 0.75, 0.45][k] * U * (0.86 + 0.14 * sin(clock * 24.0 + k * 2.1))
-			var foot: Vector2 = p + Vector2(w.dir * (0.35 - 0.36 * k) * U, (0.16 if k == 1 else 0.06) * U)
-			var wide: float = [0.24, 0.32, 0.29, 0.25, 0.2][k] * U
-			var tip := foot + Vector2(w.dir * 0.36 * h, -h)
-			var out := PackedVector2Array([foot + Vector2(-wide, 0), foot + Vector2(-wide * 0.45, -h * 0.5), tip, foot + Vector2(wide * 0.75, -h * 0.34), foot + Vector2(wide, 0)])
-			if w.dir < 0.0:
-				out[1] = foot + Vector2(-wide * 0.75, -h * 0.34)
-				out[3] = foot + Vector2(wide * 0.45, -h * 0.5)
-			c.draw_polygon(out, PackedColorArray([low, Color(Color(tones[0]), a), Color(Color(tones[1]), a), Color(Color(tones[0]), a), low]))
-			var edge := out.duplicate()
-			edge.append(out[0])
-			c.draw_polyline(edge, Color(0.04, 0.02, 0.07, a), 7.0)
-			c.draw_line(tip.lerp(foot, 0.16), foot + Vector2(-w.dir * wide * 0.1, -h * 0.3), Color(Color(tones[1]).lightened(0.35), a), 5.0)
+		var jump: float = 0.9 + 0.12 * sin(clock * 26.0)
+		for k in [1, 0]:                              # a smaller one runs behind the first
+			var q: Vector2 = p - Vector2(w.dir * 0.75 * k * U, 0.0)
+			_stamp(c, "wave%d" % act, q + Vector2(0.0, 0.12 * U), (1.75 - 0.55 * k) * U, 0.0, Color(1, 1, 1, a), Vector2(w.dir, jump), true)
 	for e in main.enemies:
 		var tall := float(main.tuning[e.kind].height) * (float(main.tuning.champions.marked_height) if e.get("marked", false) else 1.0)
 		if e.get("guard", 0.0) > 0.0:
@@ -287,16 +282,11 @@ func draw_over(c: CanvasItem, l: Node2D, U: float, clock: float) -> void:
 					c.draw_line(mid, l.at(k.x, 1.2), Color(0.8, 0.5, 1.0, 0.35 + 0.2 * sin(clock * 9.0)), 5.0)
 			c.draw_set_transform(mid, 0.0, Vector2(0.72, 1.0))
 			l.Living.spot(c, Vector2.ZERO, tall * 0.66 * U, Color(0.6, 0.3, 1.0, 0.3))
-			c.draw_arc(Vector2.ZERO, tall * 0.63 * U, 0.0, TAU, 52, Color(0.85, 0.6, 1.0, 0.75 + 0.2 * sin(clock * 6.0)), 6.0)
-			c.draw_arc(Vector2.ZERO, tall * 0.58 * U, clock * 2.0, clock * 2.0 + 1.1, 14, Color(1.0, 0.95, 1.0, 0.8), 8.0)
 			c.draw_set_transform(Vector2.ZERO)
+			for turn in [clock * 0.7, -clock * 1.1]:
+				_stamp(c, "shield", mid, tall * 1.36 * U, turn, Color(1, 1, 1, 0.75 + 0.2 * sin(clock * 6.0)))
 		if e.get("weak", 0.0) > 0.0:
 			for i in range(4):
 				var turn := clock * 4.0 + i * TAU / 4.0
 				var p: Vector2 = l.at(e.x, minf(tall + 0.15, 3.75)) + Vector2(cos(turn) * 0.75, sin(turn) * 0.2) * U
-				var star := PackedVector2Array()
-				for k in range(10):
-					star.append(p + Vector2.from_angle(-PI / 2.0 + k * PI / 5.0) * U * (0.2 if k % 2 == 0 else 0.09))
-				c.draw_colored_polygon(star, Color(1.0, 0.85, 0.25))
-				star.append(star[0])
-				c.draw_polyline(star, Color(0.1, 0.05, 0.1), 4.0)
+				_stamp(c, "star", p, 0.42 * U, 0.3 * sin(turn), Color.WHITE)

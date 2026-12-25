@@ -4,7 +4,7 @@
     python3 tools/import_walls.py [name ...]
 Source: design/art/sources/w3_<name>_wall.webp. Writes assets/world/<name>_wall.webp, thumb_<name>.webp and world.json;
 the place of the floor in arena.json (of the boss in hunt.json) becomes the new one, the old one is kept as "like"."""
-import copy, json, sys
+import copy, json, os, sys
 import numpy as np
 from PIL import Image
 import import_world as W
@@ -24,6 +24,9 @@ def thumb(src, name):
     im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
     x, y = (im.width - size[0]) // 2, (im.height - size[1]) // 2
     im.crop((x, y, x + size[0], y + size[1])).save("assets/world/thumb_%s.webp" % name, quality=82, method=6)
+    path = "assets/world/thumb_%s.webp.import" % name
+    if not os.path.exists(path):                       # kept small in the first download
+        open(path, "w").write(W.STUB % 0.85)
 
 
 def make(name, like, world):

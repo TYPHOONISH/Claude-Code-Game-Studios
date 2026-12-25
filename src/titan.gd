@@ -11,6 +11,7 @@ const Art := preload("res://src/titan_art.gd")
 
 var hands := {}                 # arm -> {x, y, gx, gy, pace, lie, pose, swing}: where it is, where it wants to be
 var head := {}                  # {x, y, lie, jaw, hurt}
+var torso := {}                 # {x, gx, pace}: where the body stands behind the platform
 var globs: Array = []           # spat, on their way {x0, y0, x, t, full, r, dmg}
 var art := Art.new()
 var _big := false
@@ -53,6 +54,7 @@ func begin() -> void:
 	globs.clear()
 	hands = {}
 	head = {}
+	torso = {"x": mid(), "gx": mid(), "pace": 2.0}
 	_crates = 0
 	if _big:
 		b = b.merged(b.titan, true)
@@ -79,6 +81,7 @@ func enter() -> void:
 		var s := side(id)
 		hands[id] = {"x": mid() + s * 9.0, "y": 6.0, "gx": mid() + s * float(d.titan.hand[0]), "gy": float(d.titan.hand[1]), "pace": 3.0, "lie": 0.0, "pose": "open", "swing": 0.0, "hurt": 0.0}
 	head = {"x": mid(), "y": -2.0, "gx": mid(), "gy": float(d.titan.high), "pace": 1.6, "lie": 0.0, "jaw": 0.0, "hurt": 0.0}
+	torso = {"x": mid(), "gx": mid(), "pace": 2.0}
 	_in = true
 	main.buzz(120)
 	main.shake = 1.0
@@ -193,10 +196,43 @@ func _break(id: String) -> void:
 		main.sfx.later(1.2, "roar", 0.45)
 
 
-## The hand goes back to its place in the air.
+## Where this hand holds on to the platform when the body stands where it is going.
+func _grip(id: String) -> float:
+	return clampf(float(torso.gx) + side(id) * float(d.titan.hand[0]), main.left_edge + 0.9, main.lane + main.CAM_OVER - 0.9)
+
+
+## The body goes with the arm that strikes or lies, with the head that bites, otherwise it keeps an eye on the hero.
+func _follow() -> void:
+	var to := mid() + clampf((main.hero_x - mid()) * 0.35, -2.4, 2.4)
+	torso.pace = 1.8
+	for id in ARMS:
+		if not broken(id) and (lying(id) or not move.is_empty() and move.get("arm", "") == id):
+			to = float(hands[id].gx) - side(id) * float(d.titan.reach)
+			torso.pace = 5.0
+	if head.lie > 0.0 or not move.is_empty() and move.d.kind == "bite":
+		to = float(head.gx)
+		torso.pace = 4.0
+	torso.gx = clampf(to, mid() - 5.4, mid() + 5.4)
+
+
+## Nothing comes off: the shoulder keeps within an arm's length of the busy hand, the head stays on the neck.
+func _join() -> void:
+	var far := float(d.titan.stretch)
+	for id in ARMS:
+		if broken(id) or not lying(id) and move.get("arm", "") != id:
+			continue
+		var off: float = float(hands[id].x) - (float(torso.x) + side(id) * float(d.titan.shoulder))
+		torso.x += off - clampf(off, -far, far)
+	if head.lie > 0.0 or not move.is_empty() and move.d.kind == "bite":
+		torso.x = clampf(torso.x, float(head.x) - 0.8, float(head.x) + 0.8)
+	else:
+		head.x = clampf(float(head.x), float(torso.x) - 0.6, float(torso.x) + 0.6)
+
+
+## The hand goes back to the edge of the platform.
 func _home(id: String) -> void:
 	var h: Dictionary = hands[id]
-	h.gx = mid() + side(id) * float(d.titan.hand[0])
+	h.gx = _grip(id)
 	h.gy = float(d.titan.hand[1]) + (1.6 if broken(id) else 0.0)
 	h.pace = 4.0
 	if h.pose != "stump":
@@ -226,13 +262,9 @@ func act(dt: float) -> void:
 		return
 	var calm: bool = head.lie <= 0.0
 	if calm:
-		head.gx = mid() + clampf((main.hero_x - mid()) * (0.6 if phase == 2 else 0.25), -5.0, 5.0)
+		head.gx = float(torso.gx) + clampf((main.hero_x - float(torso.gx)) * 0.2, -0.7, 0.7)
 		head.gy = float(d.titan.low if phase == 2 else d.titan.high)
 		head.pace = 2.2
-	for id in ARMS:                                  # free hands follow him a little, in the air
-		var h: Dictionary = hands[id]
-		if h.lie <= 0.0 and not broken(id):
-			h.gx = mid() + side(id) * float(d.titan.hand[0]) + clampf((main.hero_x - mid()) * 0.18, -1.2, 1.2)
 	_next -= dt
 	if _next <= 0.0 and calm:
 		_start(_pick())
@@ -302,7 +334,7 @@ func _work(dt: float) -> void:
 			if move.t > float(move.full) * (1.0 - float(d.titan.track)):      # it follows him, then it is decided
 				move.x = clampf(main.hero_x, main.left_edge + 1.0, main.lane + main.CAM_OVER - 1.0)
 			h.gx = move.x
-			h.gy = 4.6 if move.t > 0.12 else 0.0
+			h.gy = float(d.titan.lift) if move.t > 0.12 else 0.0
 			h.pace = 7.0 if move.t > 0.12 else 60.0
 			if move.t <= 0.0:
 				_land(m, h)
@@ -361,7 +393,7 @@ func _work(dt: float) -> void:
 				_done(m)
 		"breath":
 			head.jaw = 1.0
-			head.gx = mid() + float(move.dir) * 1.2
+			head.gx = float(torso.gx) + float(move.dir) * 0.8
 			if move.t > 0.0:
 				return
 			if not move.on:
@@ -500,9 +532,16 @@ func tick(dt: float) -> void:
 	super.tick(dt)
 	if not _big or e.is_empty():
 		return
-	for id in ARMS:
-		_go(hands[id], dt)
+	_follow()
+	torso.x = lerpf(torso.x, torso.gx, minf(1.0, float(torso.pace) * dt))
+	for id in ARMS:                                  # a free hand keeps its hold; too far from the shoulder it takes a new one
+		var h: Dictionary = hands[id]
+		if h.pose == "open" and h.lie <= 0.0 and absf(float(h.gx) - _grip(id)) > 1.5:
+			h.gx = _grip(id)
+			h.pace = 7.0
+		_go(h, dt)
 	_go(head, dt)
+	_join()
 	for g in globs.duplicate():
 		g.t += dt
 		if g.t >= float(g.full):
@@ -585,8 +624,10 @@ func draw_on(c: CanvasItem, l: Node2D, U: float, clock: float) -> void:
 	if not _big:
 		super.draw_on(c, l, U, clock)
 		return
+	art.deep(c, l, U, clock, self)
 	if not e.is_empty() and (float(e.hp) > 0.0 or after > 0.0):
 		art.body(c, l, U, clock, self)
+	art.stage(c, l, U, self)
 	_floor(c, l, U, clock)
 	for z in zones:
 		if z.k == "acid":

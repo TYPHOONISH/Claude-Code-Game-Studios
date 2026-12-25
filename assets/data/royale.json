@@ -30,6 +30,7 @@
  "start": {
   "apart": 9,
   "calm": 9,
+  "room": 1.9,
   "meds": 1
  },
  "guns": {

@@ -38,6 +38,7 @@ for (let s = 1; s <= 20; s++) {
   const all = [...m.players.values()];
   check(all.length === 12 && all.every((p) => p.guns[0].id === 'pistol' && !p.guns[1]), 'twelve with the same pistol');
   check(new Set(all.map((p) => p.place)).size === 12, 'everybody starts alone in a place of his own');
+  check(all.every((p) => [...d.places[p.place].cover, ...d.places[p.place].exits.map((e) => e[1]), ...d.places[p.place].hide].every((o) => Math.abs(o - p.x) > 1.8)), 'nobody begins inside a crate or a gate');
   run(m, 40); check(all.filter((p) => p.alive).every((p) => m.in(p.place).length === 1), 'and has time to look round');
 }
 // whole matches

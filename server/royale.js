@@ -159,10 +159,18 @@ export class Match {
 				if (near >= this.d.start.apart && foe >= this.d.start.calm && loot < 7) break;
 			}
 			p.place = best.place;
-			p.x = best.x;
+			p.x = this.clear(best.place, best.x);
 			p.face = best.x < this.d.wide / 2 ? 1 : -1;
 			p.safe = 3;
 		});
+	}
+
+	/** The free ground nearest to x: nobody begins a match inside a crate, a gate or a bush. */
+	clear(place, x) {
+		const p = this.d.places[place], room = this.d.start.room;
+		const all = [...p.cover, ...p.exits.map((e) => e[1]), ...p.hide, ...p.nests, ...(p.radio ? [p.radio] : [])];
+		const free = (v) => v > 1 && v < this.d.wide - 1 && all.every((o) => Math.abs(o - v) >= room - 0.01);
+		return free(x) ? x : all.flatMap((o) => [o - room, o + room]).filter(free).sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0] ?? x;
 	}
 
 	alive() { return [...this.players.values()].filter((p) => p.alive); }

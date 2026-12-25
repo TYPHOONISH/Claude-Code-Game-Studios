@@ -51,6 +51,13 @@ check(lens.reduce((a, b) => a + b) / lens.length > 600, 'a match lasts more than
 { let [m, a, b] = duel(false); m.places.city.cover = [{ x: 15.8, hp: 1e6 }]; a.low = 1; m.shoot(a); check(b.hp === 100, 'nobody shoots through his own cover'); a.low = 0; m.shoot(a); check(b.hp < 100, 'he has to rise'); }
 { let [m, a, b] = duel(false); m.places.city.cover = [{ x: 18, hp: 5 }]; b.low = 1; m.shoot(a); m.shoot(a); check(b.hp < 100, 'a cover does not last for ever'); }
 { let [m, a, b] = duel(false, 8); b.low = 2; const hp = b.hp; m.shoot(a); check(b.hp === hp, 'whoever lies far off is not seen'); check(!m.view(a).p.length, 'nor told'); b.loud = 1; check(m.view(a).p.length === 1, 'until he fires'); }
+// the fog of war
+{ let [m, a, b] = duel(false, 8); m.places.city.cover = [{ x: 22, hp: 1e6 }]; check(m.view(a).p.length === 1 && m.view(b).p.length === 1, 'both stand: both see');
+  b.low = 1; check(!m.view(a).p.length, 'down behind a cover: not seen'); check(!m.view(b).p.length, 'and sees nobody past it'); check(!m.sees(a, b), 'nor does the game aim at him');
+  b.loud = 1; check(m.view(a).p.length === 1, 'a shot gives him away'); b.loud = 0;
+  m.places.city.cover[0].hp = 0; check(m.view(a).p.length === 1, 'a broken cover hides nobody'); m.places.city.cover[0].hp = 1; b.x = 26; check(m.view(a).p.length === 0 || d.body.seen[1] > 11, 'far');
+  b.x = 24.5; a.x = 18; check(m.view(a).p.length === 1, 'too far from the cover is not behind it'); b.x = 23; a.x = 24; check(m.view(a).p.length === 1, 'from the other side he is seen');
+  a.x = 21.8; b.x = 22.9; check(m.view(a).p.length === 1, 'and over the cover from close by'); }
 // own aim
 { let [m, a, b] = duel(true); a.slope = 0; m.shoot(a); check(b.hp < 100, 'straight ahead hits whoever stands'); const h = b.hp; b.low = 2; m.shoot(a); check(b.hp === h, 'and flies over whoever lies'); a.slope = -0.24; m.shoot(a); check(b.hp < h, 'unless one aims low'); }
 { let [m, a, b] = duel(true); a.slope = 0.06; m.shoot(a); check(100 - b.hp > d.guns.pistol.dmg * 1.4, 'the head hurts more'); a.slope = 0.4; const h = b.hp; m.shoot(a); check(b.hp === h, 'too high is a miss'); }

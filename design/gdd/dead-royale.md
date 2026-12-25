@@ -12,6 +12,7 @@
 - The director brings infected from manholes, doors, fog, nests and events, with limits for the match and for each place.
 - Events: supply drop, radio, infected convoy, wandering mutant, horde.
 - Cover stops rounds and breaks. Standing, one shoots over it; crouching or lying one is hidden behind it. Low bodies are slower and seen from less far.
+- **Fog of war.** Down behind a cover (within `cover.veil` 1.8) nobody past it sees him, and he sees no player past it, until he rises, goes round, or somebody comes within 1.6. A shot gives him away for `body.loud` 3 s. A broken cover hides nobody. The server does not send whoever is not seen, so the phone cannot tell. The phone darkens what lies past the cover, shows СКРЫТ, and leaves a "?" for 3 s where somebody was lost from sight. The infected stay visible as dim shapes: they are heard. Bots follow the same rule, and look for 5 s (`bots.recall`) where they lost somebody.
 - Two matches: **auto aim** (the game turns and aims) and **own aim** (the fire button is a stick; past 0.62 of its radius the gun fires; a round into the head does x1.6). They never mix.
 
 **Formulas.** Speed = 3.75 x [1, 0.5, 0.22] by stance x weapon x 0.45 while healing. Rounds hit the first body whose height contains `muzzle + slope x distance`. Bots and infected hurt a player x(0.35 -> 1 over 240 s). Bots wear each other down x `frail` x lerp(0.05, 0.4, ((t-60)/780)^2), so a match lasts.

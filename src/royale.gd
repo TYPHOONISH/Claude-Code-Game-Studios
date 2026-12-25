@@ -51,6 +51,8 @@ var pay := {}
 var rank := 0
 var veil := 0.0                # 0..1, the picture is dark while a passage is walked
 var murk := 0.0                # how thick the infection is here
+var dim := [0.0, 0.0]          # the fog of war on my left and right, 0..1
+var dim_x := [0.0, 0.0]        # and the cover it begins at
 var marks: Array = []          # fresh things to draw: [kind, x, s]
 var lag := 0.12
 
@@ -70,6 +72,7 @@ var _mag := 0
 var _shot_t := 9.0
 var _flying: Array = []
 var _over := false
+var _left := {}                # who went away through a passage: he is not hiding here
 
 
 func _ready() -> void:
@@ -154,6 +157,7 @@ func _clear() -> void:
 	pings.clear()
 	marks.clear()
 	_flying.clear()
+	_left.clear()
 	truck = []
 	crate = []
 	edge = []
@@ -252,6 +256,7 @@ func _enter(id: String, x: float, first: bool) -> void:
 	people.clear()
 	marks.clear()
 	_flying.clear()
+	_left.clear()
 	main.nades.clear()
 	if first:
 		main.game_mode = "royale"
@@ -399,6 +404,7 @@ func _others(list: Array) -> void:
 		var id := int(q[0])
 		there[id] = true
 		if not people.has(id):
+			marks = marks.filter(func(m: Array) -> bool: return m[0] != "lost" or m[3] != id)
 			people[id] = _puppet(id, float(q[1]))
 		var p: Dictionary = people[id]
 		p.gone = 0.0
@@ -421,6 +427,9 @@ func _others(list: Array) -> void:
 		if not there.has(id):
 			people[id].gone += PULSE
 			if people[id].gone > 0.25:
+				if absf(people[id].x - main.hero_x) < float(d.sight) and go == "" and not _left.has(id):
+					marks = marks.filter(func(q: Array) -> bool: return q[0] != "lost" or q[3] != id)
+					marks.append(["lost", people[id].x, 3.0, id])       # last seen here
 				people[id].node.queue_free()
 				people.erase(id)
 
@@ -470,6 +479,10 @@ func _event(e: Array) -> void:
 					main._bury()
 		"left", "came":
 			if int(e[1]) != me:
+				if str(e[0]) == "left":
+					_left[int(e[1])] = true
+				else:
+					_left.erase(int(e[1]))
 				fxl.dust(_place_of(int(e[1])) if e.size() < 3 else float(e[2]), 0.0, 2.0)
 		"hurt":
 			sfx.play("hurt")
@@ -844,7 +857,28 @@ func _crowd_step(dt: float) -> void:
 		e.node.scale.y = 0.05 + 0.95 * smoothstep(0.0, 1.0, e.grow)
 
 
+## Down behind a cover I do not see past it (the server does not tell me either).
+func behind(side: float) -> float:
+	var best := INF
+	for x in covers:
+		var off := (float(x) - float(main.hero_x)) * side
+		if low > 0 and off > 0.0 and off < float(d.cover.veil):
+			best = minf(best, off)
+	return best
+
+
+## Nobody past my cover can see me, or I sit in a hiding place.
+func unseen() -> bool:
+	return hid or (_shot_t > float(d.body.loud) and (behind(-1.0) < INF or behind(1.0) < INF))
+
+
 func _people_step(dt: float) -> void:
+	for i in range(2):
+		var side := -1.0 if i == 0 else 1.0
+		var off := behind(side)
+		if off < INF:
+			dim_x[i] = float(main.hero_x) + off * side
+		dim[i] = move_toward(dim[i], 1.0 if off < INF else 0.0, dt * 4.0)
 	for p in people.values():
 		p.u = minf(1.5, p.u + dt / PULSE)
 		p.x = lerpf(p.from, p.to, p.u)

@@ -243,6 +243,7 @@ func before(c: CanvasItem, r: Node, clock: float) -> void:
 		if q.hurt > 0.0:
 			_c.draw_rect(Rect2(top + Vector2(-54, 8), Vector2(108, 13)), INK)
 			_c.draw_rect(Rect2(top + Vector2(-51, 11), Vector2(102.0 * q.hp / 100.0, 7)), Color(1.0, 0.25, 0.25))
+	_fog(r, clock)
 	_laser(r, clock)
 	_murk(r, clock)
 
@@ -297,6 +298,29 @@ func _bush(x: float, r: Node, clock: float) -> void:
 			var q := at(x + 0.95 * sin(i * 2.4), 0.45 + 0.23 * i + 0.03 * sin(clock * 1.7 + i)) if i < 8 else at(x, 0.5)
 			var s := 58.0 - i * 2.6
 			_c.draw_circle(q, s + (6.0 if pass_n == 0 else 0.0), Color(INK, a) if pass_n == 0 else Color(Color(0.13, 0.3, 0.2).lightened(0.05 * (i % 3)), a))
+
+
+## The fog of war past the cover I am down behind, and the marks where I lost somebody from sight.
+func _fog(r: Node, clock: float) -> void:
+	for i in range(2):
+		var a: float = r.dim[i]
+		if a <= 0.01:
+			continue
+		var s := -1.0 if i == 0 else 1.0
+		var x: float = float(r.dim_x[i]) + s * 0.35
+		var dark := Color(0.03, 0.02, 0.07, 0.8 * a)
+		_c.draw_polygon(PackedVector2Array([at(x, 12.0), at(x + s * 1.6, 12.0), at(x + s * 1.6, -3.0), at(x, -3.0)]), PackedColorArray([Color(dark, 0.0), dark, dark, Color(dark, 0.0)]))
+		_c.draw_rect(Rect2(at(minf(x + s * 1.6, x + s * 32.0), 12.0), Vector2(30.4, 15.0) * U), dark)
+		for k in range(9):
+			var p := at(x + s * (0.9 + 0.5 * sin(clock * 0.7 + k * 1.9)), 0.3 + k * 0.75)
+			_c.draw_texture_rect(Living.puff(), Rect2(p - Vector2(170, 90), Vector2(340, 180)), false, Color(0.16, 0.14, 0.24, 0.5 * a))
+	for q in r.marks:
+		if q[0] == "lost":
+			var u: float = clampf(q[2], 0.0, 1.0)
+			var f: Font = r.main.ui.font
+			_c.draw_texture_rect(Living.puff(), Rect2(at(q[1], 1.4) - Vector2(80, 150), Vector2(160, 300)), false, Color(1.0, 0.45, 0.4, 0.28 * u))
+			_c.draw_string_outline(f, at(q[1], 1.3) - Vector2(60, 0), "?", HORIZONTAL_ALIGNMENT_CENTER, 120, 86, 14, Color(INK, u))
+			_c.draw_string(f, at(q[1], 1.3) - Vector2(60, 0), "?", HORIZONTAL_ALIGNMENT_CENTER, 120, 86, Color(1.0, 0.62, 0.55, u))
 
 
 ## Where my own round would go.

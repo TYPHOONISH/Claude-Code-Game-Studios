@@ -561,7 +561,7 @@ func _royale(s: String) -> void:
 	r.state = r.WAIT
 	r._set_out()
 	r._ws = WebSocketPeer.new()
-	var low: int = {"royale_hand": 1, "royale_base": 2}.get(s, 0)
+	var low: int = {"royale_fog": 1, "royale_base": 2}.get(s, 0)
 	var things := [[1, "rifle", x + 2.5, 2], [2, "medkit", x - 2.0, 0], [3, "ammo", x - 3.2, 0], [4, "tesla", x + 0.6, 3], [5, "armor", x - 4.4, 0]]
 	r._got({"t": "s", "c": 260.0, "n": 7, "me": [x, 1, 62.0, 30.0, 1, [["pistol", 0, 12, -1], ["rifle", 2, 21, 60], null], 2, 1, 3, 0, 0, 0, 0, 0, 1, "", where, 0, low],
 		"p": [[2, x + 5.5, -1, "shotgun", 64, 0, 1, 1, 0.0], [3, x - 5.0, 1, "rifle", 100, 1, 0, 0, 0.0], [4, x + 8.0, -1, "pistol", 100, 0, 0, 2, 0.0]],
@@ -571,7 +571,16 @@ func _royale(s: String) -> void:
 		"e": [["zone", "gas", 1], ["zone", "lab", 2], ["zone", "factory", 3], ["zone", where, 2] if s == "royale_zone" else ["noise", "base"], ["event", "boss", "base", 20.0], ["fell", 7, 2, 7]]})
 	g.phase = "royale"
 	r.low = low
-	r.people[2].hurt = 9.0
+	if r.people.has(2):
+		r.people[2].hurt = 9.0
+	if s == "royale_fog":                         # down behind a cover: nothing past it, and a mark where one was seen last
+		r.dim = [0.0, 1.0]
+		r.dim_x = [0.0, x + 1.7]
+		r.people[2].node.queue_free()
+		r.people[4].node.queue_free()
+		r.people.erase(2)
+		r.people.erase(4)
+		r.marks.append(["lost", x + 5.5, 3.0, 2])
 	if s == "royale_zone":
 		r.murk = 1.0
 	if s == "royale_hand":

@@ -35,7 +35,7 @@ const line = (key, more = '') => new Promise((done, no) => {
   const s0 = b.snaps, y0 = b.bytes, t0 = Date.now(); await wait(secs * 1000);
   const n = (b.snaps - s0) / (Date.now() - t0) * 1000;
   check(b.end || n > 7, `${n.toFixed(1)} pictures a second, ${Math.round((b.bytes - y0) / Math.max(1, b.snaps - s0))} letters each`);
-  c.ws.send('bye'); await wait(800);
+  c.ws.send('bye'); for (let i = 0; i < 40 && !c.shut; i++) await wait(200);      // far away the line closes later
   check(c.shut, 'whoever leaves is out');
   b.ws.send('bye'); await wait(300);
   console.log(bad ? `${bad} failed` : 'all fine'); process.exit(bad ? 1 : 0);

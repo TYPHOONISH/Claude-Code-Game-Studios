@@ -239,7 +239,15 @@ export class Match {
 
 	/** From how far he can be seen: whoever lies is hard to make out, unless he has just fired. */
 	seen(p, h = this.places[p.place]) { return p.loud > 0 ? this.d.sight : Math.min(this.d.body.seen[p.low], h.zone > 1 ? this.d.sight_fog : 99); }
-	sees(p, o) { return Math.abs(o.x - p.x) < this.seen(o) && !(o.hid && Math.abs(o.x - p.x) > this.d.hide.near); }
+	/** The fog of war: whoever is down behind a cover is not seen past it, and does not see past it himself until he rises. */
+	veiled(p, o) {
+		const V = this.d.cover.veil;
+		return o.loud <= 0 && this.places[p.place].cover.some((c) => c.hp > 0 && (c.x - p.x) * (c.x - o.x) < 0 && (p.low && Math.abs(c.x - p.x) < V || o.low && Math.abs(c.x - o.x) < V));
+	}
+	sees(p, o) {
+		const gap = Math.abs(o.x - p.x);
+		return gap < this.d.hide.near || gap < this.seen(o) && !o.hid && !this.veiled(p, o);
+	}
 
 	/** One pull of the trigger. The round flies straight from the muzzle: over a cover or into it, over a head or into it. */
 	shoot(p) {
@@ -598,6 +606,8 @@ export class Match {
 		const mid = (this.edge[0] + this.edge[1]) / 2;
 		if (this.t > this.d.zone.final && Math.abs(p.x - mid) > (this.edge[1] - this.edge[0]) / 2 - 2) { p.dir = Math.sign(mid - p.x); return; }
 		const foe = bad && Math.abs(bad.x - p.x) < (bad.wake > 0 ? 6 : 4) ? bad : null;
+		if (seen) m.last = [seen.id, seen.x, this.t];
+		const lost = !seen && m.last && this.t - m.last[2] < B.recall && this.players.get(m.last[0]).alive ? m.last : null;
 		if (seen && (!m.eye || m.eye[0] !== seen.id || this.t > m.eye[2])) {      // to fight or to let him be: decided once for a while
 			const late = clamp((this.t - B.brave_at[0]) / (B.brave_at[1] - B.brave_at[0]), 0, 1);
 			m.eye = [seen.id, this.rnd() < B.brave[0] + (B.brave[1] - B.brave[0]) * late, this.t + B.mood];
@@ -608,6 +618,7 @@ export class Match {
 			if (p.dash_cd <= 0) this.wish(p, { a: "dash" });
 			return;
 		}
+		if (lost && !foe && (p.load > 0 || p.heal > 0) && this.behind(p, lost[1])) { p.low = 1; return; }      // stays down until he is ready
 		const aim = foe && (!seen || Math.abs(foe.x - p.x) < Math.abs(seen.x - p.x)) ? foe : seen && (m.eye[1] || m.foe === seen.id && this.t < m.eye[2] || this.t > this.d.zone.final) ? seen : foe;
 		if (aim) {
 			const gap = Math.abs(aim.x - p.x), side = Math.sign(aim.x - p.x) || 1;
@@ -621,10 +632,14 @@ export class Match {
 				const tall = aim === seen ? this.d.body.tall[seen.low] : this.d.foes[foe.kind].tall;
 				p.slope = (tall * 0.6 - this.d.body.muzzle[p.low]) / Math.max(1, gap) + (this.rnd() - 0.5) * 0.16;
 			}
-			if (aim === seen && p.load > 0 && h.cover.some((o) => o.hp > 0 && Math.abs(o.x - p.x) < 1.6 && (o.x - p.x) * side > 0)) { p.low = 1; p.dir = 0; }
-			else if (aim === seen && gap > 6 && p.dir === 0 && this.rnd() < 0.3) p.low = 1;
+			if (aim === seen && p.load > 0 && this.behind(p, aim.x)) { p.low = 1; p.dir = 0; }
+			else if (aim === seen && gap > 6 && p.dir === 0 && !this.behind(p, aim.x) && this.rnd() < 0.3) p.low = 1;
 			if (aim === seen && p.nade && gap > 3.5 && gap < 7 && this.rnd() < 0.12) this.wish(p, { a: "nade" });
 			if (aim === seen && p.dash_cd <= 0 && this.rnd() < 0.07) this.wish(p, { a: "dash" });
+			return;
+		}
+		if (lost && m.eye && m.eye[0] === lost[0] && m.eye[1] && p.hp > 40) {      // goes to look where he lost him
+			if (Math.abs(lost[1] - p.x) < 1) m.last = null; else p.dir = Math.sign(lost[1] - p.x);
 			return;
 		}
 		const find = this.items.filter((i) => i.place === p.place && this.better(p, i)).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
@@ -638,6 +653,9 @@ export class Match {
 		}
 		if (m.walk) p.dir = Math.sign(m.walk - p.x);
 	}
+
+	/** Something to hide behind, close to him and on the side of x. */
+	behind(p, x) { return this.places[p.place].cover.some((c) => c.hp > 0 && Math.abs(c.x - p.x) < 1.6 && (c.x - p.x) * (x - p.x) > 0); }
 
 	fit(g, gap) {
 		const w = this.d.guns[g.id];

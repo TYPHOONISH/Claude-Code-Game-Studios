@@ -1392,6 +1392,9 @@ func _test_royale_words(g: Node3D) -> void:
 	var irons: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/guns.json"))
 	for look in ["hunter", "lisa", "mefody", "grom", "yuki", "bear", "fire", "frost", "kitsune", "kraken", "moss", "shogun", "toy", "volt"]:
 		var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/cast_%s.json" % look))
+		check(c.get("sly", []).size() == 8, "%s has all the pictures of a sword kept low and of a searched chest" % look)
+		for i in range(6):
+			check(c.sly[i].rod.size() == 3, "%s knows where the sword lies in picture %d" % [look, i])
 		for id in irons:
 			if not irons[id] is Dictionary or not irons[id].has("grip"):
 				continue
@@ -1413,7 +1416,8 @@ func _test_royale_words(g: Node3D) -> void:
 	r.opening = 0.5
 	g.hp = 50.0
 	r.step(0.016)
-	check(g.gun.stance == 1 and r.opening > 0.5, "he kneels at the chest while it opens")
+	g.gun.tick(0.016, false, 0.0)
+	check(g.gun.busy and g.gun.lower.begins_with("sly") and not g.gun.get("_low").visible and r.opening > 0.5, "he kneels at the chest while it opens")
 	r.opening = 0.0
 	r.grabs.clear()
 	r.things.clear()

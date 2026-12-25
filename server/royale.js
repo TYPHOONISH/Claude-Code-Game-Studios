@@ -746,7 +746,7 @@ export class Match {
 	view(p) {
 		const h = this.places[p.place];
 		const out = { t: "s", c: r2(this.t), n: this.alive().length, me: [r2(p.x), p.face, Math.ceil(p.hp), Math.ceil(p.armor), p.slot, p.guns.map((g) => g && [g.id, g.q, g.mag, g.ammo]), p.med, p.nade, p.kills, r2(p.load), r2(p.dash_cd), r2(p.go_cd), p.heal ? r2(p.heal) : 0, +p.hid, +p.alive, p.go ? p.go.to : "", p.place, +(p.safe > 0), p.low, p.open ? r2(1 - p.open.t / this.d.open) : 0] };
-		out.p = this.in(p.place).filter((o) => o !== p && this.sees(p, o)).map((o) => [o.id, r2(o.x), o.face, o.guns[o.slot].id, Math.ceil(o.hp), o.dash > 0 ? 2 : o.dir ? 1 : 0, +o.fire, o.low, r2(o.slope), +!!o.open]);
+		out.p = this.in(p.place).filter((o) => o !== p && this.sees(p, o)).map((o) => [o.id, r2(o.x), o.face, o.guns[o.slot].id, Math.ceil(o.hp), o.dash > 0 ? 2 : o.dir ? 1 : 0, +o.fire, o.low, r2(o.slope), o.open ? 1 : o.heal > 0 && !o.dir ? 2 : 0]);
 		out.z = this.foes.filter((z) => z.place === p.place && Math.abs(z.x - p.x) < 18).map((z) => [z.id, z.kind, r2(z.x), z.face, Math.ceil(z.hp / z.max * 100), z.wind > 0 ? 1 : 0]);
 		if (this.truck && this.truck.place === p.place) out.k = [r2(this.truck.x), Math.ceil(this.truck.hp / this.truck.max * 100)];
 		if (this.crate && this.crate.place === p.place) out.b = [r2(this.crate.x), r2(this.crate.t)];

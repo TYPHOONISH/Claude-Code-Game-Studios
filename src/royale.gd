@@ -3,6 +3,7 @@
 ## server's word, and the pictures. Numbers for both: assets/data/royale.json. Screens and the panel: src/royale_screen.gd.
 extends Node
 
+const MEDKIT := "res://assets/sprites/props/medkit.png"
 const GRAB := 0.38            # seconds a thing flies into the pocket
 const Words := preload("res://src/words.gd")
 const HeroCast := preload("res://src/hero_cast.gd")
@@ -524,6 +525,7 @@ func _others(list: Array) -> void:
 		p.fire = int(q[6]) == 1
 		p.low = int(q[7])
 		p.open = q.size() > 9 and int(q[9]) == 1
+		p.aid = q.size() > 9 and int(q[9]) == 2
 		p.slope = float(q[8])
 	for id in people.keys():
 		if not there.has(id):
@@ -544,7 +546,7 @@ func _puppet(id: int, x: float) -> Dictionary:
 	root.setup(main.packs.look(String(sd.get("look", "")), String(h.look)), float(main.tuning.hero.height) * float(h.tall), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
 	main._add_shadow(root, float(main.tuning.hero.height) * 0.5)
 	main.add_child(root)
-	return {"id": id, "node": root, "x": x, "px": x, "path": [[clock, x]], "face": 1, "gun": "pistol", "hp": 100, "dash": false, "moving": false, "fire": false, "open": false, "low": 0, "slope": 0.0, "gone": 0.0, "hurt": 0.0, "cut": 0.0, "aim_t": 0.0, "name": name_of(id)}
+	return {"id": id, "node": root, "x": x, "px": x, "path": [[clock, x]], "face": 1, "gun": "pistol", "hp": 100, "dash": false, "moving": false, "fire": false, "open": false, "aid": false, "low": 0, "slope": 0.0, "gone": 0.0, "hurt": 0.0, "cut": 0.0, "aim_t": 0.0, "name": name_of(id)}
 
 
 func name_of(id: int) -> String:
@@ -732,7 +734,7 @@ func _shot(e: Array) -> void:
 	if str(e[2]) == "katana":
 		p.cut = main.SLASH_TIME
 		p.node.blade_up = not p.node.blade_up
-		main._arc_fx(p.x, int(e[3]), p.node.blade_up, "katana")
+		main._arc_fx(p.x, int(e[3]), p.node.blade_up, "katana", p.low)
 		main.shot_voice("katana", "katana", 0.95, -4.0)
 		return
 	p.node.hold(str(e[2]))
@@ -945,13 +947,11 @@ func step(dt: float) -> void:
 			_knock = 0.0
 			main.sfx.play("rack", randf_range(0.7, 0.9), -8.0)
 			main.fxl.dust(main.hero_x + main.hero_face * 0.7, 0.0, 0.6)
-	main.gun.stance = maxi(low, 1) if opening > 0.0 or _bow > 0.0 else low
+	main.gun.stance = low
 	main.gun.tilt = clampf(atan(slope if hand else 0.0), -0.6, 0.6) if aiming else 0.0
-	main.gun.busy = opening > 0.0 or _bow > 0.0
-	if opening > 0.0:                              # prises the lid open
-		main.gun.tilt = -0.42 + 0.16 * sin(clock * 21.0)
-	elif _bow > 0.0:
-		main.gun.tilt = -0.5
+	var patch: bool = heal > 0.0 and way == 0.0 and not fire and _dash_t <= 0.0 and opening <= 0.0      # sees to his wounds on one knee
+	main.gun.busy = opening > 0.0 or _bow > 0.0 or patch
+	main.gun.aid = MEDKIT if patch else ""
 	_crowd_step(dt)
 	_people_step(dt)
 	_flights(dt)
@@ -983,7 +983,7 @@ func _fire() -> void:
 	if id == "katana":
 		main.slash_fx = main.SLASH_TIME
 		main.gun.blade_up = not main.gun.blade_up
-		main._arc_fx(main.hero_x, main.hero_face, main.gun.blade_up, art)
+		main._arc_fx(main.hero_x, main.hero_face, main.gun.blade_up, art, low)
 		return
 	_mag -= 1
 	main.clip[id] = _mag
@@ -1128,9 +1128,10 @@ func _people_step(dt: float) -> void:
 		g.scale.x = float(p.face)
 		g.hold("" if p.gun == "katana" else p.gun)
 		g.hold_blade("katana" if p.gun == "katana" else "")
-		g.stance = maxi(p.low, 1) if p.open else p.low
-		g.busy = p.open
-		g.tilt = clampf(atan(p.slope), -0.6, 0.6) if not p.open else -0.42 + 0.16 * sin(clock * 21.0)
+		g.stance = p.low
+		g.busy = p.open or p.aid
+		g.aid = MEDKIT if p.aid else ""
+		g.tilt = clampf(atan(p.slope), -0.6, 0.6)
 		g.cut = 1.0 - p.cut / main.SLASH_TIME
 		g.aim = move_toward(g.aim, 1.0 if p.fire or p.aim_t > 0.0 else 0.0, dt * 8.0)
 		g.dash = move_toward(g.dash, 1.0 if p.dash else 0.0, dt * 9.0)

@@ -655,6 +655,26 @@ func _royale(s: String) -> void:
 			r.things = [[2, "vault", x + 0.9, 2]]
 			r.opening = 0.7
 			r.grabs.append(["tesla", x - 2.0, 3, -10.0])
+	if s.begins_with("royale_sly"):                # the sword kept low through its cut, a chest searched, a wound seen to
+		var n := 0
+		for q in [[1, 1.0, false, false, ""], [1, 0.1, false, false, ""], [1, 0.25, false, false, ""], [1, 0.5, false, false, ""], [2, 1.0, false, false, ""], [2, 0.4, false, false, ""], [0, 1.0, false, true, ""], [0, 1.0, false, true, "res://assets/sprites/props/medkit.png"]]:
+			var h: Node3D = load("res://src/hero_cast.gd").new()
+			h.setup(s.get_slice(":", 1) if ":" in s else "hunter", float(g.tuning.hero.height))
+			g.add_child(h)
+			h.position = Vector3(x - 5.4 + 3.6 * (n % 4), 0.0 if n > 3 else 2.6, 0.4)
+			h.hold_blade("katana_wave")
+			h.stance = q[0]
+			h.cut = q[1]
+			h.blade_up = q[2]
+			h.busy = q[3]
+			h.aid = q[4]
+			h.tick(0.016, false, 0.0)
+			h.set("_snap", 0.0)
+			h.solve()
+			n += 1
+		r.covers = []
+		r.things = []
+		r.people.clear()
 	if s.begins_with("royale_poses"):              # low, with every kind of weapon, to both sides, after a painted sword has been in the hands
 		var i := 0
 		for q in [["pistol", 1, -1.0], ["katana_wave", 1, 1.0], ["pistol", 1, 0.5], ["rifle", 2, -1.0], ["katana_wave", 2, -1.0], ["shotgun", 2, 0.5], ["minigun", 1, -1.0]]:

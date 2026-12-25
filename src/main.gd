@@ -2331,17 +2331,19 @@ func _slash() -> void:
 
 
 ## The white trail of a cut made at x.
-func _arc_fx(x: float, face: int, up: bool, look := "") -> void:
+func _arc_fx(x: float, face: int, up: bool, look := "", stance := 0) -> void:
+	var high: float = [1.4, 0.95, 0.4][stance]
+	var wide: float = [1.0, 0.8, 0.32][stance]      # a cut of a lying one goes along the ground
 	var s := Shots.style(look)
 	if s.has("arc"):
 		var a := Shots.arc(s, float(tuning.katana.arc), up)
-		a.position = Vector3(x + face * 0.3, 1.4, 0.4)
-		a.scale.x = float(face)
+		a.position = Vector3(x + face * 0.3, high, 0.4)
+		a.scale = Vector3(float(face), wide, 1.0)
 		a.sorting_offset = 25.0
 		a.visible = false
 		add_child(a)
 		fx.append({"node": a, "t": -0.1, "life": 0.34, "arc": true})
-		fxl.sweep(x, 1.4, float(face), float(tuning.katana.arc), s)
+		fxl.sweep(x, high, float(face), float(tuning.katana.arc), s)
 		return
 	var m := MeshInstance3D.new()
 	m.mesh = _slash_arc(float(tuning.katana.arc), up)
@@ -2352,8 +2354,8 @@ func _arc_fx(x: float, face: int, up: bool, look := "") -> void:
 	mm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.material_override = mm
-	m.position = Vector3(x + face * 0.3, 1.4, 0.3)
-	m.scale.x = float(face)
+	m.position = Vector3(x + face * 0.3, high, 0.3)
+	m.scale = Vector3(float(face), wide, 1.0)
 	m.sorting_offset = 25.0
 	add_child(m)
 	fx.append({"node": m, "t": -0.1, "life": 0.2, "arc": true})

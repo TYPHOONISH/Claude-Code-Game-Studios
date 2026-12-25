@@ -14,6 +14,11 @@ const Z_SKIN := 12.2
 enum {CARRY, AIM, GRIP, FRESH, PUSH, RACK}
 # lower pictures of the "stand" sheet
 enum {STAND, BRACED, LUNGE, DASH, CROUCH, STAGGER}
+# pictures of the "sly" sheet: 0-3 a cut from the knee, 4-5 of a lying one, then empty hands
+const TAKES := 6              # both hands deep in a chest
+const FINDS := 7              # one hand up, the palm open
+const GUARD := 125.0          # px from the pommel to the guard in the pictures of the swords
+const CUT_OVER := 0.72        # share of the cut after which he is on guard again
 # pictures of the "down" sheet: the whole hero, knocked off his feet and back again
 enum {GIVE, KNEES, SEATED, WEARY, LYING, RISING, HELPING}
 const FELL := 0.46                # s from the blow to the ground
@@ -71,7 +76,8 @@ var slain := false            # he will not sit up again
 var raised := 0.0             # 0..1: how far a friend has got him up
 var helping := false          # he kneels at a fallen friend
 var stance := 0               # 0 stands, 1 crouches, 2 lies on his belly (Dead Royale)
-var busy := false             # his hands are at a chest: the gun is a lever and follows `tilt`
+var busy := false             # his empty hands are at a chest or at a wound: the weapon is put away
+var aid := ""                 # the picture of what lies in his open palm meanwhile
 var tilt := 0.0               # the slope of his own aim, up or down
 var bitten := false           # something gnaws at him
 # outputs, world units from the hero's feet, facing right
@@ -138,6 +144,8 @@ func setup(look: String, height: float, dye := Color(0, 0, 0, 0)) -> void:
 	sheets = _data[look].sheets.duplicate()
 	if _data[look].has("down"):
 		sheets["down"] = _data[look].down
+	if _data[look].has("sly"):
+		sheets["sly"] = _data[look].sly
 	if _data[look].has("low") and ResourceLoader.exists(DIR + look + "/low.png"):      # comes with the royale part (tools/pack_web.py)
 		sheets["low"] = _data[look].low
 	ps = height / float(_data[look].tall)
@@ -228,8 +236,8 @@ func patch_of(art: String) -> String:
 ## Files of the pictures he needs (creeps: he may crouch and lie down there, too) to carry these weapons (art ids), and to run, fall and stand.
 func sheets_for(arts: Array, creeps := false) -> Array:
 	var list := {}
-	for a in arts + ["stand", "legs", "down"]:
-		var sheet := _sheet_of(a) if a not in ["stand", "legs", "down"] else String(a)
+	for a in arts + ["stand", "legs", "down"] + (["sly"] if sheets.has("sly") else []):
+		var sheet := _sheet_of(a) if a not in ["stand", "legs", "down", "sly"] else String(a)
 		if ResourceLoader.exists(_dir + sheet + ".png"):
 			list[_dir + sheet + ".png"] = true
 		if patch_of(a) != "":
@@ -395,6 +403,66 @@ func _solve_down(pose: int) -> void:
 	well = muzzle * 0.5
 
 
+## The picture of the "sly" sheet for a sword kept low: on guard, or a stage of the cut, from above or from below.
+func _low_cut() -> int:
+	if stance == 2:
+		return 5 if cut > 0.12 and cut < CUT_OVER else 4
+	if cut >= CUT_OVER:
+		return 0
+	var stage: int = 0 if cut < 0.16 else 1 if cut < 0.34 else 2
+	return 3 - stage if blade_up else 1 + stage
+
+
+## The whole hero in one picture: a sword kept low, or empty hands at work. The sword lies under his fingers.
+func _solve_sly(pose: int) -> void:
+	if upper != 300 + pose:
+		_snap = 0.6 if pose in [1, 2, 3, 5] else 1.0
+		upper = 300 + pose
+	lower = "sly" + str(pose)
+	_up.visible = true
+	_up.material_override.set_shader_parameter("wide", 0.0)
+	var work: bool = pose >= TAKES
+	var at := Vector2(0.03 * sin(clock * 17.0) if work and aid == "" else 0.06 * _snap * _snap if pose in [2, 5] else 0.0, 0.0)
+	var tall := 1.0 + (0.018 * sin(clock * 11.0) if work else 0.012 * sin(clock * 2.6)) - 0.1 * _snap * _snap
+	_show(_up, "sly", pose, at, 0.0, tall)
+	_skin.visible = false
+	_seen[2] = null
+	var f: Dictionary = sheets.sly[pose]
+	var tex: Texture2D
+	var grip := Vector2.ZERO                       # px of the picture, which hangs point down
+	var put := Vector2(0.0, 150.0)
+	var turn := 0.0
+	var k := ps
+	if work:
+		tex = picture(aid) if aid != "" else null
+		if tex != null:                            # on the open palm, the highest thing at his far side
+			put = Vector2(float(f.rect[2]) - float(f.at[0]) - 34.0, float(f.palm) + 30.0)
+			k = ps * 92.0 / maxf(tex.get_width(), tex.get_height())
+			grip = tex.get_size() * 0.5
+	else:
+		tex = picture(PROPS.replace("props", "weapons") + blade + ".png")
+		if tex == null:
+			tex = picture("res://assets/sprites/hero/w_katana.png")
+		grip = Vector2(tex.get_width() * 0.5, GUARD)
+		put = Vector2(f.rod[0], f.rod[1])
+		turn = PI * 0.5 + float(f.rod[2]) + 0.05 * sin(clock * 2.6) + 0.25 * _snap * _snap * (-1.0 if blade_up else 1.0) * float(cut < CUT_OVER)
+	var hold := at + Vector2(put.x, put.y * tall) * ps
+	muzzle = hold
+	eject = hold
+	well = hold
+	_low.visible = tex != null
+	_seen[0] = null
+	if tex == null:
+		return
+	var m: ShaderMaterial = _low.material_override
+	m.set_shader_parameter("sheet", tex)
+	m.set_shader_parameter("part", Vector4(0.0, 0.0, 1.0, 1.0))
+	m.set_shader_parameter("sway", 0.0)
+	_low.transform = Transform3D(Basis(Vector3.BACK, turn), Vector3(hold.x, hold.y, 0.0)) \
+		* Transform3D(Basis.from_scale(Vector3(tex.get_width() * k, tex.get_height() * k, 1.0)), Vector3(-grip.x * k, grip.y * k, 0.0))
+	_seen[0] = [tex, Rect2(Vector2.ZERO, tex.get_size()), _low.transform]
+
+
 ## Keeping low: where the grip of a gun is, px from the foot, y up. The grip goes into the fist and the fore end comes
 ## down onto the open hand; a pistol lies with its belly on it.
 static func hold_low(gun: Dictionary, pose: Dictionary) -> Vector2:
@@ -432,7 +500,7 @@ func _solve_low() -> void:
 	var grip: Vector2                              # px of the picture, which hangs muzzle down
 	var end: Vector2
 	var size := 1.0
-	var turn := PI * 0.5 + (tilt if aim > 0.4 or busy else 0.0) - 0.45 * bent
+	var turn := PI * 0.5 + (tilt if aim > 0.4 else 0.0) - 0.45 * bent
 	if blade != "":
 		for path in [PROPS.replace("props", "weapons") + blade + ".png", "res://assets/sprites/hero/w_katana.png"]:
 			tex = picture(path)
@@ -492,6 +560,12 @@ func solve() -> void:
 	if lies >= 0:
 		_solve_down(lies)
 		return
+	if busy and sheets.has("sly"):
+		_solve_sly(TAKES if fmod(clock, 0.62) < 0.4 and aid == "" else FINDS)
+		return
+	if stance > 0 and blade != "" and sheets.has("sly") and (cut < CUT_OVER or walk_w <= 0.35):
+		_solve_sly(_low_cut())
+		return
 	if stance > 0 and sheets.has("low"):
 		_solve_low()
 		return
@@ -532,7 +606,7 @@ func solve() -> void:
 	var at := Vector2(-_kick * 0.035, belt + bob)
 	var lean := -0.05 * walk_w - 0.2 * dash + hurt * 0.14 + _kick * 0.035 + breath * 0.006
 	lean += _snap * _snap * (0.1 if blade == "" else 0.05)
-	lean = lean * (1.0 - _flat) + (tilt if aim > 0.4 or busy else 0.0) * 0.8 - 0.06 * _duck - (0.62 - 0.3 * aim) * _flat
+	lean = lean * (1.0 - _flat) + (tilt if aim > 0.4 else 0.0) * 0.8 - 0.06 * _duck - (0.62 - 0.3 * aim) * _flat
 	_show(_low, low, f, at, -1.42 * _flat + 0.07 * sin(clock * 9.0) * walk_w * _flat, bend, -_drag * 9.0 + sin(clock * 2.0) * 3.0 * (1.0 - walk_w))
 	_show(_up, sheet, upper, at, lean, 1.0 + breath * 0.007)
 	var over := patch_of(blade if blade != "" else id)

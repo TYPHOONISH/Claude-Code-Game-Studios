@@ -264,6 +264,80 @@ def low(look, fixes):
     return out
 
 
+def toe(im, i):
+    """Where the figure stands by itself: the front toe of a kneeling one, the boots of a lying one, px of the cell."""
+    a = np.asarray(im)[..., 3] > 120
+    return float(np.nonzero(a.any(0))[0].min() if i in (4, 5) else np.nonzero(a[int(im.height * 0.92):].any(0))[0].max())
+
+
+def sly(look, fixes, base):
+    """The whole hero keeping low with a sword, and with empty hands: on guard on one knee, wind-up, cut, follow-through,
+    lying, the cut of a lying one, searching a chest, looking at what he found. Instead of the sword a thin green rod, which goes away.
+    rod = [x, y, angle]: where it leaves the fists, px from `at`, y up, and its slope in rad; base = the "low" pictures of the same hero."""
+    path = SRC + look + "_sly.webp"
+    raw = np.asarray(Image.open(path).convert("RGB")).astype(float)
+    green = (raw[..., 1] - np.maximum(raw[..., 0], raw[..., 2])) > 90
+    b = key(path, look in ("kraken", "volt"))
+    lab, _ = ndimage.label(ndimage.binary_dilation(b[..., 3] > 40, iterations=3))
+    size = ndimage.sum(b[..., 3] > 40, lab, range(1, lab.max() + 1))
+    boxes = ndimage.find_objects(lab)
+    big = [i + 1 for i in np.argsort(-size)[:8]]
+    mid = np.median([boxes[i - 1][0].stop for i in big])
+    big.sort(key=lambda i: (boxes[i - 1][0].stop > mid, boxes[i - 1][1].start))
+    b[ndimage.binary_dilation(green, iterations=2), 3] = 0
+    first = np.nonzero((b[boxes[big[0] - 1]][..., 3] > 120).any(1))[0]
+    k = (UP + LOW) * fixes.get("low", {}).get("crouch", 0.7) / (first.max() - first.min() + 1)
+    lows = Image.open(OUT + look + "/low.png")
+    marks = []
+    for i in (0, 4):
+        x, y, w, h = base[i]["rect"]
+        marks.append(toe(lows.crop((x, y, x + w, y + h)), i) - base[i]["at"][0])
+    cells = []
+    for n, i in enumerate(big):
+        s = boxes[i - 1]
+        p = b[s].copy()
+        p[lab[s] != i, 3] = 0
+        ys, xs = np.nonzero(p[..., 3] > 40)
+        x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+        rod = None
+        if n < 6:
+            seg, _ = ndimage.label(ndimage.binary_dilation(green[s] & (lab[s] == i), iterations=1))
+            gy, gx = np.nonzero((seg == np.argmax(np.bincount(seg.ravel())[1:]) + 1) & green[s])      # not the stump below the fists
+            assert len(gx) > 60, "%s: no rod in figure %d" % (look, n)
+            c = np.array([gx.mean(), gy.mean()])
+            q = np.stack([gx, gy], 1) - c
+            d = np.linalg.eigh(q.T @ q)[1][:, 1]
+            body = np.array([np.median(xs), np.median(ys)])
+            if n != 1 and d[0] < 0 or n == 1 and d[1] > 0:       # out of the fists: ahead, and up in the wind-up
+                d = -d
+            t = q @ d
+            e = c + d * np.percentile(t, 2)
+            rod = [(e[0] - x0) * k, (y1 - e[1]) * k, max(-0.44, float(np.arctan2(-d[1], d[0])))]      # its point stays out of the ground
+        im = Image.fromarray(p[y0:y1, x0:x1])
+        cells.append((im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS), rod))
+    x = y = row = 0
+    at = []
+    for im, _ in cells:
+        if x + im.width + 2 > 1400:
+            x, y, row = 0, y + row + 2, 0
+        at.append((x, y))
+        x, row = x + im.width + 2, max(row, im.height)
+    sheet = Image.new("RGBA", (1400, y + row))
+    out = []
+    for n, ((im, rod), (rx, ry)) in enumerate(zip(cells, at)):
+        sheet.paste(im, (rx, ry))
+        foot = toe(im, n) - marks[1 if n in (4, 5) else 0]
+        out.append({"rect": [rx, ry, im.width, im.height], "at": [round(foot, 1), im.height]})
+        if rod:
+            out[-1]["rod"] = [round(float(rod[0] - foot), 1), round(float(rod[1]), 1), round(rod[2], 3)]
+        if n == 7:                                   # the open palm: the top of what he stretches out farthest
+            a = np.asarray(im)[..., 3] > 120
+            out[-1]["palm"] = float(im.height - np.nonzero(a[:, im.width - 50:im.width - 10].any(1))[0].min())
+    sheet.save(OUT + look + "/sly.png")
+    print("%-8s sly scale %.2f sheet %dx%d" % (look, k, *sheet.size), [o.get("rod") for o in out])
+    return out
+
+
 def build(look, fixes):
     os.makedirs(OUT + look, exist_ok=True)
     out = {"_note": "written by tools/make_hero.py; px of the pictures; at = the belt buckle inside the cell; tall = head to sole", "tall": UP + LOW, "sheets": {}}
@@ -274,6 +348,9 @@ def build(look, fixes):
     if "low" in names:
         names.remove("low")
         out["low"] = low(look, fixes)
+    if "sly" in names:
+        names.remove("sly")
+        out["sly"] = sly(look, fixes, out["low"])
     for n in names:
         lower = n in LOWER
         fix = (fixes["hunter"] if look == "hunter" else fixes).get(n, {})

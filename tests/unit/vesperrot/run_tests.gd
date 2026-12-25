@@ -1392,6 +1392,39 @@ func _test_titans(g: Node3D) -> void:
 	g.hunt_id = "butcher"
 
 
+## Crouching and lying: every weapon lies in the hands with its muzzle ahead, about where the server fires from.
+func _test_low() -> void:
+	var cast: GDScript = load("res://src/hero_cast.gd")
+	var body: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/royale.json")) as Dictionary).body
+	var guns: Dictionary = cast.spec()
+	for f in DirAccess.get_files_at("res://assets/data"):
+		if not f.begins_with("cast_") or not f.ends_with(".json"):
+			continue
+		var look := f.trim_prefix("cast_").trim_suffix(".json")
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/" + f))
+		if not data.has("low") or not ResourceLoader.exists("res://assets/sprites/cast/%s/low.png" % look):
+			continue
+		check(data.low.size() == 8, look + " has eight low poses")
+		var h: Node3D = cast.new()
+		h.setup(look, 2.9)
+		check(h.sheets_for(["pistol"], true).any(func(p: String) -> bool: return p.ends_with("/low.png")) and not h.sheets_for(["pistol"]).any(func(p: String) -> bool: return p.ends_with("/low.png")), look + ": the low poses are loaded only where he creeps")
+		h.aim = 1.0
+		for low in [1, 2]:
+			h.stance = low
+			for art in guns:
+				if art == "_note":
+					continue
+				h.hold(art)
+				for k in range(12):
+					h.tick(1.0 / 30.0, k > 5, 0.1)
+				check(h.muzzle.x > 0.5 and absf(h.muzzle.y - float(body.muzzle[low])) < 0.4, "%s %s low %d: the muzzle is at %s" % [look, art, low, h.muzzle])
+			h.hold_blade("katana")
+			h.tick(1.0 / 30.0, false, 0.0)
+			check(h.pictures()[0] != null and h.pictures()[1] != null, look + " keeps his sword low, too")
+			h.hold_blade("")
+		h.free()
+
+
 ## The boss hunt: the board, distance, parts that break, the arena and the pay.
 func _test_hunt(g: Node3D) -> void:
 	_test_quit(g)
@@ -1587,6 +1620,7 @@ func _test_arena(g: Node3D) -> void:
 	_test_royale_places(g)
 	_test_hunt(g)
 	_test_titans(g)
+	_test_low()
 	check(a.event(g.day).id != a.event(g.day + 7).id, "a new event every week")
 	check(a.event_left(g.day) >= 1 and a.event_left(g.day) <= 7, "a week has seven days")
 	for id in ["tower", "event"]:

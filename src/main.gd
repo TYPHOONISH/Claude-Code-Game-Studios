@@ -1378,7 +1378,7 @@ func _make_hero() -> Node3D:
 # ---------------------------------------------------------------- run control
 ## Pictures the fight will want besides the enemies: the hero with every weapon he carries, and the materials of effects.
 func _run_things() -> Array:
-	var list: Array = gun.sheets_for(loadout.map(func(w: String) -> String: return art_for(w)).filter(func(a: String) -> bool: return a != "")) if gun != null else []
+	var list: Array = gun.sheets_for(loadout.map(func(w: String) -> String: return art_for(w)).filter(func(a: String) -> bool: return a != ""), game_mode == "royale") if gun != null else []
 	sfx.ready_for(loadout.map(func(w: String) -> String: return String(Shots.style(skin.get(w, w)).get("voice", ""))))
 	for f in ["mist", "bits", "ice", "lava", "volt", "crystal"]:
 		list.append(Shots.DIR + f + ".webp")

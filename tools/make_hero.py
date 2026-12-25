@@ -203,6 +203,52 @@ def down(look, fixes):
     return out
 
 
+def low(look, fixes):
+    """The whole hero keeping low: crouching still, three steps of sneaking, lying still, three of crawling. In his hands
+    a flat green bar, which goes away here: the game draws the weapon behind the picture, so his fingers stay over it.
+    at = the middle of the body on the floor; bar = [rear end x, middle y, length], px from `at`, y up."""
+    a = np.asarray(Image.open(SRC + look + "_low.webp").convert("RGB")).astype(float)
+    green = (a[..., 1] - np.maximum(a[..., 0], a[..., 2])) > 90
+    b = key(SRC + look + "_low.webp", look in ("kraken", "volt"))
+    lab, n = ndimage.label(ndimage.binary_dilation(b[..., 3] > 40, iterations=3))
+    size = ndimage.sum(b[..., 3] > 40, lab, range(1, n + 1))
+    boxes = ndimage.find_objects(lab)
+    big = [i + 1 for i in np.argsort(-size)[:8]]
+    mid = np.median([(boxes[i - 1][0].start + boxes[i - 1][0].stop) / 2 for i in big])
+    big.sort(key=lambda i: ((boxes[i - 1][0].start + boxes[i - 1][0].stop) / 2 > mid, boxes[i - 1][1].start))
+    soft = ndimage.binary_dilation(green, iterations=2)
+    b[soft, 3] = 0
+    own = fixes.get("low", {})
+    crouch = boxes[big[0] - 1][0]
+    k = (UP + LOW) * own.get("crouch", 0.7) / (crouch.stop - crouch.start)      # a crouching hero is so much of a standing one
+    cells = []
+    for i in big:
+        s = boxes[i - 1]
+        p = b[s].copy()
+        p[lab[s] != i, 3] = 0
+        g = green[s] & (lab[s] == i)
+        ys, xs = np.nonzero(g)
+        assert len(xs) > 100, "no bar in figure %d" % i
+        im = Image.fromarray(p)
+        cells.append((im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS), [np.percentile(xs, 1) * k, np.median(ys) * k, (np.percentile(xs, 99) - np.percentile(xs, 1)) * k]))
+    x = y = row = 0
+    at = []
+    for im, _ in cells:
+        if x + im.width + 2 > 1400:
+            x, y, row = 0, y + row + 2, 0
+        at.append((x, y))
+        x, row = x + im.width + 2, max(row, im.height)
+    sheet = Image.new("RGBA", (1400, y + row))
+    out = []
+    for i, ((im, bar), (rx, ry)) in enumerate(zip(cells, at)):
+        sheet.paste(im, (rx, ry))
+        foot = im.width * (0.5 if i < 4 else own.get("prone", 0.55))
+        out.append({"rect": [rx, ry, im.width, im.height], "at": [round(foot, 1), im.height], "bar": [round(bar[0] - foot, 1), round(im.height - bar[1], 1), round(bar[2], 1)]})
+    sheet.save(OUT + look + "/low.png")
+    print("%-8s low scale %.2f sheet %dx%d" % (look, k, *sheet.size))
+    return out
+
+
 def build(look, fixes):
     os.makedirs(OUT + look, exist_ok=True)
     out = {"_note": "written by tools/make_hero.py; px of the pictures; at = the belt buckle inside the cell; tall = head to sole", "tall": UP + LOW, "sheets": {}}
@@ -210,6 +256,9 @@ def build(look, fixes):
     if "down" in names:
         names.remove("down")
         out["down"] = down(look, fixes)
+    if "low" in names:
+        names.remove("low")
+        out["low"] = low(look, fixes)
     for n in names:
         lower = n in LOWER
         fix = (fixes["hunter"] if look == "hunter" else fixes).get(n, {})

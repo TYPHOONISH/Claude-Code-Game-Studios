@@ -137,6 +137,8 @@ func setup(look: String, height: float, dye := Color(0, 0, 0, 0)) -> void:
 	sheets = _data[look].sheets.duplicate()
 	if _data[look].has("down"):
 		sheets["down"] = _data[look].down
+	if _data[look].has("low"):
+		sheets["low"] = _data[look].low
 	ps = height / float(_data[look].tall)
 	if _shader == null:
 		_shader = Shader.new()
@@ -222,8 +224,8 @@ func patch_of(art: String) -> String:
 	return art if not sheets.has(art) and _skins.has(art) and sheets.has(art.get_slice("_", 0)) else ""
 
 
-## Files of the pictures he needs to carry these weapons (art ids), and to run, fall and stand.
-func sheets_for(arts: Array) -> Array:
+## Files of the pictures he needs (creeps: he may crouch and lie down there, too) to carry these weapons (art ids), and to run, fall and stand.
+func sheets_for(arts: Array, creeps := false) -> Array:
 	var list := {}
 	for a in arts + ["stand", "legs", "down"]:
 		var sheet := _sheet_of(a) if a not in ["stand", "legs", "down"] else String(a)
@@ -231,6 +233,8 @@ func sheets_for(arts: Array) -> Array:
 			list[_dir + sheet + ".png"] = true
 		if patch_of(a) != "":
 			list[SKINS + patch_of(a) + ".png"] = true
+	if creeps and sheets.has("low"):
+		list[_dir + "low.png"] = true
 	return list.keys()
 
 
@@ -389,6 +393,63 @@ func _solve_down(pose: int) -> void:
 	well = muzzle * 0.5
 
 
+## The whole hero in one picture, crouching or on his belly; the weapon is drawn behind it, under his fingers.
+func _solve_low() -> void:
+	var steps: Array = [1, 2, 3, 2] if stance == 1 else [5, 6, 7, 6]
+	var pose: int = steps[int(phase * 8.0) % 4] if walk_w > 0.35 else 0 if stance == 1 else 4
+	if upper != 200 + stance:
+		_snap = 1.0
+		upper = 200 + stance                       # apart from the numbers of the standing poses
+	lower = "low" + str(pose)
+	if id != "" and blade == "":
+		_gun_pose()                                # a reload is heard as ever
+	var bent := sin(clampf(reload, 0.0, 1.0) * PI) if reload >= 0.0 else 0.0
+	var at := Vector2(-_kick * 0.05, 0.0)
+	var tall := 1.0 + 0.012 * sin(clock * 2.6) * (1.0 - walk_w) - 0.12 * _snap * _snap
+	_show(_up, "low", pose, at, 0.02 * _kick, tall)
+	_skin.visible = false
+	_seen[2] = null
+	var bar: Array = sheets.low[pose].bar
+	var hold := at + Vector2(bar[0], float(bar[1]) * tall) * ps
+	var art := blade if blade != "" else id
+	if art == "":
+		_low.visible = false
+		_seen[0] = null
+		return
+	var tex: Texture2D
+	var grip: Vector2                              # px of the picture, which hangs muzzle down
+	var end: Vector2
+	var size := 1.0
+	var turn := PI * 0.5 + (tilt if aim > 0.4 else 0.0) - 0.45 * bent
+	if blade != "":
+		for path in [PROPS.replace("props", "weapons") + blade + ".png", "res://assets/sprites/hero/w_katana.png"]:
+			tex = picture(path)
+			if tex != null:
+				break
+		grip = Vector2(tex.get_width() * 0.35, 70.0)
+		end = Vector2(tex.get_width() * 0.5, tex.get_height())
+		turn += lerpf(1.1, -0.5, smoothstep(0.0, 0.45, cut)) * (-1.0 if blade_up else 1.0) if cut < 0.72 else 0.25
+	else:
+		tex = picture("res://assets/" + String(g.src) + ".png")
+		var w := float(tex.get_width())
+		grip = Vector2(w - float(g.grip[1]), g.grip[0])
+		end = Vector2(w - float(g.muzzle[1]), g.muzzle[0])
+		size = float(g.scale)
+	var k := ps * size
+	_low.visible = true
+	var m: ShaderMaterial = _low.material_override
+	m.set_shader_parameter("sheet", tex)
+	m.set_shader_parameter("part", Vector4(0.0, 0.0, 1.0, 1.0))
+	m.set_shader_parameter("sway", 0.0)
+	_low.transform = Transform3D(Basis(Vector3.BACK, turn), Vector3(hold.x - _kick * 0.06, hold.y, 0.0)) \
+		* Transform3D(Basis.from_scale(Vector3(tex.get_width() * k, tex.get_height() * k, 1.0)), Vector3(-grip.x * k, grip.y * k, 0.0))
+	_seen[0] = [tex, Rect2(Vector2.ZERO, tex.get_size()), _low.transform]
+	var far := func(p: Vector2) -> Vector2: return hold + (Vector2(p.x - grip.x, grip.y - p.y) * k).rotated(turn)
+	muzzle = far.call(end)
+	eject = far.call(grip.lerp(end, 0.3))
+	well = far.call(grip.lerp(end, 0.25))
+
+
 ## One frame. fwd: distance run forward this frame, world units (below 0 backwards).
 func tick(dt: float, moving: bool, fwd: float) -> void:
 	clock += dt
@@ -411,10 +472,14 @@ func tick(dt: float, moving: bool, fwd: float) -> void:
 func solve() -> void:
 	var lies := _down_pose()
 	_up.visible = lies < 0
+	_low.visible = true
 	_skin.visible = false
 	_seen[2] = null
 	if lies >= 0:
 		_solve_down(lies)
+		return
+	if stance > 0 and sheets.has("low"):
+		_solve_low()
 		return
 	var sheet := _sheet_of(blade if blade != "" else id if id != "" else "rifle")
 	var pose := _blade_pose() if blade != "" else _gun_pose() if id != "" else CARRY

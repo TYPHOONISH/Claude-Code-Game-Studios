@@ -156,3 +156,18 @@ The picture of a floor shows what its line says. Data: `assets/data/arena.json`,
 | 30 | Крыша мира | Выше только луна. И тот, кто тебя звал. | ХОЗЯИН БАШНИ |
 
 Also: the stone of the tower and its roof, the sky (street, clouds, stars), the heap of crystals on the top, an icon of the mode.
+
+## The boss hunt (four huge original bosses, `assets/data/hunt.json`)
+Until they are drawn, the hunt borrows the bodies krasnukh, stoker, boss and bellman. Each needs a sheet of its own: idle,
+wind-up, blow, stagger with an open chest, back turned, and the look of phases 2 and 3 (torn clothes, glowing infected tissue).
+The five parts (head, far arm, working arm, back, chest) must be readable, and the arms and the head separable.
+
+| Boss | Idea of the look |
+|---|---|
+| Мясник Третьего Цеха | A mountain of a man in a butcher's apron, a hook on a chain in the far hand, a cleaver as big as a door in the other |
+| Кочегар Последнего Рейса | Half man, half locomotive boiler: a furnace door in the chest, a coal shovel, pipes on the back |
+| Король Под Корнями | A crown of roots grown into the skull, a cloak of roots, long claws, a hidden heart in the back |
+| Звонарь Конца | A hooded giant with a cracked church bell on a chain; the clapper hangs in the chest |
+
+Also: the hunt board (wood, posters, pins, red thread), four photographs for the posters, four arenas in two states (whole and
+broken: a fallen wall, fire, growth), a picture of the way to the hunting ground, a trophy for each boss, an icon for each part.

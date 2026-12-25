@@ -80,6 +80,7 @@ static var _shader: Shader
 static var _cold: Array = []
 static var adult := false       # the torn pictures are loaded only for the 18+ mode
 
+var stood := Vector3(0.0, 0.0, 1.0)      # how the body is drawn now: moved aside, turned, stretched
 var kind := ""
 var cfg := {}                 # its line of assets/data/cast_enemies.json
 var ps := 0.01                # world units per picture px
@@ -233,6 +234,7 @@ func _show(mi: MeshInstance3D, sheet: String, i: int, at: Vector2, turn := 0.0, 
 	var corner := Vector2(-f.at[0] / sqrt(tall), f.at[1] * tall) * ps
 	mi.transform = Transform3D(Basis(Vector3.BACK, turn), Vector3(at.x, at.y, 0.0)) * Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), Vector3(corner.x, corner.y, 0.0))
 	if mi == _mi:
+		stood = Vector3(at.x, turn, tall)
 		var now := sheet + str(i)
 		if now != shown and not (sheet == "walk" and shown.begins_with("walk")):
 			_snap = 1.0

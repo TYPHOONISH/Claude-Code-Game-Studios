@@ -39,6 +39,11 @@ func _initialize() -> void:
 	kinds = kinds.filter(func(x: String) -> bool: return x != "coop" and not x.begins_with("_"))
 	var round := 0
 	for k in range(int(a[1])):
+		if wealth == "hunt" and k % 90 == 0:             # one of the huge ones after another
+			g.hunt_id = g.hunt.d.bosses[(k / 90) % g.hunt.d.bosses.size()].id
+			g._set_mode("bosses")
+			g._start_run()
+			g.gear.charge = 1.0
 		if wealth == "fight" and k % 60 == 0:           # another fight every so often, wherever the monkey is
 			round += 1
 			_fight(round, kinds)

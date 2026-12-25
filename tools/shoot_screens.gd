@@ -78,7 +78,7 @@ func _show(s: String) -> void:
 		g.ui.screens.gallery = 0 if s == "gallery" else 9
 		g.ui.screens.gallery_t = g.ui._t - 1.0
 		return
-	if s in ["map3", "map4", "act4", "map2", "act2", "night", "night_off", "modes", "tower_win", "event", "champs"] or s.is_valid_identifier() and s.begins_with("bg") and num < 0:
+	if s in ["map3", "map4", "act4", "map2", "act2", "night", "night_off", "modes", "hunt_board", "hunt_won", "hunt_file", "hunt_file:bell", "hunt_load", "hunt_mid", "hunt_open", "hunt_rush", "hunt_toll", "hunt_back", "hunt_last", "hunt_fire", "hunt_fin", "tower_win", "event", "champs"] or s.is_valid_identifier() and s.begins_with("bg") and num < 0:
 		for x in g.tuning.missions.slice(0, 126):
 			g.stars_best[x.id] = 2
 		g._front = -1
@@ -151,6 +151,9 @@ func _show(s: String) -> void:
 			g.ui.screens.spire.sel = 15
 			g.ui.screens.spire.scroll = g.ui.screens.spire._to(15)
 			g.ui.screens.spire.aim = -1.0
+		return
+	if s.begins_with("hunt"):
+		_hunt(s)
 		return
 	if s == "tower_win":
 		g._set_mode("tower")
@@ -436,6 +439,79 @@ func _show(s: String) -> void:
 		g.ui.screens.item = "rifle"
 		if s == "perk":
 			g.perk_choices = ["dmg", "speed", "heal"]
+
+
+## The board, the files and moments of the boss hunt.
+func _hunt(s: String) -> void:
+	var h: RefCounted = g.hunt
+	g.meta.s.hunt = {} if s == "hunt_board" else {"butcher": 2, "stoker": 1}
+	g.game_mode = "bosses"
+	g.ui.screens.board.open()
+	if s in ["hunt_board", "hunt_won"]:
+		return
+	if s.begins_with("hunt_file"):
+		g.ui.screens.board.file = s.get_slice(":", 1) if ":" in s else "butcher"
+		return
+	g.hunt_id = {"hunt_load": "bell", "hunt_toll": "bell", "hunt_back": "king", "hunt_last": "king", "hunt_fire": "stoker"}.get(s, "butcher")
+	g.loadout = ["rifle", "shotgun", "grenade"]
+	g._set_mode("bosses")
+	g._start_run()
+	if s == "hunt_load":
+		g.load_all = 400
+		g.load_wait = 99999
+		return
+	g.phase = "fight"
+	g.wave = 1
+	g.queue = []
+	g.hp = 90.0
+	g.inv = 0.0
+	g.hero_x = 9.0
+	h.enter()
+	h.e.x = 14.0
+	h._in = true
+	h._next = 99.0
+	g.enemies[0].hp *= 0.86
+	h.parts.head.hp *= 0.5
+	g.play_time = 1.0 if s == "hunt_mid" else 30.0
+	var blow := func(id: String, ahead: float) -> void:
+		h._start(h.b.moves.filter(func(q: Dictionary) -> bool: return q.id == id)[0])
+		h.move.t = 1.5 + ahead
+		h.move.full = h.move.t * 1.15
+	match s:
+		"hunt_mid": blow.call("chop", 0.3)
+		"hunt_open": h.open = 9.0
+		"hunt_rush":
+			h.phase = 2
+			blow.call("rush", 0.4)
+		"hunt_toll": blow.call("toll", 0.4)
+		"hunt_back":
+			h.e.x = 7.0
+			h.e.face = -1
+			g.hero_face = -1
+			h.phase = 1
+			h._lay("growth", 1.7, 0.0)
+			h._turn = -9.0
+		"hunt_last":
+			h.phase = 1
+			h._change()
+			h.phase = 2
+			h.parts.arm_r.broken = true
+			h.parts.head.broken = true
+			h.change = 0.0
+			h.rubble.r = 0.5
+			h.falling = {}
+			blow.call("roots", 0.02)
+			h.move.t = 1.38
+		"hunt_fire":
+			h.phase = 1
+			h._fire.n = 3
+			h._fire.t = 0.0
+			h.d.fire.warn = 0.2
+			blow.call("breath", 0.02)
+			h.move.t = 1.3
+		"hunt_fin":
+			h.parts.arm_r.broken = true
+			h._end()
 
 
 ## Friends for the pictures: one of each kind.

@@ -11,6 +11,8 @@ extends SceneTree
 var g: Node3D
 var think := 0.0
 var skill := 0.6
+var _blow := {}
+var _reads := true
 var own := {}                 # what is named on the command line instead of the usual: hero, guns, ability
 
 
@@ -52,6 +54,7 @@ func power(i: int) -> void:
 	g.stars_best.clear()
 	for j in range(i):                              # the road so far, for the abilities it has brought
 		g.stars_best[g.tuning.missions[j].id] = 1
+	g._front = -1
 	g.meta.s.ability = own.get("ability", "mech")   # until the robot is there: the newest one
 	g.meta.s.hero = own.get("hero", "vesper")
 	g.meta.s.heroes[g.meta.s.hero] = true
@@ -167,6 +170,7 @@ func _run(i: int, k: int) -> Array:
 	if own.has("mode"):                             # mode=tower floor=12, mode=timed ...: with the strength of stage i
 		g.floor_no = int(own.get("floor", 1))
 		g.meta.s.tower = g.floor_no - 1
+		g.hunt_id = own.get("boss", "butcher")
 		g._set_mode(own.mode)
 	else:
 		g._set_mission(i)
@@ -223,11 +227,42 @@ func _walk() -> void:
 			tr.go(like[0] if not like.is_empty() else ways[tr.rng.randi() % ways.size()])
 
 
+## The boss hunt: out of the blow when it is seen in time, else to the middle distance, firing all the while.
+func _stalk(d: Dictionary) -> void:
+	var h: RefCounted = g.hunt
+	if h.e.is_empty():
+		return
+	if not is_same(_blow, h.move):                   # each blow is read or not, and never at once
+		_blow = h.move
+		_reads = randf() < skill
+	var seen: bool = _reads and (h.move.is_empty() or h.move.full - h.move.t > 0.35)
+	var to: float = h.advice() if seen else 0.0
+	var gap: float = absf(float(h.e.x) - g.hero_x)
+	var side := signf(float(h.e.x) - g.hero_x)
+	if to == 0.0 and (not seen or not h.danger(g.hero_x + side * (1.0 if gap > 5.6 else -1.0))):
+		to = side if gap > 5.6 else -side if gap < 3.6 else 0.0
+	if not g.loot.is_empty() and (int(g.ammo.get(g.loadout[0], 0)) < 60 or g.hp < g.hp_max * 0.7) and (not seen or not h.danger(g.hero_x)):
+		to = signf(float(g.loot[0].x) - g.hero_x)
+	if to != 0.0:
+		d["right" if to > 0.0 else "left"] = true
+	g.sel = g.loadout[0] if int(g.ammo.get(g.loadout[0], 0)) > 0 else g.loadout[1] if int(g.ammo.get(g.loadout[1], 0)) > 0 else "katana"
+	if g.sel == "katana" and gap > 2.8 and to == 0.0:
+		d["right" if side > 0.0 else "left"] = true
+	d.fire = to == 0.0 or to == side                 # running away the hero looks away
+	if h.open > 0.0:
+		g.gear.use()
+		if g.rage >= 1.0:
+			g.ui._edges["rage"] = true
+
+
 func _decide() -> void:
 	var d: Dictionary = g.ui._down
 	d.left = false
 	d.right = false
 	d.fire = false
+	if g.hunt.on():
+		_stalk(d)
+		return
 	var near: Dictionary = {}
 	var gap := 99.0
 	var crowd := 0

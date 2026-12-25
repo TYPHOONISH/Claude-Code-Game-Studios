@@ -466,6 +466,7 @@ func _draw_ground() -> void:
 			ground.draw_set_transform(Vector2.ZERO)
 	main.omens.draw_on(ground, self, U, clock)
 	main.moves.draw_on(ground, self, U, clock)
+	main.hunt.draw_on(ground, self, U, clock)
 	gear.main = main
 	gear.ground(ground, clock)
 	for f in main.elements.falls:                # where a crystal will come down
@@ -509,6 +510,7 @@ func _draw() -> void:
 			var sq := 1.0 + 0.06 * sin(l.t * 5.0)
 			_spr(tex, at(l.x, 0.42 + 0.08 * sin(l.t * 3.0)), 0.06 * sin(l.t * 2.0), Vector2(grow * sq, grow / sq) * 0.95)
 	main.omens.draw_over(self, self, U, clock)
+	main.hunt.draw_over(self, self, U, clock)
 	main.moves.draw_over(self, self, U, clock)
 	gear.main = main
 	gear.over(self, clock)
@@ -560,6 +562,7 @@ func _draw() -> void:
 func _draw_light() -> void:
 	if main == null:
 		return
+	main.hunt.draw_light(light, self, U, clock)
 	for l in main.loot:
 		var c := Color(1.0, 0.35, 0.4) if l.kind == "medkit" else Color(1.0, 0.8, 0.3)
 		_dot(light, at(l.x, 0.4), 70.0 + 10.0 * sin(clock * 4.0), Color(c, 0.35))

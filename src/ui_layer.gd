@@ -76,7 +76,7 @@ func _layout() -> Dictionary:
 		if next:
 			L["next"] = {"rect": Rect2(830, 594, 320, 92), "label": Words.t("ДАЛЬШЕ"), "kind": "gold", "ic": "play", "col": Color.WHITE}
 		L["retry"] = {"rect": Rect2(130 if next else 300, 594, 320, 92), "label": Words.t("В ЛОББИ") if main.game_mode == "coop" else Words.t("ВЫШЕ") if main.game_mode == "tower" and main.result.get("win", false) and main.floor_no < main.arena.top() else Words.t("ЕЩЁ РАЗ"), "kind": "grey" if next else "red", "col": Color.WHITE}
-		L["menu"] = {"rect": Rect2(480 if next else 660, 594, 320, 92), "label": Words.t("БАШНЯ") if main.game_mode == "tower" else Words.t("МИССИИ") if main.game_mode != "coop" else Words.t("НА КАРТУ"), "col": Color.WHITE}
+		L["menu"] = {"rect": Rect2(480 if next else 660, 594, 320, 92), "label": Words.t("БАШНЯ") if main.game_mode == "tower" else Words.t("ДОСКА") if main.game_mode == "bosses" else Words.t("МИССИИ") if main.game_mode != "coop" else Words.t("НА КАРТУ"), "col": Color.WHITE}
 		return L
 	if main.mode == "loadout":
 		L["back"] = {"rect": Rect2(40, 600, 220, 80), "label": Words.t("НАЗАД"), "col": Color(0.55, 0.55, 0.65)}
@@ -132,6 +132,9 @@ func _layout() -> Dictionary:
 		if main.coop.saying:
 			for i in range(main.meta.d.coop.phrases.size()):
 				L["say%d" % i] = {"rect": Rect2(116 - side, 186 + i * 60, 230, 54), "label": Words.t(main.meta.d.coop.phrases[i]), "kind": "grey", "size": 22, "col": Color.WHITE}
+	if main.hunt.on():                                # only left and right; a tap on his body chooses the part
+		L.erase("dash")
+		screens.board.spots(L)
 	var n: int = main.loadout.size()
 	var total := n * SLOT_W + (n - 1) * 10.0
 	for i in range(n):
@@ -433,6 +436,9 @@ func _draw_loading() -> void:
 		var full := whole()
 		var sz := pic.get_size() * maxf(full.size.x / pic.get_width(), full.size.y / pic.get_height())
 		draw_texture_rect(pic, Rect2(full.get_center() - sz * 0.5, sz), false, Color(0.55, 0.5, 0.7, 0.4 * a))
+	if main.stage.m.has("hunt") and main.game_mode != "coop":
+		screens.board.approach(a)
+		return
 	_text(main.place_title(), Vector2(640, 128), 56, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER)
 	_fit(main.task_text(), Vector2(640, 178), 27, 1000, Color(1.0, 0.86, 0.5, a))
 	draw_ring(Vector2(640, 388), 350.0, main.load_share(), a)
@@ -697,11 +703,16 @@ func _draw_screen() -> void:
 	var clock: float = main.stage.clock()                # counts down where there is a limit, and beats red at the end
 	var hot: bool = clock >= 0.0 and clock < 15.0
 	var secs := int(main.play_time) if clock < 0.0 else ceili(clock)
-	_push(Vector2(640, 34), 1.0 + (0.14 * maxf(0.0, 1.0 - fposmod(-clock, 1.0) * 3.0) if hot else 0.0))
-	_text("%d:%02d" % [secs / 60, secs % 60], Vector2(640, 44), 32 if clock < 0.0 else 38, Color(1.0, 0.3, 0.3) if hot else (Color.WHITE if clock < 0.0 else Color(1.0, 0.85, 0.4)), HORIZONTAL_ALIGNMENT_CENTER)
-	_pop()
+	if main.hunt.on():
+		screens.board.hud()
+	else:
+		_push(Vector2(640, 34), 1.0 + (0.14 * maxf(0.0, 1.0 - fposmod(-clock, 1.0) * 3.0) if hot else 0.0))
+		_text("%d:%02d" % [secs / 60, secs % 60], Vector2(640, 44), 32 if clock < 0.0 else 38, Color(1.0, 0.3, 0.3) if hot else (Color.WHITE if clock < 0.0 else Color(1.0, 0.85, 0.4)), HORIZONTAL_ALIGNMENT_CENTER)
+		_pop()
 	var wlabel := ""
-	if main.goal == "reach":
+	if main.hunt.on():
+		pass
+	elif main.goal == "reach":
 		wlabel = ""
 		_draw_road()
 	elif main.game_mode == "timed":
@@ -717,7 +728,7 @@ func _draw_screen() -> void:
 	_text(wlabel, Vector2(640, 76), 22, Color(1.0, 0.6, 0.69), HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_wards()
 	for e in main.enemies:
-		if main.is_boss(e.kind) or e.get("marked", false):
+		if (main.is_boss(e.kind) or e.get("marked", false)) and not main.hunt.on():
 			_gauge(Rect2(330, 88, 620, 48), clampf(e.hp / e.hpmax, 0.0, 1.0), Color(0.78, 0.1, 0.55))
 			if main.is_boss(e.kind):
 				_face(e.kind, Vector2(330, 112), 34.0)
@@ -767,6 +778,8 @@ func _draw_screen() -> void:
 	for n in L:
 		var b: Dictionary = L[n]
 		var on: bool = _down.get(n, false)
+		if b.get("hidden", false):
+			continue
 		if b.has("rect"):
 			_draw_rect_button(n, b, on)
 			continue

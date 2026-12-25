@@ -1277,6 +1277,113 @@ func _test_stage(g: Node3D) -> void:
 
 
 ## Thirty floors, each in a place of its own; they grow harder and pay more; a floor pays once; the screen leads there.
+## The boss hunt: the board, distance, parts that break, the arena and the pay.
+func _test_hunt(g: Node3D) -> void:
+	var h: RefCounted = g.hunt
+	var s: RefCounted = g.ui.screens
+	var kept := [g.meta.s.hunt, g.total_gems, g.total_coins, g.meta.s.plans, g.meta.s.stats.duplicate()]
+	g.meta.s.hunt = {}
+	check(h.d.bosses.size() >= 4, "somebody to hunt")
+	for i in range(h.d.bosses.size()):
+		var q: Dictionary = h.d.bosses[i]
+		check(g.tuning.has(q.body) and g.EnemyCast.data().has(q.body), "a body for " + q.id)
+		check(ResourceLoader.exists("res://assets/world/thumb_%s.webp" % q.place), "a place for " + q.id)
+		check(q.moves.size() >= 4 and q.arena.size() >= 2, "%s has habits of his own and an arena that changes" % q.id)
+		check(q.moves.any(func(m: Dictionary) -> bool: return m.get("part", "") == "arm_l"), "%s loses a blow with his far arm" % q.id)
+		check(float(q.height) >= 7.2 * 0.6 and float(q.height) <= 7.2 * 0.8, "%s fills most of the picture" % q.id)
+		for part in h.PARTS:
+			check(q.at[part].size() == 3, "%s: %s in every pose" % [q.id, part])
+		if i > 0:
+			check(int(q.coins) > int(h.d.bosses[i - 1].coins) and not h.unlocked(i), "%s pays more and waits for his turn" % q.id)
+	s.board.open()
+	check(g.mode == "hunt" and s.layout().has("wanted_0"), "the board opens")
+	g.ui._edges["wanted_1"] = true
+	s.board.act()
+	check(s.board.file == "", "the next one stays closed")
+	g.ui._edges["wanted_0"] = true
+	s.board.act()
+	check(s.board.file == "butcher" and s.layout().has("prepare"), "the file opens")
+	g.ui._edges["prepare"] = true
+	s.board.act()
+	check(g.mode == "loadout" and g.game_mode == "bosses" and g.stage.m.hunt == "butcher", "then the preparation")
+	g._start_run()
+	check(h.on() and g.is_boss(h.kind), "a hunt begins")
+	g._spawn(h.kind)
+	var e: Dictionary = h.e
+	check(g.enemies.has(e) and h.parts.size() == 5, "he comes with five parts")
+	check(not g.ui._layout().has("dash"), "only left and right")
+	var dist := func(x: float) -> void:
+		e.x = 14.0
+		h._in = true
+		g.hero_x = 14.0 - x
+	dist.call(2.0)
+	check(h.zone() == "near", "face to face")
+	dist.call(5.0)
+	check(h.zone() == "mid", "the middle")
+	dist.call(8.0)
+	check(h.zone() == "far", "far away")
+	var hit := func(part: String, x: float) -> float:
+		dist.call(x)
+		h.want = part
+		return h.strike(10.0, "bullet")
+	check(hit.call("head", 5.0) > hit.call("head", 8.0), "the middle distance is the best one")
+	check(hit.call("head", 5.0) > hit.call("arm_l", 5.0), "the head hurts more than an arm")
+	var shut: float = hit.call("chest", 5.0)
+	h.open = 1.0
+	check(hit.call("chest", 5.0) > shut * 3.0, "the chest is worth waiting for")
+	h.open = 0.0
+	e.face = 1
+	dist.call(2.0)
+	check(h.behind() and h.aimed() == "back", "from behind the back shows")
+	e.face = -1
+	var far: Array = h.b.moves.filter(func(m: Dictionary) -> bool: return m.get("part", "") == "arm_l")
+	check(h.able(far[0]), "he reaches far")
+	h._break("arm_l")
+	check(not h.able(far[0]) and h.torn() == 1 and h.stun > 0.0, "and without the arm no more; he staggers")
+	check(int(h.bounty("butcher", 1).coins) > int(h.bounty("butcher").coins), "a torn part pays")
+	for m in h.b.moves:                              # out of every blow there is a way on foot
+		if m.kind in ["rain", "brood", "charge"]:
+			continue
+		h.stun = 0.0
+		dist.call(4.0)
+		h._start(m)
+		for i in range(400):
+			if h.move.is_empty() or h.move.t <= 0.05:
+				break
+			g.hero_x += h.advice() * 3.75 * 0.016
+			h.move.t -= 0.016
+		check(h.move.is_empty() or not h.danger(g.hero_x), "walking is enough against " + m.id)
+		h.move = {}
+	h.phase = 0
+	e.hp = e.hpmax * 0.6
+	h.act(0.016)
+	check(h.phase == 1 and h.change > 0.0, "at two thirds he changes")
+	check(h.strike(50.0, "bullet") == 0.0, "nothing hurts him meanwhile")
+	h.change = 0.0
+	e.hp = 1.0
+	h.strike(500.0, "bullet")
+	check(h.busy() and h.fin > 0.0 and g.mode == "play", "the end is shown before the results")
+	for i in range(400):
+		h.tick(0.033)
+	check(not h.busy() and not g.enemies.has(e) or e.hp <= 0.0, "and then it is over")
+	check(h.torn() == 1, "only what the player has torn off is paid")
+	var coins: int = g.total_coins
+	g._win()
+	check(g.total_coins > coins and h.beaten("butcher") == 1 and h.unlocked(1) and h.trophies() == 2, "the bounty, a trophy, the next poster")
+	check(g.stage.hp(1) < g.stage.m.hp * 100.0 and h.stage("butcher", [1.0, 1.0]).hp > h.stage("butcher", [1.0, 1.0], 0).hp, "he comes back stronger")
+	g._set_stage({"id": "x", "name": "x", "hunt": "bell", "hp": 2.0, "dmg": 1.5})
+	check(g.cur_waves.size() == 1 and g.stage.m.place == "chapel" and float(g.stage.m.hp) == 2.0, "one line puts him into the story")
+	g.meta.s.hunt = {"butcher": 99, "stoker": 1, "king": 1, "bell": 1}
+	check(int(h.bounty("butcher").gems) == 0 and int(h.bounty("butcher").coins) > 0, "no endless crystals")
+	g.meta.s.hunt = kept[0]
+	g.total_gems = kept[1]
+	g.total_coins = kept[2]
+	g.meta.s.plans = kept[3]
+	g.meta.s.stats = kept[4]
+	g._set_mission(0)
+	g.mode = "title"
+
+
 func _test_tower(g: Node3D, a: RefCounted) -> void:
 	var kept := [g.meta.s.tower, g.total_gems, g.total_coins, g.meta.s.plans]
 	var places := {}
@@ -1347,6 +1454,7 @@ func _test_arena(g: Node3D) -> void:
 	var a: RefCounted = g.arena
 	check(JSON.stringify(a.tower_floor(7)) == JSON.stringify(a.tower_floor(7)), "a floor is the same for everybody")
 	_test_tower(g, a)
+	_test_hunt(g)
 	check(a.event(g.day).id != a.event(g.day + 7).id, "a new event every week")
 	check(a.event_left(g.day) >= 1 and a.event_left(g.day) <= 7, "a week has seven days")
 	for id in ["tower", "event"]:
@@ -1938,7 +2046,7 @@ func _test_words(g: Node3D) -> void:
 					said[m.get_string(1).c_unescape()] = f
 	for own in g.Words.ALL.values():                     # said in the language they name
 		said.erase(own)
-	for f in ["meta", "story", "tuning", "campaign", "arena"]:
+	for f in ["meta", "story", "tuning", "campaign", "arena", "hunt"]:
 		_phrases(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/%s.json" % f)), f, ru, said)
 	check(said.size() > 700, "the phrases are found: %d" % said.size())
 	var alien := {"uk": RegEx.create_from_string("[ЁёЪъЫыЭэЎў]"), "be": RegEx.create_from_string("[ИиЩщЪъЇїЄєҐґ]")}      # letters this language does not have

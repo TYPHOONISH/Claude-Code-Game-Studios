@@ -30,13 +30,14 @@ const Coop := preload("res://src/coop.gd")
 const Stage := preload("res://src/stage.gd")
 const Arena := preload("res://src/arena.gd")
 const Trail := preload("res://src/trail.gd")
+const Hunt := preload("res://src/hunt.gd")
 const Weather := preload("res://src/weather.gd")
 const Quality := preload("res://src/quality.gd")
 const CAMPAIGN_PATH := "res://assets/data/campaign.json"
 const Account := preload("res://src/account.gd")
 const Packs := preload("res://src/packs.gd")
 var packs: Packs
-const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "abilities", "preview", "shop", "settings", "scene", "coop", "friends", "trail", "spire"]
+const MENUS := ["title", "map", "missions", "armory", "weapon", "heroes", "skills", "goals", "bestiary", "diary", "pass", "abilities", "preview", "shop", "settings", "scene", "coop", "friends", "trail", "spire", "hunt"]
 
 var tuning: Dictionary = {}
 var rng := RandomNumberGenerator.new()
@@ -164,6 +165,9 @@ var cryos := 0               # frost grenades left
 var shots: Shots            # the 3D bodies of dressed rounds, shards, trails of swords
 var stage: Stage             # the rules of the stage being played
 var trail: Trail              # the expedition, the roguelike
+var hunt: Hunt                # one huge boss, distance, parts that break (src/hunt.gd)
+var hunt_id := "butcher"      # the one chosen on the board
+var lean := 1.0               # how close the picture is
 var arena: Arena              # the Tower, the event of the week, contracts
 var arena_on := false        # the cards show the modes, not a location
 var air: Array = []          # two sheets of weather: behind the fighters and before them
@@ -206,6 +210,7 @@ func _ready() -> void:
 	arena = Arena.new(self)
 	meta.arena = arena
 	trail = Trail.new(self)
+	hunt = Hunt.new(self)
 	day = meta.today()
 	account = Account.new()
 	account.main = self
@@ -720,6 +725,8 @@ func _set_mission(i: int) -> void:
 
 ## Prepares the fight a stage describes: of the campaign, of the Tower or of the event.
 func _set_stage(m: Dictionary) -> void:
+	if m.has("hunt") and not m.has("waves"):    # a stage of the story that only names one of the hunted
+		m = m.merged(hunt.stage(m.hunt, [m.get("hp", 1.0), m.get("dmg", 1.0)], 0))
 	stage.take(m)
 	mod = m.get("mod", "")
 	cur_waves = m.get("waves", [])
@@ -749,10 +756,8 @@ func _set_mode(id: String) -> void:
 		return
 	match id:
 		"bosses":
-			_level_with_story()
-			stage.m.boss_hp = float(meta.d.bosses.boss_hp)
-			cur_waves = meta.d.bosses.waves
-			place = meta.d.bosses.places[pick.randi() % meta.d.bosses.places.size()]
+			_set_stage(hunt.stage(hunt_id, strength()))
+			return
 		"timed":
 			goal = "survive"
 			goal_target = int(meta.d.timed.target)
@@ -921,6 +926,9 @@ func leave_results(next: bool) -> void:
 			if game_mode == "tower" and not next:
 				ui.screens.spire.open()
 				return
+			if game_mode == "bosses" and not next:
+				ui.screens.board.open()
+				return
 		show_chapter(tuning.missions[cur_mission].id)
 	var id: String = meta.story.after.get(coop.mission() if game_mode == "coop" else tuning.missions[cur_mission].id, "")
 	if (game_mode == "campaign" or game_mode == "coop" and id != "") and result.get("win", false) and meta.scene_new(id):
@@ -974,12 +982,16 @@ func _finish_mode(win: bool) -> void:
 			line = Words.t("Кругов пройдено: %d, волн отбито: %d") % [trail.last.circles, wave]
 			rec = Words.t("Рекорд: волна %d") % rogue_best
 		"bosses":
-			var n := wave if win else maxi(0, wave - 1)
-			head = Words.t("КОРОЛИ ПАЛИ") if win else head
-			meta.best("hunt", n)
-			extra = int(meta.d.bosses.gems) if win and meta.first_win("bosses", day) else 0
-			line = Words.t("Схваток выиграно: %d из %d") % [n, cur_waves.size()]
-			rec = Words.t("Рекорд: %d") % meta.stat("hunt")
+			if shared:
+				head = Words.t("КОРОЛИ ПАЛИ") if win else head
+				line = Words.t("Схваток выиграно: %d из %d") % [wave if win else maxi(0, wave - 1), cur_waves.size()]
+			else:
+				var paid := _pay_hunt(win)
+				g += int(paid.coins)
+				extra = int(paid.gems)
+				head = Words.t("ЦЕЛЬ УНИЧТОЖЕНА") if win else head
+				line = String(paid.line)
+				rec = String(paid.rec)
 		"timed":
 			head = Words.t("ВРЕМЯ ВЫШЛО") if win else head
 			g = int(coins * float(meta.d.timed.coin_frac))
@@ -1071,6 +1083,25 @@ func _finish_mode(win: bool) -> void:
 	end_t = 0.0
 
 
+## What the hunt brings: the bounty, more for every part torn off, and a trophy for the first victory.
+func _pay_hunt(win: bool) -> Dictionary:
+	var id := String(hunt.b.id)
+	var torn := hunt.torn()
+	if not win:
+		var left := clampf(float(hunt.e.hp) / float(hunt.e.hpmax), 0.0, 1.0) if not hunt.e.is_empty() else 1.0
+		return {"coins": 0, "gems": 0, "line": Words.t("У него осталось %d%% здоровья") % ceili(left * 100.0), "rec": Words.t("Частей тела сломано: %d из %d") % [torn, hunt.PARTS.size()]}
+	var pay := hunt.bounty(id, torn)
+	var first := hunt.beaten(id) == 0
+	meta.s.hunt[id] = mini(hunt.beaten(id) + 1, int(hunt.d.ranks))
+	meta.s.plans += int(pay.plans)
+	meta.best("hunt", hunt.d.bosses.filter(func(q: Dictionary) -> bool: return hunt.beaten(q.id) > 0).size())
+	if not hunt.kind in ["boss", "third"]:
+		meta.add("bosses")
+	pay.line = Words.t("Награда за голову: +%d монет") % int(pay.coins)
+	pay.rec = Words.t("Трофей: %s. Урон в охоте +%d%%") % [hunt.b.trophy, int(hunt.d.trophy)] if first else Words.t("Частей тела сломано: %d из %d") % [torn, hunt.PARTS.size()]
+	return pay
+
+
 ## Closes a run: stars by three conditions, coins into the saved wallet.
 func _finish(win: bool) -> void:
 	if game_mode == "rogue" and trail.fought(win):
@@ -1133,6 +1164,7 @@ func speak(what: String) -> void:
 	stage.take({})
 	meta.read_words()
 	arena.read_words()
+	hunt.read_words()
 	trail.read_words()
 	gear.read_words()
 
@@ -1239,7 +1271,7 @@ func _place_pictures() -> void:
 	if bg_pic.car != null:
 		bg_pic.car.walker = hero_x
 	bg_pic.look(cam.position.x, cam.position.y)
-	fxl.follow(cam.position.x, cam.position.y, CAM_SIZE)
+	fxl.follow(cam.position.x, cam.position.y, cam.size)
 	for a in air:
 		a.cam_x = cam.position.x
 	var key := ""
@@ -1304,6 +1336,8 @@ func _run_kinds() -> Array:
 		kinds[stage.m.foe] = true
 	if kinds.has("third"):
 		kinds["hound"] = true
+	if stage.m.has("hunt"):
+		kinds["walker"] = true
 	for k in kinds.keys():
 		for way in ["hatch", "split"]:
 			if tuning.has(k) and tuning[k].has(way):
@@ -1350,7 +1384,7 @@ func place_title() -> String:
 
 
 func task_text() -> String:
-	return Stage.task(stage.m) if game_mode == "campaign" else ""
+	return Stage.task(stage.m) if game_mode == "campaign" or stage.m.has("hunt") else ""
 
 
 func _start_run() -> void:
@@ -1435,6 +1469,8 @@ func _start_run() -> void:
 	elements.place_barrels()
 	omens.begin(cur_mission / 120 + 1)
 	moves.begin()
+	hunt.begin()
+	lean = 1.0
 	lift_t = -1.0
 	trip_t = 2.5
 	trip_next = 18.0
@@ -1474,7 +1510,7 @@ func _start_run() -> void:
 
 ## The masters of the last waves: one at a time, with a bar of their own.
 func is_boss(kind: String) -> bool:
-	return kind == "foe" or tuning[kind].get("boss", false)
+	return kind == "foe" or hunt != null and hunt.kind == kind or tuning[kind].get("boss", false)
 
 
 ## The giants: they hardly budge, fall heavily and drop more.
@@ -1537,6 +1573,8 @@ func _add_shadow(node: Node3D, width: float) -> void:
 ## Where the camera wants to be for the hero's place.
 func cam_goal() -> float:
 	var ahead := 2.2 if goal == "reach" else (1.5 if not camp.is_empty() else 0.0)      # the way matters more than what is behind
+	if hunt.on():                                # both of them in one picture
+		ahead = hunt.look()
 	if lift_t >= 0.0 and rule() != "ride":       # the picture follows the plane a little way
 		return hero_x + ahead + minf(5.0, 2.0 + plane_at().x * 0.6)
 	return clampf(hero_x + ahead, cam_half_w() + left_edge, lane - cam_half_w() + CAM_OVER)
@@ -1562,6 +1600,9 @@ func in_view(x: float) -> bool:
 
 
 func _spawn(kind: String) -> void:
+	if hunt.on() and kind == hunt.kind and hunt.e.is_empty():
+		hunt.enter()
+		return
 	var marked := kind == "foe"
 	if marked:
 		kind = stage.m.foe
@@ -1584,8 +1625,6 @@ func _spawn(kind: String) -> void:
 	if is_boss(kind):
 		if not stage.m.is_empty():
 			hmul *= float(stage.m.get("boss_hp", 1.0))
-		elif game_mode == "bosses":
-			hmul *= 1.0 + 0.12 * (wave - 1)
 		elif game_mode == "defend":
 			hmul *= 0.7
 		buzz(80)
@@ -1647,7 +1686,7 @@ func fire_held() -> bool:
 
 
 func dash_pressed() -> bool:
-	return Input.is_physical_key_pressed(KEY_K) or ui.consume("dash")
+	return (not hunt.on() or gear.riding()) and (Input.is_physical_key_pressed(KEY_K) or ui.consume("dash"))      # a hunt is won by distance
 
 
 # ---------------------------------------------------------------- the loop (fixed 60 Hz)
@@ -1808,6 +1847,7 @@ func step(dt: float) -> void:
 	if lift_t >= 0.0:
 		_lift_update(dt)
 		return
+	dt *= hunt.slow()                            # the end of a huge one is worth a look
 	play_time += dt
 	radio_t = maxf(0.0, radio_t - dt)
 	if coop.down:
@@ -1830,6 +1870,9 @@ func step(dt: float) -> void:
 	gear.tick(dt)
 	omens.tick(dt)
 	moves.tick(dt)
+	hunt.tick(dt)
+	if hunt.on():
+		ui.screens.board.take()
 	_enemies_update(dt)
 	_friend_update(dt)
 	_blasts_update(dt)
@@ -2053,7 +2096,7 @@ func _hero_update(dt: float) -> void:
 
 
 func run_mult() -> float:
-	return (1.0 + meta.skill("speed") / 100.0) * meta.hero_mul("speed") * (float(meta.d.rage.speed) if rage_t > 0.0 else 1.0)
+	return (1.0 + meta.skill("speed") / 100.0) * meta.hero_mul("speed") * (float(meta.d.rage.speed) if rage_t > 0.0 else 1.0) * hunt.drag()
 
 
 func _shoot(id: String) -> void:
@@ -2104,6 +2147,9 @@ func aim_slope(x: float, y: float, face: float) -> float:
 		if e.hp <= 0.0 or far < -1.0 or far >= gap:
 			continue
 		gap = far
+		if hunt.owns(e):
+			low = hunt.spot(hunt.aimed()).y
+			continue
 		var top: float = float(tuning[e.kind].get("height", 2.8)) * (0.42 if e.get("crawl", false) else 1.0)
 		low = y if top > y + 0.2 else top * 0.6
 	return (low - y) / maxf(gap, 0.8)
@@ -2232,7 +2278,7 @@ func _slash() -> void:
 	elements.knock(hero_x - float(k.behind) * hero_face, hero_x + far * hero_face, float(k.dmg))
 	for e in enemies.duplicate():                # a broken coffin adds an enemy while we count
 		var dx: float = (e.x - hero_x) * hero_face
-		if e.hp > 0.0 and dx > -float(k.behind) and dx < far:
+		if e.hp > 0.0 and dx > -float(k.behind) and dx < far + maxf(0.0, float(e.get("hit", 0.6)) - 0.6):
 			_paint_hit(e, look)
 			_damage(e, float(k.dmg) * dmg_mult("katana"), "katana", "katana")
 			fxl.strike(e.x, HIT_Y, -float(hero_face), look)
@@ -2325,7 +2371,7 @@ func _explode(x: float, fake := false) -> void:
 	buzz(60)
 	var wide := float(gd.radius) * (1.0 + _axis("grenade", 2) / 100.0)
 	for e in enemies.duplicate():
-		if not fake and e.hp > 0.0 and absf(e.x - x) < wide:
+		if not fake and e.hp > 0.0 and absf(e.x - x) < wide + maxf(0.0, float(e.get("hit", 0.6)) - 0.6):
 			_damage(e, float(gd.dmg) * dmg_mult("grenade"), "grenade", "grenade")
 	elements.knock(x - wide, x + wide, 999.0)
 	fxl.boom(x, wide)
@@ -2472,7 +2518,7 @@ func _menu_update() -> void:
 		ui.screens.act()
 		return
 	if ui.consume("back"):
-		mode = "coop" if game_mode == "coop" else "spire" if game_mode == "tower" else "missions"
+		mode = "coop" if game_mode == "coop" else "spire" if game_mode == "tower" else "hunt" if game_mode == "bosses" else "missions"
 		return
 	if ui.consume("ability"):
 		gear.turn()
@@ -2532,15 +2578,12 @@ func _wave_update(dt: float) -> void:
 			if not queue.is_empty() and spawn_t <= 0.0 and enemies.size() < stage.crowd():
 				_spawn(queue.pop_back())
 				spawn_t = float(tuning.spawn_interval) * (float(meta.d.timed.spawn_mult) if game_mode == "timed" else stage.pace())
-			if queue.is_empty() and enemies.is_empty():
+			if queue.is_empty() and enemies.is_empty() and not hunt.busy():
 				if is_last_wave():
 					_win()
 					return
 				phase = "gap"
 				phase_t = 2.4
-				if game_mode == "bosses":
-					phase_t = float(tuning.rogue.gap)
-					_offer_perks()
 		"gap":
 			phase_t -= dt
 			if phase_t <= 0.0:
@@ -2599,7 +2642,7 @@ func _bullets_update(dt: float) -> void:
 		var way: float = maxf(0.0, (b.x - b.x0) * signf(b.v))
 		b.y = maxf(0.25, b.base + b.slope * way + float(b.get("off", 0.0)) * (1.0 - exp(-7.0 * b.age)) + (0.3 * (1.0 - exp(-2.0 * b.age)) if b.gun == "flamer" else 0.0))
 		for e in enemies.duplicate():
-			if e.hp > 0.0 and not b.hit.has(e) and absf(b.x - e.x) < float(tuning[e.kind].get("hit", 0.6)):
+			if e.hp > 0.0 and not b.hit.has(e) and absf(b.x - e.x) < float(e.get("hit", tuning[e.kind].get("hit", 0.6))):
 				_paint_hit(e, b.look)
 				if not b.get("fake", false):
 					_damage(e, b.dmg, {"shotgun": "shotgun", "flamer": "fire"}.get(b.gun, "bullet"), b.gun)
@@ -2642,6 +2685,8 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 	var lucky := not theirs and weapon != "" and luck > 0.0 and rng.randf() * 100.0 < luck
 	if lucky:
 		d *= 2.0
+	if hunt.owns(e):
+		d = hunt.strike(d, how)
 	if coop.guest():                             # the host decides who dies
 		coop.tell(["hit", e.id, snappedf(d, 0.1), how, weapon])
 		e.hp = maxf(0.5, e.hp - d)
@@ -2649,7 +2694,9 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 		coop.score(theirs, minf(d, e.hp), e.hp > 0.0 and e.hp <= d)
 		e.hp -= d
 	var soft := how in ["burn", "fire"]          # flames gnaw, they do not strike
-	if not soft or e.hp <= 0.0:
+	if hunt.owns(e):                             # too huge to flinch: the part that is hit answers for itself
+		pass
+	elif not soft or e.hp <= 0.0:
 		e.flash = 0.08
 		var push := 0.04 if is_big(e.kind) else 0.15      # the giants hardly budge
 		e.x = clampf(e.x + float(sign(e.x - (coop.lander.get("x", hero_x) if theirs else hero_x))) * push, minf(e.x, left_edge), maxf(e.x, lane + CAM_OVER))
@@ -2665,10 +2712,11 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 		num.node.text = str(int(round(num.sum)))
 		num.node.modulate = hot
 	else:
-		num = _floater(e.x, 2.2 if not is_boss(e.kind) else 4.2, str(int(round(d))), hot)
+		var at := Vector2(e.x, 2.2 if not is_boss(e.kind) else 4.2) if not hunt.owns(e) else hunt.spot(hunt.aimed()) + Vector2(0.0, 0.35)
+		num = _floater(at.x, at.y, str(int(round(d))), hot)
 		num.sum = d
 		e.num = num
-	if (is_boss(e.kind) or e.get("marked", false)) and not coop.guest() and not e.phase2 and e.hp > 0.0 and e.hp < e.hpmax * 0.5:
+	if (is_boss(e.kind) or e.get("marked", false)) and not coop.guest() and not hunt.owns(e) and not e.phase2 and e.hp > 0.0 and e.hp < e.hpmax * 0.5:
 		e.phase2 = true                          # the progenitor enrages and calls its brood
 		e.tone = Color(1.0, 0.3, 0.3) if e.kind != "third" else Color(1.0, 0.62, 0.95)
 		e.node.set_tint(e.tone)
@@ -2678,7 +2726,7 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 			_spawn("hound" if e.kind == "third" else "walker" if k < 2 else "runner")
 		_floater(e.x, 5.0, Words.t("ЯРОСТЬ!"), Color(1.0, 0.3, 0.5))
 	if e.hp > 0.0:
-		if not coop.guest() and not soft:
+		if not coop.guest() and not soft and not hunt.owns(e):
 			_maim(e, how)
 		if not soft:
 			sfx.play("hit")
@@ -2962,6 +3010,9 @@ func _enemies_update(dt: float) -> void:
 			e.moving = false
 			continue
 		pace *= elements.pace(e) * omens.pace()
+		if hunt.owns(e):
+			hunt.act(dt)
+			continue
 		e.cd = maxf(0.0, e.cd - dt)
 		if e.volley > 0 and not d.has("rain_dmg"):   # the rest of a soldier's burst
 			e.volley_t -= dt
@@ -3038,8 +3089,10 @@ func _enemies_update(dt: float) -> void:
 			var gap: float = enemies[j].x - enemies[i].x
 			if absf(gap) < 0.5 and enemies[i].spot == 0.0 and enemies[j].spot == 0.0:
 				var push := (0.5 - absf(gap)) * 0.5 * (1.0 if gap >= 0.0 else -1.0)
-				enemies[i].x -= push
-				enemies[j].x += push
+				if not hunt.owns(enemies[i]):
+					enemies[i].x -= push
+				if not hunt.owns(enemies[j]):
+					enemies[j].x += push
 	_bury()
 
 
@@ -3072,12 +3125,19 @@ func _animate_enemy(e: Dictionary, dt: float) -> void:
 		var near: bool = absf(prey_of(e)[0] - e.x) < maxf(float(d.reach) * 1.15, float(d.get("range", 0.0)))
 		wind = smoothstep(0.0, 1.0, 1.0 - e.cd / WINDUP) if near and e.cd < WINDUP else 0.0
 	wind = maxf(wind, moves.rise(e))
+	if hunt.owns(e):
+		wind = hunt.rise()
 	if e.flash > e.lit:
 		rig.hurt = 1.0
 	e.lit = e.flash
 	rig.set_wounds(clampf(1.0 - e.hp / e.hpmax, 0.0, 1.0))
 	rig.set_flash(clampf(e.flash / 0.08, 0.0, 1.0) * 0.42)
 	var coat := elements.coat(e)
+	if hunt.owns(e):
+		var look := hunt.dress()
+		rig.set_tint(look[0])
+		if coat[1] <= 0.0:
+			coat = [look[1], look[2]]
 	rig.set_coat(coat[0], coat[1])
 	var fwd: float = (e.x - e.px) * float(e.face) if e.moving else 0.0
 	e.px = e.x
@@ -3154,7 +3214,20 @@ func _sync_nodes(dt: float) -> void:
 	var jolt := maxf(shake, bg_pic.rumble * 0.16)
 	cam.position.y = CAM_Y + sin(bg_pic.clock * 90.0) * jolt * 0.12
 	cam.position.x += cos(bg_pic.clock * 70.0) * shake * 0.1
+	_lean(dt)
 	_place_pictures()
+
+
+## The picture leans in on the boss and back; the canvases behind and before the figures grow with it.
+func _lean(dt: float) -> void:
+	var to := hunt.lean()
+	if is_equal_approx(lean, to) and to == 1.0:
+		return
+	lean = lerpf(lean, to, minf(1.0, dt * 3.5)) if absf(lean - to) > 0.001 else to
+	cam.size = CAM_SIZE / lean
+	var vs := get_viewport().get_visible_rect().size
+	for layer in [bg_layer, near_layer]:
+		layer.transform = Transform2D(0.0, Vector2(lean, lean), 0.0, vs * 0.5 * (1.0 - lean))
 
 
 # ---------------------------------------------------------------- journeys, the survivor and the camp

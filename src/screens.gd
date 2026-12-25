@@ -39,6 +39,7 @@ var invited := false            # the link of a friend was followed
 var lobby: RefCounted           # the lobby, the profile and the friends, src/lobby.gd
 var way: RefCounted             # the screens of the expedition, src/trail_screen.gd
 var spire: RefCounted           # the climb of the Tower, src/spire_screen.gd
+var board: RefCounted           # the board of the boss hunt and the files on it, src/hunt_screen.gd
 var how_back := false           # the how-to was opened from the settings
 var _dots := {}
 var _dots_at := -1.0
@@ -52,6 +53,8 @@ func _init() -> void:
 	way.screens = self
 	spire = load("res://src/spire_screen.gd").new()
 	spire.screens = self
+	board = load("res://src/hunt_screen.gd").new()
+	board.screens = self
 	lobby = load("res://src/lobby.gd").new()
 	lobby.screens = self
 
@@ -137,6 +140,8 @@ func _mode_card(id: String) -> Dictionary:
 		var pay: Dictionary = main.arena.tower_pay(n)
 		out.merge({"name": Words.t("Башня: этаж %d") % n, "sub": main.Stage.task(f), "place": f.place, "air": f.air,
 			"about": Words.t("За победу: %d монет") % int(pay.coins) + (Words.t(", %d кр. и чертёж") % int(pay.gems) if pay.has("gems") else "") + ". " + m.about}, true)
+	elif id == "bosses" and main.meta.stat("hunt") > 0:
+		out.sub = Words.t("Уничтожено целей: %d из %d") % [main.meta.stat("hunt"), main.hunt.d.bosses.size()]
 	elif id == "rogue" and main.trail.on():
 		out.sub = Words.t("Вылазка не закончена: круг %d") % (int(main.trail.run().circle) + 1)
 	elif id == "rogue" and main.rogue_best > 0:
@@ -225,6 +230,7 @@ func layout() -> Dictionary:
 		"friends": lobby.layout_friends(L)
 		"trail": way.layout(L)
 		"spire": spire.layout(L)
+		"hunt": board.layout(L)
 	if m == "map":
 		L["gear"] = {"rect": Rect2(1170 + ui._ox * 0.72, 8, 84, 84), "label": "", "col": Color.WHITE, "round": "gear"}
 	elif m != "title" and not (m == "settings" and back_to == "pause"):
@@ -557,7 +563,10 @@ func act() -> void:
 		if main.mode == "friends" and back_to == "coop":
 			lobby.enter()
 			return
-		if main.mode in ["trail", "spire"]:
+		if main.mode == "hunt" and board.file != "":     # from the file back to the board
+			board.file = ""
+			return
+		if main.mode in ["trail", "spire", "hunt"]:
 			main.game_mode = "campaign"
 			main.mode = "missions"
 			return
@@ -598,6 +607,7 @@ func act() -> void:
 		"friends": lobby.act_friends()
 		"trail": way.act()
 		"spire": spire.act()
+		"hunt": board.act()
 		"scene":
 			if ui.consume("skip"):
 				main.scene_next(true)
@@ -686,6 +696,9 @@ func _begin(c: Dictionary) -> void:
 		return
 	if c.get("mode", "") == "tower":
 		spire.open()
+		return
+	if c.get("mode", "") == "bosses":
+		board.open()
 		return
 	if c.has("mission"):
 		main._set_mission(c.mission)
@@ -1121,6 +1134,7 @@ func draw() -> void:
 		"friends": lobby.draw_friends()
 		"trail": way.draw()
 		"spire": spire.draw()
+		"hunt": board.draw()
 	if m != "scene" and not (m == "heroes" and gallery >= 0):
 		_chrome()
 	if note_t > 0.0 and note != "":

@@ -297,7 +297,7 @@ export class Match {
 			const B = this.d.bots;
 			dmg *= p.frail * (B.soft[0] + (B.soft[1] - B.soft[0]) * clamp((this.t - B.soft_at[0]) / (B.soft_at[1] - B.soft_at[0]), 0, 1) ** 2);
 		}
-		if (!p.bot && by && by.bot) {                // at first the bots let a living player look round and arm himself
+		if (!p.bot && (by ? by.bot : this.d.foes[how])) {    // at first bots and infected let a living player look round and arm himself
 			const [from, till] = this.d.bots.mercy;
 			dmg *= clamp(from + (1 - from) * this.t / till, from, 1);
 		}

@@ -14,7 +14,7 @@
 - Cover stops rounds and breaks. Standing, one shoots over it; crouching or lying one is hidden behind it. Low bodies are slower and seen from less far.
 - Two matches: **auto aim** (the game turns and aims) and **own aim** (the fire button is a stick; past 0.62 of its radius the gun fires; a round into the head does x1.6). They never mix.
 
-**Formulas.** Speed = 3.75 x [1, 0.5, 0.22] by stance x weapon x 0.45 while healing. Rounds hit the first body whose height contains `muzzle + slope x distance`. Bots hurt a player x(0.35 -> 1 over 240 s). Bots wear each other down x `frail` x lerp(0.05, 0.4, ((t-60)/780)^2), so a match lasts.
+**Formulas.** Speed = 3.75 x [1, 0.5, 0.22] by stance x weapon x 0.45 while healing. Rounds hit the first body whose height contains `muzzle + slope x distance`. Bots and infected hurt a player x(0.35 -> 1 over 240 s). Bots wear each other down x `frail` x lerp(0.05, 0.4, ((t-60)/780)^2), so a match lasts.
 
 **Edge cases.** Cut off: 22 s to come back to the same body, else the match goes on without him. Pause does not stop the match. Leaving is a death. More than 45 letters a second: the server hangs up (the phone sends at most 25).
 

@@ -438,7 +438,7 @@ func _puppet(id: int, x: float) -> Dictionary:
 
 func name_of(id: int) -> String:
 	var n: String = who.get(id, ["", "", ""])[0]
-	return n if n != "" else Words.t("Охотник %d") % id
+	return n if n != "" else Words.t("Ты") if id == me else Words.t("Охотник %d") % id
 
 
 func _event(e: Array) -> void:

@@ -19,6 +19,7 @@ const HIGH := {"stone": [1.95], "bin": [1.85], "tyres": [1.85], "bags": [1.85], 
 	"shut": [2.9], "burst": [2.9], "bush": [2.5], "tarp": [2.6], "nest": [1.9], "radio": [2.6], "truck": [3.3], "parachute": [3.4], "supply": [1.25],
 	"hole": [0.62, -0.3], "growth": [1.5, 2.2]}
 
+var _shield := 0.0            # the light round whoever has just come
 var _c: CanvasItem
 
 
@@ -288,6 +289,16 @@ func before(c: CanvasItem, r: Node, clock: float) -> void:
 		if q.hurt > 0.0:
 			_c.draw_rect(Rect2(top + Vector2(-54, 8), Vector2(108, 13)), INK)
 			_c.draw_rect(Rect2(top + Vector2(-51, 11), Vector2(102.0 * q.hp / 100.0, 7)), Color(1.0, 0.25, 0.25))
+	_shield = move_toward(_shield, 1.0 if r.safe else 0.0, 0.06)
+	if _shield > 0.0 and r.main.hp > 0.0:
+		var tall: float = float(r.d.body.tall[r.low])
+		var mid := at(r.main.hero_x, tall * 0.5)
+		var size := absf(at(0.0, 0.0).y - at(0.0, tall).y) * 0.62
+		_c.draw_set_transform(mid, 0.0, Vector2(0.8 if r.low < 2 else 2.2, 1.0))
+		_c.draw_circle(Vector2.ZERO, size, Color(0.35, 0.85, 1.0, 0.10 * _shield))
+		_c.draw_arc(Vector2.ZERO, size, 0.0, TAU, 48, Color(0.55, 0.95, 1.0, (0.55 + 0.2 * sin(clock * 6.0)) * _shield), 5.0, true)
+		_c.draw_arc(Vector2.ZERO, size * 0.93, clock * 2.0, clock * 2.0 + 1.1, 14, Color(1, 1, 1, 0.5 * _shield), 4.0, true)
+		_c.draw_set_transform(Vector2.ZERO)
 	_fog(r, clock)
 	_laser(r, clock)
 	_murk(r, clock)

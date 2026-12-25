@@ -624,6 +624,24 @@ func _royale(s: String) -> void:
 		"e": [["zone", "gas", 1], ["zone", "lab", 2], ["zone", "factory", 3], ["zone", where, 2] if s == "royale_zone" else ["noise", "base"], ["event", "boss", "base", 20.0], ["fell", 7, 2, 7]]})
 	g.phase = "royale"
 	r.low = low
+	if s.begins_with("royale_poses"):              # low, with every kind of weapon, to both sides, after a painted sword has been in the hands
+		var i := 0
+		for q in [["pistol", 1, -1.0], ["katana_wave", 1, 1.0], ["pistol", 1, 0.5], ["rifle", 2, -1.0], ["katana_wave", 2, -1.0], ["shotgun", 2, 0.5], ["minigun", 1, -1.0]]:
+			var h: Node3D = load("res://src/hero_cast.gd").new()
+			h.setup(s.get_slice(":", 1) if ":" in s else "lisa", float(g.tuning.hero.height))
+			g.add_child(h)
+			h.position = Vector3(x - 6.6 + 2.2 * i, 0.0 if i % 2 == 0 else 1.7, 0.4)
+			h.scale.x = -1.0 if i % 3 == 0 else 1.0
+			h.hold_blade("katana_wave")
+			h.solve()
+			h.hold("" if q[0].begins_with("katana") else q[0])
+			h.hold_blade(q[0] if q[0].begins_with("katana") else "")
+			h.stance = q[1]
+			h.reload = q[2]
+			h.tick(0.016, false, 0.0)
+			i += 1
+		r.covers = []
+		r.things = []
 	if r.people.has(2):
 		r.people[2].hurt = 9.0
 	if s == "royale_fog":                         # down behind a cover: nothing past it, and a mark where one was seen last

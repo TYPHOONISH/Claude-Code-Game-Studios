@@ -15,7 +15,7 @@ EVENTS = {"ev1": ["fire", "chest", "card", "doctor"], "ev2": ["vend", "train", "
 MODES = {"rogue": (1, 0, 0), "tower": (1, 1, 0), "bosses": (1, 0, 1),        # sheet, column, row; the small ones: where the strip begins
          "daily": (2, 0, 0, 0.36), "gold": (2, 1, 0, 0.22), "timed": (2, 2, 0, 0.2), "escape": (2, 0, 1, 0.32), "escort": (2, 1, 1, 0.17), "defend": (2, 2, 1, 0.24),
          "dogs": (3, 0, 0, 0.26), "wedding": (3, 1, 0, 0.13), "parade": (3, 2, 0, 0.18), "army": (3, 0, 1, 0.26), "storm": (3, 1, 1, 0.24), "choir": (3, 2, 1, 0.14),
-         "flood": (4, 0, 0, 0.2)}
+         "flood": (4, 0, 0, 0.2), "royale": (5, 0, 0)}
 
 
 def modes():
@@ -25,7 +25,7 @@ def modes():
         if not os.path.exists(path):
             continue
         im = Image.open(path).convert("RGB")
-        cols, rows = {1: (2, 2), 2: (3, 2), 3: (3, 2), 4: (1, 1)}[sheet]
+        cols, rows = {1: (2, 2), 2: (3, 2), 3: (3, 2), 4: (1, 1), 5: (1, 1)}[sheet]
         w, h, e = im.width / cols, im.height / rows, 9 if sheet < 4 else 0
         im = im.crop((round(x * w) + e, round(y * h) + e, round((x + 1) * w) - e, round((y + 1) * h) - e))
         size = (690, 460)

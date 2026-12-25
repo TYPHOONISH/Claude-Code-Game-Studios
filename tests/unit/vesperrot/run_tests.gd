@@ -524,8 +524,8 @@ func _test_dismember(g: Node3D) -> void:
 
 ## The menu pictures have their motion maps, and their lamps fit the shader.
 func _test_living_pictures(g: Node3D) -> void:
-	for id in g.meta.d.modes.keys() + g.arena.d.event.list.map(func(e: Dictionary) -> String: return e.id):       # every card of the arena has a painting of its own
-		check(id in ["event", "royale"] or ResourceLoader.exists("res://assets/world/thumb_m_%s.webp" % id), "a card for the mode " + id)
+	for id in g.meta.d.modes.keys() + ["daily"] + g.arena.d.event.list.map(func(e: Dictionary) -> String: return e.id):       # every card of the arena has a painting of its own
+		check(id == "event" or ResourceLoader.exists("res://assets/world/thumb_m_%s.webp" % id), "a card for the mode " + id)
 	var spec: Dictionary = g.LivingPicture.spec()
 	for k in spec:
 		check(ResourceLoader.exists("res://assets/backgrounds/live/%s_a.png" % k) and ResourceLoader.exists("res://assets/backgrounds/live/%s_b.png" % k), "motion maps of " + k)
@@ -1337,6 +1337,66 @@ func _test_quit(g: Node3D) -> void:
 
 
 ## Every place of Dead Royale has a picture, a seat on the map and something to hide behind.
+## What a phone does with the words of the server: they come late and unevenly, and nobody on the screen may jump, blink or vanish for it.
+func _test_royale_words(g: Node3D) -> void:
+	var r: Node = g.royale
+	r._off = INF
+	r._wob = 0.0
+	r._late = 0.25
+	var path: Array = []
+	var last := 0.0
+	var worst := 0.0
+	var next := 0
+	var late := [0.05, 0.12, 0.05, 0.17, 0.06, 0.05, 0.14, 0.09]
+	for i in range(240):                                             # a walk of 3 units a second, a word every 0.1 s, up to 0.12 s late, 60 pictures a second
+		var at := i / 60.0
+		while next * 0.1 + late[next % 8] <= at:
+			r.hear(next * 0.1, at)
+			r.tread(path, next * 0.1, next * 0.3)
+			next += 1
+		if at > 1.0:
+			var x: float = r.along(path, r.shown(at))
+			if last > 0.0:
+				worst = maxf(worst, absf(x - last - 0.05))
+			last = x
+	check(worst < 0.02, "a walk seen over a bad line is even (%.3f)" % worst)
+	check(path.size() < 16, "old places are forgotten")
+	r._off = INF
+	var saved: Array = [r.me, r.who, r.state]
+	r.me = 1
+	r.who = {1: ["A", "vesper", ""], 2: ["B", "lisa", ""]}
+	r.state = r.WAIT
+	r._set_out()
+	var word := {"t": "s", "c": 5.0, "n": 7, "me": [14.0, 1, 90.0, 0.0, 0, [["katana", 0, 0, -1], null, null], 0, 0, 0, 0, 0, 0, 0, 0, 1, "", "cemetery", 1, 0],
+		"p": [[2, 18.0, -1, "pistol", 40, 0, 0, 0, 0.0]], "z": [[11, "walker", 20.0, -1, 30, 0]], "g": [], "o": [], "r": 0, "v": []}
+	r._got(word.duplicate(true))
+	g.gun.hurt = 0.0
+	g.inv = 0.0
+	r._got(word.duplicate(true))
+	check(r.safe and g.inv <= 0.0, "whoever has just come stands still behind a shield, he does not blink as if he were hit")
+	var end := word.duplicate(true)
+	end.z = []
+	end.p = []
+	end.e = [["dead", 11, 1], ["fell", 2, 1, "shot", 6]]
+	r._got(end)
+	check(g.enemies.is_empty() and g.dying.size() == 1, "the dead fall, they do not vanish")
+	check(r.bodies.size() == 1 and r.bodies[0].node.fallen >= 0.0 and r.people.is_empty(), "so do the players")
+	g.gun.hold_blade("katana_wave")                                  # a painted sword leaves a gap in the picture under it
+	g.gun.solve()
+	g.gun.stance = 1
+	g.gun.solve()
+	check(float(g.gun._up.material_override.get_shader_parameter("wide")) == 0.0, "nothing is cut out of a crouching hero")
+	g.gun.stance = 0
+	r.leave()
+	check(r.bodies.is_empty(), "nobody is left lying there after the match")
+	for e in g.dying:
+		e.node.queue_free()
+	g.dying.clear()
+	r.me = saved[0]
+	r.who = saved[1]
+	g.mode = "title"
+
+
 func _test_royale_places(g: Node3D) -> void:
 	var d: Dictionary = g.royale.d
 	var seats := {}
@@ -1680,6 +1740,7 @@ func _test_arena(g: Node3D) -> void:
 	check(JSON.stringify(a.tower_floor(7)) == JSON.stringify(a.tower_floor(7)), "a floor is the same for everybody")
 	_test_tower(g, a)
 	_test_royale_places(g)
+	_test_royale_words(g)
 	_test_hunt(g)
 	_test_titans(g)
 	_test_low()

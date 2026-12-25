@@ -136,7 +136,7 @@ func _mode_card(id: String) -> Dictionary:
 		return {"mode": "daily", "name": Words.t("Испытание дня"), "sub": Words.t("Награда получена") if int(main.meta.s.daily_day) >= day else Words.t("Награда: 150 монет, 2 кр."), "place": t.place, "icon": "calendar", "pic": "m_daily",
 			"about": Words.t("Убей %d. Условие «%s»: %s.") % [int(main.meta.d.daily.target), md.name, md.about], "open": main.won("metro_platform"), "daily": true, "left": Words.t("ещё %d ч") % ceili(main.meta.to_reset() / 3600.0)}
 	var m: Dictionary = main.meta.d.modes[id]
-	var out := {"mode": id, "name": m.name, "sub": m.sub, "place": m.place, "about": m.about, "open": main.won(m.get("after", "")), "icon": m.icon, "air": "", "pic": "royale" if id == "royale" else "m_" + id}
+	var out := {"mode": id, "name": m.name, "sub": m.sub, "place": m.place, "about": m.about, "open": main.won(m.get("after", "")), "icon": m.icon, "air": "", "pic": "m_" + id}
 	if id == "tower":
 		var n := int(main.meta.s.tower) + 1
 		var f: Dictionary = main.arena.tower_floor(n)

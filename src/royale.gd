@@ -34,6 +34,7 @@ var go := ""                   # on the way there
 var go_cd := 0.0
 var low := 0                   # 0 stands, 1 crouches, 2 lies
 var hid := false
+var safe := false              # nobody can hurt me yet: just come through a door or into the match
 var things: Array = []         # on the ground here: [number, what, x, rarity]
 var nests: Array = []
 var covers: Array = []
@@ -54,7 +55,8 @@ var murk := 0.0                # how thick the infection is here
 var dim := [0.0, 0.0]          # the fog of war on my left and right, 0..1
 var dim_x := [0.0, 0.0]        # and the cover it begins at
 var marks: Array = []          # fresh things to draw: [kind, x, s]
-var lag := 0.12
+var lag := 0.12                # s from my thumb to the server and back, measured
+var bodies: Array = []         # players who have just fallen: they lie here for a while
 
 var _ws: WebSocketPeer
 var _key := ""
@@ -63,6 +65,13 @@ var _heard := 0.0
 var _again := 0.0
 var _asked := 0.0
 var _sent: Array = []
+var _path: Array = []          # where I was: [local s, x], to compare with what the server says about that moment
+var _pull := 0.0               # how far the server's word is from it: made up for little by little
+var _off := INF                # local s minus the clock of the match, on the quickest way
+var _wob := 0.0                # how late his words come at times
+var _late := 0.16              # the others are shown so many s ago: then their next place is always known already
+var _ping_t := 0.0
+var _pinged := 0.0
 var _sent_t := 0.0
 var _cd := 0.0
 var _dash_t := 0.0
@@ -169,9 +178,53 @@ func _clear() -> void:
 	marks.clear()
 	_flying.clear()
 	_left.clear()
+	_no_bodies()
 	truck = []
 	crate = []
 	edge = []
+
+
+func _no_bodies() -> void:
+	for p in bodies:
+		p.node.queue_free()
+	bodies.clear()
+
+
+static func now() -> float:
+	return Time.get_ticks_usec() / 1000000.0
+
+
+## A word of the server with the clock `c` has come at `at`: how far behind him the others have to be shown to move evenly.
+func hear(c: float, at: float) -> void:
+	var o := at - c
+	if _off == INF or absf(o - _off) > 2.0:
+		_off = o
+		_wob = 0.0
+	_off = minf(o, _off + 0.0003)                   # the two clocks may drift apart a little
+	_wob = maxf(o - _off, _wob * 0.985)
+
+
+## The moment of the match that is shown for the others at local time `at`.
+func shown(at: float) -> float:
+	return at - _off - _late
+
+
+## Where somebody was at `c`: between two words of the server, a little further than the last one at most.
+static func along(path: Array, c: float) -> float:
+	var n := path.size()
+	for i in range(n - 1, 0, -1):
+		if c >= path[i - 1][0] or i == 1:
+			var a: Array = path[i - 1]
+			var b: Array = path[i]
+			return lerpf(a[1], b[1], clampf((c - a[0]) / maxf(0.001, b[0] - a[0]), 0.0, 1.0 + 0.1 / maxf(0.05, b[0] - a[0])))
+	return path[0][1]
+
+
+## Adds a place to a path and forgets the old ones.
+static func tread(path: Array, c: float, x: float) -> void:
+	path.append([c, x])
+	while path.size() > 2 and path[1][0] < c - 1.0:
+		path.pop_front()
 
 
 func _process(dt: float) -> void:
@@ -189,13 +242,22 @@ func _process(dt: float) -> void:
 	_ws.poll()
 	_heard += dt
 	while _ws != null and _ws.get_available_packet_count() > 0:
-		var m = JSON.parse_string(_ws.get_packet().get_string_from_utf8())
+		var text := _ws.get_packet().get_string_from_utf8()
 		_heard = 0.0
 		_asked = 0.0
+		if text == "pong":
+			lag = lerpf(lag, clampf(now() - _pinged, 0.02, 0.8), 0.5)
+			continue
+		var m = JSON.parse_string(text)
 		if m is Dictionary:
 			_got(m)
 	if _ws == null:
 		return
+	_ping_t -= dt
+	if _ping_t <= 0.0 and state == PLAY and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_ping_t = 1.5
+		_pinged = now()
+		_ws.send_text("ping")
 	if _ws.get_ready_state() == WebSocketPeer.STATE_CLOSED or _heard > 7.0:
 		if OS.get_environment("VESPERROT_SERVER") != "":
 			print("[royale] cut: code %d, silent %.1f s" % [_ws.get_close_code(), _heard])
@@ -256,6 +318,8 @@ func _set_out() -> void:
 		zones[id] = 0
 	murk = 0.0
 	_sent = []
+	_off = INF
+	_ping_t = 0.0
 
 
 ## Shows place `id`; `first`: with the curtain, the hero and the rest of a new fight.
@@ -268,6 +332,9 @@ func _enter(id: String, x: float, first: bool) -> void:
 	marks.clear()
 	_flying.clear()
 	_left.clear()
+	_no_bodies()
+	_path.clear()
+	_pull = 0.0
 	main.nades.clear()
 	if first:
 		if _pockets.is_empty():
@@ -323,16 +390,20 @@ func _seen(m: Dictionary) -> void:
 	go_cd = float(a[11])
 	heal = float(a[12])
 	hid = int(a[13]) == 1
-	if int(a[17]) == 1:
-		main.inv = maxf(main.inv, 0.15)
-	if _calm <= 0.0 and go == "":                  # where I am when his word has come: a little further than he says
-		var speed: float = float(d.speed) * float(d.body.speed[low]) * _slow()
-		var at := x + _way() * speed * lag
-		var off := at - float(main.hero_x)
-		if absf(off) > 2.5:
-			main.hero_x = at
-		elif absf(off) > 0.12:
-			main.hero_x += off * (0.3 if _way() == 0.0 else 0.12)
+	safe = int(a[17]) == 1                         # a shield is drawn; he neither blinks nor flinches, nobody has hit him
+	hear(clock, now())
+	_pull = 0.0
+	if _calm <= 0.0 and go == "" and not _path.is_empty():      # he speaks of the moment my thumb of `lag` s ago had reached him
+		_pull = x - along(_path, now() - lag)
+		if absf(_pull) > 2.5:
+			main.hero_x = x
+			_path.clear()
+			_pull = 0.0
+		elif absf(_pull) < (0.3 if _way() != 0.0 else 0.06):
+			_pull = 0.0
+	for e in m.get("e", []):                       # first what has happened to those who are here, then who is here: the dead are not in the list any more
+		if str(e[0]) != "born":
+			_event(e)
 	_crowd(m.get("z", []))
 	_others(m.get("p", []))
 	truck = m.get("k", [])
@@ -344,7 +415,8 @@ func _seen(m: Dictionary) -> void:
 		radio = int(m.r) == 1
 		covers = m.v
 	for e in m.get("e", []):
-		_event(e)
+		if str(e[0]) == "born":
+			_event(e)
 
 
 func _hold(s: int, list: Array) -> void:
@@ -372,9 +444,7 @@ func _crowd(list: Array) -> void:
 	for e in main.enemies:
 		var z: Array = there[e.rid]
 		there.erase(e.rid)
-		e.from = e.x
-		e.to = float(z[2])
-		e.u = 0.0
+		tread(e.path, clock, float(z[2]))
 		e.face = int(z[3])
 		var hp: float = float(z[4]) / 100.0 * float(e.hpmax)
 		if hp < e.hp - 0.5:
@@ -404,7 +474,7 @@ func _stand(z: Array) -> Dictionary:
 	var kind: String = z[1]
 	var t: Dictionary = main.tuning[kind]
 	var e: Dictionary = main._put_enemy(kind, float(z[2]), float(t.get("height", 2.4)), Color.WHITE, float(d.foes[kind].hp))
-	e.merge({"rid": int(z[0]), "from": e.x, "to": e.x, "u": 1.0, "wind": false, "grow": 1.0}, true)
+	e.merge({"rid": int(z[0]), "path": [[clock, e.x]], "walks": 0.0, "wind": false, "grow": 1.0}, true)
 	e.face = int(z[3])
 	e.cd = 9.0
 	e.hp = maxf(1.0, float(z[4]) / 100.0 * e.hpmax)
@@ -421,9 +491,7 @@ func _others(list: Array) -> void:
 			people[id] = _puppet(id, float(q[1]))
 		var p: Dictionary = people[id]
 		p.gone = 0.0
-		p.from = p.x
-		p.to = float(q[1])
-		p.u = 0.0
+		tread(p.path, clock, float(q[1]))
 		p.face = int(q[2])
 		p.gun = str(q[3])
 		if int(q[4]) < p.hp:
@@ -455,7 +523,7 @@ func _puppet(id: int, x: float) -> Dictionary:
 	root.setup(main.packs.look(String(sd.get("look", "")), String(h.look)), float(main.tuning.hero.height) * float(h.tall), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
 	main._add_shadow(root, float(main.tuning.hero.height) * 0.5)
 	main.add_child(root)
-	return {"id": id, "node": root, "x": x, "px": x, "from": x, "to": x, "u": 1.0, "face": 1, "gun": "pistol", "hp": 100, "dash": false, "moving": false, "fire": false, "low": 0, "slope": 0.0, "gone": 0.0, "hurt": 0.0, "cut": 0.0, "aim_t": 0.0, "name": name_of(id)}
+	return {"id": id, "node": root, "x": x, "px": x, "path": [[clock, x]], "face": 1, "gun": "pistol", "hp": 100, "dash": false, "moving": false, "fire": false, "low": 0, "slope": 0.0, "gone": 0.0, "hurt": 0.0, "cut": 0.0, "aim_t": 0.0, "name": name_of(id)}
 
 
 func name_of(id: int) -> String:
@@ -483,6 +551,8 @@ func _event(e: Array) -> void:
 		"dead":
 			for z in main.enemies.duplicate():
 				if z.rid == int(e[1]):
+					if _shot_t < 0.5 and main.meta.s.set.numbers and z.hp > 1.0:
+						main._floater(z.x, 2.2 if not main.is_boss(z.kind) else 4.2, str(int(round(z.hp))), Color(1.0, 0.9, 0.3))
 					z.hp = 0.0
 					if z.kind != "boss":
 						main._dismember(z, "shotgun" if _shot_t < 0.4 and main.sel == "shotgun" else "bullet")
@@ -551,8 +621,14 @@ func _event(e: Array) -> void:
 				sfx.play("combo", 1.2)
 				main._floater(main.hero_x, 3.9, Words.t("УСТРАНЁН"), Color(1.0, 0.8, 0.25))
 			if people.has(dead):
-				fxl.blood(people[dead].x, 1.4, 14)
+				var p: Dictionary = people[dead]
+				fxl.blood(p.x, 1.4, 14)
 				sfx.play("fall")
+				people.erase(dead)
+				p.t = 0.0
+				p.node.stance = 0
+				p.node.fall(true)
+				bodies.append(p)
 			if dead == me:
 				main.gun.fall(true)
 				sfx.play("lose")
@@ -790,7 +866,14 @@ func step(dt: float) -> void:
 	elif way != 0.0:
 		main.hero_face = int(way)
 		main.hero_x += way * float(d.speed) * float(d.body.speed[low]) * _slow() * dt
+	var some := _pull * (1.0 - exp(-dt * 7.0))      # evenly, not in jumps
+	_pull -= some
+	main.hero_x += some
+	for q in _path:
+		q[1] += some
 	main.hero_x = clampf(main.hero_x, 0.6, wide() - 0.6)
+	tread(_path, now(), main.hero_x)
+	_late = move_toward(_late, clampf(0.12 + _wob, 0.13, 0.4), dt * 0.1)
 	var side := 0
 	if hand and aiming:
 		side = main.ui.screens.royal.thumb()[1]
@@ -861,10 +944,11 @@ func _talk(way: int, fire: bool, side: int, dt: float) -> void:
 
 
 func _crowd_step(dt: float) -> void:
+	var c := shown(now())
 	for e in main.enemies:
-		e.u = minf(1.6, e.u + dt / PULSE)
-		var x: float = lerpf(e.from, e.to, e.u)
-		e.moving = absf(e.to - e.from) > 0.02
+		var x := along(e.path, c)
+		e.walks = 0.18 if absf(x - e.x) > dt * 0.2 else maxf(0.0, e.walks - dt)      # his gait does not break off between two words
+		e.moving = e.walks > 0.0
 		e.x = x
 		e.flash = maxf(0.0, e.flash - dt)
 		e.slam = maxf(0.0, e.slam - dt)
@@ -895,9 +979,17 @@ func _people_step(dt: float) -> void:
 		if off < INF:
 			dim_x[i] = float(main.hero_x) + off * side
 		dim[i] = move_toward(dim[i], 1.0 if off < INF else 0.0, dt * 4.0)
+	for p in bodies:
+		p.t += dt
+		p.node.tick(dt, false, 0.0)
+		p.node.events.clear()
+		if p.t > 5.0:
+			main.fxl.dust(p.x, 0.0, 1.4)
+			p.node.queue_free()
+	bodies = bodies.filter(func(p: Dictionary) -> bool: return p.t <= 5.0)
+	var c := shown(now())
 	for p in people.values():
-		p.u = minf(1.5, p.u + dt / PULSE)
-		p.x = lerpf(p.from, p.to, p.u)
+		p.x = along(p.path, c)
 		p.hurt = maxf(0.0, p.hurt - dt)
 		p.cut = maxf(0.0, p.cut - dt)
 		p.aim_t = maxf(0.0, p.aim_t - dt)

@@ -365,6 +365,7 @@ func _solve_down(pose: int) -> void:
 		_snap = 1.0
 		upper = pose + 100                         # apart from the numbers of the standing poses
 	lower = "down" + str(pose)
+	_up.material_override.set_shader_parameter("wide", 0.0)      # nothing is cut out of these: the sword of the pose before may have left its gap
 	var breath := sin(clock * 3.2)
 	var at := Vector2(-_kick * 0.05, 0.0)
 	var turn := _kick * 0.03
@@ -401,6 +402,7 @@ func _solve_low() -> void:
 		_snap = 1.0
 		upper = 200 + stance                       # apart from the numbers of the standing poses
 	lower = "low" + str(pose)
+	_up.material_override.set_shader_parameter("wide", 0.0)      # nothing is cut out of these: the sword of the pose before may have left its gap
 	if id != "" and blade == "":
 		_gun_pose()                                # a reload is heard as ever
 	var bent := sin(clampf(reload, 0.0, 1.0) * PI) if reload >= 0.0 else 0.0

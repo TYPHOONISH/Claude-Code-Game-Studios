@@ -12,6 +12,9 @@ const duel = (hand, gap = 5) => {
   Object.assign(a, { place: 'city', x: 15, face: 1 }); Object.assign(b, { place: 'city', x: 15 + gap, face: -1 });
   return [m, a, b];
 };
+// at a chest and over a wound he kneels: that is how high he is for a bullet
+{ const [m, a] = duel(false); a.low = 0; check(m.stoop(a) === 0, 'he stands'); a.heal = 1; check(m.stoop(a) === 1, 'he kneels to see to a wound');
+  a.dir = 1; check(m.stoop(a) === 0, 'on the move he does not'); a.dir = 0; a.heal = 0; a.low = 2; a.open = { t: 1 }; check(m.stoop(a) === 1, 'he rises to his knee at a chest'); }
 // an infected one that hugs him is hit wherever the barrel points
 { const [m, a] = duel(false); m.players.forEach((p) => { if (p !== a) p.place = 'metro'; });
   const z = m.born('city', 'hound', a.x - 0.2, 'gate'); z.rise = 0; z.hp = z.max = 1000; a.face = 1; a.aim = 1; a.fire = true; a.shot = 0; m.shoot(a);

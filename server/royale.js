@@ -301,6 +301,11 @@ export class Match {
 		return gap < this.d.hide.near || gap < this.seen(o) && !o.hid && !this.veiled(p, o);
 	}
 
+	/** How low he really is: at a chest and over his wounds he kneels, whatever he did before. */
+	stoop(p) {
+		return p.open || p.heal > 0 && !p.dir ? 1 : p.low;
+	}
+
 	/** One pull of the trigger. The round flies straight from the muzzle: over a cover or into it, over a head or into it. */
 	shoot(p) {
 		const g = p.guns[p.slot], w = this.d.guns[g.id], A = this.d.aim, C = this.d.cover, h = this.places[p.place];
@@ -312,7 +317,7 @@ export class Match {
 		if (w.mag) g.mag--;
 		const melee = !w.mag, from = this.d.body.muzzle[p.low], line = [];
 		const put = (o, k, tall, wide) => line.push({ gap: (o.x - p.x) * p.face, o, k, tall, wide });
-		for (const o of this.in(p.place)) if (o !== p && (this.hand || this.sees(p, o))) put(o, "p", this.d.body.tall[o.low], A.width);
+		for (const o of this.in(p.place)) if (o !== p && (this.hand || this.sees(p, o))) put(o, "p", this.d.body.tall[this.stoop(o)], A.width);
 		for (const z of this.foes) if (z.place === p.place && z.rise <= 0) put(z, "z", this.d.foes[z.kind].tall, z.max > 100 ? 0.8 : A.width);
 		for (const n of h.nests) if (n.hp > 0) put(n, "n", 2.2, 0.8);
 		if (this.truck && this.truck.place === p.place) put(this.truck, "t", 3.4, 2.4);

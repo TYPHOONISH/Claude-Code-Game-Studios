@@ -206,8 +206,9 @@ func pad(L: Dictionary, side: float, big: float) -> void:
 	L["fire"] = {"c": Vector2(1150 + side, 570), "r": 90 * big, "label": Words.t("ОГОНЬ") if not r.hand else "", "icon": "rate", "col": Color(0.88, 0.14, 0.18), "hold": true}
 	if r.hand:
 		L.fire.hidden = true
-	L["rdash"] = {"c": Vector2(988 + side, 622), "r": 48 * big, "label": Words.t("ПОДКАТ"), "icon": "slide", "col": Color(0.18, 0.88, 0.91), "wait": r._dash_cd / float(r.d.dash.every)}
-	L["rjump"] = {"c": Vector2(1000 + side, 502), "r": 48 * big, "label": Words.t("ПРЫЖОК"), "icon": "jump", "col": Color(0.55, 0.85, 1.0), "wait": r._jump_cd / float(r.d.jump.every)}
+	var need: String = r.asks()
+	L["rdash"] = {"c": Vector2(988 + side, 622), "r": 48 * big, "label": Words.t("ПОДКАТ"), "icon": "slide", "col": r.look.MOVE_COLOR.slide, "wait": r._dash_cd / float(r.d.dash.every), "call": need == "slide"}
+	L["rjump"] = {"c": Vector2(1000 + side, 502), "r": 48 * big, "label": Words.t("ПРЫЖОК"), "icon": "jump", "col": r.look.MOVE_COLOR.jump, "wait": r._jump_cd / float(r.d.jump.every), "call": need == "jump"}
 	if r.nade > 0:
 		L["rnade"] = {"c": Vector2(1106 + side, 420), "r": 43 * big, "label": "x%d" % r.nade, "icon": "flame", "col": Color(1.0, 0.5, 0.15)}
 	if r.med > 0:

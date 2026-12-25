@@ -818,7 +818,7 @@ func _draw_buttons() -> void:
 		_push(b.c, _btn_scale(n) * (1.0 + 0.05 * sin(_t * 9.0) if n == "rage" and main.rage >= 1.0 or n == "ability" and main.gear.charge >= 1.0 else 1.0))
 		var lit := (0.55 if on else 0.3) * fade
 		_disc("ring", b.c, b.r, Color(1, 1, 1, 0.92 * fade))
-		Living.spot(self, b.c, b.r * 0.79, Color(b.col.r, b.col.g, b.col.b, lit if n != "fire" else lit + 0.3 * fade))
+		Living.spot(self, b.c, b.r * 0.79, Color(b.col.r, b.col.g, b.col.b, lit + 0.3 * fade if n in ["fire", "rjump", "rdash"] else lit))
 		if b.has("arrow"):
 			_arrow(b.c, b.r * 0.42, b.arrow, fade)
 		elif b.has("icon"):
@@ -845,6 +845,10 @@ func _draw_buttons() -> void:
 		elif n == "dash" and main.dash_cd > 0.0:       # the ring fills up again
 			Living.spot(self, b.c, b.r, Color(0.02, 0.05, 0.08, 0.55))
 			draw_arc(b.c, b.r - 5, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - clampf(main.dash_cd / main.dash_cd_full(), 0.0, 1.0)), 40, Color(0.6, 1.0, 1.0), 7.0)
+		if b.get("call", false) and b.get("wait", 0.0) <= 0.0:
+			for i in range(2):
+				var t := fposmod(_t * 1.2 + i * 0.5, 1.0)
+				draw_arc(b.c, b.r + 2.0 + 20.0 * t, 0.0, TAU, 44, Color(b.col, 1.0 - t), 7.0)
 		if n == "rage":
 			var full: float = main.rage_t / float(main.meta.d.rage.time) if main.rage_t > 0.0 else main.rage
 			if full > 0.01:

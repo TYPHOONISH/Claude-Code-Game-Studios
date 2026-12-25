@@ -31,6 +31,12 @@
 
 **Loading.** The curtain waits only for the enemies and the place one stands in; the neighbours and the rest arrive during the match.
 
+## The street is read at a glance
+
+- No picture in the street lies over another (`tools/make_royale_floors.py` lays it out by the real widths, a unit test checks); only under a deck there is room for one or two small things.
+- Over a barricade and a pipe hangs the picture of the button that gets past it, in the button's colour: yellow is the jump, blue the slide. Near it: the word, and an arrow the way he will go. The button itself sends out rings when he faces the thing.
+- Boxes and cars one can get onto carry the sign of the jump.
+
 ## Rounds
 
 - Every chest holds a gun, a pack of rounds and one more thing; whoever falls leaves a pack of rounds.

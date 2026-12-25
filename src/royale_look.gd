@@ -5,6 +5,7 @@ extends RefCounted
 
 const Living := preload("res://src/living_picture.gd")
 const HeroCast := preload("res://src/hero_cast.gd")
+const Words := preload("res://src/words.gd")
 const INK := Color(0.05, 0.03, 0.08)
 const PROPS := "res://assets/sprites/props/"
 const ZONE := [Color(0.35, 0.95, 0.55), Color(1.0, 0.82, 0.25), Color(0.85, 0.35, 1.0), Color(1.0, 0.2, 0.3)]
@@ -17,6 +18,9 @@ const COVER := {"cemetery": "stone", "city": "bin", "gas": "tyres", "base": "bag
 const LIGHT := {"cemetery": Color(0.80, 0.88, 1.08), "city": Color(1.08, 0.84, 0.84), "gas": Color(0.98, 0.90, 0.92), "base": Color(0.80, 0.92, 1.12), "lab": Color(0.86, 0.98, 0.96),
 	"factory": Color(1.10, 0.90, 0.80), "fair": Color(1.02, 0.88, 1.0), "mall": Color(1.02, 0.94, 0.88), "port": Color(0.86, 0.98, 0.98), "hospital": Color(0.84, 0.98, 1.10),
 	"metro": Color(1.02, 0.96, 0.82), "sewer": Color(0.84, 1.02, 0.88)}
+## The move that gets one past a thing in the way, and its colour: the same over the thing and on the button.
+const MOVES := {"low": "jump", "high": "slide"}
+const MOVE_COLOR := {"jump": Color(1.0, 0.76, 0.18), "slide": Color(0.2, 0.92, 1.0)}
 const LOOT := Color(1.5, 1.45, 1.4)      # a chest is to be seen from afar
 const FOOT := 0.76            # how much of the light is left at the ground
 
@@ -119,6 +123,45 @@ func behind(c: CanvasItem, r: Node, clock: float) -> void:
 ## From the street nobody looks into a cellar, and from a cellar nobody sees the street.
 func level(y: float, r: Node) -> bool:
 	return (y < -0.6) == (r.under > 0.5)
+
+
+## What to do about a thing in the way, over it from afar: the picture and the colour of the button, and an arrow the way he
+## will go. Near it the word too.
+func _sign(x: float, top: float, move: String, r: Node, clock: float, arrow := true) -> void:
+	var gap: float = absf(x - r.main.hero_x)
+	var near := clampf((6.5 - gap) / 1.5, 0.0, 1.0)
+	var col: Color = MOVE_COLOR[move]
+	var beat := 0.5 + 0.5 * sin(clock * 5.0)
+	var side := signf(x - r.main.hero_x) if gap > 0.3 else float(r.main.hero_face)
+	if arrow and near > 0.0 and absf(r.y) < 1.0:                       # over it, or along the ground under it
+		var path := PackedVector2Array()
+		for i in range(17):
+			var t := i / 16.0
+			path.append(at(x + side * lerpf(-1.5, 1.5, t), 0.35 + 1.5 * 4.0 * t * (1.0 - t)) if move == "jump" else at(x + side * lerpf(-2.7, 2.7, t), 0.3))
+		var run := fposmod(clock * 1.1, 1.0)
+		for i in range(1, 17):
+			var lit := 0.35 + 0.65 * maxf(0.0, 1.0 - absf(i / 16.0 - run) * 4.0)
+			_c.draw_line(path[i - 1], path[i], Color(INK, near), 17.0, true)
+			_c.draw_line(path[i - 1], path[i], Color(col, near * lit), 9.0, true)
+		var way := (path[16] - path[15]).normalized()
+		var tip := PackedVector2Array([path[16] + way * 30.0, path[16] + way.orthogonal() * 23.0, path[16] - way.orthogonal() * 23.0])
+		_c.draw_colored_polygon(tip, Color(col, near))
+		tip.append(tip[0])
+		_c.draw_polyline(tip, Color(INK, near), 5.0, true)
+	if gap < 1.3 and (r.y > 0.2 or r._dash_t > 0.0) or r.y > 2.0:      # he is at it: the sign is out of his face
+		return
+	var c := at(x, top + 0.42) + Vector2(0, -5.0 * beat)
+	var size := 36.0 + 6.0 * near
+	_c.draw_circle(c, size + 7.0, INK)
+	_c.draw_circle(c, size + 3.0, col)
+	_c.draw_circle(c, size - 3.0, Color(0.08, 0.05, 0.16))
+	_c.draw_texture_rect(HeroCast.picture("res://assets/sprites/icons/%s.png" % move), Rect2(c - Vector2.ONE * size * 0.86, Vector2.ONE * size * 1.72), false)
+	if near > 0.0:
+		var f: Font = r.main.ui.font
+		var word: String = Words.t("ПРЫЖОК") if move == "jump" else Words.t("ПОДКАТ")
+		var p := c + Vector2(-150, -size - 18.0)
+		_c.draw_string_outline(f, p, word, HORIZONTAL_ALIGNMENT_CENTER, 300, 30, 10, Color(INK, near))
+		_c.draw_string(f, p, word, HORIZONTAL_ALIGNMENT_CENTER, 300, 30, Color(col, near))
 
 
 ## A deck with its ladder or lift, a car, the hatch of a cellar.
@@ -414,8 +457,12 @@ func before(c: CanvasItem, r: Node, clock: float) -> void:
 		for b in p.get("bars", []):
 			_shade(float(b[0]), 1.8 if b[1] == "low" else 4.0)
 			_pic(b[1], float(b[0]))
+			_sign(float(b[0]), 1.35 if b[1] == "low" else 2.5, MOVES[b[1]], r, clock)
 		for x in p.hide:
 			_bush(float(x), r, clock)
+		for f in p.get("floors", []):                 # what one gets onto only with a jump
+			if not f.has("by") and float(f.y) < 2.0 and r.y < 0.3 and absf(float(f.x) - r.main.hero_x) < float(f.w) * 0.5 + 3.0:
+				_sign(float(f.x), float(f.y) + 0.2, "jump", r, clock, false)
 	for q in r.marks:
 		if q[0] == "hole":
 			for i in range(5):

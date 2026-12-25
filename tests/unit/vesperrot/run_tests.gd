@@ -1554,6 +1554,18 @@ func _test_royale_words(g: Node3D) -> void:
 	r.guns[1][3] = 5
 	check(not r.stocked("rifle", 1), "but for its rounds it is")
 	r.guns = own_guns
+	var was_x: float = g.hero_x
+	var was_face: float = float(g.hero_face)
+	for b in r.d.places[r.place].bars:                 # a thing in the way says which button gets past it
+		g.hero_x = float(b[0]) - 3.0
+		g.hero_face = 1
+		check(r.asks() == ("jump" if b[1] == "low" else "slide") or b[1] == "low" and r.asks() == "", "%s asks for its move" % b[1])
+		g.hero_x = float(b[0]) - 2.15
+		check(r.asks() == ("jump" if b[1] == "low" else "slide"), "%s asks for its move from close by" % b[1])
+		g.hero_face = -1
+		check(r.asks() == "" or b[1] == "low", "with his back to it nothing calls")
+	g.hero_x = was_x
+	g.hero_face = was_face
 	r.things.clear()
 	r.place = ""
 	for e in g.dying:

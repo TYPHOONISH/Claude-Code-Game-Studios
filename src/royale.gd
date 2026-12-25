@@ -970,6 +970,22 @@ func barred(to: float) -> float:
 	return to
 
 
+## The move that what stands close before me asks for: "jump", "slide" or "". Its button calls to be pressed.
+func asks() -> String:
+	if place == "" or absf(y) >= 0.3 or main.hp <= 0.0 or not climb.is_empty() or _dash_t > 0.0:
+		return ""
+	for b in d.places[place].get("bars", []):
+		var gap: float = (float(b[0]) - main.hero_x) * float(main.hero_face)
+		if gap > 0.0 and gap < float(d.bar.wide[b[1]]) + 1.6:
+			return look.MOVES[b[1]]
+	for f in _floors():                            # up onto a car or boxes, if there is no way up but a jump
+		if not f.has("by") and float(f.y) > 0.3 and float(f.y) < 2.0:
+			var gap: float = (float(f.x) - main.hero_x) * float(main.hero_face)
+			if gap > 0.0 and gap < float(f.w) * 0.5 + 1.2:
+				return "jump"
+	return ""
+
+
 func crammed() -> bool:
 	if absf(y) >= 0.3 or place == "":
 		return false

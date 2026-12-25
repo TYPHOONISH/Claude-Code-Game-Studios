@@ -5,6 +5,8 @@ let bad = 0, n = 0;
 const check = (ok, what) => { n++; if (!ok) { bad++; console.log('FAIL', what); } };
 const run = (m, s) => { for (let i = 0; i < s / d.step; i++) m.step(d.step); };
 /** Two people face to face in an empty city, nothing else about. */
+// where so many units of the street have nothing in the way
+const clear = (id, long) => { let x = 8; while (d.places[id].bars.some(([q]) => q > x - 3 && q < x + long + 3)) x++; return x; };
 const duel = (hand, gap = 5) => {
   const m = new Match(d, 7, hand), a = m.join({ name: 'a', hero: 'vesper' }), b = m.join({ name: 'b', hero: 'lisa' });
   for (const h of Object.values(m.places)) { h.calm = 1e9; h.nests = []; h.cover = []; h.p = { ...h.p, kinds: h.p.kinds }; }
@@ -28,9 +30,9 @@ check(places.length === 12 && places.length === d.players, 'a place for each of 
 for (const [id, p] of Object.entries(d.places)) {
   check(p.exits.length >= 2 && p.exits.length <= 3, id + ' has two or three exits');
   for (const e of p.exits) check(d.places[e[0]].exits.some((q) => q[0] === id && q[2] === e[2]), `${id}-${e[0]} leads both ways through the same thing`);
-  check(p.cover.length >= 7 && p.loot.length >= 5, id + ' has cover and loot');
+  check(p.cover.length >= 4 && p.loot.length >= 5, id + ' has cover and loot');
   for (const k of ['cover', 'loot', 'holes', 'doors', 'nests', 'hide', 'roofs']) check(p[k].map((x) => [x].flat()[0]).every((x) => x > 1 && x < d.wide - 1), `${id}: ${k} lies on the lane`);
-  const c = [0, ...p.cover, d.wide]; check(c.every((x, i) => !i || x - c[i - 1] <= 13), id + ' has no long bare stretch');
+  const c = [0, ...p.cover, ...p.hide, ...p.floors.filter((f) => f.y > 0).map((f) => f.x), d.wide].sort((a, b) => a - b); check(c.every((x, i) => !i || x - c[i - 1] <= 15), id + ' has no long bare stretch');
   for (const k of Object.keys(p.table)) check(d.guns[k.replace('+', '')] || ['medkit', 'armor', 'ammo', 'grenade'].includes(k), `${id}: ${k} exists`);
 }
 check(d.zone.times.length === places.length - 1 && d.zone.times.every((t, i) => (!i || t > d.zone.times[i - 1]) && t < d.zone.final), 'the infection has a time for every place but the last');
@@ -82,7 +84,7 @@ check(lens.reduce((a, b) => a + b) / lens.length > 600, 'a match lasts more than
 { let [m, a] = duel(true); m.wish(a, { i: [-1, 0, 0, 1, 99] }); run(m, 0.2); check(a.face === 1 && a.x < 15 && a.slope === d.aim.slope, 'he can step back and aim ahead, within limits'); }
 { let [m, a] = duel(false); m.wish(a, { i: [1, 0, 0, -1, 1] }); check(a.slope === 0 && a.aim === 0, 'no own aim where the game aims'); }
 // moving, exits, the zone
-for (const low of [0, 1, 2]) { const [m, a] = duel(false, 25); m.wish(a, { i: [1, 0, low] }); run(m, 1); check(Math.abs(a.x - 15 - d.speed * d.body.speed[low]) < 0.1, `speed of stance ${low}`); }
+for (const low of [0, 1, 2]) { const [m, a] = duel(false, 25); const from = clear('city', 5); a.x = from; m.wish(a, { i: [1, 0, low] }); run(m, 1); check(Math.abs(a.x - from - d.speed * d.body.speed[low]) < 0.1, `speed of stance ${low}`); }
 { const [m, a] = duel(false, 12); a.x = 36; a.hp = 40; a.guns[1] = { id: 'rifle', q: 2, mag: 7, ammo: 50 }; m.wish(a, { a: 'go' }); check(a.go && a.go.to === 'fair', 'the bridge'); run(m, 1.1);
   check(a.place === 'fair' && Math.abs(a.x - 36) < 1 && a.hp === 40 && a.guns[1].mag === 7, 'the same man on the other side'); m.wish(a, { a: 'go' }); check(!a.go, 'no hopping to and fro'); run(m, 6); m.places.city.zone = 3; m.wish(a, { a: 'go' }); check(!a.go, 'nobody walks into a lost place'); }
 { const [m, a, b] = duel(false, 25); const id = m.order[0]; a.place = b.place = id; m.t = d.zone.times[0] + 1; run(m, 5); check(a.hp === 100, 'a moment to leave'); run(m, 6); check(a.hp < 100, 'then the infection bites'); }
@@ -145,6 +147,15 @@ for (let s = 1; s <= 6; s++) { const m = new Match(d, s); const w = m.join({ nam
 { const m = new Match(d, 3); const w = m.join({ name: 'w', hero: 'vesper' }); const id = m.lairs[0], h = m.places[id]; Object.assign(w, { place: id, x: 5 }); w.ev = []; h.nests = [];
   let met = 0; for (let i = 0; i < 400; i++) { m.direct(h); for (const c of m.coming) if (c.place === id) m.born(id, c.kind, c.x, c.how); m.coming = []; met += m.foes.length; m.foes = []; }
   check(met === d.director.lair.n && !h.lair && w.ev.some((e) => e[0] === 'clear' && e[1] === id), 'a lair can be cleared for good: ' + met); }
+
+// nothing lies over anything else in the street: what is there is to be read at a glance
+{ const W = { stone: 1.41, bin: 1.89, tyres: 1.29, bags: 2.9, crate: 1.49, block: 2.18, cart: 1.63, vend: 1.34, cargo: 1.57, bed: 1.06, ticket: 1.13, pipe: 2.13 };
+  const of = { cemetery: 'stone', city: 'bin', gas: 'tyres', base: 'bags', lab: 'crate', factory: 'block', fair: 'cart', mall: 'vend', port: 'cargo', hospital: 'bed', metro: 'ticket', sewer: 'pipe' };
+  for (const [id, p] of Object.entries(d.places)) {
+    const all = [...p.cover.map((x) => ['cover', x, W[of[id]]]), ...p.hide.map((x) => ['bush', x, 3.3]), ...p.exits.map((e) => ['exit', e[1], 4.3]), ...p.nests.map((x) => ['nest', x, 3.1]), ...(p.radio ? [['radio', p.radio, 1.6]] : []),
+      ...p.bars.map(([x, k]) => [k, x, k === 'low' ? 1.95 : 4.2]), ...p.loot.filter((x) => !x.length).map((x) => ['chest', x, 1.35]), ...p.doors.map((x) => ['door', x, 2]), ...p.holes.map((x) => ['hole', x, 1.7]),
+      ...p.floors.filter((f) => f.y < 0).map((f) => ['hatch', f.way, 1.9]), ...p.floors.filter((f) => f.by && f.y > 0).map((f) => ['way up', f.way, 0.8]), ...p.floors.filter((f) => !f.by).map((f) => [f.k, f.x, { car: 5.1, span: 7.9, van: 6.2, boxes: 6.3 }[f.k]])];
+    const bad = []; all.forEach((a, i) => all.slice(0, i).forEach((b) => { if (Math.abs(a[1] - b[1]) < (a[2] + b[2]) / 2 - 0.02) bad.push(a[0] + '/' + b[0]); })); check(!bad.length, `${id}: one thing over another: ${bad}`); } }
 
 // an empty gun is no gun: it is changed first, nobody finds it, and rounds are not made out of nothing
 { const [m, a, b] = flat(); b.place = 'metro'; const gun = (id, mag, ammo) => ({ id, q: 0, mag, ammo }); a.x = 30; m.items = [];

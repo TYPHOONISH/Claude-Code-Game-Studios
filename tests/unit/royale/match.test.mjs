@@ -1,5 +1,5 @@
 // The rules of DEAD ROYALE without a network: node tests/unit/royale/match.test.mjs
-import fs from 'fs'; import { Match } from '../../../server/royale.js';
+import fs from 'fs'; import { Match, served } from '../../../server/royale.js';
 const d = JSON.parse(fs.readFileSync(new URL('../../../assets/data/royale.json', import.meta.url)));
 let bad = 0, n = 0;
 const check = (ok, what) => { n++; if (!ok) { bad++; console.log('FAIL', what); } };
@@ -12,6 +12,9 @@ const duel = (hand, gap = 5) => {
   Object.assign(a, { place: 'city', x: 15, face: 1 }); Object.assign(b, { place: 'city', x: 15 + gap, face: -1 });
   return [m, a, b];
 };
+// the room waits until the fallen one has had his result: half of the matches ended without the table
+{ const fallen = { p: { alive: false } }; check(!served([fallen]), 'he has not had it yet'); fallen.told = true; check(served([fallen]) && served([]), 'now he has');
+  check(!served([fallen, { p: { alive: true } }]), 'somebody still plays'); }
 // at a chest and over a wound he kneels: that is how high he is for a bullet
 { const [m, a] = duel(false); a.low = 0; check(m.stoop(a) === 0, 'he stands'); a.heal = 1; check(m.stoop(a) === 1, 'he kneels to see to a wound');
   a.dir = 1; check(m.stoop(a) === 0, 'on the move he does not'); a.dir = 0; a.heal = 0; a.low = 2; a.open = { t: 1 }; check(m.stoop(a) === 1, 'he rises to his knee at a chest'); }

@@ -23,7 +23,7 @@ PX = {"truck": 460, "gate": 520, "tunnel": 520, "bridge": 520, "metro": 480, "do
 
 def main(names):
     os.makedirs(OUT, exist_ok=True)
-    for s in names:
+    for s in names:                                  # repainted in the manner of the backgrounds: no thick line, volume, night light
         figs = figures(key(SRC + s + ".webp"), len(SHEETS[s]), row=s != "things2")
         for name, f in zip(SHEETS[s], figs):
             im = Image.fromarray(f)

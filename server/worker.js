@@ -1,7 +1,7 @@
 // Vesperrot: serves the game files, keeps the players' accounts with their progress, and joins up to three players in a room.
 // The room only passes messages between them, the fight itself is counted on the phones (src/coop.gd).
 import { DurableObject } from "cloudflare:workers";
-import { Match } from "./royale.js";
+import { Match, served } from "./royale.js";
 import ROYALE from "../assets/data/royale.json";
 
 const CODE = /^\d{5}$/;
@@ -375,7 +375,7 @@ export class Royale extends DurableObject {
 			}
 		}
 		const waiting = [...this.keys.values()].some((p) => p.alive && !p.here) && this.alone < 25;
-		if (m.over || !waiting && ![...this.lines.values()].some((l) => l.p.alive)) this.stop();
+		if (m.over || !waiting && served([...this.lines.values()])) this.stop();
 	}
 
 	/** Nobody needs the match any more. */

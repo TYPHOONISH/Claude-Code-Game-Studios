@@ -13,6 +13,13 @@ const U := 100.0
 const COVER := {"cemetery": "stone", "city": "bin", "gas": "tyres", "base": "bags", "lab": "crate", "factory": "block",
 	"fair": "cart", "mall": "vend", "port": "cargo", "hospital": "bed", "metro": "ticket", "sewer": "pipe"}
 
+## The light of each place: the same bush or door is blue in the graveyard and red in the city.
+const LIGHT := {"cemetery": Color(0.80, 0.88, 1.08), "city": Color(1.08, 0.84, 0.84), "gas": Color(0.98, 0.90, 0.92), "base": Color(0.80, 0.92, 1.12), "lab": Color(0.86, 0.98, 0.96),
+	"factory": Color(1.10, 0.90, 0.80), "fair": Color(1.02, 0.88, 1.0), "mall": Color(1.02, 0.94, 0.88), "port": Color(0.86, 0.98, 0.98), "hospital": Color(0.84, 0.98, 1.10),
+	"metro": Color(1.02, 0.96, 0.82), "sewer": Color(0.84, 1.02, 0.88)}
+const LOOT := Color(1.5, 1.45, 1.4)      # a chest is to be seen from afar
+const FOOT := 0.76            # how much of the light is left at the ground
+
 ## How high the painted things stand, world units (a picture with a second number hangs or lies that far above the ground).
 const HIGH := {"stone": [1.95], "bin": [1.85], "tyres": [1.85], "bags": [1.85], "crate": [1.85], "block": [1.85], "cart": [2.0], "vend": [1.9],
 	"cargo": [1.85], "bed": [1.9], "ticket": [1.9], "pipe": [1.8], "gate": [3.7], "tunnel": [3.5], "bridge": [3.6], "metro": [3.3], "door": [3.5],
@@ -21,6 +28,7 @@ const HIGH := {"stone": [1.95], "bin": [1.85], "tyres": [1.85], "bags": [1.85], 
 
 var _shield := 0.0            # the light round whoever has just come
 var _c: CanvasItem
+var _light := Color.WHITE      # of the place being drawn
 
 
 ## Paints a thing if its picture is there. up: how far above its place; tone: its light.
@@ -32,7 +40,12 @@ func _pic(id: String, x: float, up := 0.0, tone := Color.WHITE, turn := 0.0, tal
 	var k := float(h[0]) * U / t.get_height()
 	var size := t.get_size() * k * Vector2(1.0 / sqrt(tall), tall)
 	_c.draw_set_transform(at(x, up + (float(h[1]) if h.size() > 1 else 0.0)), turn)
-	_c.draw_texture_rect(t, Rect2(-size.x * 0.5, -size.y + (2.0 if h.size() < 2 else 0.0), size.x, size.y), false, tone)
+	var top := tone * _light
+	var foot := Color(top.r * FOOT, top.g * FOOT, top.b * FOOT, top.a)
+	var q := Rect2(-size.x * 0.5, -size.y + (2.0 if h.size() < 2 else 0.0), size.x, size.y)
+	var mid := q.position.y + size.y * 0.55              # lit down to here, then ever darker towards the ground
+	_c.draw_polygon(PackedVector2Array([q.position, Vector2(q.end.x, q.position.y), Vector2(q.end.x, mid), Vector2(q.position.x, mid)]), PackedColorArray([top]), PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 0.55), Vector2(0, 0.55)]), t)
+	_c.draw_polygon(PackedVector2Array([Vector2(q.position.x, mid), Vector2(q.end.x, mid), q.end, Vector2(q.position.x, q.end.y)]), PackedColorArray([top, top, foot, foot]), PackedVector2Array([Vector2(0, 0.55), Vector2(1, 0.55), Vector2(1, 1), Vector2(0, 1)]), t)
 	_c.draw_set_transform(Vector2.ZERO)
 	return true
 
@@ -68,6 +81,7 @@ func _shade(x: float, w: float) -> void:
 ## Behind the fighters.
 func behind(c: CanvasItem, r: Node, clock: float) -> void:
 	_c = c
+	_light = LIGHT.get(r.place, Color.WHITE)
 	if r.place == "":
 		return
 	var p: Dictionary = r.d.places[r.place]
@@ -249,7 +263,7 @@ func _chest(id: String, x: float, r: Node, clock: float) -> void:
 	_c.draw_texture_rect(Living.puff(), Rect2(at(x, 0.6) - Vector2(120, 85) * (1.0 + 0.5 * busy), Vector2(240, 170) * (1.0 + 0.5 * busy)), false, Color(col, 0.3 + 0.1 * sin(clock * 2.4 + x) + 0.4 * busy))
 	if busy > 0.0:
 		_rays(at(x, 0.72), col, busy * 0.55, 60.0 + 80.0 * busy, clock)
-	_pic(id, x, 0.05 * knock + 0.09 * busy * absf(sin(clock * 21.0)), Color.WHITE, 0.05 * knock * sin(clock * 40.0) + 0.07 * busy * sin(clock * 34.0))
+	_pic(id, x, 0.05 * knock + 0.09 * busy * absf(sin(clock * 21.0)), LOOT, 0.05 * knock * sin(clock * 40.0) + 0.07 * busy * sin(clock * 34.0))
 
 
 ## The first moments of an open chest: the lid flies back, light shoots out, then it fades. left: seconds it still stands.
@@ -264,7 +278,7 @@ func _opened(kind: String, x: float, left: float, clock: float) -> void:
 		_rays(at(x, 0.8), col, lit, 150.0 + 140.0 * minf(1.0, age * 4.0), clock)
 		_c.draw_texture_rect(Living.puff(), Rect2(at(x, 0.9) - Vector2(190, 160), Vector2(380, 320)), false, Color(col, 0.6 * lit))
 	_shade(x, 1.3)
-	_pic("vault_open" if fine else "chest_open", x, 0.0, Color(1, 1, 1, a), 0.0, pop)
+	_pic("vault_open" if fine else "chest_open", x, 0.0, Color(LOOT, a), 0.0, pop)
 
 
 ## Beams out of one point, upwards.
@@ -328,6 +342,7 @@ func _thing(t: Array, r: Node, clock: float) -> void:
 ## In front of the fighters.
 func before(c: CanvasItem, r: Node, clock: float) -> void:
 	_c = c
+	_light = LIGHT.get(r.place, Color.WHITE)
 	if r.place == "":
 		return
 	var p: Dictionary = r.d.places[r.place]

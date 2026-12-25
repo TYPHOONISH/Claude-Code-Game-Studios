@@ -133,6 +133,8 @@ func _layout() -> Dictionary:
 		if main.coop.saying:
 			for i in range(main.meta.d.coop.phrases.size()):
 				L["say%d" % i] = {"rect": Rect2(116 - side, 186 + i * 60, 230, 54), "label": Words.t(main.meta.d.coop.phrases[i]), "kind": "grey", "size": 22, "col": Color.WHITE}
+	if main.game_mode == "royale" and not main.royale.on():      # he has fallen: the table comes in a moment
+		return {}
 	if main.royale.on():
 		screens.royal.pad(L, side, big)
 		if main.hp <= 0.0:

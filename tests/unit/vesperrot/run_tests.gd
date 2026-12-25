@@ -1434,6 +1434,18 @@ func _test_royale_words(g: Node3D) -> void:
 		check(steps < 110 and e.lift == 0.0 and e.node.squeeze == 1.0 and float(e.node._mat.get_shader_parameter("ground")) < -50.0, "%s: then he is an ordinary one" % way)
 		g.enemies.erase(e)
 		e.node.queue_free()
+	for id in r.d.places:
+		check(load("res://src/royale_look.gd").LIGHT.has(id), "%s lights the things that stand in it" % id)
+	var mode_was: String = g.mode
+	var kind_was: String = g.game_mode
+	var state_was: int = r.state
+	g.mode = "play"
+	g.game_mode = "royale"
+	r.state = r.DONE
+	check(g.ui._layout().is_empty(), "whoever has fallen sees no buttons of another mode")
+	r.state = state_was
+	g.game_mode = kind_was
+	g.mode = mode_was
 	r.place = "city"
 	r.things = [[1, "vault", g.hero_x + 0.5, 2], [2, "rifle", g.hero_x + 1.2, 0]]
 	r.radio = false

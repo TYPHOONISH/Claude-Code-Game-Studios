@@ -16,6 +16,9 @@ export function dice(seed) {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r2 = (v) => Math.round(v * 100) / 100;
 
+/** May the room be closed: is everybody on the line out of the match, and has he had his result? l: {p, told}. */
+export const served = (lines) => lines.every((l) => !l.p.alive && l.told);
+
 export class Match {
 	constructor(data, seed = 1, hand = false) {
 		this.hand = hand;                              // everybody aims with his own thumb

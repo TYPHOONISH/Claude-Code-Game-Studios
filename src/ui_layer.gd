@@ -1346,7 +1346,7 @@ func _draw_results() -> void:
 		_confetti()
 		if String(main.tuning.missions[main.cur_mission].get("win", "")) != "":
 			_text(Words.t("«%s»") % String(main.tuning.missions[main.cur_mission].get("win", "")), Vector2(640, 180), 26, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
-	var rows := [[Words.t("Победа"), win], [Words.t("HP не ниже %d%%") % int(main.tuning.stars.hp_frac * 100), main.result.get("hp_ok", false)], [Words.t("Комбо x%d") % int(main.tuning.stars.combo), main.result.get("combo_ok", false)]]
+	var rows := [[Words.t("Победа"), win], [Words.t("HP не ниже %d%%") % int(main.tuning.stars.hp_frac * 100), win and main.result.get("hp_ok", false)], [Words.t("Комбо x%d") % int(main.tuning.stars.combo), win and main.result.get("combo_ok", false)]]
 	for k in range(3):
 		var pop := _enter(0.35 + k * 0.3, 0.4)
 		if pop < 0.02:

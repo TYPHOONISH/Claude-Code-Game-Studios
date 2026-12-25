@@ -1074,6 +1074,12 @@ func _way() -> float:
 	return signf(main.axis()) if absf(main.axis()) > 0.1 and main.mode == "play" and main.hp > 0.0 and go == "" else 0.0
 
 
+## I have this gun already, no worse than that one and with as many rounds as I can carry: nothing to take.
+func stocked(kind: String, q: int) -> bool:
+	var most := float(d.guns[kind].ammo) * 2.0
+	return most > 0.0 and guns.any(func(g: Variant) -> bool: return g is Array and String(g[0]) == kind and int(g[1]) >= q and float(g[3]) >= most)
+
+
 ## What can be done where I stand: [[wish, words, picture], ...], the nearest use first.
 func acts() -> Array:
 	var out: Array = []
@@ -1081,7 +1087,7 @@ func acts() -> Array:
 		return out
 	var near: Array = []
 	for t in things:
-		if (d.guns.has(t[1]) or d.chests.has(t[1])) and absf(float(t[2]) - main.hero_x) < 1.4 and absf(ty(t) - y) < 0.8 and (near.is_empty() or absf(float(t[2]) - main.hero_x) < absf(float(near[2]) - main.hero_x)):
+		if (d.chests.has(t[1]) or d.guns.has(t[1]) and not stocked(String(t[1]), int(t[3]))) and absf(float(t[2]) - main.hero_x) < 1.4 and absf(ty(t) - y) < 0.8 and (near.is_empty() or absf(float(t[2]) - main.hero_x) < absf(float(near[2]) - main.hero_x)):
 			near = t
 	if not near.is_empty():
 		if d.chests.has(near[1]):

@@ -186,7 +186,15 @@ export class Match {
 		this.places[item.place].rev++;
 	}
 
-	/** Takes what lies there; a gun that has no pocket is changed for the one in the hands. */
+	/** Not a round left, in it or for it. */
+	spent(g) { return !!this.d.guns[g.id].ammo && !g.mag && !g.ammo; }
+
+	/** Puts a gun down with what is left in it; an empty one is thrown away, a plain pistol is nothing to take. */
+	shed(p, g, x, y) {
+		if (g && !(g.id === "pistol" && !g.q) && !this.spent(g)) this.drop(p.place, x, g.id, 0, g.q, g.ammo, y).mag = g.mag;
+	}
+
+	/** Takes what lies there. The same gun gives its rounds; a gun that has no pocket is changed for an empty one, or for the one in the hands. */
 	take(p, item) {
 		if (this.d.chests[item.kind]) return this.unseal(item);
 		const m = this.d.most;
@@ -199,12 +207,20 @@ export class Match {
 			for (const g of held) g.ammo = Math.min(g.ammo + Math.ceil(this.d.guns[g.id].ammo / 2), this.d.guns[g.id].ammo * 2);
 		} else {
 			const gun = this.d.guns[item.kind];
-			const fresh = { id: item.kind, q: item.q, mag: gun.mag, ammo: item.ammo >= 0 ? item.ammo : gun.ammo };
-			let at = p.guns.findIndex((g, i) => i && !g);
+			const fresh = { id: item.kind, q: item.q, mag: item.mag ?? gun.mag, ammo: item.ammo >= 0 ? item.ammo : gun.ammo };
+			let at = p.guns.findIndex((g, i) => i && g && g.id === item.kind);
 			if (item.kind === "pistol") at = 0;
-			else if (at < 0) at = p.slot || 1;
-			const old = p.guns[at];
-			if (old && !(old.id === "pistol" && old.q === 0)) this.drop(p.place, p.x, old.id, 0, old.q, old.ammo, p.on);
+			else if (at > 0 && gun.ammo) {
+				const own = p.guns[at];
+				if (own.q >= item.q && own.ammo >= gun.ammo * 2) return false;
+				fresh.ammo = Math.min(fresh.ammo + fresh.mag + own.ammo, gun.ammo * 2);
+				fresh.mag = own.mag;
+				fresh.q = Math.max(own.q, item.q);
+				p.guns[at] = null;
+			} else if (at < 0) at = p.guns.findIndex((g, i) => i && !g);
+			if (at < 0) at = p.guns.findIndex((g, i) => i && this.spent(g));
+			if (at < 0) at = p.slot || 1;
+			this.shed(p, p.guns[at], p.x, p.on);
 			p.guns[at] = fresh;
 			p.slot = at;
 			p.load = 0;
@@ -221,7 +237,9 @@ export class Match {
 		if (!g) return item.kind === "medkit" ? p.med < this.d.most.med : item.kind === "grenade" ? p.nade < this.d.most.nade : item.kind === "armor" ? p.armor < this.d.armor * 0.6 : p.guns.some((w) => w && this.d.guns[w.id].ammo && w.ammo < this.d.guns[w.id].ammo);
 		const worth = (id, q) => this.d.guns[id].dmg * this.d.guns[id].rate * this.d.rare[q].k * (this.d.guns[id].range < 6 ? 0.7 : 1);
 		if (item.kind === "pistol") return p.guns[0].q < item.q;
-		if (!p.guns[1] || !p.guns[2]) return !p.guns.some((w) => w && w.id === item.kind && w.q >= item.q);
+		const own = p.guns.find((w, i) => i && w && w.id === item.kind);
+		if (own) return own.q < item.q || g.ammo > 0 && own.ammo < g.ammo;
+		if (!p.guns[1] || !p.guns[2] || p.guns.some((w, i) => i && this.spent(w))) return true;
 		return p.slot > 0 && worth(item.kind, item.q) > worth(p.guns[p.slot].id, p.guns[p.slot].q) * 1.15;
 	}
 
@@ -490,7 +508,8 @@ export class Match {
 		p.hp = 0;
 		this.ranks.unshift(p.id);
 		if (by) by.kills++;
-		for (const g of p.guns) if (g && !(g.id === "pistol" && !g.q)) this.drop(p.place, p.x + (this.rnd() - 0.5) * 2.4, g.id, 0, g.q, g.ammo, p.y);
+		for (const g of p.guns) this.shed(p, g, p.x + (this.rnd() - 0.5) * 2.4, p.y);
+		this.drop(p.place, p.x + (this.rnd() - 0.5) * 2, "ammo", 0, -1, -1, p.y);
 		for (let i = 0; i < p.med; i++) this.drop(p.place, p.x + (this.rnd() - 0.5) * 2, "medkit", 0, -1, -1, p.y);
 		if (p.nade) this.drop(p.place, p.x + (this.rnd() - 0.5) * 2, "grenade", 0, -1, -1, p.y);
 		this.news(["fell", p.id, by ? by.id : 0, how, left - 1]);
@@ -811,9 +830,11 @@ export class Match {
 		const flee = h.zone > 1 || h.zone === 1 && this.rnd() < 0.1 || m.goal === "out";
 		const pit = p.y < -0.6;
 		if (pit && (flee || bad || this.t > this.d.zone.final - 20)) { this.floorward(p, p.x, 0); if (!bad) return; }
-		if (flee && this.t < this.d.zone.final + 30 && p.place !== this.end) {
+		(m.been ??= {})[p.place] = 1;
+		const calm = h.zone === 0 && this.t < this.d.zone.final - B.gather;      // nothing drives him out: he looks round the city, the last place can wait
+		if (flee && this.t < this.d.zone.final + 30 && (p.place !== this.end || calm)) {
 			m.goal = "out";
-			const way = this.way(p.place);
+			const way = calm ? this.stroll(p) : this.way(p.place);
 			if (way) {
 				if (Math.abs(way[1] - p.x) < 1 && p.go_cd <= 0) { m.goal = null; this.wish(p, { a: "go" }); return; }
 				p.dir = Math.abs(way[1] - p.x) < 0.8 ? 0 : Math.sign(way[1] - p.x);
@@ -873,7 +894,8 @@ export class Match {
 		}
 		if (pit) { this.floorward(p, p.x, 0); return; }
 		if (!m.walk || Math.abs(m.walk - p.x) < 1) {
-			if (this.t > B.home && this.rnd() < B.roam && this.t < this.d.zone.final) m.goal = "out";
+			const dry = p.guns.every((o, i) => !i || !o || this.spent(o));      // nothing to shoot with: off to where there may be something
+			if (this.t > B.home && (dry || this.rnd() < B.roam) && this.t < this.d.zone.final) m.goal = "out";
 			m.walk = this.rnd() < 0.3 ? 0 : 2 + this.rnd() * (this.d.wide - 4);
 		}
 		if (m.walk) p.dir = Math.sign(m.walk - p.x);
@@ -895,6 +917,19 @@ export class Match {
 	fit(g, gap) {
 		const w = this.d.guns[g.id];
 		return gap > w.range ? -gap : w.dmg * w.rate * this.d.rare[g.q].k * (w.fade ? 1 - w.fade * gap / w.range : 1);
+	}
+
+	/** The exit to a safe place next door, best of all one he has not seen yet. He keeps to it until he is through. */
+	stroll(p) {
+		const m = p.mind, safe = this.d.places[p.place].exits.filter((e) => this.places[e[0]].zone === 0 && this.open(p.place, e[0]));
+		if (!safe.length) return p.place === this.end ? null : this.way(p.place);
+		let to = safe.find((e) => m.to && m.to[0] === p.place && m.to[1] === e[0]);
+		if (!to) {
+			const fresh = safe.filter((e) => !m.been[e[0]]);
+			to = this.pick(fresh.length ? fresh : safe);
+			m.to = [p.place, to[0]];
+		}
+		return to;
 	}
 
 	/** The exit that leads to where one can live longest. */

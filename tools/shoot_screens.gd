@@ -687,7 +687,7 @@ func _royale(s: String) -> void:
 	if s.begins_with("royale_chests"):
 		r.covers = []
 		r.things = [[1, "chest", x - 5.0, 0], [2, "vault", x + 2.2, 2], [3, "supply", x + 5.0, 2], [4, "rifle", x - 2.0, 2], [5, "medkit", x - 0.9, 0]]
-		r.marks.append(["open", x - 2.0, 2.45, "chest"])
+		r.marks.append(["open", x - 2.0, 2.45, "chest", 0.0])
 		if ":" in s:                                # at the chest, before it gives way
 			r.marks.clear()
 			r.d.open = 1000.0

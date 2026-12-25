@@ -146,4 +146,14 @@ for (let s = 1; s <= 6; s++) { const m = new Match(d, s); const w = m.join({ nam
   let met = 0; for (let i = 0; i < 400; i++) { m.direct(h); for (const c of m.coming) if (c.place === id) m.born(id, c.kind, c.x, c.how); m.coming = []; met += m.foes.length; m.foes = []; }
   check(met === d.director.lair.n && !h.lair && w.ev.some((e) => e[0] === 'clear' && e[1] === id), 'a lair can be cleared for good: ' + met); }
 
+// an empty gun is no gun: it is changed first, nobody finds it, and rounds are not made out of nothing
+{ const [m, a, b] = flat(); b.place = 'metro'; const gun = (id, mag, ammo) => ({ id, q: 0, mag, ammo }); a.x = 30; m.items = [];
+  a.guns = [gun('pistol', 12, 0), gun('rifle', 0, 0), gun('plasma', 5, 9)]; a.slot = 2; const t = m.drop('city', 30, 'tesla', 0, 0); check(m.better(a, t), 'with an empty gun any gun is welcome'); m.take(a, t);
+  check(a.guns[1].id === 'tesla' && a.guns[2].id === 'plasma', 'the empty one is given for it, not the one in the hands'); check(!m.items.some((i) => i.kind === 'rifle'), 'an empty gun is not left lying');
+  m.take(a, m.drop('city', 30, 'shotgun', 0, 0)); const left = m.items.find((i) => i.kind === 'tesla'); check(left && left.mag === d.guns.tesla.mag, 'a loaded one lies there with its rounds');
+  a.guns = [gun('pistol', 12, 0), gun('rifle', 4, 10), null]; a.slot = 1; const r = m.drop('city', 30, 'rifle', 0, 1, 20); r.mag = 7; m.take(a, r); check(a.guns[1].ammo === 37 && a.guns[1].mag === 4 && a.guns[1].q === 1 && !a.guns[2], 'the same gun gives its rounds and its quality'); }
+{ const [m, a, b] = flat(); m.items = []; m.fall(b, a, 'rifle'); check(m.items.some((i) => i.kind === 'ammo'), 'whoever falls leaves rounds'); }
+{ let far = 0; for (let s = 1; s <= 5; s++) { const m = new Match(d, s); m.fill(); m.begin(); while (m.t < 240) m.step(d.step); far += new Set(m.alive().map((p) => p.place)).size; }
+  check(far / 5 > 3, 'after four minutes they are still all over the city: ' + far / 5); }
+
 console.log(`${n} checks, ${bad} failed`); process.exit(bad ? 1 : 0);

@@ -1548,6 +1548,12 @@ func _test_royale_words(g: Node3D) -> void:
 	r.go = ""
 	g.hp = 50.0
 	check(r.acts()[0][0] == "take" and r.acts()[0][1] == load("res://src/words.gd").t("ОТКРЫТЬ СУНДУК"), "the nearest thing is the chest: open it")
+	var own_guns: Array = r.guns
+	r.guns = [["pistol", 0, 12, 0], ["rifle", 1, 30, float(r.d.guns.rifle.ammo) * 2.0], null]
+	check(r.stocked("rifle", 1) and not r.stocked("rifle", 2) and not r.stocked("plasma", 0), "a gun I have, full of rounds, is not offered again")
+	r.guns[1][3] = 5
+	check(not r.stocked("rifle", 1), "but for its rounds it is")
+	r.guns = own_guns
 	r.things.clear()
 	r.place = ""
 	for e in g.dying:

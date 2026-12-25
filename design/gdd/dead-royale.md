@@ -7,7 +7,7 @@
 **Rules**
 - Matchmaking waits 15 s; bots take the free places, and no text in the game speaks of it (the user's rule). Everybody starts with the same pistol, **alone in a place of his own**; for the first 45 s (`bots.home`) nobody who fills the match leaves his. A place is 72 units long (19 s on foot).
 - The map is a grid of four by three: Cemetery, Funfair, Mall, Port / Hospital, City, Metro, Factory / Laboratory, Military base, Sewers, Petrol station; two or three ways out of each.
-- Weapons (three pockets), ammunition, armour, medkits and grenades lie on the ground; tables and rarity per place. Nothing found is kept after the match.
+- Weapons (three pockets), ammunition, armour, medkits and grenades are in chests; tables and rarity per place. Nothing found is kept after the match.
 - Passages are things one walks to (gate, tunnel, bridge, door, metro). The server checks reach, pause and infection.
 - Infection takes the places one by one in a random order that never cuts the rest in two (`Match.plan`): safe, warning, infected, critical; at the end the last place shrinks.
 - **The match is about people; the infected are an addition.** They live in `director.lair.places` (4) places drawn at the
@@ -30,6 +30,14 @@
 **Acceptance.** `node tests/unit/royale/match.test.mjs`; `node tests/integration/vesperrot/royale.js ws://...`; `tests/integration/vesperrot/royale_player.gd` plays a match with the real game without script errors.
 
 **Loading.** The curtain waits only for the enemies and the place one stands in; the neighbours and the rest arrive during the match.
+
+## Rounds
+
+- Every chest holds a gun, a pack of rounds and one more thing; whoever falls leaves a pack of rounds.
+- A gun one already has gives its rounds and its quality instead of a second pocket.
+- A new gun takes an empty pocket, then the pocket of an empty gun, then the hands. An empty gun is thrown away.
+- The others walk through safe places they have not seen until `bots.gather` seconds before the last circle; only then do they go where it will be. Whoever has nothing to shoot with moves on.
+- Measured over 30 matches: the first pistol makes about 30 % of the kills (it was 49 %), four minutes in the living are in 4 places (it was 2).
 
 ## Heights, the jump and the slide
 

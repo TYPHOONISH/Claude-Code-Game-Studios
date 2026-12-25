@@ -9,7 +9,8 @@ const PROPS := "res://assets/sprites/props/"
 const ZONE := [Color(0.35, 0.95, 0.55), Color(1.0, 0.82, 0.25), Color(0.85, 0.35, 1.0), Color(1.0, 0.2, 0.3)]
 const U := 100.0
 ## Per place: the stuff its cover is made of.
-const COVER := {"cemetery": "stone", "city": "bin", "gas": "tyres", "base": "bags", "lab": "crate", "factory": "block"}
+const COVER := {"cemetery": "stone", "city": "bin", "gas": "tyres", "base": "bags", "lab": "crate", "factory": "block",
+	"fair": "crate", "mall": "crate", "port": "block", "hospital": "bin", "metro": "bags", "sewer": "block"}
 
 var _c: CanvasItem
 
@@ -286,7 +287,7 @@ func _cover(x: float, kind: String) -> void:
 
 func _bush(x: float, r: Node, clock: float) -> void:
 	var a: float = 0.55 if r.hid and absf(x - r.main.hero_x) < 1.6 else 1.0
-	var dry: bool = r.place in ["lab", "base", "factory", "gas"]
+	var dry: bool = r.place in ["lab", "base", "factory", "gas", "hospital", "mall", "metro"]
 	if dry:                                        # a torn sheet over a frame
 		var sway := 0.04 * sin(clock * 1.3 + x)
 		_slab(x, [[-1.0, 0.0], [1.0, 0.0], [0.85 + sway, 2.3], [0.1, 2.55], [-0.85 + sway, 2.25]], Color(0.34, 0.37, 0.33, a))

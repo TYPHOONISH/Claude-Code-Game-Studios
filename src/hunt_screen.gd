@@ -4,6 +4,7 @@ extends RefCounted
 
 const Words := preload("res://src/words.gd")
 const GOLD := Color(1.0, 0.82, 0.23)
+const BAR := Rect2(466, 8, 594, 42)        # his health over the fight
 const DIM := Color(0.72, 0.72, 0.86)
 const BLUE := Color(0.45, 0.8, 1.0)
 const INK := Color(0.2, 0.1, 0.08)
@@ -249,28 +250,46 @@ func approach(a: float) -> void:
 
 
 # ---------------------------------------------------------------- over the fight
-## A tap on a part of his body sends the next rounds there.
+## A tap on a part of his body, or on its plate over the fight, sends the next rounds there.
 func spots(L: Dictionary) -> void:
 	var h: RefCounted = _hunt()
 	if h.e.is_empty() or h.fin > 0.0:
 		return
-	var ui: Control = screens.ui
 	for id in h.PARTS:
 		if h.broken(id) or id == "back":
 			continue
-		var at: Vector2 = h.spot(id)
-		var p: Vector2 = (screens.main.cam.unproject_position(Vector3(at.x, at.y, 0.0)) - ui._at) / ui._k
+		var p: Vector2 = _on_screen(h.spot(id))
 		if p.y > 80.0 and p.y < 560.0:
 			L["aim_" + id] = {"rect": Rect2(p - Vector2(44, 44), Vector2(88, 88)), "hidden": true}
+	for i in range(h.PARTS.size()):
+		if not h.broken(h.PARTS[i]):
+			L["plate_" + h.PARTS[i]] = {"rect": _plate(i).grow_individual(3, 2, 3, 12), "hidden": true}
+
+
+## Where the plate of part number i lies.
+func _plate(i: int) -> Rect2:
+	return Rect2(BAR.position.x + i * 120.0, 58, 114, 50)
+
+
+## The middle of a part on the screen.
+func _on_screen(at: Vector2) -> Vector2:
+	return (screens.main.cam.unproject_position(Vector3(at.x, at.y, 0.0)) - screens.ui._at) / screens.ui._k
 
 
 ## Takes the taps; called every step of the fight.
 func take() -> void:
 	var h: RefCounted = _hunt()
 	for id in h.PARTS:
-		if screens.ui.consume("aim_" + id):
-			h.want = id
-			screens.main.sfx.play("tick", 1.4)
+		var body: bool = screens.ui.consume("aim_" + id)
+		if not screens.ui.consume("plate_" + id) and not body:
+			continue
+		screens.main.sfx.play("tick", 1.4)
+		if id == "back":                               # it cannot be reached from the front: say what to do
+			if not h.behind():
+				screens.main._floater(screens.main.hero_x, 3.3, Words.t("ЗАЙДИ ЗА СПИНУ!"), Color(1.0, 0.8, 0.3))
+			continue
+		h.want = id
+		h.chosen = true
 
 
 ## The big red bar with the two marks where he changes, his parts, and how far away the hero stands.
@@ -281,7 +300,7 @@ func hud() -> void:
 		return
 	var f := clampf(float(h.e.hp) / float(h.e.hpmax), 0.0, 1.0) if h.fin <= 0.0 else 0.0
 	_lag = f if f > _lag else move_toward(_lag, f, 0.004)
-	var r := Rect2(462, 10, 520, 44)
+	var r := BAR
 	ui._pill(r.grow(4.0), Color(0.03, 0.0, 0.02, 0.9), 8.0)
 	ui._pill(r, Color(0.2, 0.02, 0.04), 5.0)
 	ui._pill(Rect2(r.position, Vector2(maxf(8.0, r.size.x * _lag), r.size.y)), Color(1.0, 0.75, 0.55), 5.0)
@@ -290,34 +309,70 @@ func hud() -> void:
 		ui._pill(Rect2(r.position + Vector2(4, 5), Vector2(maxf(2.0, r.size.x * f - 8.0), 9)), Color(1.0, 0.45, 0.4, 0.55), 4.0)
 	for m in h.d.phases:
 		ui._pill(Rect2(r.position.x + r.size.x * float(m) - 2.0, r.position.y - 3.0, 4, r.size.y + 6.0), Color(0.03, 0.0, 0.02), 2.0)
-	ui._fit(String(h.b.name).to_upper(), Vector2(r.get_center().x, 41), 22, r.size.x - 40, Color.WHITE)
-	# the parts: whole, aimed at, gone
+	ui._fit(String(h.b.name).to_upper(), Vector2(r.get_center().x, 38), 22, r.size.x - 40, Color.WHITE)
+	# the parts: a plate for each, to be tapped; the one the rounds go to is golden
 	var icons := {"head": "skull", "arm_l": "target", "arm_r": "hand", "back": "armor", "chest": "heart"}
 	var now: String = h.aimed()
 	for i in range(h.PARTS.size()):
 		var id: String = h.PARTS[i]
 		var p: Dictionary = h.parts[id]
-		var c := Vector2(r.position.x + 22.0 + i * 44.0, 78.0)
-		ui.draw_circle(c, 18.0, Color(0.05, 0.01, 0.04, 0.85))
-		if not p.broken:
-			ui.draw_arc(c, 16.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(p.hp / p.max, 0.0, 1.0), 28, GOLD if id == now else Color(0.85, 0.15, 0.18), 4.0)
-		ui._icon(icons[id], c, 10.5, Color(0.35, 0.3, 0.35) if p.broken else Color.WHITE)
+		var q := _plate(i)
+		var lit: bool = id == now and not p.broken
+		ui._pill(q.grow(3.0), GOLD if lit else Color(0.03, 0.0, 0.02, 0.9), 10.0)
+		ui._pill(q, Color(0.42, 0.24, 0.02) if lit else Color(0.13, 0.05, 0.12, 0.95), 8.0)
+		var dim := Color(0.45, 0.4, 0.45) if p.broken or id == "back" and not h.behind() else Color.WHITE
+		ui._icon(icons[id], q.position + Vector2(20, 19), 13, dim)
+		ui._fit(h.d.parts[id].short, q.position + Vector2(73, 26), 18, 76, dim)
 		if p.broken:
-			for s in [-1.0, 1.0]:
-				ui.draw_line(c + Vector2(-9, -9.0 * s), c + Vector2(9, 9.0 * s), Color(0.95, 0.1, 0.12), 4.0)
+			ui.draw_line(q.position + Vector2(8, 25), q.end - Vector2(8, 25), Color(0.95, 0.1, 0.12), 5.0)
+			continue
+		ui._pill(Rect2(q.position + Vector2(8, 37), Vector2(98, 7)), Color(0, 0, 0, 0.7), 3.0)
+		ui._pill(Rect2(q.position + Vector2(8, 37), Vector2(maxf(4.0, 98.0 * clampf(p.hp / p.max, 0.0, 1.0)), 7)), GOLD if lit else Color(0.85, 0.15, 0.18), 3.0)
+	if h.fin <= 0.0:
+		_sight(now)
 	# the distance
 	var here: String = h.zone()
-	var bar := Rect2(r.position.x + 246.0, 62, 274, 32)
+	var bar := Rect2(r.get_center().x - 137.0, 120, 274, 32)
 	ui._pill(bar, Color(0.05, 0.01, 0.04, 0.8), 8.0)
 	var way: float = h.advice()
 	for i in range(3):
 		var on: bool = ZONES[i][0] == here
-		var cell := Rect2(bar.position.x + 3 + i * 90.0, 65, 88, 26)
+		var cell := Rect2(bar.position.x + 3 + i * 90.0, 123, 88, 26)
 		var tone: Color = [Color(0.8, 0.12, 0.1), Color(0.2, 0.62, 0.3), Color(0.2, 0.42, 0.72)][i]
 		ui._pill(cell, tone if on else Color(tone.darkened(0.6), 0.8), 6.0)
 		if on and way != 0.0:
 			ui._pill(cell, Color(1.0, 0.85, 0.2, 0.35 + 0.35 * sin(ui._t * 16.0)), 6.0)
 		ui._fit(Words.t(ZONES[i][1]), cell.get_center() + Vector2(0, 6), 14, 82, Color.WHITE if on else Color(1, 1, 1, 0.5))
-	# at the start: what this is about
-	if screens.main.play_time < 7.0 and h.beaten(h.b.id) == 0:
-		ui._fit(Words.t("Дистанция решает всё. Нажми на светящуюся часть тела, чтобы бить в неё"), Vector2(640, 130), 22, 900, Color(1, 1, 1, clampf((7.0 - screens.main.play_time) * 2.0, 0.0, 1.0)))
+	# until he has chosen a part for the first time: how it is done
+	if not h.chosen and h.beaten(h.b.id) == 0:
+		ui._pill(Rect2(r.get_center().x - 330.0, 160, 660, 36), Color(0.03, 0.0, 0.05, 0.75), 10.0)
+		ui._fit(Words.t("Нажми на часть тела, и пули полетят в неё"), Vector2(r.get_center().x, 186), 24, 640, Color(1.0, 0.9, 0.5, 0.75 + 0.25 * sin(ui._t * 5.0)))
+
+
+## Where the next round goes: a dotted line from the gun, a cross-hair, the name of the part and what a hit there is worth.
+func _sight(id: String) -> void:
+	var ui: Control = screens.ui
+	var main: Node3D = screens.main
+	var h: RefCounted = _hunt()
+	var p := _on_screen(h.spot(id))
+	var gun := _on_screen(Vector2(main.hero_x + main.hero_face * main.gun.muzzle.x, main.gun.muzzle.y))
+	var facing: bool = signf(float(h.e.x) - main.hero_x) == signf(float(main.hero_face))
+	if facing and main.sel != "katana":
+		var way := p - gun
+		var n := int(way.length() / 26.0)
+		for i in range(1, n):
+			var u := (float(i) + fposmod(ui._t * 3.0, 1.0)) / n
+			ui.draw_circle(gun + way * u, 3.5, Color(1.0, 0.85, 0.3, 0.65))
+	var big := 34.0 + 3.0 * sin(ui._t * 7.0)
+	for i in range(4):
+		var d := Vector2.from_angle(i * PI * 0.5)
+		ui.draw_line(p + d * (big - 8.0), p + d * (big + 14.0), Color(0.05, 0.02, 0.06), 9.0)
+		ui.draw_line(p + d * (big - 6.0), p + d * (big + 12.0), GOLD, 5.0)
+	var pd: Dictionary = h.d.parts[id]
+	var k: float = float(pd.open) if id == "chest" and h.bared() else float(pd.mult)
+	var c := Vector2(p.x, p.y - big - 24.0)
+	if c.y < 176.0:                                # no room over it: beside it
+		c = Vector2(p.x + (150.0 if p.x < 900.0 else -150.0), p.y + 8.0)
+	var good := k >= 1.4
+	ui._pill(Rect2(c.x - 88, c.y - 24, 176, 34), Color(0.04, 0.01, 0.06, 0.85), 9.0)
+	ui._fit("%s x%s" % [pd.short, String.num(k, 1)], c, 22, 164, Color(0.6, 1.0, 0.6) if good else Color(1.0, 0.6, 0.5) if k < 0.8 else Color.WHITE)

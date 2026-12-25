@@ -4,7 +4,7 @@
  "wait": 15,
  "step": 0.05,
  "tell": 2,
- "wide": 44,
+ "wide": 72,
  "speed": 3.75,
  "hp": 100,
  "armor": 50,
@@ -29,7 +29,7 @@
  },
  "start": {
   "apart": 9,
-  "calm": 7,
+  "calm": 9,
   "meds": 1
  },
  "guns": {
@@ -203,24 +203,16 @@
   }
  },
  "director": {
-  "all": 54,
-  "place": 12,
+  "all": 80,
+  "place": 14,
   "look": 1.0,
-  "calm": [
-   9,
-   16
-  ],
+  "calm": [9, 16],
   "apart": 6.5,
   "rise": 1.1,
   "base": 2,
   "per_player": 1.6,
   "per_min": 0.45,
-  "zone": [
-   0,
-   1,
-   3,
-   4
-  ],
+  "zone": [0, 1, 3, 4],
   "see": 9,
   "nest": {
    "hp": 130,
@@ -233,108 +225,21 @@
   }
  },
  "zone": {
-  "names": [
-   "Безопасно",
-   "Предупреждение",
-   "Заражение",
-   "Критическое заражение"
-  ],
-  "dmg": [
-   0,
-   0,
-   2,
-   7
-  ],
-  "grace": [
-   0,
-   0,
-   7,
-   2
-  ],
-  "angry": [
-   1,
-   1,
-   1.2,
-   1.4
-  ],
-  "warn": 60,
-  "worse": 110,
-  "times": [
-   120,
-   240,
-   360,
-   480,
-   600
-  ],
+  "names": ["Безопасно", "Предупреждение", "Заражение", "Критическое заражение"],
+  "dmg": [0, 0, 2, 7],
+  "grace": [0, 0, 7, 2],
+  "angry": [1, 1, 1.2, 1.4],
+  "warn": 50,
+  "worse": 60,
+  "times": [100, 165, 225, 285, 345, 400, 455, 510, 565, 620, 670],
   "final": 720,
-  "shrink": [
-   24,
-   60
-  ],
-  "end": 810,
-  "orders": [
-   [
-    "cemetery",
-    "gas",
-    "lab",
-    "city",
-    "factory",
-    "base"
-   ],
-   [
-    "lab",
-    "base",
-    "cemetery",
-    "gas",
-    "city",
-    "factory"
-   ],
-   [
-    "factory",
-    "cemetery",
-    "base",
-    "lab",
-    "gas",
-    "city"
-   ],
-   [
-    "base",
-    "factory",
-    "gas",
-    "cemetery",
-    "lab",
-    "city"
-   ],
-   [
-    "city",
-    "lab",
-    "factory",
-    "base",
-    "cemetery",
-    "gas"
-   ],
-   [
-    "gas",
-    "cemetery",
-    "city",
-    "factory",
-    "base",
-    "lab"
-   ]
-  ]
+  "shrink": [48, 75],
+  "end": 810
  },
  "events": {
   "first": 75,
-  "every": [
-   55,
-   85
-  ],
-  "kinds": [
-   "drop",
-   "convoy",
-   "horde",
-   "boss"
-  ],
+  "every": [55, 85],
+  "kinds": ["drop", "convoy", "horde", "boss"],
   "drop": {
    "fall": 6,
    "n": 3
@@ -355,40 +260,16 @@
    "world": "cemetery",
    "danger": 1,
    "exits": [
-    [
-     "city",
-     41,
-     "gate"
-    ],
-    [
-     "lab",
-     16,
-     "tunnel"
-    ]
+    ["hospital", 3, "tunnel"],
+    ["fair", 69, "gate"]
    ],
-   "holes": [
-    9,
-    24,
-    33
-   ],
-   "doors": [
-    20
-   ],
+   "holes": [10, 26, 44, 58],
+   "doors": [33],
    "nests": [],
    "fog": true,
-   "hide": [
-    6,
-    28
-   ],
+   "hide": [14, 39, 62],
    "radio": 0,
-   "loot": [
-    5,
-    12,
-    18,
-    23,
-    30,
-    37
-   ],
+   "loot": [7, 13, 20, 28, 35, 42, 48, 55, 64],
    "table": {
     "katana": 5,
     "medkit": 5,
@@ -400,60 +281,142 @@
     "walker": 6,
     "hound": 2
    },
-   "cover": [
-    8,
-    14,
-    21,
-    27,
-    35
-   ]
+   "cover": [8, 17, 23, 31, 40, 47, 53, 61]
+  },
+  "fair": {
+   "name": "Парк аттракционов",
+   "world": "fair",
+   "danger": 1.1,
+   "exits": [
+    ["cemetery", 3, "gate"],
+    ["city", 36, "bridge"],
+    ["mall", 69, "bridge"]
+   ],
+   "holes": [12, 50],
+   "doors": [22, 60],
+   "nests": [],
+   "fog": true,
+   "hide": [16, 45],
+   "radio": 28,
+   "loot": [8, 14, 20, 27, 33, 41, 48, 55, 64],
+   "table": {
+    "pistol+": 4,
+    "grenade": 4,
+    "katana": 3,
+    "medkit": 2,
+    "shotgun": 1
+   },
+   "kinds": {
+    "walker": 5,
+    "runner": 3,
+    "hound": 1
+   },
+   "cover": [9, 18, 25, 31, 42, 51, 58, 65]
+  },
+  "mall": {
+   "name": "Торговый центр",
+   "world": "mall",
+   "danger": 1.3,
+   "exits": [
+    ["fair", 3, "bridge"],
+    ["metro", 36, "metro"],
+    ["port", 69, "gate"]
+   ],
+   "holes": [],
+   "doors": [10, 24, 48, 62],
+   "nests": [],
+   "fog": false,
+   "hide": [15, 43, 58],
+   "radio": 54,
+   "loot": [7, 13, 19, 26, 31, 42, 49, 56, 64],
+   "table": {
+    "shotgun": 4,
+    "medkit": 4,
+    "armor": 2,
+    "pistol+": 2,
+    "ammo": 2
+   },
+   "kinds": {
+    "walker": 6,
+    "runner": 2
+   },
+   "cover": [8, 17, 22, 29, 41, 46, 53, 60]
+  },
+  "port": {
+   "name": "Порт",
+   "world": "port",
+   "danger": 1.4,
+   "exits": [
+    ["mall", 3, "gate"],
+    ["factory", 69, "gate"]
+   ],
+   "holes": [18, 52],
+   "doors": [34],
+   "nests": [62],
+   "fog": true,
+   "hide": [25, 57],
+   "radio": 0,
+   "loot": [8, 14, 21, 28, 36, 43, 49, 55, 64],
+   "table": {
+    "rifle": 3,
+    "ammo": 4,
+    "grenade": 3,
+    "armor": 2,
+    "minigun": 1
+   },
+   "kinds": {
+    "walker": 5,
+    "krasnukh": 1,
+    "hound": 2
+   },
+   "cover": [10, 16, 23, 31, 39, 45, 54, 61]
+  },
+  "hospital": {
+   "name": "Больница",
+   "world": "hospital",
+   "danger": 1.2,
+   "exits": [
+    ["cemetery", 3, "tunnel"],
+    ["lab", 36, "door"],
+    ["city", 69, "gate"]
+   ],
+   "holes": [],
+   "doors": [12, 27, 46, 60],
+   "nests": [],
+   "fog": false,
+   "hide": [20, 51],
+   "radio": 0,
+   "loot": [7, 14, 21, 28, 33, 41, 48, 55, 64],
+   "table": {
+    "medkit": 7,
+    "pistol+": 2,
+    "katana": 2,
+    "armor": 1,
+    "tesla": 1
+   },
+   "kinds": {
+    "walker": 5,
+    "runner": 2,
+    "hound": 1
+   },
+   "cover": [9, 17, 24, 30, 42, 49, 57, 63]
   },
   "city": {
    "name": "Город",
    "world": "street",
    "danger": 1.2,
    "exits": [
-    [
-     "cemetery",
-     3,
-     "gate"
-    ],
-    [
-     "base",
-     22,
-     "metro"
-    ],
-    [
-     "gas",
-     41,
-     "bridge"
-    ]
+    ["hospital", 3, "gate"],
+    ["fair", 36, "bridge"],
+    ["metro", 69, "metro"]
    ],
-   "holes": [
-    13,
-    34
-   ],
-   "doors": [
-    8,
-    18,
-    28
-   ],
+   "holes": [18, 54],
+   "doors": [11, 27, 46, 61],
    "nests": [],
    "fog": false,
-   "hide": [
-    11,
-    31
-   ],
-   "radio": 26,
-   "loot": [
-    6,
-    10,
-    15,
-    20,
-    25,
-    30,
-    36
-   ],
+   "hide": [15, 50],
+   "radio": 42,
+   "loot": [7, 13, 21, 26, 31, 41, 48, 57, 64],
    "table": {
     "shotgun": 5,
     "pistol+": 4,
@@ -465,224 +428,53 @@
     "walker": 6,
     "runner": 3
    },
-   "cover": [
-    7,
-    16,
-    24,
-    33,
-    38
-   ]
+   "cover": [9, 17, 23, 30, 39, 46, 53, 63]
   },
-  "gas": {
-   "name": "Заправка",
-   "world": "highway",
-   "danger": 1,
+  "metro": {
+   "name": "Метро",
+   "world": "platform",
+   "danger": 1.4,
    "exits": [
-    [
-     "city",
-     3,
-     "bridge"
-    ],
-    [
-     "factory",
-     41,
-     "gate"
-    ]
+    ["city", 3, "metro"],
+    ["mall", 36, "metro"],
+    ["sewer", 69, "tunnel"]
    ],
-   "holes": [
-    20
-   ],
-   "doors": [
-    12,
-    30
-   ],
-   "nests": [],
-   "fog": true,
-   "hide": [
-    17,
-    35
-   ],
-   "radio": 0,
-   "loot": [
-    7,
-    13,
-    19,
-    25,
-    32,
-    37
-   ],
-   "table": {
-    "ammo": 5,
-    "grenade": 5,
-    "shotgun": 2,
-    "flamer": 1
-   },
-   "kinds": {
-    "walker": 5,
-    "runner": 3
-   },
-   "cover": [
-    9,
-    15,
-    22,
-    28,
-    34
-   ]
-  },
-  "base": {
-   "name": "Военная база",
-   "world": "armory",
-   "danger": 1.6,
-   "exits": [
-    [
-     "city",
-     22,
-     "metro"
-    ],
-    [
-     "lab",
-     41,
-     "door"
-    ]
-   ],
-   "holes": [],
-   "doors": [
-    7,
-    16,
-    33
-   ],
+   "holes": [22, 50],
+   "doors": [12, 60],
    "nests": [],
    "fog": false,
-   "hide": [
-    12
-   ],
-   "radio": 29,
-   "loot": [
-    4,
-    10,
-    18,
-    26,
-    31,
-    37
-   ],
-   "table": {
-    "rifle": 5,
-    "armor": 5,
-    "ammo": 2,
-    "minigun": 1
-   },
-   "kinds": {
-    "walker": 4,
-    "runner": 3,
-    "krasnukh": 1
-   },
-   "cover": [
-    6,
-    13,
-    20,
-    24,
-    35
-   ]
-  },
-  "lab": {
-   "name": "Лаборатория",
-   "world": "lab",
-   "danger": 1.7,
-   "exits": [
-    [
-     "base",
-     3,
-     "door"
-    ],
-    [
-     "cemetery",
-     24,
-     "tunnel"
-    ],
-    [
-     "factory",
-     41,
-     "door"
-    ]
-   ],
-   "holes": [],
-   "doors": [
-    10,
-    32
-   ],
-   "nests": [
-    15,
-    36
-   ],
-   "fog": false,
-   "hide": [
-    29
-   ],
+   "hide": [17, 46],
    "radio": 0,
-   "loot": [
-    6,
-    12,
-    19,
-    27,
-    33,
-    38
-   ],
+   "loot": [8, 14, 20, 27, 32, 42, 49, 55, 63],
    "table": {
-    "plasma": 4,
-    "tesla": 4,
-    "medkit": 3,
-    "armor": 1
+    "shotgun": 4,
+    "rifle": 3,
+    "ammo": 3,
+    "medkit": 2,
+    "grenade": 1
    },
    "kinds": {
     "runner": 4,
-    "walker": 3,
-    "krasnukh": 1
+    "walker": 4,
+    "hound": 1
    },
-   "cover": [
-    9,
-    17,
-    22,
-    31
-   ]
+   "cover": [10, 16, 24, 30, 41, 48, 54, 62]
   },
   "factory": {
    "name": "Фабрика",
    "world": "warehouse",
    "danger": 1.8,
    "exits": [
-    [
-     "gas",
-     3,
-     "gate"
-    ],
-    [
-     "lab",
-     41,
-     "door"
-    ]
+    ["port", 3, "gate"],
+    ["gas", 69, "gate"]
    ],
-   "holes": [
-    14
-   ],
-   "doors": [
-    24
-   ],
-   "nests": [
-    31
-   ],
+   "holes": [20, 48],
+   "doors": [36],
+   "nests": [54],
    "fog": true,
-   "hide": [
-    20
-   ],
-   "radio": 10,
-   "loot": [
-    6,
-    12,
-    18,
-    26,
-    34,
-    38
-   ],
+   "hide": [29, 60],
+   "radio": 14,
+   "loot": [8, 15, 22, 28, 34, 41, 47, 57, 64],
    "table": {
     "minigun": 4,
     "flamer": 3,
@@ -695,110 +487,151 @@
     "krasnukh": 2,
     "runner": 2
    },
-   "cover": [
-    8,
-    16,
-    22,
-    28,
-    36
-   ]
+   "cover": [10, 18, 25, 32, 39, 45, 51, 62]
+  },
+  "lab": {
+   "name": "Лаборатория",
+   "world": "lab",
+   "danger": 1.7,
+   "exits": [
+    ["hospital", 3, "door"],
+    ["base", 69, "door"]
+   ],
+   "holes": [],
+   "doors": [16, 36, 58],
+   "nests": [25, 52],
+   "fog": false,
+   "hide": [31, 47],
+   "radio": 0,
+   "loot": [8, 13, 20, 28, 34, 41, 49, 57, 64],
+   "table": {
+    "plasma": 4,
+    "tesla": 4,
+    "medkit": 3,
+    "armor": 1
+   },
+   "kinds": {
+    "runner": 4,
+    "walker": 3,
+    "krasnukh": 1
+   },
+   "cover": [11, 18, 23, 33, 39, 45, 55, 62]
+  },
+  "base": {
+   "name": "Военная база",
+   "world": "armory",
+   "danger": 1.6,
+   "exits": [
+    ["lab", 3, "door"],
+    ["sewer", 69, "tunnel"]
+   ],
+   "holes": [],
+   "doors": [11, 29, 46, 60],
+   "nests": [],
+   "fog": false,
+   "hide": [21, 52],
+   "radio": 38,
+   "loot": [7, 14, 20, 27, 34, 42, 49, 56, 64],
+   "table": {
+    "rifle": 5,
+    "armor": 5,
+    "ammo": 2,
+    "minigun": 1
+   },
+   "kinds": {
+    "walker": 4,
+    "runner": 3,
+    "krasnukh": 1
+   },
+   "cover": [9, 17, 24, 32, 41, 47, 55, 62]
+  },
+  "sewer": {
+   "name": "Канализация",
+   "world": "sewer",
+   "danger": 1.5,
+   "exits": [
+    ["base", 3, "tunnel"],
+    ["metro", 36, "tunnel"],
+    ["gas", 69, "tunnel"]
+   ],
+   "holes": [14, 30, 52],
+   "doors": [],
+   "nests": [46],
+   "fog": true,
+   "hide": [20, 57],
+   "radio": 0,
+   "loot": [8, 13, 19, 26, 32, 41, 49, 55, 63],
+   "table": {
+    "flamer": 3,
+    "tesla": 2,
+    "plasma": 1,
+    "medkit": 3,
+    "ammo": 3
+   },
+   "kinds": {
+    "hound": 4,
+    "walker": 4,
+    "krasnukh": 1
+   },
+   "cover": [10, 17, 23, 29, 40, 48, 54, 62]
+  },
+  "gas": {
+   "name": "Заправка",
+   "world": "highway",
+   "danger": 1,
+   "exits": [
+    ["sewer", 3, "tunnel"],
+    ["factory", 69, "gate"]
+   ],
+   "holes": [24, 51],
+   "doors": [14, 42],
+   "nests": [],
+   "fog": true,
+   "hide": [20, 58],
+   "radio": 0,
+   "loot": [7, 12, 18, 27, 34, 40, 47, 55, 64],
+   "table": {
+    "ammo": 5,
+    "grenade": 5,
+    "shotgun": 2,
+    "flamer": 1
+   },
+   "kinds": {
+    "walker": 5,
+    "runner": 3
+   },
+   "cover": [9, 16, 23, 31, 37, 45, 53, 61]
   }
  },
  "bots": {
   "mercy": [0.35, 240],
-  "names": [
-   "Ворон",
-   "Сойка",
-   "Мятный",
-   "Гвоздь",
-   "Туман",
-   "Кира",
-   "Лунатик",
-   "Пепел",
-   "Рысь",
-   "Штиль",
-   "Дрозд",
-   "Искра",
-   "Немой",
-   "Хвоя",
-   "Барсук",
-   "Оникс"
-  ],
-  "heroes": [
-   "vesper",
-   "lisa",
-   "mefody",
-   "grom",
-   "yuki"
-  ],
+  "names": ["Ворон", "Сойка", "Мятный", "Гвоздь", "Туман", "Кира", "Лунатик", "Пепел", "Рысь", "Штиль", "Дрозд", "Искра", "Немой", "Хвоя", "Барсук", "Оникс"],
+  "heroes": ["vesper", "lisa", "mefody", "grom", "yuki"],
   "think": 0.25,
   "aim": 0.5,
   "see": 10,
-  "brave": [
-   0.1,
-   0.8
-  ],
-  "brave_at": [
-   60,
-   600
-  ],
+  "brave": [0.1, 0.8],
+  "brave_at": [60, 600],
   "mood": 25,
   "recall": 5,
-  "soft": [
-   0.05,
-   0.4
-  ],
-  "soft_at": [
-   60.0,
-   840.0
-  ],
+  "home": 45,
+  "roam": 0.25,
+  "soft": [0.05, 0.4],
+  "soft_at": [60.0, 840.0],
   "hide": 0.3
  },
  "pay": {
-  "place": [
-   900,
-   520,
-   380,
-   280,
-   230,
-   190,
-   160,
-   130,
-   110,
-   90,
-   75,
-   60
-  ],
+  "place": [900, 520, 380, 280, 230, 190, 160, 130, 110, 90, 75, 60],
   "kill": 45,
   "foe": 2,
-  "gems": [
-   12,
-   6,
-   3
-  ]
+  "gems": [6, 3, 2]
  },
  "_note2": "body: height of a standing, crouching, lying hero, where the muzzle is, how fast he moves and from how far he is seen. cover: things on the lane a bullet does not pass below `tall`. aim: the two kinds of a match.",
  "body": {
-  "tall": [
-   2.85,
-   2.2,
-   1.2
-  ],
-  "muzzle": [
-   2.09,
-   1.59,
-   0.69
-  ],
-  "speed": [
-   1,
-   0.5,
-   0.22
-  ],
-  "seen": [
-   13,
-   9.5,
-   5.5
-  ],
+  "tall": [2.85, 2.2, 1.2],
+  "muzzle": [2.09, 1.59, 0.69],
+  "speed": [1, 0.5, 0.22],
+  "seen": [13, 9.5, 5.5],
   "loud": 3
  },
  "cover": {

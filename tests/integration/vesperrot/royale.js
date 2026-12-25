@@ -19,7 +19,7 @@ const line = (key, more = '') => new Promise((done, no) => {
   check(a.start && a.start.who.length === 12 && a.start.who.filter((w) => !w[4]).length === 2, 'twelve start, ten of them bots');
   check(a.start.who.some((w) => w[1] === 'Тест a'), 'by name');
   check(a.s.me[2] === 100 && a.g.length >= 0, 'health and loot come from the server');
-  const x = a.s.me[0], dir = x < 22 ? 1 : -1;
+  const x = a.s.me[0], dir = x < 36 ? 1 : -1;
   a.ws.send(JSON.stringify({ i: [dir, 0, 0], hp: 999, x: 40 })); await wait(1000);
   const went = Math.abs(a.s.me[0] - x);
   check(went > 2.5 && went < 5, `walks as fast as allowed: ${went.toFixed(2)} in a second`);

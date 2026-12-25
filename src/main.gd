@@ -1695,7 +1695,7 @@ func fire_held() -> bool:
 
 
 func dash_pressed() -> bool:
-	return (not hunt.on() or gear.riding()) and (Input.is_physical_key_pressed(KEY_K) or ui.consume("dash"))      # a hunt is won by distance
+	return Input.is_physical_key_pressed(KEY_K) or ui.consume("dash")
 
 
 # ---------------------------------------------------------------- the loop (fixed 60 Hz)
@@ -1714,7 +1714,7 @@ func _process(dt: float) -> void:
 
 ## The later parts of the game this fight cannot do without.
 func _parts() -> Array:
-	var out: Array = royale.parts() if game_mode == "royale" else Packs.of_fight(bg) + Packs.of_foes(_run_kinds())
+	var out: Array = royale.parts(true) if game_mode == "royale" else Packs.of_fight(bg) + Packs.of_foes(_run_kinds())
 	var dress := Packs.of_look(String(tuning.skins.get(costume(), {}).get("look", "")))
 	return out if dress == "" else out + [dress]
 
@@ -2501,16 +2501,18 @@ func _voices(dt: float) -> void:
 func _pause_update() -> void:
 	if ui.consume("resume"):
 		mode = "play"
-	elif ui.consume("quit") and game_mode == "rogue":
-		trail.fled()
-	elif ui.consume("quit"):
-		mode = "missions"
-		if game_mode == "royale":
-			royale.leave()
-			mode = "royale"
-		if game_mode == "coop":
-			mode = "map"
-			coop.leave()
+	elif ui.consume("quit"):                         # asked once: a second consume() would find the press gone
+		match game_mode:
+			"rogue": trail.fled()
+			"royale":
+				royale.leave()
+				mode = "royale"
+			"coop":
+				mode = "map"
+				coop.leave()
+			"tower": ui.screens.spire.open()
+			"bosses": ui.screens.board.open()
+			_: mode = "missions"
 	elif ui.consume("settings"):
 		ui.screens.back_to = "pause"
 		mode = "settings"

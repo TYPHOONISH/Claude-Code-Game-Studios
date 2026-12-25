@@ -72,6 +72,7 @@ var _mag := 0
 var _shot_t := 9.0
 var _flying: Array = []
 var _over := false
+var _pockets: Array = []       # what was chosen for the other modes: a match puts everything into the hands
 var _left := {}                # who went away through a passage: he is not hiding here
 
 
@@ -93,10 +94,15 @@ func kinds() -> Array:
 	return d.foes.keys()
 
 
-## The parts of the game all six places need.
-func parts() -> Array:
+## The parts of the game a match needs. Nobody waits for all twelve places: the one he stands in alone (`only`) has to be ready for the curtain,
+## its neighbours and the rest arrive while he plays (src/packs.gd).
+func parts(only := false) -> Array:
 	var out: Array = main.Packs.of_foes(kinds())
-	for id in d.places:
+	var list: Array = d.places.keys()
+	if place != "":
+		var near: Array = d.places[place].exits.map(func(e: Array) -> String: return e[0])
+		list = [place] + near + list.filter(func(id: String) -> bool: return id != place and not id in near)
+	for id in list.slice(0, 1) if only and place != "" else list:
 		for k in main.Packs.of_fight(d.places[id].world):
 			if not k in out:
 				out.append(k)
@@ -149,6 +155,9 @@ func _broken(why: String) -> void:
 
 
 func _clear() -> void:
+	if not _pockets.is_empty():
+		main.loadout = _pockets
+		_pockets = []
 	for p in people.values():
 		p.node.queue_free()
 	people.clear()
@@ -259,6 +268,8 @@ func _enter(id: String, x: float, first: bool) -> void:
 	_left.clear()
 	main.nades.clear()
 	if first:
+		if _pockets.is_empty():
+			_pockets = main.loadout.duplicate()
 		main.game_mode = "royale"
 		main.stage.take({})
 		main.mod = ""

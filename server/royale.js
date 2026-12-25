@@ -1,4 +1,4 @@
-// One match of DEAD ROYALE: twelve, six places, the infected, the loot and the infection. It alone decides who is where, who
+// One match of DEAD ROYALE: twelve, twelve places, the infected, the loot and the infection. It alone decides who is where, who
 // is hit and who wins; the phones only say what they want and draw. No network and no clock of its own in here: whoever
 // holds it calls step(dt), so a test can play a whole match in a second. Numbers: assets/data/royale.json.
 
@@ -29,7 +29,8 @@ export class Match {
 		this.items = [];
 		this.nades = [];
 		this.places = {};
-		this.order = this.pick(data.zone.orders);
+		this.order = this.plan();
+		this.end = this.order[this.order.length - 1];  // where the last ones meet
 		this.edge = [0, data.wide];                   // what is left of the last place
 		this.next = data.events.first;                // when something happens
 		this.boss = false;
@@ -40,6 +41,23 @@ export class Match {
 			this.places[id] = { id, p, zone: 0, calm: this.between(data.director.calm), rev: 1, nests: p.nests.map((x) => ({ x, hp: data.director.nest.hp, t: 0 })), radio: p.radio > 0, cover: p.cover.map((x) => ({ x, hp: data.cover.hp })) };
 			for (const x of p.loot) this.drop(id, x, this.weighed(p.table));
 		}
+	}
+
+	/** The order in which the infection takes the places: any, but those that are left always hang together. */
+	plan() {
+		const left = Object.keys(this.d.places), out = [];
+		const whole = (some) => {
+			const seen = [some[0]];
+			for (const a of seen) for (const e of this.d.places[a].exits) if (some.includes(e[0]) && !seen.includes(e[0])) seen.push(e[0]);
+			return seen.length === some.length;
+		};
+		while (left.length > 1) {
+			const can = left.filter((id) => whole(left.filter((o) => o !== id)));
+			const id = can[Math.floor(this.rnd() * can.length)];
+			left.splice(left.indexOf(id), 1);
+			out.push(id);
+		}
+		return [...out, left[0]];
 	}
 
 	pick(list) { return list[Math.floor(this.rnd() * list.length)]; }
@@ -124,14 +142,14 @@ export class Match {
 		}
 	}
 
-	/** Everybody gets a place: far from the others, with a way out and loot near by. */
+	/** Everybody begins alone in a place of his own, with loot near by; only when there are fewer places than players do two share one. */
 	begin() {
 		const ids = Object.keys(this.places);
 		const all = [...this.players.values()].sort(() => this.rnd() - 0.5);
 		all.forEach((p, i) => {
 			let best = null;
 			for (let n = 0; n < 40; n++) {
-				const place = ids[(i + Math.floor(n / 12)) % ids.length];
+				const place = ids[(i + (all.length > ids.length ? Math.floor(n / 12) : 0)) % ids.length];
 				const x = 3 + this.rnd() * (this.d.wide - 6);
 				const near = Math.min(99, ...all.slice(0, i).filter((o) => o.place === place).map((o) => Math.abs(o.x - x)));
 				const foe = Math.min(99, ...this.foes.filter((z) => z.place === place).map((z) => Math.abs(z.x - x)));
@@ -225,7 +243,7 @@ export class Match {
 		h.radio = false;
 		h.rev++;
 		const best = this.items.filter((i) => this.d.guns[i.kind] && i.place !== p.place).sort((a, b) => b.q - a.q)[0];
-		const safe = this.order.filter((id) => this.places[id].zone === 0).pop() || this.order[5];
+		const safe = this.order.filter((id) => this.places[id].zone === 0).pop() || this.end;
 		this.tell(p, ["radio", best ? best.place : "", best ? best.kind : "", best ? best.q : 0, safe]);
 		this.news(["noise", p.place, "radio"]);
 	}
@@ -432,10 +450,10 @@ export class Match {
 	infect(dt) {
 		const Z = this.d.zone;
 		this.order.forEach((id, i) => {
-			const h = this.places[id], at = i < 5 ? Z.times[i] : 1e9;
+			const last = id === this.end, h = this.places[id], at = last ? 1e9 : Z.times[i];
 			let now = this.t < at - Z.warn ? 0 : this.t < at ? 1 : this.t < at + Z.worse ? 2 : 3;
-			if (i < 5 && this.t >= Z.final) now = 3;
-			if (i === 5 && this.t >= Z.end) now = this.t > Z.end + 45 ? 3 : 2;
+			if (!last && this.t >= Z.final) now = 3;
+			if (last && this.t >= Z.end) now = this.t > Z.end + 45 ? 3 : 2;
 			if (now !== h.zone) {
 				h.zone = now;
 				this.news(["zone", id, now]);
@@ -448,7 +466,7 @@ export class Match {
 		for (const p of this.alive()) {
 			if (p.go) continue;
 			let zone = this.places[p.place].zone;
-			if (p.place === this.order[5] && (p.x < this.edge[0] || p.x > this.edge[1])) zone = 3;
+			if (p.place === this.end && (p.x < this.edge[0] || p.x > this.edge[1])) zone = 3;
 			p.inside = zone > 1 ? p.inside + dt : 0;
 			if (zone > 1 && p.inside > Z.grace[zone] && (p.bite -= dt) <= 0) {
 				p.bite = 1;
@@ -466,7 +484,7 @@ export class Match {
 		if (this.t < this.next || this.t > this.d.zone.final) return;
 		this.next = this.t + this.between(E.every);
 		const good = Object.values(this.places).filter((h) => h.zone < 2);
-		const h = this.pick(good.length ? good : [this.places[this.order[5]]]);
+		const h = this.pick(good.length ? good : [this.places[this.end]]);
 		let kind = this.pick(E.kinds);
 		if (kind === "boss" && (this.boss || this.t < E.boss.after)) kind = "drop";
 		if (kind === "convoy" && this.truck) kind = "horde";
@@ -591,7 +609,7 @@ export class Match {
 		const seen = this.in(p.place).filter((o) => o !== p && this.sees(p, o) && Math.abs(o.x - p.x) < B.see).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
 		const bad = this.foes.filter((z) => z.place === p.place && z.rise <= 0).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
 		const flee = h.zone > 1 || h.zone === 1 && this.rnd() < 0.1 || m.goal === "out";
-		if (flee && this.t < this.d.zone.final + 30 && p.place !== this.order[5]) {
+		if (flee && this.t < this.d.zone.final + 30 && p.place !== this.end) {
 			m.goal = "out";
 			const way = this.way(p.place);
 			if (way) {
@@ -648,7 +666,7 @@ export class Match {
 			return;
 		}
 		if (!m.walk || Math.abs(m.walk - p.x) < 1) {
-			if (this.rnd() < 0.12 && this.t < this.d.zone.final) m.goal = "out";
+			if (this.t > B.home && this.rnd() < B.roam && this.t < this.d.zone.final) m.goal = "out";
 			m.walk = this.rnd() < 0.3 ? 0 : 2 + this.rnd() * (this.d.wide - 4);
 		}
 		if (m.walk) p.dir = Math.sign(m.walk - p.x);
@@ -665,7 +683,7 @@ export class Match {
 	/** The exit that leads to where one can live longest. */
 	way(from) {
 		const life = (id) => this.order.indexOf(id);
-		const far = { [this.order[5]]: 0 }, open = [this.order[5]];
+		const far = { [this.end]: 0 }, open = [this.end];
 		while (open.length) {
 			const a = open.shift();
 			for (const e of this.d.places[a].exits) if (far[e[0]] === undefined && (this.places[e[0]].zone < 3 || e[0] === from)) { far[e[0]] = far[a] + 1; open.push(e[0]); }

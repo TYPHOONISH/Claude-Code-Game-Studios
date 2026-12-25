@@ -10,8 +10,8 @@
     "coins": 100,
     "coins_step": 30,
     "boss_every": 5,
-    "gems": [1, 5],
-    "boss_gems": [25, 60, 120, 250, 500, 2000],
+    "gems": [1, 30],
+    "boss_gems": [5, 10, 15, 25, 40, 100],
     "boss_plans": [1, 1, 1, 2, 2, 5],
     "boss_hp": [1.3, 2.0],
     "floors": [

@@ -14,24 +14,31 @@ const duel = (hand, gap = 5) => {
 };
 // the map
 const places = Object.keys(d.places);
-check(places.length === 6, 'six places');
+check(places.length === 12 && places.length === d.players, 'a place for each of the twelve');
 for (const [id, p] of Object.entries(d.places)) {
   check(p.exits.length >= 2 && p.exits.length <= 3, id + ' has two or three exits');
   for (const e of p.exits) check(d.places[e[0]].exits.some((q) => q[0] === id && q[2] === e[2]), `${id}-${e[0]} leads both ways through the same thing`);
-  check(p.cover.length >= 4 && p.loot.length >= 6, id + ' has cover and loot');
+  check(p.cover.length >= 7 && p.loot.length >= 8, id + ' has cover and loot');
+  for (const k of ['cover', 'loot', 'holes', 'doors', 'nests', 'hide']) check(p[k].every((x) => x > 1 && x < d.wide - 1), `${id}: ${k} lies on the lane`);
+  const c = [0, ...p.cover, d.wide]; check(c.every((x, i) => !i || x - c[i - 1] <= 13), id + ' has no long bare stretch');
   for (const k of Object.keys(p.table)) check(d.guns[k.replace('+', '')] || ['medkit', 'armor', 'ammo', 'grenade'].includes(k), `${id}: ${k} exists`);
 }
-for (const o of d.zone.orders) {
+check(d.zone.times.length === places.length - 1 && d.zone.times.every((t, i) => (!i || t > d.zone.times[i - 1]) && t < d.zone.final), 'the infection has a time for every place but the last');
+for (let s = 1; s <= 200; s++) {
+  const o = new Match(d, s).order;
   check([...o].sort().join() === [...places].sort().join(), 'an order names every place once');
-  const seen = [o[5]]; for (const a of seen) for (const e of d.places[a].exits) if (!seen.includes(e[0])) seen.push(e[0]);
-  check(seen.length === 6, 'the last place can be reached');
+  for (let k = 0; k < o.length; k++) {
+    const rest = o.slice(k), seen = [rest[0]]; for (const a of seen) for (const e of d.places[a].exits) if (rest.includes(e[0]) && !seen.includes(e[0])) seen.push(e[0]);
+    check(seen.length === rest.length, `whoever is left can always reach the others (order ${s}, ${k})`);
+  }
 }
 // the start
 for (let s = 1; s <= 20; s++) {
   const m = new Match(d, s); m.fill(); m.begin();
   const all = [...m.players.values()];
   check(all.length === 12 && all.every((p) => p.guns[0].id === 'pistol' && !p.guns[1]), 'twelve with the same pistol');
-  for (const p of all) for (const o of all) if (o.id > p.id && o.place === p.place) check(Math.abs(o.x - p.x) > 5, 'nobody starts beside another');
+  check(new Set(all.map((p) => p.place)).size === 12, 'everybody starts alone in a place of his own');
+  run(m, 40); check(all.filter((p) => p.alive).every((p) => m.in(p.place).length === 1), 'and has time to look round');
 }
 // whole matches
 const lens = [];
@@ -65,8 +72,8 @@ check(lens.reduce((a, b) => a + b) / lens.length > 600, 'a match lasts more than
 { let [m, a] = duel(false); m.wish(a, { i: [1, 0, 0, -1, 1] }); check(a.slope === 0 && a.aim === 0, 'no own aim where the game aims'); }
 // moving, exits, the zone
 for (const low of [0, 1, 2]) { const [m, a] = duel(false, 25); m.wish(a, { i: [1, 0, low] }); run(m, 1); check(Math.abs(a.x - 15 - d.speed * d.body.speed[low]) < 0.1, `speed of stance ${low}`); }
-{ const [m, a] = duel(false, 12); a.x = 41; a.hp = 40; a.guns[1] = { id: 'rifle', q: 2, mag: 7, ammo: 50 }; m.wish(a, { a: 'go' }); check(a.go && a.go.to === 'gas', 'the bridge'); run(m, 1.1);
-  check(a.place === 'gas' && a.x < 5 && a.hp === 40 && a.guns[1].mag === 7, 'the same man on the other side'); m.wish(a, { a: 'go' }); check(!a.go, 'no hopping to and fro'); run(m, 6); m.places.city.zone = 3; m.wish(a, { a: 'go' }); check(!a.go, 'nobody walks into a lost place'); }
+{ const [m, a] = duel(false, 12); a.x = 36; a.hp = 40; a.guns[1] = { id: 'rifle', q: 2, mag: 7, ammo: 50 }; m.wish(a, { a: 'go' }); check(a.go && a.go.to === 'fair', 'the bridge'); run(m, 1.1);
+  check(a.place === 'fair' && Math.abs(a.x - 36) < 1 && a.hp === 40 && a.guns[1].mag === 7, 'the same man on the other side'); m.wish(a, { a: 'go' }); check(!a.go, 'no hopping to and fro'); run(m, 6); m.places.city.zone = 3; m.wish(a, { a: 'go' }); check(!a.go, 'nobody walks into a lost place'); }
 { const [m, a, b] = duel(false, 25); const id = m.order[0]; a.place = b.place = id; m.t = d.zone.times[0] + 1; run(m, 5); check(a.hp === 100, 'a moment to leave'); run(m, 6); check(a.hp < 100, 'then the infection bites'); }
 // loot
 { const [m, a] = duel(false, 25); for (const g of ['rifle', 'shotgun', 'minigun']) m.take(a, m.drop('city', a.x, g, 1)); check(a.guns.map((g) => g.id).join() === 'pistol,rifle,minigun', 'two pockets, the third gun is changed for the one in the hands'); check(m.items.some((i) => i.kind === 'shotgun'), 'which lies on the ground');

@@ -12,7 +12,7 @@ boss here can be put into the story by one line of data.
 A hunter who has studied the beast. The victory comes from standing in the right place, not from quick fingers.
 
 ## Rules
-1. **Only left and right.** No dash, no jump, no extra buttons. Tapping a glowing part of the body aims at it.
+1. **Left, right and dash** (the dash came back on the user's word, 2026-12-25). Five plates over the fight, one for each part, and the glowing parts themselves can be tapped: the rounds go there until the part breaks. A dotted line from the gun, a cross-hair, the part's name and its damage factor always show where the next round goes.
 2. **Distance** from the middle of the boss: near (under 3 units), middle (3 to 6.2), far. Damage of the player by zone:
    100 %, 125 %, 80 %. Every blow shows its danger band on the ground before it lands; walking out of it is always possible.
 3. **Parts.** Head: the most damage; without it he aims longer. Far arm: without it the blows of that arm are gone.
@@ -36,13 +36,16 @@ A hunter who has studied the beast. The victory comes from standing in the right
 - Health = `hp` (7400) x boss `hp` x stage `hp` x (1 + 0.3 x victories over him).
 - Damage = blow `dmg` x stage `dmg` x (1 + 0.14 x victories). In the mode the stage numbers are those of the player's place in the story.
 - Bounty = `coins` x (1 + 0.35 x victories) x (1 + 0.1 x torn parts); crystals without the last factor. After 5 victories: 30 % of the coins, no crystals, no plans.
+- Crystals: 3, 6, 10, 18 for the four; all five paid victories over each bring about 315 in all (100 crystals are sold for 0.99 $).
 - A lost hunt pays 30 % of the bounty x the share of his health taken away, no crystals.
 - Trophy: each boss beaten once gives +2 % damage in the hunt.
 - Measured with the bot (`tools/play_campaign.gd ... mode=bosses boss=king`, skill 0.6): 60 to 107 s a fight at stages 0 to 478.
 
 ## Edge cases
 - Ammo: a crate every 13 s, so a long fight is never lost to an empty magazine.
-- The robot may still use its rockets on the dash button; the hero may not dash.
+- In the robot the dash button fires its rockets.
+- Tapping the back from the front says to go behind him.
+- The pause leads back to the board without a reward.
 - Parts that burst in the end animation are not paid.
 - Co-op "bosses" keeps the old six fights in a row.
 
@@ -54,6 +57,6 @@ and may be overridden in the stage. Story rewards apply, victories in the mode d
 Everything in `hunt.json`: `near`, `mid`, `zone`, `hp`, `gap`, `phases`, `parts`, `stagger`, `break_dmg`, `supply`, `ranks`, each boss's `moves` and `arena`.
 
 ## Acceptance
-- Each boss has at least 4 blows, at least 2 changes of the arena and a blow tied to the far arm; walking alone is enough against every blow.
+- Each boss has at least 4 blows, at least 2 changes of the arena and a blow tied to the far arm; walking alone is enough against every blow, the dash is a second chance.
 - A boss takes 60 to 80 % of the height of the picture.
 - Before release: four ORIGINAL models (now the bodies of known enemies), see `design/art/boss-models-plan.md`.

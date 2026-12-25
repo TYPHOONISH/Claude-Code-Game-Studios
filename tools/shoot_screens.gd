@@ -553,7 +553,7 @@ func _royale(s: String) -> void:
 		for i in range(12):
 			r.table.append([i + 1, "", "vesper", i + 1, 5 - i / 3, 40 - i * 3, 900 - i * 60, i > 3])
 		return
-	var where: String = {"royale_gas": "gas", "royale_base": "base", "royale_lab": "lab", "royale_factory": "factory", "royale_hand": "city", "royale_zone": "city"}.get(s, "cemetery")
+	var where: String = {"royale_gas": "gas", "royale_base": "base", "royale_lab": "lab", "royale_factory": "factory", "royale_hand": "city", "royale_zone": "city"}.get(s, s.trim_prefix("royale_") if r.d.places.has(s.trim_prefix("royale_")) else "cemetery")
 	var x := 14.0
 	var p: Dictionary = r.d.places[where]
 	if s == "royale_exit":

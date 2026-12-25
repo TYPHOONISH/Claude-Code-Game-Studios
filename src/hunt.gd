@@ -1,4 +1,4 @@
-## The boss hunt: one huge infected, an arena that breaks around him, and a hero who only walks left and right.
+## The boss hunt: one huge infected, an arena that breaks around him, and a hero who walks and dashes.
 ## Distance is the defence: every blow lands on a band of the floor (near, middle or far from him) that is shown before it
 ## comes. His body has parts that break: a broken part takes his blows away, and the player chooses the order (a tap, or the
 ## distance he keeps). After a blow he stands open and the chest shows. At two marks of his health he changes and so does the
@@ -16,7 +16,8 @@ var b: Dictionary = {}          # the boss hunted now, empty when this is no hun
 var kind := ""                 # whose pictures he wears
 var e: Dictionary = {}          # his body among main.enemies, empty until he has come
 var parts := {}                 # id -> {hp, max, broken}
-var want := ""                 # the part the player has tapped
+var want := ""                 # the part the player has tapped, his until it breaks
+var chosen := false             # he has pointed at a part himself in this fight
 var phase := 0                  # 0, 1, 2
 var move := {}                  # the blow being drawn up {d, t, full, x, dir, i, way, hit}
 var open := 0.0                 # s he still stands open
@@ -101,6 +102,7 @@ func begin() -> void:
 	e = {}
 	parts = {}
 	want = ""
+	chosen = false
 	phase = 0
 	move = {}
 	open = 0.0

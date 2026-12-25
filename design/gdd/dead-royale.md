@@ -1,14 +1,15 @@
 # Dead Royale ("Мёртвый город")
 
-**Overview.** Online battle royale: 12 players, six linked places, one survivor, about 13 minutes. The server counts everything (`server/royale.js`), the phone sends wishes and draws (`src/royale.gd`, `src/royale_look.gd`, `src/royale_screen.gd`). All numbers of both: `assets/data/royale.json`.
+**Overview.** Online battle royale: 12 players, twelve linked places, one survivor, about 13 minutes. The server counts everything (`server/royale.js`), the phone sends wishes and draws (`src/royale.gd`, `src/royale_look.gd`, `src/royale_screen.gd`). All numbers of both: `assets/data/royale.json`.
 
 **Player fantasy.** Alone in a dead city; every minute a choice: go for the weapon or stay unseen, fight or leave, use the passage now or wait.
 
 **Rules**
-- Matchmaking waits 15 s; bots take the free places, and no text in the game speaks of it (the user's rule). Everybody starts with the same pistol, spread over the places.
+- Matchmaking waits 15 s; bots take the free places, and no text in the game speaks of it (the user's rule). Everybody starts with the same pistol, **alone in a place of his own**; for the first 45 s (`bots.home`) nobody who fills the match leaves his. A place is 72 units long (19 s on foot).
+- The map is a grid of four by three: Cemetery, Funfair, Mall, Port / Hospital, City, Metro, Factory / Laboratory, Military base, Sewers, Petrol station; two or three ways out of each.
 - Weapons (three pockets), ammunition, armour, medkits and grenades lie on the ground; tables and rarity per place. Nothing found is kept after the match.
 - Passages are things one walks to (gate, tunnel, bridge, door, metro). The server checks reach, pause and infection.
-- Infection takes the places one by one along one of six prepared orders: safe, warning, infected, critical; at the end the last place shrinks.
+- Infection takes the places one by one in a random order that never cuts the rest in two (`Match.plan`): safe, warning, infected, critical; at the end the last place shrinks.
 - The director brings infected from manholes, doors, fog, nests and events, with limits for the match and for each place.
 - Events: supply drop, radio, infected convoy, wandering mutant, horde.
 - Cover stops rounds and breaks. Standing, one shoots over it; crouching or lying one is hidden behind it. Low bodies are slower and seen from less far.
@@ -21,6 +22,8 @@
 
 **Dependencies.** Hero, weapons and enemies of the main game, `Packs`, the room server (Durable Object `Royale`).
 
-**Tuning knobs.** `zone.times`, `director`, `bots.mercy`, `bots.soft`, `places.*.table`, `aim`, `cover`, `pay`.
+**Tuning knobs.** `zone.times` (one for every place but the last), `bots.home`, `bots.roam`, `director`, `bots.mercy`, `bots.soft`, `places.*.table`, `aim`, `cover`, `pay`.
 
 **Acceptance.** `node tests/unit/royale/match.test.mjs`; `node tests/integration/vesperrot/royale.js ws://...`; `tests/integration/vesperrot/royale_player.gd` plays a match with the real game without script errors.
+
+**Loading.** The curtain waits only for the enemies and the place one stands in; the neighbours and the rest arrive during the match.

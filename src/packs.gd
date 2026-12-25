@@ -119,7 +119,7 @@ func _process(dt: float) -> void:
 	elif main.mode in ["map", "missions", "loadout"]:          # what the next fight will want is fetched while he chooses
 		for key in main._parts():
 			ask(key)
-	elif main.mode == "royale":
+	elif main.mode == "royale" or main.royale.on():
 		for k in main.royale.parts():
 			ask(k)
 	elif main.mode == "coop":

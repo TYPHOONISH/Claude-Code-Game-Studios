@@ -8,7 +8,10 @@ const GOLD := Color(1.0, 0.82, 0.23)
 const DIM := Color(0.75, 0.75, 0.88)
 const BLUE := Color(0.45, 0.8, 1.0)
 const INK := Color(0.04, 0.02, 0.09)
-const SEAT := {"cemetery": Vector2(0, 0), "city": Vector2(1, 0), "base": Vector2(2, 0), "gas": Vector2(0, 1), "factory": Vector2(1, 1), "lab": Vector2(2, 1)}
+const GRID := Vector2(4, 3)
+const SEAT := {"cemetery": Vector2(0, 0), "fair": Vector2(1, 0), "mall": Vector2(2, 0), "port": Vector2(3, 0),
+	"hospital": Vector2(0, 1), "city": Vector2(1, 1), "metro": Vector2(2, 1), "factory": Vector2(3, 1),
+	"lab": Vector2(0, 2), "base": Vector2(1, 2), "sewer": Vector2(2, 2), "gas": Vector2(3, 2)}
 const SHOOTS := 0.62            # how far the thumb goes from the middle of the button before the gun fires
 
 var screens: RefCounted
@@ -68,7 +71,7 @@ func draw() -> void:
 
 func _menu(r: Node, ui: Control) -> void:
 	screens._title(Words.t("МЁРТВЫЙ ГОРОД"))
-	ui._fit(Words.t("12 охотников. 6 мест. Выживет один."), Vector2(640, 122), 28, 1000, GOLD)
+	ui._fit(Words.t("12 охотников. 12 мест. Выживет один."), Vector2(640, 122), 28, 1000, GOLD)
 	_map(Rect2(70, 146, 700, 400), true)
 	ui._frame("panel", Rect2(796, 138, 440, 416))
 	var lines := [["arms", "Всё оружие лежит в городе. После матча оно остаётся там."], ["wrench", "Фиолетовый туман забирает место за местом: уходи вовремя."], ["armor", "Пригнись за укрытием: не видно ни тебя, ни врага."], ["dash", "Проходы ведут в соседние места. Заражённое место запирает их."]]
@@ -134,11 +137,11 @@ func _end(r: Node, ui: Control) -> void:
 		ui._fit("%d" % int(q[6]), Vector2(1120, y), 22, 100, col)
 
 
-## The dead city: six places, the ways between them, their colour, and where I am.
+## The dead city: twelve places, the ways between them, their colour, and where I am.
 func _map(rc: Rect2, big: bool) -> void:
 	var ui: Control = screens.ui
 	var r := _r()
-	var cell := Vector2(rc.size.x / 3.0, rc.size.y / 2.0)
+	var cell := rc.size / GRID
 	var spot := func(id: String) -> Vector2: return rc.position + (SEAT[id] + Vector2(0.5, 0.5)) * cell
 	for id in r.d.places:
 		for e in r.d.places[id].exits:
@@ -151,17 +154,17 @@ func _map(rc: Rect2, big: bool) -> void:
 		var c: Vector2 = spot.call(id)
 		var level: int = r.zones.get(id, 0)
 		if big:
-			var box := Rect2(c - Vector2(96, 66), Vector2(192, 132))
+			var box := Rect2(c - Vector2(76, 55), Vector2(152, 110))
 			ui._pill(box.grow(5.0), INK, 16.0)
 			ui._thumb(r.d.places[id].world, box, 0)
-			ui._pill(Rect2(box.position.x, box.end.y - 38, box.size.x, 38), Color(0.05, 0.01, 0.12, 0.85), 10.0)
-			ui._fit(r.d.places[id].name, Vector2(c.x, box.end.y - 12), 21, 180, Color.WHITE)
+			ui._pill(Rect2(box.position.x, box.end.y - 32, box.size.x, 32), Color(0.05, 0.01, 0.12, 0.85), 10.0)
+			ui._fit(r.d.places[id].name, Vector2(c.x, box.end.y - 10), 19, 144, Color.WHITE)
 			continue
 		var col: Color = Look.zone_color(level)
 		if level == 1 or level == 2:
 			col = col.lerp(Color(col, 0.55), 0.5 + 0.5 * sin(ui._t * 5.0))
-		ui._pill(Rect2(c - Vector2(25, 15), Vector2(50, 30)), INK, 8.0)
-		ui._pill(Rect2(c - Vector2(22, 12), Vector2(44, 24)), col if level < 3 else Color(0.35, 0.05, 0.15), 7.0)
+		ui._pill(Rect2(c - Vector2(21, 13), Vector2(42, 26)), INK, 7.0)
+		ui._pill(Rect2(c - Vector2(18, 10), Vector2(36, 20)), col if level < 3 else Color(0.35, 0.05, 0.15), 6.0)
 		if r.pings.has(id):
 			var u := fposmod(ui._t * 0.9, 1.0)
 			ui.draw_arc(c, 16.0 + 16.0 * u, 0.0, TAU, 26, Color(1.0, 0.9, 0.4, 1.0 - u), 3.0)

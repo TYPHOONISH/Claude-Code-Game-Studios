@@ -1276,9 +1276,44 @@ func _test_stage(g: Node3D) -> void:
 	g.mode = "title"
 
 
-## Thirty floors, each in a place of its own; they grow harder and pay more; a floor pays once; the screen leads there.
+## The button under the pause leads out of every mode; a match of Dead Royale leaves the pockets as they were.
+func _test_quit(g: Node3D) -> void:
+	var was: String = g.game_mode
+	for q in [["campaign", "missions"], ["bosses", "hunt"], ["tower", "spire"], ["timed", "missions"], ["royale", "royale"]]:
+		g.game_mode = q[0]
+		g.mode = "pause"
+		g.ui._edges["quit"] = true
+		g._pause_update()
+		check(g.mode == q[1], "out of %s by the pause" % q[0])
+	g.game_mode = was
+	var mine: Array = g.loadout.duplicate()
+	g.royale._pockets = mine.duplicate()
+	g.loadout = g.HELD.duplicate()
+	g.royale.leave()
+	check(g.loadout == mine and g.loadout.size() <= int(g.tuning.loadout_max), "after a match the three chosen weapons are back")
+
+
+## Every place of Dead Royale has a picture, a seat on the map and something to hide behind.
+func _test_royale_places(g: Node3D) -> void:
+	var d: Dictionary = g.royale.d
+	var seats := {}
+	check(d.places.size() == int(d.players), "a place for each of the twelve")
+	for id in d.places:
+		check(ResourceLoader.exists("res://assets/world/thumb_%s.webp" % d.places[id].world), "a picture of " + id)
+		check(g.royale.Look.COVER.has(id), "cover to draw in " + id)
+		check(g.ui.screens.royal.SEAT.has(id), "a seat on the map for " + id)
+		seats[g.ui.screens.royal.SEAT.get(id)] = true
+	check(seats.size() == d.places.size(), "no two on one seat")
+	g.royale.place = "port"
+	var first: Array = g.royale.parts(true)
+	var whole: Array = g.royale.parts()
+	g.royale.place = ""
+	check(first.size() < whole.size() and first.all(func(k: String) -> bool: return k in whole), "only the place he stands in is waited for")
+
+
 ## The boss hunt: the board, distance, parts that break, the arena and the pay.
 func _test_hunt(g: Node3D) -> void:
+	_test_quit(g)
 	var h: RefCounted = g.hunt
 	var s: RefCounted = g.ui.screens
 	var kept := [g.meta.s.hunt, g.total_gems, g.total_coins, g.meta.s.plans, g.meta.s.stats.duplicate()]
@@ -1311,7 +1346,13 @@ func _test_hunt(g: Node3D) -> void:
 	g._spawn(h.kind)
 	var e: Dictionary = h.e
 	check(g.enemies.has(e) and h.parts.size() == 5, "he comes with five parts")
-	check(not g.ui._layout().has("dash"), "only left and right")
+	check(g.ui._layout().has("dash"), "there is a dash out of his reach")
+	g.ui._edges["dash"] = true
+	check(g.dash_pressed(), "and it works")
+	g.ui._edges["plate_head"] = true
+	s.board.take()
+	check(h.want == "head" and h.chosen, "a plate over the fight chooses the part")
+	h.want = ""
 	var dist := func(x: float) -> void:
 		e.x = 14.0
 		h._in = true
@@ -1387,6 +1428,7 @@ func _test_hunt(g: Node3D) -> void:
 	g.mode = "title"
 
 
+## Thirty floors, each in a place of its own; they grow harder and pay more; a floor pays once; the screen leads there.
 func _test_tower(g: Node3D, a: RefCounted) -> void:
 	var kept := [g.meta.s.tower, g.total_gems, g.total_coins, g.meta.s.plans]
 	var places := {}
@@ -1404,7 +1446,10 @@ func _test_tower(g: Node3D, a: RefCounted) -> void:
 		if n > 5 and a.master(n):
 			check(int(a.tower_pay(n).gems) > int(a.tower_pay(n - 5).gems), "every master pays more than the last")
 	check(places.size() == a.top(), "every floor has its own place")
-	check(int(a.tower_pay(a.top()).gems) == 2000, "two thousand crystals at the top")
+	var whole := 0
+	for n in range(1, a.top() + 1):
+		whole += int(a.tower_pay(n).gems)
+	check(int(a.tower_pay(a.top()).gems) == 100 and whole <= 250, "a hundred crystals at the top, and the whole climb is worth about two dollars of them (%d)" % whole)
 	var sp: RefCounted = g.ui.screens.spire
 	g.meta.s.tower = 4
 	sp._seen = 0
@@ -1428,7 +1473,7 @@ func _test_tower(g: Node3D, a: RefCounted) -> void:
 	var gems: int = g.total_gems
 	g._start_run()
 	g._win()
-	check(g.meta.s.tower == 5 and g.total_gems - gems >= 25, "the first victory counts and pays")
+	check(g.meta.s.tower == 5 and g.total_gems - gems >= int(a.tower_pay(5).gems), "the first victory counts and pays")
 	gems = g.total_gems
 	g.floor_no = 5
 	g._set_mode("tower")
@@ -1457,6 +1502,7 @@ func _test_arena(g: Node3D) -> void:
 	var a: RefCounted = g.arena
 	check(JSON.stringify(a.tower_floor(7)) == JSON.stringify(a.tower_floor(7)), "a floor is the same for everybody")
 	_test_tower(g, a)
+	_test_royale_places(g)
 	_test_hunt(g)
 	check(a.event(g.day).id != a.event(g.day + 7).id, "a new event every week")
 	check(a.event_left(g.day) >= 1 and a.event_left(g.day) <= 7, "a week has seven days")

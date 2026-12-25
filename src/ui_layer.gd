@@ -138,8 +138,7 @@ func _layout() -> Dictionary:
 		if main.hp <= 0.0:
 			return {"pause": L.pause}
 		return L
-	if main.hunt.on():                                # only left and right; a tap on his body chooses the part
-		L.erase("dash")
+	if main.hunt.on():                                # a tap on his body or on the row over the fight chooses the part
 		screens.board.spots(L)
 	var n: int = main.loadout.size()
 	var total := n * SLOT_W + (n - 1) * 10.0
@@ -852,7 +851,7 @@ func _draw_buttons() -> void:
 			var u: float = 1.0 - main.reload_t / main.reload_d
 			draw_arc(b.c, b.r - 8, -PI * 0.5, -PI * 0.5 + TAU * u, 48, Color(1.0, 0.82, 0.23), 10.0)
 		_pop()
-	if not touch_seen and main.mode == "play" and main.game_mode != "royale" and main.radio_t <= 0.0:
+	if not touch_seen and main.mode == "play" and main.game_mode != "royale" and not main.hunt.on() and main.radio_t <= 0.0:
 		if not DisplayServer.is_touchscreen_available():
 			_text(Words.t("A/D: ход · J/Пробел: огонь · K: рывок · 1-3: слоты"), Vector2(640, 158), 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 

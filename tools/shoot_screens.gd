@@ -621,7 +621,7 @@ func _royale(s: String) -> void:
 		"z": [[11, "walker", x + 7.0, -1, 80, 0], [12, "hound", x - 7.0, 1, 100, 0], [13, "runner", x + 3.8, -1, 50, 0]],
 		"g": things, "o": [x + 9.0] if s == "royale_lab" else [], "r": 1, "v": [x + 1.7, x - 6.0, x + 7.0],
 		"k": [x - 4.0, 70] if s == "royale_gas" else [], "b": [x + 3.0, 2.0] if s == "royale_factory" else [], "w": [x - 6.0, x + 6.0] if s == "royale_zone" else [],
-		"e": [["zone", "gas", 1], ["zone", "lab", 2], ["zone", "factory", 3], ["zone", where, 2] if s == "royale_zone" else ["noise", "base"], ["event", "boss", "base", 20.0], ["fell", 7, 2, 7]]})
+		"e": [["zone", "gas", 1], ["zone", "lab", 2], ["zone", "factory", 3], ["lairs", ["hospital", "fair", "sewer", "port"]], ["zone", where, 2] if s == "royale_zone" else ["noise", "base"], ["event", "boss", "base", 20.0], ["fell", 7, 2, 7]]})
 	g.phase = "royale"
 	r.low = low
 	if s.begins_with("royale_high"):               # royale_high:<place>:<what he does>

@@ -74,10 +74,10 @@ func _menu(r: Node, ui: Control) -> void:
 	ui._fit(Words.t("12 охотников. 12 мест. Выживет один."), Vector2(640, 122), 28, 1000, GOLD)
 	_map(Rect2(70, 146, 700, 400), true)
 	ui._frame("panel", Rect2(796, 138, 440, 416))
-	var lines := [["arms", "Всё оружие лежит в городе. После матча оно остаётся там."], ["infection", "Фиолетовый туман забирает место за местом: уходи вовремя."], ["hide", "Пригнись за укрытием: не видно ни тебя, ни врага."], ["passage", "Проходы ведут в соседние места. Заражённое место запирает их."]]
+	var lines := [["skull", "Главный враг это другие охотники. Черепа на карте: логова заражённых, там лучшие сундуки."], ["arms", "Всё оружие лежит в городе. После матча оно остаётся там."], ["infection", "Фиолетовый туман забирает место за местом: уходи вовремя."], ["hide", "Пригнись за укрытием: не видно ни тебя, ни врага."], ["passage", "Проходы ведут в соседние места. Заражённое место запирает их."]]
 	for i in range(lines.size()):
-		ui._icon(lines[i][0], Vector2(850, 200 + i * 88), 25)
-		ui._para(Words.t(lines[i][1]), Rect2(890, 170 + i * 88, 316, 76), 20, Color.WHITE)
+		ui._icon(lines[i][0], Vector2(850, 191 + i * 77), 23)
+		ui._para(Words.t(lines[i][1]), Rect2(890, 157 + i * 77, 322, 70), 18, Color.WHITE)
 	if r.note != "":
 		ui._fit(r.note, Vector2(640, 586), 24, 1100, Color(1.0, 0.5, 0.45))
 	else:
@@ -165,6 +165,8 @@ func _map(rc: Rect2, big: bool) -> void:
 			col = col.lerp(Color(col, 0.55), 0.5 + 0.5 * sin(ui._t * 5.0))
 		ui._pill(Rect2(c - Vector2(21, 13), Vector2(42, 26)), INK, 7.0)
 		ui._pill(Rect2(c - Vector2(18, 10), Vector2(36, 20)), col if level < 3 else Color(0.35, 0.05, 0.15), 6.0)
+		if r.lairs.has(id) and not r.pings.has(id):
+			ui._icon("skull", c, 11)
 		if r.pings.has(id):
 			var u := fposmod(ui._t * 0.9, 1.0)
 			ui.draw_arc(c, 16.0 + 16.0 * u, 0.0, TAU, 26, Color(1.0, 0.9, 0.4, 1.0 - u), 3.0)
@@ -300,7 +302,9 @@ func _edges(ui: Control, main: Node3D, r: Node) -> void:
 		var col: Color = Look.zone_color(r.zones.get(e[0], 0))
 		ui._pill(Rect2(x - 96, y - 21, 192, 42), Color(0.05, 0.02, 0.12, 0.66), 12.0, 2.0, col)
 		ui._arrow(Vector2(x + s * 78.0, y), 11.0, s)
-		ui._fit(r.d.places[e[0]].name, Vector2(x - s * 14.0, y + 7), 19, 142, Color.WHITE)
+		ui._fit(r.d.places[e[0]].name, Vector2(x - s * 14.0, y + 7), 19, 142 if not r.lairs.has(e[0]) else 104, Color.WHITE)
+		if r.lairs.has(e[0]):
+			ui._icon("skull", Vector2(x - s * 75.0, y), 12)
 
 
 func _buttons(ui: Control, main: Node3D, r: Node) -> void:

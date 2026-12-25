@@ -127,7 +127,7 @@ const go = (m, p, i, s) => { m.wish(p, { i }); run(m, s); };
   const up = () => { still(); a.y = 0.6; a.vy = 3; }; check(bite('hound', up) === 0 && bite('walker', up) > 0, 'a jump saves from a bite at the feet only'); const slide = () => { still(); a.dash = 0.3; }; check(bite('walker', slide) === 0 && bite('hound', slide) > 0, 'a slide from a swing only'); }
 { const [m, a, b, h] = flat(); b.place = 'metro'; a.hp = 1e6; a.x = 20; a.y = a.on = 3.3; const z = m.born('city', 'walker', 25, 'gate'), q = m.born('city', 'hound', 26, 'gate'); z.wake = q.wake = 99; let top = 0; for (let i = 0; i < 400; i++) { m.step(0.05); z.wake = q.wake = 9; top = Math.max(top, q.y); }
   check(z.y === 3.3 && Math.abs(z.x - a.x) < 1.5, 'the infected follow up a ladder'); check(top === 0, 'hounds do not'); a.y = a.on = -3.5; a.deep = 5; z.y = 0; z.to = 0; const at = z.x; run(m, 3); check(z.y >= 0, 'in a cellar he is lost to them'); a.deep = 0; m.d = { ...m.d }; let born = 0; m.born = (p, k, x, how, y) => { born = y; return { wake: 0 }; };
-  a.deep = d.director.deep + 1; Match.prototype.direct.call(m, h); check(born === -3.5, 'but it is no home'); }
+  a.deep = d.director.deep + 1; h.lair = true; Match.prototype.direct.call(m, h); check(born === -3.5, 'but it is no home'); }
 { const [m, a, b] = flat(); a.y = a.on = 3.3; a.x = 21; const i = m.drop('city', 20.5, 'rifle', 0, 1, -1, 3.3); check(i.y === 3.3, 'what is dropped on a roof lies there'); b.x = 20.5; m.wish(b, { a: 'take' }); check(!b.guns[1], 'and is out of reach from below'); m.wish(a, { a: 'take' }); check(a.guns[1].id === 'rifle', 'up there it is taken');
   a.nade = 1; a.x = 22; a.face = 1; b.x = 27.5; m.wish(a, { a: 'nade' }); check(m.nades[0].y === 0, 'a grenade falls off the edge'); run(m, 1); check(b.hp < 100 && a.hp === 100, 'and goes off below'); }
 for (const [id, p] of Object.entries(d.places)) {
@@ -138,4 +138,12 @@ for (const [id, p] of Object.entries(d.places)) {
 }
 { let climbs = 0, jumps = 0, slides = 0, deep = 0; for (let s = 1; s <= 3; s++) { const m = new Match(d, s); m.fill(); m.begin(); const old = m.wish.bind(m); m.wish = (p, w) => { const c = p.climb, v = p.vy, k = p.dash; old(p, w); if (p.climb && !c) climbs++; if (p.vy && !v) jumps++; if (p.dash > 0 && !k) slides++; }; for (let i = 0; i < 4000; i++) { m.step(d.step); for (const p of m.alive()) { if (p.y < -1) deep++; if (!Number.isFinite(p.y + p.x) || p.y < -3.6 || p.y > 7) check(false, 'a player is somewhere impossible'); } } }
   check(climbs > 10 && jumps > 10 && slides > 5, `the others use the heights: ${climbs} climbs, ${jumps} jumps, ${slides} slides, ${deep} steps below`); }
+// the match is about people: the infected keep to a few lairs until the infection spreads
+for (let s = 1; s <= 6; s++) { const m = new Match(d, s); const w = m.join({ name: 'w', hero: 'vesper' }); m.fill(); m.begin(); m.next = 1e9;
+  check(m.lairs.length === d.director.lair.places && w.ev.some((e) => e[0] === 'lairs'), 'a few lairs, and everybody is told');
+  let stray = 0; while (m.t < 90) { m.step(0.05); stray += m.foes.filter((z) => !m.lairs.includes(z.place)).length; } check(stray === 0, 'nobody infected outside the lairs: ' + stray); }
+{ const m = new Match(d, 3); const w = m.join({ name: 'w', hero: 'vesper' }); const id = m.lairs[0], h = m.places[id]; Object.assign(w, { place: id, x: 5 }); w.ev = []; h.nests = [];
+  let met = 0; for (let i = 0; i < 400; i++) { m.direct(h); for (const c of m.coming) if (c.place === id) m.born(id, c.kind, c.x, c.how); m.coming = []; met += m.foes.length; m.foes = []; }
+  check(met === d.director.lair.n && !h.lair && w.ev.some((e) => e[0] === 'clear' && e[1] === id), 'a lair can be cleared for good: ' + met); }
+
 console.log(`${n} checks, ${bad} failed`); process.exit(bad ? 1 : 0);

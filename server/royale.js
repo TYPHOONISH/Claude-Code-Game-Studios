@@ -44,9 +44,14 @@ export class Match {
 		this.truck = null;
 		this.crate = null;
 		this.ranks = [];
+		// The infected live in a few places only: the match is about people. The more dangerous a place, the likelier it is a lair.
+		const L = data.director.lair, odds = Object.fromEntries(Object.entries(data.places).map(([id, p]) => [id, p.danger ** 2]));
+		this.lairs = [];
+		while (this.lairs.length < L.places) { const id = this.weighed(odds); this.lairs.push(id); delete odds[id]; }
 		for (const [id, p] of Object.entries(data.places)) {
-			this.places[id] = { id, p, zone: 0, calm: this.between(data.director.calm), rev: 1, floors: (p.floors || []).map((o) => ({ ...o, l: o.x - o.w / 2, r: o.x + o.w / 2 })), nests: p.nests.map((x) => ({ x, hp: data.director.nest.hp, t: 0 })), radio: p.radio > 0, cover: p.cover.map((x) => ({ x, hp: data.cover.hp })) };
-			for (const q of p.loot) this.stow(id, [q].flat()[0], this.weighed(Object.fromEntries(Object.entries(data.chests).map(([k, c]) => [k, c.share]))), [q].flat()[1] || 0);
+			const lair = this.lairs.includes(id);
+			this.places[id] = { id, p, lair, left: lair ? L.n : 0, zone: 0, calm: this.between(data.director.calm), rev: 1, floors: (p.floors || []).map((o) => ({ ...o, l: o.x - o.w / 2, r: o.x + o.w / 2 })), nests: lair ? p.nests.map((x) => ({ x, hp: data.director.nest.hp, t: 0 })) : [], radio: p.radio > 0, cover: p.cover.map((x) => ({ x, hp: data.cover.hp })) };
+			for (const q of p.loot) this.stow(id, [q].flat()[0], this.weighed(Object.fromEntries(Object.entries(data.chests).map(([k, c]) => [k, c.share * (lair && k === "vault" ? L.vault : 1)]))), [q].flat()[1] || 0);
 		}
 	}
 
@@ -261,6 +266,7 @@ export class Match {
 			p.face = best.x < this.d.wide / 2 ? 1 : -1;
 			p.safe = 3;
 		});
+		this.news(["lairs", this.lairs]);
 	}
 
 	/** The free ground nearest to x: nobody begins a match inside a crate, a gate or a bush. */
@@ -538,29 +544,34 @@ export class Match {
 		} else if (this.rnd() < (o.max > 100 ? 0.5 : 0.07)) this.drop(o.place, o.x, this.pick(["medkit", "ammo", "ammo", "grenade"]), 0, -1, -1, o.y);
 	}
 
-	/** The director: looks at each place once a second and decides whether somebody should come, and from where. */
+	/** The director: once a second it looks at each place. The infected come only to a lair, until its few are dead, and
+	 * where the infection has got to. */
 	direct(h) {
 		const D = this.d.director, here = this.in(h.id), n = this.crowd(h.id);
 		if (this.foes.length + this.coming.length >= D.all || n >= D.place) return;
-		const mins = this.t / 60;
-		const want = Math.min(D.place, here.length ? (D.base + D.per_player * here.length + D.per_min * mins) * h.p.danger + D.zone[h.zone] : D.base * 0.5 * h.p.danger);
+		if (h.lair && !h.left && !n && h.nests.every((s) => s.hp <= 0)) {      // all of them are dead: nobody comes here any more
+			h.lair = false;
+			this.news(["clear", h.id]);
+		}
+		const want = Math.min(D.place, Math.min(D.lair.most, h.left) + (here.length ? D.zone[h.zone] : 0));
 		for (const s of h.nests) if (s.hp > 0 && here.length && (s.t -= D.look) <= 0) {
 			s.t = D.nest.every;
 			if (this.foes.filter((z) => z.nest === s).length < D.nest.most) this.born(h.id, "hound", s.x, "nest").nest = s;
 		}
-		for (const p of here) if (p.deep > D.deep && n < D.place) {      // a cellar is a refuge, not a home
+		for (const p of here) if ((h.lair || h.zone > 1) && p.deep > D.deep && n < D.place) {      // a cellar is a refuge, not a home
 			const c = this.cellar(p.place, p.x);
 			p.deep = 0;
 			if (c) this.born(h.id, "hound", p.x < c.x ? c.r - 1 : c.l + 1, "door", c.y).wake = 12;
 		}
 		h.calm -= D.look * (n === 0 && here.length ? 2 : 1);
 		if (h.calm > 0 || n >= want) return;
-		h.calm = this.between(D.calm) / (1 + mins * 0.05);
+		h.calm = this.between(D.calm);
 		const free = (x) => here.every((p) => Math.abs(p.x - x) >= D.apart);
 		const from = [...h.p.holes.map((x) => [x, "hole"]), ...h.p.doors.map((x) => [x, "door"]), ...h.p.roofs.map((x) => [x, "roof"]), ...(h.p.fog || h.zone > 1 ? h.p.exits.map((e) => [e[1], "gate"]) : [])].filter(([x]) => free(x));
 		if (!from.length) return;
 		const [x, how] = this.pick(from);
 		const some = Math.min(1 + Math.floor(this.rnd() * 3), Math.ceil(want - n));
+		h.left = Math.max(0, h.left - some);
 		for (let i = 0; i < some; i++) this.send(h.id, this.weighed(h.p.kinds), x, how, i * D.gap);
 	}
 
@@ -655,8 +666,8 @@ export class Match {
 		const h = this.pick(good.length ? good : [this.places[this.end]]);
 		let kind = this.pick(E.kinds);
 		if (kind === "boss" && (this.boss || this.t < E.boss.after)) kind = "drop";
+		if (kind === "drop" && this.crate) kind = "convoy";
 		if (kind === "convoy" && this.truck) kind = "horde";
-		if (kind === "drop" && this.crate) kind = "horde";
 		const x = 6 + this.rnd() * (this.d.wide - 12);
 		if (kind === "drop") this.crate = { place: h.id, x, t: E.drop.fall };
 		if (kind === "convoy") this.truck = { place: h.id, x: 0, hp: E.convoy.hp, max: E.convoy.hp };

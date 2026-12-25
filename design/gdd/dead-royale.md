@@ -10,7 +10,10 @@
 - Weapons (three pockets), ammunition, armour, medkits and grenades lie on the ground; tables and rarity per place. Nothing found is kept after the match.
 - Passages are things one walks to (gate, tunnel, bridge, door, metro). The server checks reach, pause and infection.
 - Infection takes the places one by one in a random order that never cuts the rest in two (`Match.plan`): safe, warning, infected, critical; at the end the last place shrinks.
-- The director brings infected from manholes, doors, fog, nests and events, with limits for the match and for each place.
+- **The match is about people; the infected are an addition.** They live in `director.lair.places` (4) places drawn at the
+  start of a match (the more dangerous a place, the likelier), marked with a skull on the map. A lair holds
+  `lair.n` of them, no more than `lair.most` at once, and more of the rare chests; whoever kills them all (and the nest)
+  clears it for good. Elsewhere they come only with the infection of the zone (`director.zone`), a horde or the mutant.
 - Events: supply drop, radio, infected convoy, wandering mutant, horde.
 - Cover stops rounds and breaks. Standing, one shoots over it; crouching or lying one is hidden behind it. Low bodies are slower and seen from less far.
 - **Fog of war.** Down behind a cover (within `cover.veil` 1.8) nobody past it sees him, and he sees no player past it, until he rises, goes round, or somebody comes within 1.6. A shot gives him away for `body.loud` 3 s. A broken cover hides nobody. The server does not send whoever is not seen, so the phone cannot tell. The phone darkens what lies past the cover, shows СКРЫТ, and leaves a "?" for 3 s where somebody was lost from sight. The infected stay visible as dim shapes: they are heard. Bots follow the same rule, and look for 5 s (`bots.recall`) where they lost somebody.
@@ -36,6 +39,6 @@ one pipe (slide under it). `tools/make_royale_floors.py` writes them into `asset
 - Ladder 2.5 units a second, hatch 2.6, lift 3.9 (`climb`); nobody shoots on the way. A cage comes to whoever stands near.
 - Jump: 1.3 s between two (`jump.every`); it carries over low attacks and onto boxes, cars, vans. Slide: 2.5 s between two
   (`dash.every`), under pipes and high attacks. The pauses keep it tactical.
-- Whoever stays longer than `director.deep` seconds in a cellar gets a hound: a hiding place, not a home.
+- Whoever stays longer than `director.deep` seconds in a cellar of a lair or of an infected place gets a hound: a hiding place, not a home.
 - Pictures: sheet `leap` of every look (`tools/make_hero.py`): three of climbing seen from behind with the weapon across
   the back, over the edge, knees bent, leap, fall, slide. A look without the sheet falls back to the legs of a stride.

@@ -25,6 +25,7 @@ var who := {}                  # number -> [name, hero, skin]
 var here := 0                  # players in the hall before the start
 var left := 0                  # s until the start
 var place := ""
+var lairs := {}                # places where the infected live, until somebody clears them
 var zones := {}                # place -> 0 safe .. 3 lost
 var clock := 0.0               # of the match, s
 var alive := 12
@@ -338,6 +339,7 @@ func _set_out() -> void:
 	alive = int(d.players)
 	kills = 0
 	zones.clear()
+	lairs.clear()
 	for id in d.places:
 		zones[id] = 0
 	murk = 0.0
@@ -662,6 +664,13 @@ func _event(e: Array) -> void:
 			tell(text, Color(0.6, 1.0, 0.75), 8.0)
 			sfx.play("radio")
 		"noise": pings[str(e[1])] = ["sound", 8.0]
+		"lairs":
+			for id in e[1]:
+				lairs[str(id)] = true
+			tell(Words.t("Логова заражённых отмечены на карте"), Color(0.75, 1.0, 0.45), 7.0)
+		"clear":
+			lairs.erase(str(e[1]))
+			tell(Words.t("Логово зачищено: %s") % d.places[e[1]].name, Color(0.6, 1.0, 0.75))
 		"shut": tell(Words.t("Проход закрыт: там заражение"), Color(1.0, 0.45, 0.45))
 		"zone":
 			zones[str(e[1])] = int(e[2])

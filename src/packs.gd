@@ -36,7 +36,8 @@ static func of_place(place: String) -> String:
 static func of_fight(place: String) -> Array:
 	var out: Array = []
 	var d: Dictionary = Place3D.places().get(place, {})
-	for p in [place] + [d.get("floor", {}), d.get("ceiling", {}), d.get("behind", {})].map(func(l: Dictionary) -> String: return String(l.get("tex", "")).get_slice("_", 0)):
+	var things: Array = d.get("props", [])
+	for p in [place, String(things[0].tex).get_slice("_", 0) if not things.is_empty() else ""] + [d.get("floor", {}), d.get("ceiling", {}), d.get("behind", {})].map(func(l: Dictionary) -> String: return String(l.get("tex", "")).get_slice("_", 0)):
 		var key := of_place(p)
 		if key != "" and not out.has(key):
 			out.append(key)
@@ -69,7 +70,8 @@ static func has(key: String) -> bool:
 		return ResourceLoader.exists("res://assets/sprites/" + data().art[key])
 	if key.begins_with("foes"):
 		return ResourceLoader.exists(EnemyCast.file(data().foes[key][0], "act"))
-	return ResourceLoader.exists("res://assets/world/%s_p0.webp" % data().acts[key][0])
+	var first: String = "res://assets/world/" + data().acts[key][0]
+	return ResourceLoader.exists(first + "_p0.webp") or ResourceLoader.exists(first + "_wall.webp")
 
 
 static func on_page() -> bool:
@@ -124,6 +126,8 @@ func _process(dt: float) -> void:
 	elif main.mode == "royale" or main.royale.on():
 		for k in main.royale.parts():
 			ask(k)
+	elif main.mode == "hunt" and data().art.has("titan"):
+		ask("titan")
 	elif main.mode == "coop":
 		for k in main.coop.wants():
 			ask(k)

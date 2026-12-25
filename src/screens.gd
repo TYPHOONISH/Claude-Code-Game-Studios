@@ -1347,7 +1347,7 @@ func _d_arena() -> void:
 		ui._frame("slot_on" if on else "slot", r)
 		if i < big:
 			var th := Rect2(r.position + Vector2(17, 17), r.size - Vector2(34, 34))
-			ui._thumb(k.place, th, i)
+			ui._thumb("royale" if k.mode == "royale" else k.place, th, i)
 			ui._pill(Rect2(th.position.x, th.end.y - 92, th.size.x, 92), Color(0.05, 0.02, 0.12, 0.78), 14.0)
 			var at := Vector2(r.get_center().x, th.position.y + 82.0)
 			var dim := Color.WHITE if k.open else Color(0.35, 0.35, 0.45)
@@ -1356,9 +1356,6 @@ func _d_arena() -> void:
 				"rogue":
 					ui._walker("walker", Vector2(at.x - 118.0, foot), 140.0, 1.0, dim, 130.0)
 					ui._walker("runner", Vector2(at.x + 118.0, foot), 140.0, -1.0, dim, 130.0)
-				"royale":
-					ui._walker("walker", Vector2(at.x - 100.0, foot), 140.0, 1.0, dim, 120.0)
-					ui._walker("hound", Vector2(at.x + 100.0, foot), 96.0, -1.0, dim, 120.0)
 				"tower": ui._walker("boss", Vector2(at.x + 104.0, foot), 134.0, -1.0, dim, 150.0)
 				"bosses":
 					ui._walker("krasnukh", Vector2(at.x - 112.0, foot), 150.0, 1.0, dim, 140.0)

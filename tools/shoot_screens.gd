@@ -152,6 +152,12 @@ func _show(s: String) -> void:
 			g.ui.screens.spire.scroll = g.ui.screens.spire._to(15)
 			g.ui.screens.spire.aim = -1.0
 		return
+	if s.begins_with("floor"):                       # floor7: the fight on this floor of the Tower
+		g.floor_no = int(s.trim_prefix("floor"))
+		g._set_mode("tower")
+		g._start_run()
+		g.phase = "fight"
+		return
 	if s.begins_with("titan"):
 		_titan(s)
 		return

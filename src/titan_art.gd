@@ -41,7 +41,7 @@ func body(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted) -> vo
 	var at := chest(h, clock)
 	var tone := Color(String(h.b.tone))
 	var hurt: float = float(h.head.hurt)
-	var shade := Color(0.78, 0.74, 0.84).lerp(Color(1.0, 0.5, 0.45), 0.35 if h.fin > 0.0 else 0.0)
+	var shade := Color(0.6, 0.57, 0.68).lerp(Color(1.0, 0.5, 0.45), 0.35 if h.fin > 0.0 else 0.0)
 	if tex.has("torso"):
 		var q: Dictionary = cut.torso
 		var w: float = float(q.wide) * U
@@ -80,7 +80,7 @@ func _head(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted, tone
 	c.draw_set_transform(Vector2.ZERO)
 
 
-## One arm: the hand keeps its shape, the forearm stretches to the shoulder.
+## One arm: the hand keeps its shape, the elbow stands up and out, the bones stretch only when the hand is too far.
 func arm(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted, which: String) -> void:
 	var s: float = h.side(which)
 	var q: Dictionary = h.hands[which]
@@ -104,7 +104,28 @@ func arm(c: CanvasItem, l: Node2D, U: float, clock: float, h: RefCounted, which:
 		var bone := Rect2(r[0], r[1], r[2], wrist)
 		var w: float = float(r[2]) * k
 		var tall: float = hand.size.y * k
-		c.draw_set_transform(to, clampf(angle_difference(0.0, turn), -1.15, 1.15), Vector2(-s, 1.0))
+		var fore := bone.size.y * k + tall * 0.75     # from the elbow to the middle of the hand
+		var upper := bone.size.y * k * 0.85
+		from = l.at(t.x + s * float(cut.torso.get("arm", [5.6, 2.3])[0]), t.y + float(cut.torso.get("arm", [5.6, 2.3])[1]))
+		var span := clampf(from.distance_to(to), 1.0, 9999.0)
+		var over := maxf(1.0, span / (fore + upper) * 1.02)
+		fore *= over
+		upper *= over
+		var on := clampf((span * span + upper * upper - fore * fore) / (2.0 * span), -upper, upper)
+		var dir := (to - from) / span
+		var out := Vector2(-dir.y, dir.x)
+		if out.y > 0.0:
+			out = -out
+		var elbow := from + dir * on + out * sqrt(maxf(0.0, upper * upper - on * on))
+		var up := from - elbow
+		c.draw_set_transform(elbow, up.angle() - PI * 0.5, Vector2(-s, 1.0))
+		var full: Array = a.open                       # the upper arm wears the sleeve of the forearm, darker
+		var wide_up: float = float(full[2]) * k * 1.05
+		c.draw_texture_rect_region(tex.arm, Rect2(-wide_up * 0.5, -wide_up * 0.12, wide_up, up.length() + wide_up * 0.2), Rect2(full[0], full[1], full[2], full[4]), Color(shade.r * 0.62, shade.g * 0.58, shade.b * 0.66))
+		way = elbow - to
+		far = way.length()
+		turn = way.angle() + PI * 0.5
+		c.draw_set_transform(to, turn, Vector2(-s, 1.0))
 		c.draw_texture_rect_region(tex.arm, Rect2(-w * 0.5, -far, w, maxf(4.0, far - tall * 0.75 + 1.0)), bone, shade)
 		c.draw_texture_rect_region(tex.arm, Rect2(-w * 0.5, -tall * 0.75, w, tall), hand, shade)
 		c.draw_set_transform(Vector2.ZERO)

@@ -15,6 +15,7 @@ const ZONES := [["near", "ВПЛОТНУЮ"], ["mid", "СРЕДНЯЯ"], ["far",
 var screens: RefCounted
 var file := ""                  # whose file is open, "" the board
 var _lag := 1.0                 # the pale part of his bar that follows the red one
+var _cuts := {}                 # assets/data/titan.json
 
 
 func _hunt() -> RefCounted:
@@ -89,6 +90,43 @@ func _photo(kind: String, rc: Rect2, share: float, tone: Color, pose := 0) -> vo
 	ui.draw_texture_rect_region(ui._bg_tex(main.EnemyCast.file(kind, "act")), Rect2(rc.position.x + (rc.size.x - size.x) * 0.5, rc.end.y - size.y, size.x, size.y), src, tone)
 
 
+## The titan himself: `span` units of his chest fill the width of `rc`. Returns the middles of his hands and of his head.
+func _titan(id: String, rc: Rect2, span: float, tone: Color) -> Dictionary:
+	var ui: Control = screens.ui
+	if not screens.main.Packs.has("titan"):
+		ui._fit("?", rc.get_center() + Vector2(0, 46), 130, rc.size.x, Color(tone, 0.6))
+		return {}
+	if _cuts.is_empty():
+		_cuts = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/titan.json"))
+	var q: Dictionary = _cuts[id]
+	var u := rc.size.x / span
+	var from := "res://assets/sprites/titan/%s_" % id
+	var mid := rc.get_center().x
+	var chin := rc.position.y + float(q.head.tall) * u * 0.92
+	var torso: Texture2D = ui._bg_tex(from + "torso.webp")
+	var part := minf(1.0, span / float(q.torso.wide))
+	var k := float(q.torso.wide) * u / torso.get_width()
+	var top := chin - 0.75 * u
+	var tall := minf(torso.get_height(), (rc.end.y - top) / k)
+	var wide := torso.get_width() * part
+	ui.draw_texture_rect_region(torso, Rect2(mid - wide * k * 0.5, top, wide * k, tall * k), Rect2((torso.get_width() - wide) * 0.5, 0, wide, tall), tone.darkened(0.25))
+	var out := {}
+	var hand: Array = q.arm.open
+	var a := float(q.arm.wide) * u / float(hand[2])
+	if span > 9.0:                                   # both hands are in the picture, too
+		for s in [-1.0, 1.0]:
+			var c := Vector2(mid + s * (span * 0.5 - float(q.arm.wide) * 0.55) * u, rc.end.y - float(hand[3]) * a)
+			ui.draw_set_transform_matrix(ui._base() * Transform2D(0.0, Vector2(-s, 1.0), 0.0, c))
+			ui.draw_texture_rect_region(ui._bg_tex(from + "arm.webp"), Rect2(-float(hand[2]) * a * 0.5, 0, float(hand[2]) * a, float(hand[3]) * a), Rect2(hand[0], hand[1], hand[2], hand[3]), tone)
+			ui._pop()
+			out["arm_l" if s < 0.0 else "arm_r"] = Vector2(c.x, rc.end.y - 1.1 * u)
+	var h: Array = q.head.calm
+	var b := float(q.head.tall) * u / float(h[3])
+	ui.draw_texture_rect_region(ui._bg_tex(from + "head.webp"), Rect2(mid - float(h[2]) * b * 0.5, chin - float(h[3]) * b, float(h[2]) * b, float(h[3]) * b), Rect2(h[0], h[1], h[2], h[3]), tone)
+	out["head"] = Vector2(mid, chin - 1.7 * u)
+	return out
+
+
 func _pin(c: Vector2) -> void:
 	var ui: Control = screens.ui
 	ui.draw_circle(c + Vector2(3, 5), 12.0, Color(0, 0, 0, 0.4))
@@ -133,7 +171,7 @@ func _wanted(i: int) -> void:
 	ui._pill(pic, Color(0.13, 0.08, 0.09), 4.0)
 	ui._thumb(q.place, pic.grow(-4.0), i)
 	ui._pill(pic.grow(-4.0), Color(0.24, 0.13, 0.08, 0.62), 4.0)
-	_photo(q.body, pic.grow(-6.0), 0.62, Color(1.0, 0.9, 0.78) if known else Color(0.05, 0.02, 0.05))
+	_titan(q.id, pic.grow(-6.0), 6.2, Color(1.0, 0.9, 0.78) if known else Color(0.05, 0.02, 0.05))
 	var badge := Vector2(pic.end.x - 26, pic.position.y + 28)
 	ui.draw_circle(badge, 30.0, Color(0.06, 0.03, 0.05))
 	ui.draw_circle(badge, 26.0, CLASS[q.cls])
@@ -176,15 +214,12 @@ func _dossier() -> void:
 	ui._thumb(q.place, pic.grow(-4.0), 1)
 	ui._pill(pic.grow(-4.0), Color(0.12, 0.05, 0.1, 0.62), 4.0)
 	var box := Rect2(pic.position.x + 14, pic.position.y + 64, pic.size.x - 28, pic.size.y - 84)
-	_photo(q.body, box, 1.0, Color(0.92, 0.88, 0.9))
-	var f: Dictionary = screens.main.EnemyCast.data()[q.body].act[0]
-	var k := minf(box.size.x / float(f.rect[2]), box.size.y / float(f.rect[3]))
-	var tall: float = float(screens.main.EnemyCast.data()[q.body].tall) * k
-	var foot := Vector2(box.get_center().x - float(f.rect[2]) * k * 0.5 + float(f.at[0]) * k, box.end.y - (float(f.rect[3]) - float(f.at[1])) * k)
+	var spots := _titan(q.id, box, 11.0, Color(0.95, 0.92, 0.94))
 	var known: Array = h.ids_of(q)
 	for i in range(known.size()):
-		var at: Array = q.at[known[i]][0]
-		var c := foot + Vector2(float(at[0]), -float(at[1])) * tall
+		if not spots.has(known[i]):
+			continue
+		var c: Vector2 = spots[known[i]]
 		var beat := 1.0 + 0.14 * sin(ui._t * 3.4 + i)
 		ui.Living.spot(ui, c, 30.0 * beat, Color(Color(String(q.tone)), 0.75))
 		ui.draw_circle(c, 15.0, Color(0.06, 0.02, 0.05))

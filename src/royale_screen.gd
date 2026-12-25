@@ -58,7 +58,7 @@ func draw() -> void:
 	var r := _r()
 	var ui: Control = screens.ui
 	ui.draw_rect(ui.whole(), Color(0.05, 0.02, 0.1))
-	ui._thumb("street", ui.whole(), 1)
+	ui._thumb("royale", ui.whole(), 1)
 	ui.draw_rect(ui.whole(), Color(0.07, 0.01, 0.14, 0.78))
 	for i in range(9):                               # the fog that comes for all of them
 		var x: float = fposmod(i * 211.0 + ui._t * (9.0 + i), 1700.0) - 210.0
@@ -74,7 +74,7 @@ func _menu(r: Node, ui: Control) -> void:
 	ui._fit(Words.t("12 охотников. 12 мест. Выживет один."), Vector2(640, 122), 28, 1000, GOLD)
 	_map(Rect2(70, 146, 700, 400), true)
 	ui._frame("panel", Rect2(796, 138, 440, 416))
-	var lines := [["arms", "Всё оружие лежит в городе. После матча оно остаётся там."], ["wrench", "Фиолетовый туман забирает место за местом: уходи вовремя."], ["armor", "Пригнись за укрытием: не видно ни тебя, ни врага."], ["dash", "Проходы ведут в соседние места. Заражённое место запирает их."]]
+	var lines := [["arms", "Всё оружие лежит в городе. После матча оно остаётся там."], ["infection", "Фиолетовый туман забирает место за местом: уходи вовремя."], ["hide", "Пригнись за укрытием: не видно ни тебя, ни врага."], ["passage", "Проходы ведут в соседние места. Заражённое место запирает их."]]
 	for i in range(lines.size()):
 		ui._icon(lines[i][0], Vector2(850, 200 + i * 88), 25)
 		ui._para(Words.t(lines[i][1]), Rect2(890, 170 + i * 88, 316, 76), 20, Color.WHITE)
@@ -309,7 +309,7 @@ func _buttons(ui: Control, main: Node3D, r: Node) -> void:
 		var on: bool = r.low == i
 		ui._disc("ring", b.c, b.r)
 		ui.Living.spot(ui, b.c, b.r * 0.8, Color(BLUE, 0.75 if on else 0.25))
-		_figure(ui, b.c, b.r, i, GOLD if on else Color.WHITE)
+		ui._icon(["crouch", "lie"][i - 1], b.c, b.r * 0.78, Color.WHITE if on else Color(0.86, 0.86, 0.92))
 	for i in range(3):
 		var rc: Rect2 = L["rslot%d" % i].rect
 		var g: Variant = r.guns[i]
@@ -351,21 +351,3 @@ func _buttons(ui: Control, main: Node3D, r: Node) -> void:
 		ui.draw_circle(k, b.r * 0.36, INK)
 		ui.draw_circle(k, b.r * 0.32, Color(1.0, 0.3, 0.25) if hot else Color(0.75, 0.75, 0.85))
 		ui._icon("aim", k, b.r * 0.2)
-
-
-## A small body: 1 crouches, 2 lies.
-func _figure(ui: Control, c: Vector2, r: float, how: int, col: Color) -> void:
-	var k := r / 47.0
-	var line := func(pts: Array) -> void:
-		var p := PackedVector2Array()
-		for q in pts:
-			p.append(c + (q as Vector2) * k)
-		ui.draw_polyline(p, col, 8.0 * k, true)
-	if how == 1:
-		ui.draw_circle(c + Vector2(5, -15) * k, 8.5 * k, col)
-		line.call([Vector2(0, -4), Vector2(-8, 10), Vector2(8, 10), Vector2(2, 24)])
-		line.call([Vector2(1, -2), Vector2(18, 0)])
-	else:
-		ui.draw_circle(c + Vector2(19, -1) * k, 8.5 * k, col)
-		line.call([Vector2(9, 5), Vector2(-8, 11), Vector2(-26, 12)])
-		line.call([Vector2(9, 5), Vector2(16, 14)])

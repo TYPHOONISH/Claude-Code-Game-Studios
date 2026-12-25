@@ -1767,7 +1767,7 @@
   "royale": {
    "name": "Мёртвый город",
    "sub": "12 игроков, выживет один",
-   "icon": "target",
+   "icon": "crown",
    "place": "street",
    "about": "Королевская битва по сети: двенадцать мест, оружие на земле, туман заражения. Победит последний живой."
   },
@@ -2565,8 +2565,8 @@
   "modes": {
    "story": {"name": "Сюжет", "sub": "Миссии истории вместе", "icon": "map", "place": "platform"},
    "horde": {"name": "Волны", "sub": "Пять волн, в последней босс", "icon": "horde", "place": "carriage"},
-   "tower": {"name": "Башня", "sub": "Этаж за этажом", "icon": "badge", "place": "tower"},
-   "bosses": {"name": "Охота на боссов", "sub": "Шесть схваток подряд", "icon": "king", "place": "base"},
+   "tower": {"name": "Башня", "sub": "Этаж за этажом", "icon": "tower", "place": "tower"},
+   "bosses": {"name": "Охота на боссов", "sub": "Шесть схваток подряд", "icon": "titan", "place": "base"},
    "timed": {"name": "На время", "sub": "Продержитесь 90 секунд", "icon": "hourglass", "place": "cemetery"},
    "event": {"name": "Событие недели", "sub": "Очки идут каждому", "icon": "calendar", "place": "fair"}
   },

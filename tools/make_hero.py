@@ -46,8 +46,8 @@ def key(path, pink=False):
     return np.dstack([a, al * 255]).clip(0, 255).astype(np.uint8)
 
 
-def figures(a, count, corners=False):
-    """The figures of a sheet in reading order."""
+def figures(a, count, corners=False, row=False):
+    """The figures of a sheet in reading order; row: all of them stand in one."""
     lab, n = ndimage.label(ndimage.binary_dilation(a[..., 3] > 40, iterations=3))
     size = ndimage.sum(a[..., 3] > 40, lab, range(1, n + 1))
     big = sorted(np.argsort(-size)[:count] + 1)
@@ -60,7 +60,7 @@ def figures(a, count, corners=False):
         out.append((p, s[1].start, s[0].start, s[0].stop))
     assert len(out) == count, "%d figures" % len(out)
     mid = (min(f[2] for f in out) + max(f[3] for f in out)) / 2
-    out.sort(key=lambda f: ((f[2] + f[3]) / 2 > mid, f[1]))
+    out.sort(key=lambda f: (not row and (f[2] + f[3]) / 2 > mid, f[1]))
     return [(f[1], f[2]) for f in out] if corners else [f[0] for f in out]
 
 

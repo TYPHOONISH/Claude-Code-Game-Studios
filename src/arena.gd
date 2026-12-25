@@ -70,7 +70,7 @@ func tower_floor(n: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = n * 6151 + 17
 	var kind: String = f.kind
-	var kinds: Array = main.tuning.rogue.locals[f.place].duplicate()
+	var kinds: Array = main.tuning.rogue.locals[f.get("like", f.place)].duplicate()
 	kinds.append("runner")
 	var budget := float(t.budget) + float(t.budget_step) * n
 	var might := climb(n)

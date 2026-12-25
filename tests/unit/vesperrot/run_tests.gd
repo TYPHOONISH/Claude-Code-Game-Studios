@@ -1531,7 +1531,7 @@ func _test_hunt(g: Node3D) -> void:
 	check(g.total_coins > coins and h.beaten("butcher") == 1 and h.unlocked(1) and h.trophies() == 2, "the bounty, a trophy, the next poster")
 	check(g.stage.hp(1) < g.stage.m.hp * 100.0 and h.stage("butcher", [1.0, 1.0]).hp > h.stage("butcher", [1.0, 1.0], 0).hp, "he comes back stronger")
 	g._set_stage({"id": "x", "name": "x", "hunt": "bell", "hp": 2.0, "dmg": 1.5})
-	check(g.cur_waves.size() == 1 and g.stage.m.place == "chapel" and float(g.stage.m.hp) == 2.0, "one line puts him into the story")
+	check(g.cur_waves.size() == 1 and g.stage.m.place == "arenabell" and float(g.stage.m.hp) == 2.0, "one line puts him into the story")
 	g.meta.s.hunt = {"butcher": 99, "stoker": 1, "king": 1, "bell": 1}
 	check(int(h.bounty("butcher").gems) == 0 and int(h.bounty("butcher").coins) > 0, "no endless crystals")
 	g.meta.s.hunt = kept[0]

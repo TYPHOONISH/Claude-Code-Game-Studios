@@ -62,6 +62,9 @@ PLACES = {
     "rooftops": ("city4", 1, "roof_floor", "city rooftops at red dawn: brick chimneys, pigeon lofts, water tanks, kites and laundry on lines, ladders between houses, a huge sun over ruins", "1 a pigeon loft on legs; 2 a water tank on a stand; 3 a chimney with smoke; 4 a laundry line with red cloth; 5 a telescope on a tripod", ""),
     "veins": ("lab4", 0, "moonsurface_floor", "the inside of a living moon: a tunnel of smooth dark red stone with pulsing glowing crimson veins, translucent membranes, pearl-like bubbles of light", "1 a tall red crystal; 2 a stone bubble glowing from inside; 3 an abandoned space suit lamp stand; 4 a cluster of red stone tubes; 5 a cracked moon rock with light in the cracks", ""),
     "crater": ("lab4", 1, "moonsurface_floor", "a crater on a red moon: a crashed old landing craft, a camp of domes with warm light, giant stone ribs, the blue planet huge in the black sky", "1 an antenna dish; 2 a moon rover; 3 a dome tent with light inside; 4 a stack of oxygen bottles; 5 a flag pole with a plain red cloth", ""),
+    # ---- Dead Royale
+    "gasstop": ("city", 1, "street_floor", "a petrol station at night after rain", "1 an old petrol pump with a lit lamp; 2 a wrecked car seen from the side; 3 a tall blank price sign, a flag pole; 4 a rack of oil cans; 5 a crane hook with a tool trolley", ""),
+    "foundry": ("base", 0, "base_floor", "a foundry of a weapons factory", "1 a hydraulic press machine; 2 a ladle with glowing metal, cauldron; 3 a rack of steel pipes; 4 a control desk with a red lamp; 5 an electric cart with ammunition", ""),
 }
 TRAINS = {
     "metro": (1, "an old dark blue metro train wagon with a cream stripe, dirty, yellow lit windows, some broken"),

@@ -133,7 +133,8 @@ static func places() -> Dictionary:
 ## Are all the pictures of this place here?
 static func here(key: String) -> bool:
 	var d: Dictionary = places()[key]
-	return ResourceLoader.exists(ART + key + ("_p0.webp" if (d.props as Array).size() > 0 else "_floor.webp")) and [d.floor, d.get("ceiling", d.floor), d.get("behind", d.floor)].all(func(l: Dictionary) -> bool: return ResourceLoader.exists(ART + String(l.tex) + ".webp"))
+	var all: Array = [d.floor, d.get("ceiling", d.floor), d.get("behind", d.floor)] + (d.get("props", []) as Array).slice(0, 1) + ([d.wall] if d.has("wall") else [])
+	return all.all(func(l: Dictionary) -> bool: return ResourceLoader.exists(ART + String(l.tex) + ".webp"))
 
 
 ## Builds the place `key`.

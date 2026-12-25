@@ -462,7 +462,7 @@
   },
   "factory": {
    "name": "Фабрика",
-   "world": "warehouse",
+   "world": "foundry",
    "danger": 1.8,
    "exits": [
     ["port", 3, "gate"],
@@ -577,7 +577,7 @@
   },
   "gas": {
    "name": "Заправка",
-   "world": "highway",
+   "world": "gasstop",
    "danger": 1,
    "exits": [
     ["sewer", 3, "tunnel"],

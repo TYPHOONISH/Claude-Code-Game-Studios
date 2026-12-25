@@ -1,7 +1,59 @@
 {
  "_note": "What the web build downloads later (src/packs.gd, tools/pack_web.py). acts: places (more1 to more4: the second places of the locations of each act); trains: the wagons that go into those parts; looks: costumes; foes: the monsters of each act (tools/import_foes.py). art: folders of assets/sprites a mode needs, each named by one of its files. Everything else is in the first download.",
- "art": {},
+ "art": {"royale": "royale/stone.webp", "titan": "titan/butcher_head.webp"},
  "acts": {
+  "sites": [
+   "gasstop",
+   "foundry"
+  ],
+  "spire1": [
+   "tlobby",
+   "twardrobe",
+   "tdeadpost",
+   "tkitchen",
+   "tliftshaft"
+  ],
+  "spire2": [
+   "tlaundry",
+   "techo",
+   "tnursery",
+   "taquarium",
+   "twintergarden"
+  ],
+  "spire3": [
+   "tlastshow",
+   "ticemuseum",
+   "tthirteenth",
+   "tinfirmary",
+   "tpuppets"
+  ],
+  "spire4": [
+   "tfreezer",
+   "trink",
+   "tbirdhouse",
+   "twindchapel",
+   "tclockwork"
+  ],
+  "spire5": [
+   "thoneycomb",
+   "tmirrorhall",
+   "tcells",
+   "tgiants",
+   "theart"
+  ],
+  "spire6": [
+   "tobservatory",
+   "tlastradio",
+   "tcloudstairs",
+   "tlastdoor",
+   "tworldroof"
+  ],
+  "arenas": [
+   "arenabutcher",
+   "arenastoker",
+   "arenaking",
+   "arenabell"
+  ],
   "act2": [
    "icestation",
    "fair",

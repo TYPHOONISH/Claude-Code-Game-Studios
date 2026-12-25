@@ -21,8 +21,21 @@ SIZE = {"head": {"tall": 3.7}, "torso": {"wide": 12.6, "top": 4.0}, "arm": {"wid
 NAMES = {"head": ["calm", "open", "hurt"], "torso": ["all"], "arm": ["open", "fist", "flat", "stump"]}
 
 
+def warm(a):
+    """The violet skin of the butcher's body gets the colour of his face."""
+    rgb = a[..., :3].astype(float) / 255
+    v, lo = rgb.max(2), rgb.min(2)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    cold = (np.clip((np.minimum(r, b) - g) / 0.04, 0, 1) * np.clip((b - 0.9 * r) / 0.05, 0, 1))[..., None]      # violet: skin and its rim light
+    skin = v[..., None] * np.array([1.0, 0.74, 0.66]) * 1.04
+    a = a.copy()
+    a[..., :3] = ((rgb * (1 - cold) + skin.clip(0, 1) * cold) * 255).astype(np.uint8)
+    return a
+
+
 def sheet(who, part, own):
-    figs = figures(key(SRC + "%s_%s.webp" % (who, part)), len(NAMES[part]))
+    a = key(SRC + "%s_%s.webp" % (who, part))
+    figs = figures(warm(a) if who == "butcher" and part != "head" else a, len(NAMES[part]), row=True)
     k = min(1.0, WIDE[part] / sum(f.shape[1] + 4 for f in figs))
     ims = [Image.fromarray(f) for f in figs]
     ims = [im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS) for im in ims]

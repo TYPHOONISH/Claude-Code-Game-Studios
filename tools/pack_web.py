@@ -32,7 +32,7 @@ for key, scenes in told.get("story", {}).items():
 for look in told["looks"]:
     later["look_" + look] = sorted(glob.glob(os.path.join(root, "assets", "sprites", "cast", look, "*.png")))
 # the crouching and crawling poses are worn in the royale only
-later["royale"] += [f for f in sorted(glob.glob(os.path.join(root, "assets", "sprites", "cast", "*", "low.png"))) if os.path.basename(os.path.dirname(f)) not in told["looks"]]
+later["royale"] += [f for f in sorted(glob.glob(os.path.join(root, "assets", "sprites", "cast", "*", "l[eo][aw]*.png"))) if os.path.basename(os.path.dirname(f)) not in told["looks"]]
 later = {k: [os.path.relpath(f, root) for f in v] for k, v in later.items()}
 presets = os.path.join(root, "export_presets.cfg")
 plain_presets = open(presets, encoding="utf-8").read()

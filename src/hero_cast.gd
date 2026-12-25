@@ -17,6 +17,9 @@ enum {STAND, BRACED, LUNGE, DASH, CROUCH, STAGGER}
 # pictures of the "sly" sheet: 0-3 a cut from the knee, 4-5 of a lying one, then empty hands
 const TAKES := 6              # both hands deep in a chest
 const FINDS := 7              # one hand up, the palm open
+# pictures of the "leap" sheet: on a ladder (right arm up, level, left arm up), over the edge, then with the weapon in his hands
+enum {REACH, LEVEL, OTHER, HEAVE, SPRING, SOAR, DROP, SLIDE}
+const RUNGS := 1.25           # world units he climbs from one reach of an arm to the next
 const GUARD := 125.0          # px from the pommel to the guard in the pictures of the swords
 const CUT_OVER := 0.72        # share of the cut after which he is on guard again
 # pictures of the "down" sheet: the whole hero, knocked off his feet and back again
@@ -35,12 +38,15 @@ uniform vec4 accent = vec4(0.0);    // weapon skins: the bright red parts become
 uniform vec4 blade = vec4(0.0);     // the plain blade under a painted one: from here to there, px of the cell
 uniform float wide = 0.0;           // half its width; 0 = it is shown
 uniform vec2 cell = vec2(1.0);
+uniform float floor_y = -100.0;     // nothing of him shows under this height: he goes down into a hole
 varying vec2 spot;
+varying float high;
 void vertex() {
 	float low = UV.y * UV.y;
 	VERTEX.x += sway * low;
 	spot = UV * cell;
 	UV = part.xy + UV * part.zw;
+	high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 void fragment() {
 	vec4 c = texture(sheet, UV);
@@ -49,7 +55,7 @@ void fragment() {
 	vec3 col = mix(c.rgb, cloth * top * 1.7, teal);
 	float red = smoothstep(0.10, 0.26, c.r - max(c.g, c.b)) * (1.0 - smoothstep(0.10, 0.2, c.g - c.b)) * accent.a;
 	ALBEDO = mix(col, accent.rgb * c.r * 1.25 + vec3(min(c.g, c.b)) * 0.7, red);
-	ALPHA = c.a;
+	ALPHA = c.a * step(floor_y, high);
 	if (wide > 0.0) {
 		vec2 way = normalize(blade.zw - blade.xy), off = spot - blade.xy;
 		ALPHA *= 1.0 - step(0.0, dot(off, way)) * step(abs(off.x * way.y - off.y * way.x), wide);
@@ -78,6 +84,8 @@ var helping := false          # he kneels at a fallen friend
 var stance := 0               # 0 stands, 1 crouches, 2 lies on his belly (Dead Royale)
 var air := 0.0                 # in a jump: which moment of a stride the legs show, 0 on the ground
 var climb := false             # on a ladder
+var crest := 0.0               # and how far his soles are from its upper end, world units
+var slide := false             # on one hip along the ground
 var busy := false             # his empty hands are at a chest or at a wound: the weapon is put away
 var aid := ""                 # the picture of what lies in his open palm meanwhile
 var tilt := 0.0               # the slope of his own aim, up or down
@@ -108,6 +116,8 @@ var _pump := 1.0
 var _snap := 0.0              # a new pose arrives with a little swing
 var _was := -1.0
 var _drag := 0.0
+var _flew := 0.0              # s he still gives in the knees after a leap or a ladder
+var _off := 0.0               # s since he left the ground
 var _duck := 0.0              # 0..1 on the way into a crouch
 var _flat := 0.0              # 0..1 on the way to the ground
 var _rise := 0.0              # s left of getting to his feet
@@ -148,6 +158,8 @@ func setup(look: String, height: float, dye := Color(0, 0, 0, 0)) -> void:
 		sheets["down"] = _data[look].down
 	if _data[look].has("sly"):
 		sheets["sly"] = _data[look].sly
+	if _data[look].has("leap") and ResourceLoader.exists(DIR + look + "/leap.png"):
+		sheets["leap"] = _data[look].leap
 	if _data[look].has("low") and ResourceLoader.exists(DIR + look + "/low.png"):      # comes with the royale part (tools/pack_web.py)
 		sheets["low"] = _data[look].low
 	ps = height / float(_data[look].tall)
@@ -246,6 +258,8 @@ func sheets_for(arts: Array, creeps := false) -> Array:
 			list[SKINS + patch_of(a) + ".png"] = true
 	if creeps and sheets.has("low"):
 		list[_dir + "low.png"] = true
+		if sheets.has("leap"):
+			list[_dir + "leap.png"] = true
 	return list.keys()
 
 
@@ -475,23 +489,31 @@ static func hold_low(gun: Dictionary, pose: Dictionary) -> Vector2:
 
 
 ## The whole hero in one picture, crouching or on his belly; the weapon is drawn behind it, under his fingers.
-func _solve_low() -> void:
+func _solve_low(sheet := "low", way := 0, lean := 0.0) -> void:
 	var steps: Array = [1, 2, 3, 2] if stance == 1 else [5, 6, 7, 6]
-	var pose: int = steps[int(phase * 8.0) % 4] if walk_w > 0.35 else 0 if stance == 1 else 4
-	if upper != 200 + stance:
-		_snap = 1.0
-		upper = 200 + stance                       # apart from the numbers of the standing poses
-	lower = "low" + str(pose)
+	var pose: int = way if sheet != "low" else steps[int(phase * 8.0) % 4] if walk_w > 0.35 else 0 if stance == 1 else 4
+	var mark: int = 400 + way if sheet != "low" else 200 + stance      # apart from the numbers of the standing poses
+	if upper != mark:
+		_snap = 1.0 if sheet == "low" or way in [SPRING, SLIDE] else 0.4
+		upper = mark
+	lower = sheet + str(pose)
 	_up.material_override.set_shader_parameter("wide", 0.0)      # nothing is cut out of these: the sword of the pose before may have left its gap
 	if id != "" and blade == "":
 		_gun_pose()                                # a reload is heard as ever
 	var bent := sin(clampf(reload, 0.0, 1.0) * PI) if reload >= 0.0 else 0.0
 	var at := Vector2(-_kick * 0.05, 0.0)
 	var tall := 1.0 + 0.012 * sin(clock * 2.6) * (1.0 - walk_w) - 0.12 * _snap * _snap
-	_show(_up, "low", pose, at, 0.02 * _kick, tall)
+	if way == SLIDE and sheet == "leap":
+		at.y += 0.02 * absf(sin(clock * 38.0))         # over the stones
+	_show(_up, sheet, pose, at, 0.02 * _kick + lean, tall)
 	_skin.visible = false
 	_seen[2] = null
-	var bar: Array = sheets.low[pose].bar
+	if sheets[sheet][pose].has("back"):            # his chest behind a slim gun
+		var q: Array = sheets[sheet][pose].back
+		_quad(_skin, _dark(), Transform3D(Basis(Vector3.BACK, 0.02 * _kick + lean), Vector3(at.x, at.y, 0.0)) \
+			* Transform3D(Basis.from_scale(Vector3(q[2] * ps, q[3] * ps * tall, 1.0)), Vector3(q[0] * ps, q[1] * ps * tall, 0.0)))
+		_skin.sorting_offset = Z_LOW - 1.0
+	var bar: Array = sheets[sheet][pose].bar
 	var put := Vector2(bar[0], bar[1])             # where the fist holds it
 	var art := blade if blade != "" else id
 	if art == "":
@@ -502,7 +524,7 @@ func _solve_low() -> void:
 	var grip: Vector2                              # px of the picture, which hangs muzzle down
 	var end: Vector2
 	var size := 1.0
-	var turn := PI * 0.5 + (tilt if aim > 0.4 else 0.0) - 0.45 * bent
+	var turn := PI * 0.5 + (tilt if aim > 0.4 else 0.0) - 0.45 * bent + lean
 	if blade != "":
 		for path in [PROPS.replace("props", "weapons") + blade + ".png", "res://assets/sprites/hero/w_katana.png"]:
 			tex = picture(path)
@@ -517,8 +539,8 @@ func _solve_low() -> void:
 		grip = Vector2(w - float(g.grip[1]), g.grip[0])
 		end = Vector2(w - float(g.muzzle[1]), g.muzzle[0])
 		size = float(g.scale)
-		put = hold_low(g, sheets.low[pose])
-	var hold := at + Vector2(put.x, put.y * tall) * ps
+		put = hold_low(g, sheets[sheet][pose])
+	var hold := at + Vector2(put.x, put.y * tall).rotated(lean) * ps
 	var k := ps * size
 	_low.visible = true
 	var m: ShaderMaterial = _low.material_override
@@ -546,14 +568,112 @@ func tick(dt: float, moving: bool, fwd: float) -> void:
 	_snap = maxf(0.0, _snap - dt * 9.0)
 	_duck = move_toward(_duck, 1.0 if stance == 1 else 0.0, dt * 7.0)
 	_flat = move_toward(_flat, 1.0 if stance == 2 else 0.0, dt * 5.0)
+	_flew = 0.16 if air > 0.0 or climb else maxf(0.0, _flew - dt)
+	_off = _off + dt if air > 0.0 else 0.0
 	walk_w = move_toward(walk_w, 1.0 if moving else 0.0, dt * 8.0)
 	phase = fposmod(phase + fwd / STRIDE, 1.0)
 	_drag = lerpf(_drag, clampf(fwd / maxf(dt, 0.001) * 0.1, -1.0, 1.0), minf(1.0, dt * 7.0))
 	solve()
 
 
+## A jolt goes through his knees: a lift has stopped, he has landed.
+func settle() -> void:
+	_flew = 0.16
+
+
+static var _black: ImageTexture
+
+
+static func _dark() -> Texture2D:
+	if _black == null:
+		var im := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+		im.fill(Color8(24, 22, 27))
+		_black = ImageTexture.create_from_image(im)
+	return _black
+
+
+func _quad(mi: MeshInstance3D, tex: Texture2D, where: Transform3D) -> void:
+	var m: ShaderMaterial = mi.material_override
+	m.set_shader_parameter("sheet", tex)
+	m.set_shader_parameter("part", Vector4(0.0, 0.0, 1.0, 1.0))
+	m.set_shader_parameter("sway", 0.0)
+	mi.visible = true
+	mi.transform = where
+
+
+## Nothing of him shows under this height of the world (a hole in the street); -100: all of him.
+func set_ground(high: float) -> void:
+	for mi in [_low, _up, _skin]:
+		mi.material_override.set_shader_parameter("floor_y", high)
+
+
+## On a ladder, seen from behind, the weapon across his back: arm over arm, both palms on the edge, up onto his feet.
+func _solve_climb() -> void:
+	var h: float = float(sheets.leap[HEAVE].hold) * ps
+	if crest < 0.4:                                # he is over the edge, his knees still bent
+		_solve_low("leap", SPRING)
+		for mi in [_up, _low, _skin]:
+			mi.position.y += crest
+		return
+	var u := fposmod(-crest / RUNGS * 0.5, 1.0) * 4.0
+	var pose: int = HEAVE if crest < h + 0.2 else [REACH, LEVEL, OTHER, LEVEL][int(u)]
+	if upper != 400 + pose:
+		_snap = 0.7
+		upper = 400 + pose
+	lower = "leap" + str(pose)
+	var at := Vector2(0.0, 0.0)
+	if pose == HEAVE:                              # the palms stay on the edge
+		at.y = (crest - h) * 0.8
+	else:                                          # his weight hangs from the arm that is up
+		at.x = 0.05 * sin(u * PI * 0.5)
+	var lean: float = 0.0 if pose == HEAVE else 0.05 * sin(u * PI * 0.5)
+	var tall := 1.0 - 0.05 * _snap * _snap
+	_up.visible = true
+	_up.material_override.set_shader_parameter("wide", 0.0)
+	_show(_up, "leap", pose, at, lean, tall)
+	_low.visible = false
+	_seen[0] = null
+	_skin.visible = false
+	_seen[2] = null
+	var f: Dictionary = sheets.leap[pose]
+	var back := at + (Vector2(0.0, float(f.head) * (0.62 if pose != HEAVE else 0.78)) * ps).rotated(lean)
+	muzzle = back
+	eject = back
+	well = back
+	var tex: Texture2D = null
+	var k := ps
+	if blade != "":
+		tex = picture(PROPS.replace("props", "weapons") + blade + ".png")
+		if tex == null:
+			tex = picture("res://assets/sprites/hero/w_katana.png")
+	elif id != "" and int(g.hands) == 2:
+		tex = picture("res://assets/" + String(g.src) + ".png")
+		k *= float(g.scale)
+	if tex == null:
+		return
+	k = minf(k, 330.0 * ps / tex.get_height())     # it hangs from the shoulder to the hip
+	var size := Vector2(tex.get_width(), tex.get_height()) * k
+	_quad(_skin, tex, Transform3D(Basis(Vector3.BACK, -0.62 + lean * 2.0), Vector3(back.x, back.y, 0.0)) \
+		* Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), Vector3(-size.x * 0.5, size.y * 0.5, 0.0)))
+	_seen[2] = [tex, Rect2(Vector2.ZERO, tex.get_size()), _skin.transform]
+
+
 ## Places both pictures for the present state.
 func solve() -> void:
+	_skin.sorting_offset = Z_SKIN
+	if sheets.has("leap") and fallen < 0.0:
+		if climb:
+			_solve_climb()
+			return
+		if slide:
+			_solve_low("leap", SLIDE)
+			return
+		if air > 0.0:
+			_solve_low("leap", SPRING if _off < 0.07 and air < 0.5 else SOAR if air < 0.5 else DROP, 0.08 - 0.2 * minf(1.0, _off * 1.6))
+			return
+		if _flew > 0.0 and stance == 0 and not busy and walk_w < 0.8:
+			_solve_low("leap", SPRING)
+			return
 	if not climb:
 		_solve()
 		return

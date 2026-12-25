@@ -2076,9 +2076,9 @@
  "climb": {
   "reach": 1.0,
   "solid": 2.5,
-  "ladder": 3.2,
-  "lift": 5.5,
-  "hatch": 3.6
+  "ladder": 2.5,
+  "lift": 3.9,
+  "hatch": 2.6
  },
  "bar": {
   "wide": {

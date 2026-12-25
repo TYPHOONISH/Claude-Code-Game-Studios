@@ -84,7 +84,7 @@ def main():
         print("%-9s left over %.2f  %s  %s" % (id, best[0], [(f["k"], f["x"]) for f in p["floors"]], p["bars"]))
     d["dash"] = {"speed": 9.0, "time": 0.42, "every": 2.5, "safe": 0.25, "tall": 1.1}
     d["jump"] = {"v": 9.6, "g": 23.5, "every": 1.3, "over": 0.45}
-    d["climb"] = {"reach": 1.0, "solid": 2.5, "ladder": 3.2, "lift": 5.5, "hatch": 3.6}
+    d["climb"] = {"reach": 1.0, "solid": 2.5, "ladder": 2.5, "lift": 3.9, "hatch": 2.6}
     d["bar"] = {"wide": {"low": 0.6, "high": 2.1}, "over": 0.85, "slow": 0.4}
     d["_note3"] = "floors: k what it is, x and w where, y the height; way and by: the ladder, lift or hatch that leads there (without them only a jump). bars: low is jumped over, high is slid or crawled under. jump: v speed off the ground, g the pull, every s between two, over: how high he has to be for a bite at his feet to miss. climb: units a second; solid: from this height on a floor stops a round. foes: up how far above himself he reaches, climb his speed on a ladder, low he goes for the feet. ground: the chests as they stood before the heights."
     d["aim"]["steep"] = 1.4

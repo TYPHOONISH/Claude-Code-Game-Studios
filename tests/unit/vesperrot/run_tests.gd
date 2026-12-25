@@ -1390,6 +1390,36 @@ func _test_royale_heights(g: Node3D, r: Node) -> void:
 	check(not above.node.visible, "from a cellar nobody sees who walks over it")
 	r.under = 0.0
 	r._crowd([])
+	var last_up := 0.0
+	var way_up := float(r._floors()[0].way) if r._floors()[0].by == "lift" else 0.0
+	for i in range(1, 34):
+		var now_up: float = r.ride(way_up, i * 0.1)
+		check(now_up >= last_up - 0.001 and now_up <= 3.31, "a cage goes up all the time and never past its floor")
+		last_up = now_up
+	var body: Node3D = load("res://src/hero_cast.gd").new()
+	body.setup("hunter", 2.6)
+	body.hold("rifle")
+	var seen := {}
+	body.climb = true
+	for i in range(34):
+		body.crest = 3.3 - i * 0.1
+		body.tick(0.03, false, 0.0)
+		seen[body.lower] = true
+	check(seen.has("leap0") and seen.has("leap1") and seen.has("leap2") and seen.has("leap3") and seen.has("leap4"), "a ladder: arm over arm, over the edge, onto the feet: %s" % [seen.keys()])
+	body.climb = false
+	body.air = 0.12
+	body.tick(0.03, true, 0.1)
+	check(body.lower == "leap4", "a leap begins in the knees")
+	body.tick(0.1, true, 0.1)
+	check(body.lower == "leap5", "then he is stretched out")
+	body.air = 0.62
+	body.tick(0.03, true, 0.1)
+	check(body.lower == "leap6", "and falls feet first")
+	body.air = 0.0
+	body.slide = true
+	body.tick(0.03, false, 0.0)
+	check(body.lower == "leap7", "a slide is a picture of its own")
+	body.free()
 	r.d.places.erase("_try")
 	r.place = held.place
 	r.y = 0.0

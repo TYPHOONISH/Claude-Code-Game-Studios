@@ -630,7 +630,11 @@ func _royale(s: String) -> void:
 		var q: Dictionary = r.d.places[id]
 		var f: Dictionary = q.floors[{"cellar": 2, "car": 3, "span": 4, "lift": 0, "second": 1}.get(what, 0)]
 		var hx: float = float(f.way) if what in ["ladder", "lift"] else float(q.bars[1][0]) if what == "jump" else float(q.bars[0][0]) + 3.2 if what == "slide" else float(f.x)
-		var hy: float = float(f.y) if not what in ["ladder", "lift", "jump", "slide"] else 1.6 if what != "slide" else 0.0
+		var part := what.get_slice("=", 1).to_float() if "=" in what else 1.6      # ladder=2.7: that high
+		what = what.get_slice("=", 0)
+		if what in ["ladder", "lift"]:
+			hx = float(f.way)
+		var hy: float = float(f.y) if not what in ["ladder", "lift", "jump", "slide"] else part if what != "slide" else 0.0
 		var g0 := [["pistol", 0, 12, -1], ["rifle", 2, 21, 60], null]
 		var lot: Array = []
 		for i in range(q.loot.size()):
@@ -640,7 +644,13 @@ func _royale(s: String) -> void:
 		if what == "cellar":
 			here = here.slice(0, 1)
 		r._got({"t": "s", "c": 262.0, "n": 7, "me": [hx, 1, 62.0, 30.0, 1, g0, 2, 1, 3, 0, 0, 0, 0, 0, 1, "", id, 0, 0, 0, hy, 3.3 if what in ["ladder", "lift"] else null, 0], "p": here,
-			"z": [[21, "walker", hx - 2.6, 1, 80, 0, hy if what != "jump" and what != "slide" and what != "car" else 0.0, 0]], "g": lot, "o": [], "r": 1, "v": q.cover, "k": [], "b": [], "w": []})
+			"z": [[21, "walker", hx - (1.2 if what == "ladder" else 2.6), 1, 80, 0, hy if what != "jump" and what != "slide" and what != "car" else 0.0, 1 if what == "ladder" else 0]], "g": lot, "o": [], "r": 1, "v": q.cover, "k": [], "b": [], "w": []})
+		r._dash_t = 0.0
+		if what in ["ladder", "lift"]:
+			r.y = hy
+			r.climb = [float(f.y), 0.0001]
+			for foe in g.enemies:                      # he comes up the same way
+				foe.climbs = true
 		if what == "jump":
 			r.vy = 0.5
 		elif what == "slide":

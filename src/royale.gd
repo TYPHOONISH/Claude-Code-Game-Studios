@@ -6,6 +6,7 @@ extends Node
 const MEDKIT := "res://assets/sprites/props/medkit.png"
 const LEAN := 0.5             # how far back he leans in a slide, and what lifts his knee out of the ground then
 const SLIP := 0.3
+const GRIP := 0.85            # world units an infected one hauls himself up at a time
 const GRAB := 0.38            # seconds a thing flies into the pocket
 const Words := preload("res://src/words.gd")
 const HeroCast := preload("res://src/hero_cast.gd")
@@ -83,6 +84,8 @@ var _jump_cd := 0.0
 var _air := false
 var _ypath: Array = []
 var _path: Array = []          # where I was: [local s, x], to compare with what the server says about that moment
+var _grip := 0.0
+var _rides := {}               # the lifts somebody is in just now -> how high
 var _tilt := 0.0               # of a shot the game aims for me
 var _pull := 0.0               # how far the server's word is from it: made up for little by little
 var _off := INF                # local s minus the clock of the match, on the quickest way
@@ -486,6 +489,7 @@ func _crowd(list: Array) -> void:
 		there.erase(e.rid)
 		tread(e.path, clock, float(z[2]))
 		tread(e.ypath, clock, float(z[6]) if z.size() > 6 else 0.0)
+		e.climbs = z.size() > 7 and int(z[7]) == 1
 		e.face = int(z[3])
 		var hp: float = float(z[4]) / 100.0 * float(e.hpmax)
 		if hp < e.hp - 0.5:
@@ -515,7 +519,7 @@ func _stand(z: Array) -> Dictionary:
 	var kind: String = z[1]
 	var t: Dictionary = main.tuning[kind]
 	var e: Dictionary = main._put_enemy(kind, float(z[2]), float(t.get("height", 2.4)), Color.WHITE, float(d.foes[kind].hp))
-	e.merge({"rid": int(z[0]), "path": [[clock, e.x]], "y": float(z[6]) if z.size() > 6 else 0.0, "ypath": [[clock, float(z[6]) if z.size() > 6 else 0.0]], "walks": 0.0, "wind": false, "way": "", "age": 0.0}, true)
+	e.merge({"rid": int(z[0]), "path": [[clock, e.x]], "y": float(z[6]) if z.size() > 6 else 0.0, "ypath": [[clock, float(z[6]) if z.size() > 6 else 0.0]], "walks": 0.0, "wind": false, "way": "", "age": 0.0, "climbs": z.size() > 7 and int(z[7]) == 1, "grip": 0, "hang": 0.0, "fell": 0.0}, true)
 	e.face = int(z[3])
 	e.cd = 9.0
 	e.hp = maxf(1.0, float(z[4]) / 100.0 * e.hpmax)
@@ -837,13 +841,48 @@ func high_of(id: int) -> float:
 
 
 ## How far the picture goes with me: a little up to a roof, all the way down into a cellar.
+## Where my own soles are drawn.
+func high() -> float:
+	return (y if climb.is_empty() else ride(main.hero_x, y)) + slip_of(_dash_t > 0.0, main.gun)
+
+
 func view_up() -> float:
 	return y * 0.5 if y >= 0.0 else y * 0.93
 
 
+## What leads up or down at x: "ladder", "lift" or "hatch".
+func stair_by(x: float) -> String:
+	for f in _floors():
+		if f.has("by") and absf(float(f.way) - x) < 1.2:
+			return f.by
+	return "ladder"
+
+
+## How far it is from my soles to the upper end of the ladder at x.
+func _crest(x: float, at: float) -> float:
+	for f in _floors():
+		if f.has("by") and absf(float(f.way) - x) < 1.2:
+			return maxf(0.0, maxf(0.0, float(f.y)) - at)
+	return 0.0
+
+
+## Where a cage stands on its way: it sets off and stops softly, and whoever is in it with it.
+func ride(x: float, at: float) -> float:
+	var f := lift_at(x)
+	if f.is_empty() or at <= 0.0 or at >= float(f.y):
+		return at
+	var k: float = at / float(f.y)
+	return float(f.y) * (k - 0.6 * sin(TAU * k) / TAU)
+
+
 ## A slide is on one hip, leaning back.
-func lean_of(face: int, slides: bool) -> float:
-	return LEAN * face if slides else 0.0
+func lean_of(face: int, slides: bool, cast: Node3D) -> float:
+	return LEAN * face if slides and not cast.sheets.has("leap") else 0.0
+
+
+## How much higher than his place he is drawn.
+func slip_of(slides: bool, cast: Node3D) -> float:
+	return SLIP if slides and not cast.sheets.has("leap") else 0.0
 
 
 func _floors() -> Array:
@@ -894,7 +933,7 @@ func lift_at(x: float) -> Dictionary:
 func _cage(x: float, at: float) -> void:
 	var f := lift_at(x)
 	if not f.is_empty():
-		lifts[f.way] = at
+		_rides[f.way] = at
 
 
 func _mount(s: Array) -> void:
@@ -955,7 +994,10 @@ func _rise(dt: float) -> void:
 	if not climb.is_empty():
 		y = move_toward(y, climb[0], climb[1] * dt)
 		_cage(main.hero_x, y)
+		_grips(dt)
 		if y == climb[0]:
+			if not lift_at(main.hero_x).is_empty():
+				_clank()
 			climb = []
 		return
 	var s := support(main.hero_x, y)
@@ -978,12 +1020,32 @@ func _rise(dt: float) -> void:
 				main.fxl.dust(main.hero_x + randf_range(-0.4, 0.4), randf_range(-1.0, 1.0), 1.0))
 
 
+## Hands and boots on the rungs are heard.
+func _grips(dt: float) -> void:
+	if climb[1] > float(d.climb.hatch) + 0.1:
+		return
+	_grip += climb[1] * dt
+	if _grip > main.gun.RUNGS * 0.5:
+		_grip = 0.0
+		main.sfx.play("rack", randf_range(0.75, 0.95), -13.0)
+
+
+## The cage of a lift stops hard: sparks from its rails, a jolt in the knees.
+func _clank() -> void:
+	main.sfx.play("rack", 0.55, -4.0)
+	main.shake = maxf(main.shake, 0.12)
+	main.gun.settle()
+	fxl_at(y, func() -> void:
+		for s in [-1.0, 1.0]:
+			main.fxl.dust(main.hero_x + s * 0.9, s, 1.0))
+
+
 ## The server's word about my height: small things are left to my own sum, a real difference is his.
 func _level(high: float, to: Variant) -> void:
 	if to != null:
 		if climb.is_empty():
 			y = high
-			climb = [float(to), 3.4]
+			climb = [float(to), float(d.climb[(stair_by(main.hero_x))])]
 		return
 	if _ypath.is_empty():
 		y = high
@@ -1182,15 +1244,19 @@ func step(dt: float) -> void:
 			fxl_at(y, func() -> void: main.fxl.dust(main.hero_x + main.hero_face * 0.7, 0.0, 0.6))
 	main.gun.stance = 1 if _dash_t > 0.0 else low
 	main.gun.air = 0.12 if vy > 0.0 else 0.62 if vy < 0.0 else 0.0
-	main.gun.climb = not climb.is_empty() and climb[1] < 5.0
+	main.gun.climb = not climb.is_empty() and lift_at(main.hero_x).is_empty()
 	if main.gun.climb:
 		main.gun.phase = fposmod(y * 0.6, 1.0)
+		main.gun.crest = _crest(main.hero_x, y)
+	main.gun.slide = _dash_t > 0.0
+	main.gun.set_ground(0.0 if main.gun.climb and under < 0.5 and y < 0.0 else -100.0)
 	main.gun.tilt = clampf(atan(slope if hand else _tilt), -0.7, 0.6) if aiming else 0.0
 	var patch: bool = heal > 0.0 and way == 0.0 and not fire and _dash_t <= 0.0 and opening <= 0.0      # sees to his wounds on one knee
 	main.gun.busy = opening > 0.0 or _bow > 0.0 or patch
 	main.gun.aid = MEDKIT if patch else ""
 	_crowd_step(dt)
 	_people_step(dt)
+	_lifts_step(dt)
 	_flights(dt)
 	main._bullets_update(dt)
 	main._fx_update(dt)
@@ -1252,16 +1318,65 @@ func _crowd_step(dt: float) -> void:
 	var c := shown(now())
 	for e in main.enemies:
 		var x := along(e.path, c)
+		var stood: float = e.y
 		e.walks = 0.18 if absf(x - e.x) > dt * 0.2 else maxf(0.0, e.walks - dt)      # his gait does not break off between two words
 		e.moving = e.walks > 0.0
 		e.x = x
 		e.y = along(e.ypath, c)
 		e.node.visible = (e.y < -0.6) == (under > 0.5)        # through the ceiling nobody is seen
+		if e.way == "":
+			_scramble(e, (e.y - stood) / maxf(dt, 0.001), dt)
 		e.flash = maxf(0.0, e.flash - dt)
 		e.slam = maxf(0.0, e.slam - dt)
 		e.cd = maxf(0.0, e.cd - dt) if e.wind else 9.0
 		if e.way != "":
 			_come(e, dt)
+
+
+## An infected one on a ladder hauls himself up grip by grip and hangs from one arm, then from the other; whoever steps
+## off a roof falls, and the ground knocks him flat for a moment.
+func _scramble(e: Dictionary, speed: float, dt: float) -> void:
+	var rig: Node3D = e.node
+	var on: bool = e.climbs and lift_at(e.x).is_empty()
+	e.hang = move_toward(e.hang, 1.0 if on else 0.0, dt * 6.0)
+	if e.hang > 0.0:
+		var k: float = e.y / GRIP
+		var n := floori(k)
+		if on and n != e.grip:
+			e.grip = n
+			rig.strike = 0.0
+			if absf(e.x - main.hero_x) < 6.0:
+				main.sfx.play("rack", 0.6, -18.0)
+		e.lift = (n + smoothstep(0.3, 0.9, k - n) - k) * GRIP * e.hang
+		rig.rotation.z = (0.11 if n % 2 == 0 else -0.11) * e.hang * (1.0 - 0.5 * smoothstep(0.3, 0.9, k - n))
+		if e.hang == 0.0 or not on and e.hang < 0.05:
+			e.lift = 0.0
+			rig.rotation.z = 0.0
+	if e.climbs and not on:
+		_cage(e.x, e.y)
+	if speed < -4.5 and not e.climbs:
+		e.fell = -1.0
+	elif e.fell < 0.0:
+		e.fell = 0.3
+		fxl_at(e.y, func() -> void:
+			for i in range(3):
+				main.fxl.dust(e.x + randf_range(-0.5, 0.5), randf_range(-1.0, 1.0), 1.1))
+	elif e.fell > 0.0:
+		e.fell = maxf(0.0, e.fell - dt)
+		rig.scale.y = 1.0 - 0.28 * sin(e.fell / 0.3 * PI)
+
+
+## The cages of the lifts: with whoever rides them, else to the floor of whoever stands near.
+func _lifts_step(dt: float) -> void:
+	for f in _floors():
+		if f.get("by", "") != "lift":
+			continue
+		var from := float(lifts.get(f.way, 0.0))
+		if _rides.has(f.way):
+			lifts[f.way] = ride(float(f.way), _rides[f.way])
+		elif absf(main.hero_x - float(f.way)) < 5.0 and y > -0.6:
+			lifts[f.way] = move_toward(from, float(f.y) if y > float(f.y) - 0.4 else 0.0, dt * 6.0)
+	_rides.clear()
 
 
 ## The first second of whoever climbs out of a hole, breaks through a door, drops from a roof, leaps from a nest or
@@ -1370,15 +1485,18 @@ func _people_step(dt: float) -> void:
 		var g: Node3D = p.node
 		var was: float = p.y
 		p.y = along(p.ypath, c)
-		g.position = Vector3(p.x, p.y + (SLIP if p.dash else 0.0), -0.03)
-		g.rotation.z = lean_of(p.face, p.dash)
+		g.position = Vector3(p.x, (ride(p.x, p.y) if p.climb else p.y) + slip_of(p.dash, g), -0.03)
+		g.rotation.z = lean_of(p.face, p.dash, g)
 		g.visible = (p.y < -0.6) == (under > 0.5)
 		var flies: bool = not p.climb and absf(p.y - support(p.x, p.y + 0.1)) > 0.12
 		g.air = (0.12 if p.y > was else 0.62) if flies else 0.0
 		g.climb = p.climb and lift_at(p.x).is_empty()
 		if p.climb:
 			g.phase = fposmod(p.y * 0.6, 1.0)
+			g.crest = _crest(p.x, p.y)
 			_cage(p.x, p.y)
+		g.slide = p.dash
+		g.set_ground(0.0 if p.climb and under < 0.5 and p.y < 0.0 else -100.0)
 		g.scale.x = float(p.face)
 		g.hold("" if p.gun == "katana" else p.gun)
 		g.hold_blade("katana" if p.gun == "katana" else "")

@@ -3238,8 +3238,8 @@ func _sync_nodes(dt: float) -> void:
 		return
 	dt = _owed
 	_owed = 0.0
-	hero.position = Vector3(hero_x, royale.y + (royale.SLIP if royale._dash_t > 0.0 else 0.0) if game_mode == "royale" else 0.0, 0.0)
-	hero.rotation.z = royale.lean_of(hero_face, royale._dash_t > 0.0) if game_mode == "royale" else 0.0
+	hero.position = Vector3(hero_x, royale.high() if game_mode == "royale" else 0.0, 0.0)
+	hero.rotation.z = royale.lean_of(hero_face, royale._dash_t > 0.0, gun) if game_mode == "royale" else 0.0
 	hero.scale.x = float(hero_face)
 	_animate_hero(dt)
 	coop.sync(dt)
@@ -3248,6 +3248,9 @@ func _sync_nodes(dt: float) -> void:
 	if game_mode != "royale":
 		gun.stance = 0
 		gun.busy = false
+		gun.climb = false
+		gun.slide = false
+		gun.air = 0.0
 		gun.tilt = 0.0
 	var aura: Dictionary = tuning.skins.get(costume(), {}).get("aura", {})
 	if not aura.is_empty() and mode == "play" and hero.visible and rng_fx.randf() < dt * float(aura.rate):

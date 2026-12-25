@@ -27,3 +27,15 @@
 **Acceptance.** `node tests/unit/royale/match.test.mjs`; `node tests/integration/vesperrot/royale.js ws://...`; `tests/integration/vesperrot/royale_player.gd` plays a match with the real game without script errors.
 
 **Loading.** The curtain waits only for the enemies and the place one stands in; the neighbours and the rest arrive during the match.
+
+## Heights, the jump and the slide
+
+Every place has two decks (3.3 units; ladder or lift), a cellar (hatch), things to jump on, one barricade (jump over it) and
+one pipe (slide under it). `tools/make_royale_floors.py` writes them into `assets/data/royale.json` (`floors`, `bars`).
+
+- Ladder 2.5 units a second, hatch 2.6, lift 3.9 (`climb`); nobody shoots on the way. A cage comes to whoever stands near.
+- Jump: 1.3 s between two (`jump.every`); it carries over low attacks and onto boxes, cars, vans. Slide: 2.5 s between two
+  (`dash.every`), under pipes and high attacks. The pauses keep it tactical.
+- Whoever stays longer than `director.deep` seconds in a cellar gets a hound: a hiding place, not a home.
+- Pictures: sheet `leap` of every look (`tools/make_hero.py`): three of climbing seen from behind with the weapon across
+  the back, over the edge, knees bent, leap, fall, slide. A look without the sheet falls back to the legs of a stride.

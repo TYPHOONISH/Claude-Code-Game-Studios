@@ -1389,6 +1389,19 @@ func _test_royale_words(g: Node3D) -> void:
 	g.gun.stance = 0
 	r.leave()
 	check(r.bodies.is_empty(), "nobody is left lying there after the match")
+	var irons: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/guns.json"))
+	for look in ["hunter", "lisa", "mefody", "grom", "yuki", "bear", "fire", "frost", "kitsune", "kraken", "moss", "shogun", "toy", "volt"]:
+		var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/cast_%s.json" % look))
+		for id in irons:
+			if not irons[id] is Dictionary or not irons[id].has("grip"):
+				continue
+			var q: Dictionary = irons[id]
+			var gap := 0.0
+			for pose in c.low:
+				var put: Vector2 = load("res://src/hero_cast.gd").hold_low(q, pose)
+				var belly: float = put.y + (float(q.grip[1]) - (float(q.fore[1]) if int(q.hands) == 2 else 38.0)) * float(q.scale)
+				gap = maxf(gap, absf(belly - float(pose.palm[1])))
+			check(gap < (24.0 if String(id).begins_with("minigun") else 16.0), "keeping low, %s has %s lying on the open hand: %.0f px off" % [look, id, gap])
 	r.place = "city"
 	r.things = [[7, "rifle", g.hero_x + 1.0, 2]]
 	r._event(["took", "rifle", 2])

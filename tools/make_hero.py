@@ -203,10 +203,24 @@ def down(look, fixes):
     return out
 
 
+def palm(im, foot, bar):
+    """The top of the open front hand, where the fore end of a gun lies: px from the foot, y up."""
+    a = np.asarray(im)[..., 3] > 120
+    x0, y0, long = int(foot + bar[0]), int(im.height - bar[1]), int(bar[2])
+    tops = []
+    for x in range(x0 + int(long * 0.3), min(im.width, x0 + int(long * 0.75))):
+        c = np.nonzero(a[y0 - 6:y0 + 60, x])[0]
+        if len(c):
+            tops.append((x, y0 - 6 + c[0]))
+    assert tops, "no hand under the bar"
+    return [round(float(np.median([t[0] for t in tops]) - foot), 1), round(float(im.height - np.median([t[1] for t in tops])), 1)]
+
+
 def low(look, fixes):
     """The whole hero keeping low: crouching still, three steps of sneaking, lying still, three of crawling. In his hands
     a flat green bar, which goes away here: the game draws the weapon behind the picture, so his fingers stay over it.
-    at = the middle of the body on the floor; bar = [rear end x, middle y, length], px from `at`, y up."""
+    at = the middle of the body on the floor; bar = [rear end x, middle y, length], px from `at`, y up;
+    palm = the top of the open hand."""
     a = np.asarray(Image.open(SRC + look + "_low.webp").convert("RGB")).astype(float)
     green = (a[..., 1] - np.maximum(a[..., 0], a[..., 2])) > 90
     b = key(SRC + look + "_low.webp", look in ("kraken", "volt"))
@@ -244,6 +258,7 @@ def low(look, fixes):
         sheet.paste(im, (rx, ry))
         foot = im.width * (0.5 if i < 4 else own.get("prone", 0.55))
         out.append({"rect": [rx, ry, im.width, im.height], "at": [round(foot, 1), im.height], "bar": [round(bar[0] - foot, 1), round(im.height - bar[1], 1), round(bar[2], 1)]})
+        out[-1]["palm"] = palm(im, foot, out[-1]["bar"])
     sheet.save(OUT + look + "/low.png")
     print("%-8s low scale %.2f sheet %dx%d" % (look, k, *sheet.size))
     return out

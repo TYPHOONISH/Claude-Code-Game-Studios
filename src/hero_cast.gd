@@ -395,6 +395,15 @@ func _solve_down(pose: int) -> void:
 	well = muzzle * 0.5
 
 
+## Keeping low: where the grip of a gun is, px from the foot, y up. The grip goes into the fist and the fore end comes
+## down onto the open hand; a pistol lies with its belly on it.
+static func hold_low(gun: Dictionary, pose: Dictionary) -> Vector2:
+	var two: bool = int(gun.hands) == 2
+	var y: float = float(pose.bar[1]) - 9.0
+	var rise: float = (float(gun.grip[1]) - (float(gun.fore[1]) if two else 38.0)) * float(gun.scale)
+	return Vector2(float(pose.bar[0]) - (22.0 if two else 8.0), clampf(float(pose.palm[1]) - (6.0 if two else 2.0) - rise, y - 36.0, y))
+
+
 ## The whole hero in one picture, crouching or on his belly; the weapon is drawn behind it, under his fingers.
 func _solve_low() -> void:
 	var steps: Array = [1, 2, 3, 2] if stance == 1 else [5, 6, 7, 6]
@@ -413,7 +422,7 @@ func _solve_low() -> void:
 	_skin.visible = false
 	_seen[2] = null
 	var bar: Array = sheets.low[pose].bar
-	var hold := at + Vector2(bar[0], float(bar[1]) * tall) * ps
+	var put := Vector2(bar[0], bar[1])             # where the fist holds it
 	var art := blade if blade != "" else id
 	if art == "":
 		_low.visible = false
@@ -438,6 +447,8 @@ func _solve_low() -> void:
 		grip = Vector2(w - float(g.grip[1]), g.grip[0])
 		end = Vector2(w - float(g.muzzle[1]), g.muzzle[0])
 		size = float(g.scale)
+		put = hold_low(g, sheets.low[pose])
+	var hold := at + Vector2(put.x, put.y * tall) * ps
 	var k := ps * size
 	_low.visible = true
 	var m: ShaderMaterial = _low.material_override

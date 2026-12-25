@@ -17,6 +17,7 @@ const GearLook := preload("res://src/gear_look.gd")
 var main: Node3D
 var light := Node2D.new()     # additive, above
 var gear := GearLook.new()     # draws the big abilities
+var base := 0.0               # the height of the floor for what is born now, see on_floor
 var ground := Node2D.new()    # below the characters; the game puts it on its own layer
 var bits: Array = []
 var most := 260                # particles at once; src/quality.gd lowers it on slow phones
@@ -56,10 +57,17 @@ func follow(cam_x: float, cam_y: float, high: float) -> void:
 	ground.position = position
 
 
+## Everything born inside `what` stands on a floor of the height y: a deck, a cellar.
+func on_floor(y: float, what: Callable) -> void:
+	base = y
+	what.call()
+	base = 0.0
+
+
 func _bit(k: String, x: float, y: float, v: Vector2, life: float, more := {}) -> void:
 	if bits.size() >= mini(MAX_BITS, most):
 		bits.pop_front()
-	var b := {"k": k, "p": Vector2(x, y), "v": v, "t": 0.0, "life": life, "g": 14.0, "r": _rng.randf() * TAU, "vr": 0.0, "s": 1.0, "c": Color.WHITE, "tex": null}
+	var b := {"k": k, "f": base, "p": Vector2(x, y + base), "v": v, "t": 0.0, "life": life, "g": 14.0, "r": _rng.randf() * TAU, "vr": 0.0, "s": 1.0, "c": Color.WHITE, "tex": null}
 	b.merge(more, true)
 	bits.append(b)
 
@@ -85,7 +93,7 @@ func gore(x: float, n: int) -> void:
 	if not adult:
 		blood(x, 0.9, 5)
 		return
-	marks.append({"k": "pool", "p": Vector2(x, -0.04), "s": rnd(0.55, 0.85), "t": 0.0, "life": 8.0, "c": Color(0.42, 0.02, 0.08)})
+	marks.append({"k": "pool", "p": Vector2(x, base - 0.04), "s": rnd(0.55, 0.85), "t": 0.0, "life": 8.0, "c": Color(0.42, 0.02, 0.08)})
 	for i in range(n):
 		var tex := HeroCast.picture(PROPS + "gib_%s.png" % GIBS[_rng.randi() % GIBS.size()])
 		_bit("sprite", x + rnd(-0.3, 0.3), 1.3, Vector2(rnd(-3.4, 3.4), rnd(3.0, 6.4)), 4.0, {"tex": tex, "s": rnd(0.42, 0.56), "vr": rnd(-14, 14), "bounce": true, "fade": true})
@@ -199,7 +207,7 @@ func frost(x: float, radius: float) -> void:
 	for i in range(9):
 		cloud(x + rnd(-0.8, 0.8) * radius, rnd(0.3, 1.5), st, 1, 1.3)
 	shower(x, 0.8, st, 14)
-	marks.append({"k": "rime", "p": Vector2(x, 0.0), "s": radius, "t": 0.0, "life": 7.0})
+	marks.append({"k": "rime", "p": Vector2(x, base), "s": radius, "t": 0.0, "life": 7.0})
 
 
 ## A lightning bolt between two points; it flickers and goes.
@@ -228,7 +236,7 @@ func boom(x: float, radius: float) -> void:
 		_bit("smoke", x + rnd(-0.8, 0.8), 0.6, Vector2(rnd(-1.4, 1.4), rnd(0.8, 2.4)), rnd(0.8, 1.5), {"g": 0.0, "s": rnd(0.5, 1.0) * radius * 0.4, "c": Color(0.13, 0.1, 0.14, 0.6)})
 	for i in range(18):
 		_bit("spark", x, 0.6, Vector2(rnd(-9, 9), rnd(1, 9)), rnd(0.3, 0.7), {"c": Color(1.0, 0.7, 0.25)})
-	marks.append({"k": "scorch", "p": Vector2(x, 0.0), "s": radius * 0.55, "t": 0.0, "life": 9.0})
+	marks.append({"k": "scorch", "p": Vector2(x, base), "s": radius * 0.55, "t": 0.0, "life": 9.0})
 
 
 func slam(x: float, radius: float) -> void:
@@ -305,13 +313,13 @@ func _process(dt: float) -> void:
 		b.v.y -= b.g * dt
 		b.p += b.v * dt
 		b.r += b.vr * dt
-		if b.p.y < 0.05 and b.g > 0.0 and b.v.y < 0.0:
+		if b.p.y < b.f + 0.05 and b.g > 0.0 and b.v.y < 0.0:
 			if b.k == "blood":
 				if marks.size() > 70:
 					marks.pop_front()
-				marks.append({"k": "splat", "p": Vector2(b.p.x, rnd(-0.16, 0.05)), "s": b.s * rnd(0.8, 1.5), "t": 0.0, "life": 7.0, "c": b.c})
+				marks.append({"k": "splat", "p": Vector2(b.p.x, b.f + rnd(-0.16, 0.05)), "s": b.s * rnd(0.8, 1.5), "t": 0.0, "life": 7.0, "c": b.c})
 				continue
-			b.p.y = 0.05
+			b.p.y = b.f + 0.05
 			if b.has("snd"):
 				main.sfx.play(b.snd)
 				b.erase("snd")

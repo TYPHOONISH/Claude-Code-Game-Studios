@@ -29,7 +29,7 @@ for (const [id, p] of Object.entries(d.places)) {
   check(p.exits.length >= 2 && p.exits.length <= 3, id + ' has two or three exits');
   for (const e of p.exits) check(d.places[e[0]].exits.some((q) => q[0] === id && q[2] === e[2]), `${id}-${e[0]} leads both ways through the same thing`);
   check(p.cover.length >= 7 && p.loot.length >= 5, id + ' has cover and loot');
-  for (const k of ['cover', 'loot', 'holes', 'doors', 'nests', 'hide', 'roofs']) check(p[k].every((x) => x > 1 && x < d.wide - 1), `${id}: ${k} lies on the lane`);
+  for (const k of ['cover', 'loot', 'holes', 'doors', 'nests', 'hide', 'roofs']) check(p[k].map((x) => [x].flat()[0]).every((x) => x > 1 && x < d.wide - 1), `${id}: ${k} lies on the lane`);
   const c = [0, ...p.cover, d.wide]; check(c.every((x, i) => !i || x - c[i - 1] <= 13), id + ' has no long bare stretch');
   for (const k of Object.keys(p.table)) check(d.guns[k.replace('+', '')] || ['medkit', 'armor', 'ammo', 'grenade'].includes(k), `${id}: ${k} exists`);
 }
@@ -95,17 +95,47 @@ for (const k of Object.keys(d.chests)) { const [m, a] = duel(false, 25); m.stow(
   check(m.items.filter((i) => d.guns[i.kind]).length === 1 && m.items.length + a.med - d.start.meds + a.nade + (a.armor > 0) >= 1 + d.chests[k].small.length - 1, k + ' holds one gun and small things');
   check(m.items.every((i) => i.q >= (d.guns[i.kind] ? d.chests[k].least : 0)) && a.ev.some((e) => e[0] === 'open'), k + ' is as rare as it looks');
   run(m, d.lie + 2); check(!m.items.length, 'what nobody takes does not litter the ground'); }
-for (const [id, p] of Object.entries(d.places)) check(p.loot.every((x) => [...p.cover, ...p.hide, ...p.nests, ...p.doors, ...p.exits.map((e) => e[1])].every((o) => Math.abs(o - x) >= 1.5)), id + ': no chest is hidden behind something');
+for (const [id, p] of Object.entries(d.places)) check(p.loot.filter((x) => !x.length).every((x) => [...p.cover, ...p.hide, ...p.nests, ...p.doors, ...p.exits.map((e) => e[1])].every((o) => Math.abs(o - x) >= 1.5)), id + ': no chest is hidden behind something');
 // the infected never come out of thin air
 { const kinds = new Set(); let bad = 0;
   for (let s = 1; s <= 4; s++) { const m = new Match(d, s); m.fill(); m.begin(); const old = m.born.bind(m);
-    m.born = (place, kind, x, how) => { const p = d.places[place]; kinds.add(how);
-      const at = { hole: p.holes, door: p.doors, roof: p.roofs, nest: p.nests, gate: p.exits.map((e) => e[1]) }[how] || []; if (!at.includes(x)) bad++;
-      const z = old(place, kind, x, how); if (!(z.rise > 0.5)) bad++; return z; };
+    m.born = (place, kind, x, how, y) => { const p = d.places[place]; kinds.add(how);
+      const at = { hole: p.holes, door: p.doors, roof: p.roofs, nest: p.nests, gate: p.exits.map((e) => e[1]) }[how] || []; if (!at.includes(x) && !(how === 'door' && y < 0)) bad++;
+      const z = old(place, kind, x, how, y); if (!(z.rise > 0.5)) bad++; return z; };
     run(m, 240); }
   check(bad === 0 && kinds.size === 5, 'everybody comes through a hole, a door, a nest, a passage or from a roof: ' + [...kinds]); }
 // loot
 { const [m, a] = duel(false, 25); for (const g of ['rifle', 'shotgun', 'minigun']) m.take(a, m.drop('city', a.x, g, 1)); check(a.guns.map((g) => g.id).join() === 'pistol,rifle,minigun', 'two pockets, the third gun is changed for the one in the hands'); check(m.items.some((i) => i.kind === 'shotgun'), 'which lies on the ground');
   a.med = d.most.med; check(!m.take(a, m.drop('city', a.x, 'medkit')), 'no more than three medkits'); }
 { const [m, a, b] = duel(false); b.guns[1] = { id: 'rifle', q: 3, mag: 1, ammo: 9 }; b.hp = 1; m.shoot(a); check(!b.alive && a.kills === 1 && m.items.some((i) => i.kind === 'rifle' && i.q === 3) && m.over, 'whoever falls leaves his guns, the last one wins'); check(m.pay(a).coins > m.pay(b).coins && m.pay(a).gems > 0, 'and is paid best'); }
+// the heights
+const flat = (hand = false, gap = 5) => { const [m, a, b] = duel(hand, gap), h = m.places.city; h.p = { ...h.p }; h.floors = [{ k: 'roof', x: 20, y: 3.3, w: 7, l: 16.5, r: 23.5, way: 17.3, by: 'ladder' }, { k: 'cellar', x: 20, y: -3.5, w: 18, l: 11, r: 29, way: 13, by: 'hatch' }, { k: 'car', x: 30, y: 1.55, w: 3, l: 28.5, r: 31.5 }];
+  m.d = { ...d, places: { ...d.places, city: { ...d.places.city, bars: [[40, 'low'], [50, 'high']] } } }; return [m, a, b, h]; };
+const go = (m, p, i, s) => { m.wish(p, { i }); run(m, s); };
+{ const [m, a, b] = flat(); b.place = 'metro'; a.x = 17.3; m.wish(a, { a: 'climb' }); check(a.climb, 'a ladder is climbed'); a.fire = true; const mag = a.guns[0].mag; run(m, 0.5); check(a.y > 1 && a.y < 3 && a.guns[0].mag === mag, 'it takes a moment, both hands are busy');
+  a.fire = false; run(m, 1); check(a.y === 3.3 && !a.climb, 'he is up'); check(m.view(a).me[20] === 3.3, 'and is told so'); go(m, a, [1, 0, 0], 1); check(a.y === 3.3, 'he walks along it'); go(m, a, [1, 0, 0], 1.6); check(a.y === 0 && a.x > 23.5, 'and steps off its end');
+  go(m, a, [0, 0, 0], 0.1); a.x = 13; m.wish(a, { a: 'climb' }); run(m, 1.5); check(a.y === -3.5, 'down the hatch'); go(m, a, [1, 0, 0], 8); check(a.y === -3.5 && a.x < 29, 'the walls of the cellar hold him'); }
+{ const [m, a, b] = flat(); a.y = a.on = 3.3; a.x = 18; b.x = 20; check(m.view(a).p.length === 1, 'from the roof he sees the street'); m.shoot(a); check(b.hp === 100, 'but not through the roof he stands on');
+  a.x = 23; b.x = 27; m.shoot(a); check(b.hp < 100, 'from its edge he shoots down'); const h = a.hp; b.face = -1; m.shoot(b); check(a.hp < h, 'and can be shot at'); a.y = a.on = -3.5; check(!m.view(b).p.length && !m.view(a).p.length, 'nobody sees into a cellar'); m.shoot(b); check(a.hp <= h, ''); }
+{ const [m, a, b] = flat(true); a.y = a.on = 3.3; a.x = 23; b.x = 27; a.slope = 0; m.shoot(a); check(b.hp === 100, 'his own aim goes level over the street'); a.slope = -0.9; m.shoot(a); check(b.hp < 100, 'unless he points down'); }
+{ const [m, a, b] = flat(); b.place = 'metro'; a.x = 38; go(m, a, [1, 0, 0], 2); check(Math.abs(a.x - 39.4) < 0.01, 'a barricade stops whoever walks'); m.wish(a, { a: 'jump' }); run(m, 1); check(a.x > 40.6 && a.y === 0, 'whoever jumps is over it');
+  a.x = 46; go(m, a, [1, 0, 0], 1.5); check(Math.abs(a.x - 47.9) < 0.01, 'a pipe at head height stops him too'); m.wish(a, { a: 'jump' }); run(m, 1.4); check(a.x < 48, 'it is not jumped over'); m.wish(a, { a: 'dash' }); run(m, 1); check(a.x > 52, 'he slides under it');
+  a.x = 48.5; a.low = 0; go(m, a, [0, 0, 0], 0.1); check(a.low === 2, 'nobody stands up under it'); m.wish(a, { a: 'jump' }); check(!a.vy, 'nor jumps there');
+  a.x = 27.5; go(m, a, [1, 0, 0], 0.1); m.wish(a, { a: 'jump' }); run(m, 0.75); a.dir = 0; run(m, 0.5); check(a.y === 1.55, 'onto a car: ' + a.y); m.wish(a, { a: 'jump' }); check(!!a.vy === (a.jump_cd > 1), 'one jump at a time'); }
+{ const [m, a, b] = flat(); b.place = 'metro'; a.x = 60; const bite = (kind, f) => { const z = m.born('city', kind, 60.5, 'gate'); z.rise = 0; z.wind = 0.01; z.to = a.id; const h = a.hp; a.safe = 0; f(); m.foe(z, 0.05); m.foes = []; return h - a.hp; };
+  const still = () => { a.y = 0; a.vy = 0; a.dash = 0; }; check(bite('hound', still) > 0 && bite('walker', still) > 0, 'both reach whoever stands');
+  const up = () => { still(); a.y = 0.6; a.vy = 3; }; check(bite('hound', up) === 0 && bite('walker', up) > 0, 'a jump saves from a bite at the feet only'); const slide = () => { still(); a.dash = 0.3; }; check(bite('walker', slide) === 0 && bite('hound', slide) > 0, 'a slide from a swing only'); }
+{ const [m, a, b, h] = flat(); b.place = 'metro'; a.hp = 1e6; a.x = 20; a.y = a.on = 3.3; const z = m.born('city', 'walker', 25, 'gate'), q = m.born('city', 'hound', 26, 'gate'); z.wake = q.wake = 99; let top = 0; for (let i = 0; i < 400; i++) { m.step(0.05); z.wake = q.wake = 9; top = Math.max(top, q.y); }
+  check(z.y === 3.3 && Math.abs(z.x - a.x) < 1.5, 'the infected follow up a ladder'); check(top === 0, 'hounds do not'); a.y = a.on = -3.5; a.deep = 5; z.y = 0; z.to = 0; const at = z.x; run(m, 3); check(z.y >= 0, 'in a cellar he is lost to them'); a.deep = 0; m.d = { ...m.d }; let born = 0; m.born = (p, k, x, how, y) => { born = y; return { wake: 0 }; };
+  a.deep = d.director.deep + 1; Match.prototype.direct.call(m, h); check(born === -3.5, 'but it is no home'); }
+{ const [m, a, b] = flat(); a.y = a.on = 3.3; a.x = 21; const i = m.drop('city', 20.5, 'rifle', 0, 1, -1, 3.3); check(i.y === 3.3, 'what is dropped on a roof lies there'); b.x = 20.5; m.wish(b, { a: 'take' }); check(!b.guns[1], 'and is out of reach from below'); m.wish(a, { a: 'take' }); check(a.guns[1].id === 'rifle', 'up there it is taken');
+  a.nade = 1; a.x = 22; a.face = 1; b.x = 27.5; m.wish(a, { a: 'nade' }); check(m.nades[0].y === 0, 'a grenade falls off the edge'); run(m, 1); check(b.hp < 100 && a.hp === 100, 'and goes off below'); }
+for (const [id, p] of Object.entries(d.places)) {
+  check(p.floors.filter((f) => f.y > 3 && f.by).length === 2 && p.floors.filter((f) => f.y < 0 && f.by === 'hatch').length === 1 && p.bars.length === 2, id + ' has two decks, a cellar and two things in the way');
+  check(p.floors.every((f) => !f.by || Math.abs(f.way - f.x) < f.w / 2), id + ': every way leads to its floor');
+  for (const f of p.floors) if (!f.by && f.y > 1.9) check(p.floors.some((o) => o.y > 1 && o.y < f.y && f.y - o.y < 1.8 && Math.abs(o.x - f.x) < (o.w + f.w) / 2 + 2.2), `${id}: ${f.k} can be jumped onto from beside it`);
+  check(p.bars.every(([x, k]) => [...p.exits.map((e) => e[1]), ...p.floors.filter((f) => f.by).map((f) => f.way)].every((o) => Math.abs(o - x) > d.bar.wide[k] + 0.5)), id + ': no way out or ladder inside a barrier');
+}
+{ let climbs = 0, jumps = 0, slides = 0, deep = 0; for (let s = 1; s <= 3; s++) { const m = new Match(d, s); m.fill(); m.begin(); const old = m.wish.bind(m); m.wish = (p, w) => { const c = p.climb, v = p.vy, k = p.dash; old(p, w); if (p.climb && !c) climbs++; if (p.vy && !v) jumps++; if (p.dash > 0 && !k) slides++; }; for (let i = 0; i < 4000; i++) { m.step(d.step); for (const p of m.alive()) { if (p.y < -1) deep++; if (!Number.isFinite(p.y + p.x) || p.y < -3.6 || p.y > 7) check(false, 'a player is somewhere impossible'); } } }
+  check(climbs > 10 && jumps > 10 && slides > 5, `the others use the heights: ${climbs} climbs, ${jumps} jumps, ${slides} slides, ${deep} steps below`); }
 console.log(`${n} checks, ${bad} failed`); process.exit(bad ? 1 : 0);

@@ -204,11 +204,12 @@ func pad(L: Dictionary, side: float, big: float) -> void:
 	L["fire"] = {"c": Vector2(1150 + side, 570), "r": 90 * big, "label": Words.t("ОГОНЬ") if not r.hand else "", "icon": "rate", "col": Color(0.88, 0.14, 0.18), "hold": true}
 	if r.hand:
 		L.fire.hidden = true
-	L["rdash"] = {"c": Vector2(988 + side, 622), "r": 48 * big, "label": Words.t("РЫВОК"), "icon": "dash", "col": Color(0.18, 0.88, 0.91), "wait": r._dash_cd / float(r.d.dash.every)}
+	L["rdash"] = {"c": Vector2(988 + side, 622), "r": 48 * big, "label": Words.t("ПОДКАТ"), "icon": "slide", "col": Color(0.18, 0.88, 0.91), "wait": r._dash_cd / float(r.d.dash.every)}
+	L["rjump"] = {"c": Vector2(1000 + side, 502), "r": 48 * big, "label": Words.t("ПРЫЖОК"), "icon": "jump", "col": Color(0.55, 0.85, 1.0), "wait": r._jump_cd / float(r.d.jump.every)}
 	if r.nade > 0:
-		L["rnade"] = {"c": Vector2(1000 + side, 504), "r": 46 * big, "label": "x%d" % r.nade, "icon": "flame", "col": Color(1.0, 0.5, 0.15)}
+		L["rnade"] = {"c": Vector2(1106 + side, 420), "r": 43 * big, "label": "x%d" % r.nade, "icon": "flame", "col": Color(1.0, 0.5, 0.15)}
 	if r.med > 0:
-		L["rmed"] = {"c": Vector2(1118 + side, 414), "r": 46 * big, "label": "x%d" % r.med, "icon": "medkit", "col": Color(0.3, 0.9, 0.4)}
+		L["rmed"] = {"c": Vector2(1216 + side, 420), "r": 43 * big, "label": "x%d" % r.med, "icon": "medkit", "col": Color(0.3, 0.9, 0.4)}
 	for i in range(3):
 		L["rslot%d" % i] = {"rect": Rect2(640.0 - 235.0 + i * 160.0, 636, 150, 76), "label": "", "hidden": true, "col": Color.WHITE}
 	var can: Array = r.acts()
@@ -335,7 +336,10 @@ func _buttons(ui: Control, main: Node3D, r: Node) -> void:
 		var words: String = c[1]
 		if c[0] == "go":
 			words = Words.t("ПЕРЕЙТИ: %s") % words
-		ui._fit(words, rc.get_center() + Vector2(0, 9), 25, rc.size.x - 28.0, Color.WHITE)
+		var pic: bool = c[2] in ["up", "down"]
+		if pic:
+			ui._icon(c[2], rc.position + Vector2(42, 35), 34.0)
+		ui._fit(words, rc.get_center() + Vector2(26 if pic else 0, 9), 25, rc.size.x - (96.0 if pic else 28.0), Color.WHITE)
 	if r.heal > 0.0:
 		var u: float = 1.0 - r.heal / float(r.d.medkit.time)
 		ui._pill(Rect2(500, 524, 280, 16), INK, 8.0)

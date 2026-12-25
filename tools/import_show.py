@@ -43,11 +43,15 @@ if __name__ == "__main__":
         im.crop((round(x - r), round(y * 1.0 - r * .75), round(x + r), round(y + r * 1.25))).resize((192, 192), Image.LANCZOS).save(os.path.join(ROOT, "assets/ui/avatars/%s.png" % n))
     if len(sys.argv) > 1:
         sys.exit()
-    for n, f in zip(("post", "arrow", "flare"), figures(cut(SRC + "signs.webp"), 3, 1)):
-        im = Image.fromarray(f[0])
-        im.thumbnail((420, 420), Image.LANCZOS)
-        im.save(STAGE + n + ".png")
+    # the plane, the signs of the road and the barrel, repainted in the night light of the backgrounds, on one sheet
+    from make_hero import key, figures as spread
+    for n, f in zip(("plane", "arrow", "flare", "post", "barrel"), spread(key(SRC + "night_stage.webp"), 5, row=False)):
+        im = Image.fromarray(f)
+        im.thumbnail((1500, 620) if n == "plane" else (420, 420) if n != "barrel" else (200, 260), Image.LANCZOS)
+        im.save((STAGE if n != "barrel" else os.path.join(ROOT, "assets/sprites/props/")) + n + ".png")
     for p in sorted(glob.glob(SRC + "stage_*.webp")):
+        if p.endswith("plane.webp"):
+            continue
         im = trim(cut(p))
         im.thumbnail((1500, 620), Image.LANCZOS)
         im.save(STAGE + os.path.basename(p)[6:-5] + ".png")

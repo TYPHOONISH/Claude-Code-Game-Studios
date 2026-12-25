@@ -4,6 +4,8 @@
 extends Node
 
 const MEDKIT := "res://assets/sprites/props/medkit.png"
+const LEAN := 0.5             # how far back he leans in a slide, and what lifts his knee out of the ground then
+const SLIP := 0.3
 const GRAB := 0.38            # seconds a thing flies into the pocket
 const Words := preload("res://src/words.gd")
 const HeroCast := preload("res://src/hero_cast.gd")
@@ -72,7 +74,16 @@ var _heard := 0.0
 var _again := 0.0
 var _asked := 0.0
 var _sent: Array = []
+var y := 0.0                   # my height: 0 the ground, more on a deck or a car, less in a cellar
+var vy := 0.0
+var climb: Array = []          # [where to, units a second] on a ladder, a lift, through a hatch
+var under := 0.0               # 0..1, the cellar is shown and the street is not
+var lifts := {}                # where the cage of a lift stands: its place on the lane -> height
+var _jump_cd := 0.0
+var _air := false
+var _ypath: Array = []
 var _path: Array = []          # where I was: [local s, x], to compare with what the server says about that moment
+var _tilt := 0.0               # of a shot the game aims for me
 var _pull := 0.0               # how far the server's word is from it: made up for little by little
 var _off := INF                # local s minus the clock of the match, on the quickest way
 var _wob := 0.0                # how late his words come at times
@@ -334,6 +345,12 @@ func _set_out() -> void:
 
 ## Shows place `id`; `first`: with the curtain, the hero and the rest of a new fight.
 func _enter(id: String, x: float, first: bool) -> void:
+	y = 0.0
+	vy = 0.0
+	climb = []
+	_air = false
+	_ypath.clear()
+	lifts.clear()
 	place = id
 	var world: String = d.places[id].world
 	for p in people.values():
@@ -415,6 +432,8 @@ func _seen(m: Dictionary) -> void:
 			_pull = 0.0
 		elif absf(_pull) < (0.3 if _way() != 0.0 else 0.06):
 			_pull = 0.0
+	if a.size() > 20 and _calm <= 0.0 and go == "":
+		_level(float(a[20]), a[21])
 	for e in m.get("e", []):                       # first what has happened to those who are here, then who is here: the dead are not in the list any more
 		if str(e[0]) != "born":
 			_event(e)
@@ -430,7 +449,7 @@ func _seen(m: Dictionary) -> void:
 		things = m.g
 		for t in things:                           # what jumps out of a chest that has just been opened
 			for q in marks:
-				if q[0] == "open" and q[2] > 2.2 and not old.has(t[0]) and absf(float(t[2]) - q[1]) < 3.0:
+				if q[0] == "open" and q[2] > 2.2 and not old.has(t[0]) and absf(float(t[2]) - q[1]) < 3.0 and absf(ty(t) - float(q[4])) < 0.8:
 					jumps[t[0]] = [q[1], 0.0]
 		nests = m.o
 		radio = int(m.r) == 1
@@ -466,13 +485,14 @@ func _crowd(list: Array) -> void:
 		var z: Array = there[e.rid]
 		there.erase(e.rid)
 		tread(e.path, clock, float(z[2]))
+		tread(e.ypath, clock, float(z[6]) if z.size() > 6 else 0.0)
 		e.face = int(z[3])
 		var hp: float = float(z[4]) / 100.0 * float(e.hpmax)
 		if hp < e.hp - 0.5:
 			e.flash = 0.08
 			if _shot_t < 0.5 and main.meta.s.set.numbers:
-				main._floater(e.x, 2.2 if not main.is_boss(e.kind) else 4.2, str(int(round(e.hp - hp))), Color(1.0, 0.9, 0.3))
-			main._blood(e.x, 1.4, 4)
+				main._floater(e.x, e.y + 2.2 if not main.is_boss(e.kind) else e.y + 4.2, str(int(round(e.hp - hp))), Color(1.0, 0.9, 0.3))
+			fxl_at(e.y, func() -> void: main._blood(e.x, 1.4, 4))
 			main.sfx.play("hit")
 		e.hp = maxf(1.0, hp)
 		if int(z[5]) == 1 and not e.wind:
@@ -483,7 +503,7 @@ func _crowd(list: Array) -> void:
 			e.atk = 0.4
 			e.slam = 0.0
 			if main.is_boss(e.kind):
-				main.fxl.slam(e.x + e.face * 1.4, 2.0)
+				fxl_at(e.y, func() -> void: main.fxl.slam(e.x + e.face * 1.4, 2.0))
 				main.sfx.play("slam")
 				main.shake = maxf(main.shake, 0.6)
 		e.wind = int(z[5]) == 1
@@ -495,7 +515,7 @@ func _stand(z: Array) -> Dictionary:
 	var kind: String = z[1]
 	var t: Dictionary = main.tuning[kind]
 	var e: Dictionary = main._put_enemy(kind, float(z[2]), float(t.get("height", 2.4)), Color.WHITE, float(d.foes[kind].hp))
-	e.merge({"rid": int(z[0]), "path": [[clock, e.x]], "walks": 0.0, "wind": false, "way": "", "age": 0.0}, true)
+	e.merge({"rid": int(z[0]), "path": [[clock, e.x]], "y": float(z[6]) if z.size() > 6 else 0.0, "ypath": [[clock, float(z[6]) if z.size() > 6 else 0.0]], "walks": 0.0, "wind": false, "way": "", "age": 0.0}, true)
 	e.face = int(z[3])
 	e.cd = 9.0
 	e.hp = maxf(1.0, float(z[4]) / 100.0 * e.hpmax)
@@ -509,16 +529,18 @@ func _others(list: Array) -> void:
 		there[id] = true
 		if not people.has(id):
 			marks = marks.filter(func(m: Array) -> bool: return m[0] != "lost" or m[3] != id)
-			people[id] = _puppet(id, float(q[1]))
+			people[id] = _puppet(id, float(q[1]), float(q[10]) if q.size() > 10 else 0.0)
 		var p: Dictionary = people[id]
 		p.gone = 0.0
 		tread(p.path, clock, float(q[1]))
+		tread(p.ypath, clock, float(q[10]) if q.size() > 10 else 0.0)
+		p.climb = q.size() > 11 and int(q[11]) == 1
 		p.face = int(q[2])
 		p.gun = str(q[3])
 		if int(q[4]) < p.hp:
 			p.hurt = 2.5
 			if _shot_t < 0.5 and main.meta.s.set.numbers:
-				main._floater(p.x, 2.9, str(int(p.hp) - int(q[4])), Color(1.0, 0.5, 0.35))
+				main._floater(p.x, p.y + 2.9, str(int(p.hp) - int(q[4])), Color(1.0, 0.5, 0.35))
 		p.hp = int(q[4])
 		p.dash = int(q[5]) == 2
 		p.moving = int(q[5]) == 1
@@ -533,12 +555,12 @@ func _others(list: Array) -> void:
 			if people[id].gone > 0.25:
 				if absf(people[id].x - main.hero_x) < float(d.sight) and go == "" and not _left.has(id):
 					marks = marks.filter(func(q: Array) -> bool: return q[0] != "lost" or q[3] != id)
-					marks.append(["lost", people[id].x, 3.0, id])       # last seen here
+					marks.append(["lost", people[id].x, 3.0, id, people[id].y])       # last seen here
 				people[id].node.queue_free()
 				people.erase(id)
 
 
-func _puppet(id: int, x: float) -> Dictionary:
+func _puppet(id: int, x: float, high := 0.0) -> Dictionary:
 	var w: Array = who.get(id, ["", "vesper", ""])
 	var h: Dictionary = main.coop._hero(w[1])
 	var sd: Dictionary = main.tuning.skins.get(w[2], {})
@@ -546,7 +568,7 @@ func _puppet(id: int, x: float) -> Dictionary:
 	root.setup(main.packs.look(String(sd.get("look", "")), String(h.look)), float(main.tuning.hero.height) * float(h.tall), Color(sd.dye) if sd.has("dye") else Color(0, 0, 0, 0))
 	main._add_shadow(root, float(main.tuning.hero.height) * 0.5)
 	main.add_child(root)
-	return {"id": id, "node": root, "x": x, "px": x, "path": [[clock, x]], "face": 1, "gun": "pistol", "hp": 100, "dash": false, "moving": false, "fire": false, "open": false, "aid": false, "low": 0, "slope": 0.0, "gone": 0.0, "hurt": 0.0, "cut": 0.0, "aim_t": 0.0, "name": name_of(id)}
+	return {"id": id, "node": root, "x": x, "px": x, "path": [[clock, x]], "y": high, "ypath": [[clock, high]], "climb": false, "face": 1, "gun": "pistol", "hp": 100, "dash": false, "moving": false, "fire": false, "open": false, "aid": false, "low": 0, "slope": 0.0, "gone": 0.0, "hurt": 0.0, "cut": 0.0, "aim_t": 0.0, "name": name_of(id)}
 
 
 func name_of(id: int) -> String:
@@ -559,9 +581,9 @@ func _event(e: Array) -> void:
 	var fxl: Node2D = main.fxl
 	match str(e[0]):
 		"shot": _shot(e)
-		"throw": _flying.append({"from": _place_of(int(e[1])), "to": float(e[2]), "t": 0.0})
+		"throw": _flying.append({"from": _place_of(int(e[1])), "to": float(e[2]), "t": 0.0, "y0": high_of(int(e[1])), "y1": float(e[3]) if e.size() > 3 else 0.0})
 		"boom":
-			fxl.boom(float(e[1]), 2.8)
+			fxl_at(float(e[2]) if e.size() > 2 else 0.0, func() -> void: fxl.boom(float(e[1]), 2.8))
 			sfx.play("boom")
 			main.shake = maxf(main.shake, 0.8)
 			main.bg_pic.flare(float(e[1]), 1.0, Color(1.0, 0.6, 0.2), 14.0, 6.0, 3.0)
@@ -575,12 +597,14 @@ func _event(e: Array) -> void:
 			for z in main.enemies.duplicate():
 				if z.rid == int(e[1]):
 					if _shot_t < 0.5 and main.meta.s.set.numbers and z.hp > 1.0:
-						main._floater(z.x, 2.2 if not main.is_boss(z.kind) else 4.2, str(int(round(z.hp))), Color(1.0, 0.9, 0.3))
+						main._floater(z.x, z.y + 2.2 if not main.is_boss(z.kind) else z.y + 4.2, str(int(round(z.hp))), Color(1.0, 0.9, 0.3))
 					_came(z)
 					z.hp = 0.0
+					fxl.base = z.y
 					if z.kind != "boss":
 						main._dismember(z, "shotgun" if _shot_t < 0.4 and main.sel == "shotgun" else "bullet")
 					fxl.gore(z.x, 2)
+					fxl.base = 0.0
 					sfx.play("gore")
 					sfx.play("zdie")
 					main._bury()
@@ -602,25 +626,27 @@ func _event(e: Array) -> void:
 			main.gun.hurt = maxf(main.gun.hurt, 0.5)
 			sfx.play("steam", 1.3, -6.0)
 		"healed":
-			fxl.sparkle(main.hero_x, 1.2, Color(0.4, 1.0, 0.5))
+			fxl.sparkle(main.hero_x, y + 1.2, Color(0.4, 1.0, 0.5))
 			sfx.play("heal")
 		"open":
 			var x := float(e[1])
-			marks.append(["open", x, 2.6, str(e[2])])
-			fxl.sparkle(x, 0.8, rare(1 if str(e[2]) == "chest" else 3))
-			fxl.dust(x, 0.0, 1.4)
+			var high := float(e[3]) if e.size() > 3 else 0.0
+			marks.append(["open", x, 2.6, str(e[2]), high])
+			fxl_at(high, func() -> void:
+				fxl.sparkle(x, 0.8, rare(1 if str(e[2]) == "chest" else 3))
+				fxl.dust(x, 0.0, 1.4))
 			if absf(x - main.hero_x) < 11.0:
 				sfx.play("chest")
 		"took":
 			var from: Array = []
 			for t in things:
-				if t[1] == str(e[1]) and (from.is_empty() or absf(float(t[2]) - main.hero_x) < absf(float(from[2]) - main.hero_x)):
+				if t[1] == str(e[1]) and absf(ty(t) - y) < 1.2 and (from.is_empty() or absf(float(t[2]) - main.hero_x) < absf(float(from[2]) - main.hero_x)):
 					from = t
 			grabs.append([str(e[1]), float(from[2]) if not from.is_empty() else main.hero_x, int(e[2]), 0.0])
 			if d.guns.has(str(e[1])):
 				_bow = 0.25
 			sfx.play("ammo" if str(e[1]) in ["ammo", "grenade", "armor"] else "heal" if str(e[1]) == "medkit" else "rack")
-			main._floater(main.hero_x, 3.4, thing(str(e[1])), rare(int(e[2])))
+			main._floater(main.hero_x, y + 3.4, thing(str(e[1])), rare(int(e[2])))
 		"load":
 			main.reload_d = float(e[1])
 			main.reload_t = main.reload_d
@@ -657,10 +683,11 @@ func _event(e: Array) -> void:
 			tell(line, Color(0.55, 1.0, 0.6) if by == me else Color(1, 1, 1, 0.9))
 			if by == me and dead != me:
 				sfx.play("combo", 1.2)
-				main._floater(main.hero_x, 3.9, Words.t("УСТРАНЁН"), Color(1.0, 0.8, 0.25))
+				main._floater(main.hero_x, y + 3.9, Words.t("УСТРАНЁН"), Color(1.0, 0.8, 0.25))
 			if people.has(dead):
 				var p: Dictionary = people[dead]
-				fxl.blood(p.x, 1.4, 14)
+				fxl_at(p.y, func() -> void: fxl.blood(p.x, 1.4, 14))
+				p.node.rotation.z = 0.0
 				sfx.play("fall")
 				people.erase(dead)
 				p.t = 0.0
@@ -718,15 +745,15 @@ func _shot(e: Array) -> void:
 	for h in e[6]:                                 # where it went in
 		for z in main.enemies:
 			if z.rid == int(h[0]):
-				main.fxl.strike(z.x - int(e[3]) * 0.3, 1.5, float(e[3]), str(e[2]))
+				main.fxl.strike(z.x - int(e[3]) * 0.3, z.y + 1.5, float(e[3]), str(e[2]))
 				if int(h[1]) == 1 and id == me:
-					main._floater(z.x, 3.3, Words.t("В ГОЛОВУ!"), Color(1.0, 0.45, 0.3))
+					main._floater(z.x, z.y + 3.3, Words.t("В ГОЛОВУ!"), Color(1.0, 0.45, 0.3))
 		if people.has(int(h[0])):
-			main.fxl.blood(people[int(h[0])].x, 1.5, 6, float(e[3]))
+			fxl_at(people[int(h[0])].y, func() -> void: main.fxl.blood(people[int(h[0])].x, 1.5, 6, float(e[3])))
 			if int(h[1]) == 1 and id == me:
-				main._floater(people[int(h[0])].x, 3.3, Words.t("В ГОЛОВУ!"), Color(1.0, 0.45, 0.3))
+				main._floater(people[int(h[0])].x, people[int(h[0])].y + 3.3, Words.t("В ГОЛОВУ!"), Color(1.0, 0.45, 0.3))
 		if int(h[0]) == me:
-			main.fxl.blood(main.hero_x, 1.5, 6, float(e[3]))
+			fxl_at(y, func() -> void: main.fxl.blood(main.hero_x, 1.5, 6, float(e[3])))
 	if id == me or not people.has(id):
 		return
 	var p: Dictionary = people[id]
@@ -734,14 +761,14 @@ func _shot(e: Array) -> void:
 	if str(e[2]) == "katana":
 		p.cut = main.SLASH_TIME
 		p.node.blade_up = not p.node.blade_up
-		main._arc_fx(p.x, int(e[3]), p.node.blade_up, "katana", p.low)
+		main._arc_fx(p.x, int(e[3]), p.node.blade_up, "katana", p.low, p.y)
 		main.shot_voice("katana", "katana", 0.95, -4.0)
 		return
 	p.node.hold(str(e[2]))
 	p.node.aim_now()
 	p.node.solve()
 	p.node.fired()
-	_round(x, int(e[3]), Vector2(x + int(e[3]) * p.node.muzzle.x, p.node.muzzle.y), float(e[5]), str(e[2]), str(e[2]), float(e[4]))
+	_round(x, int(e[3]), Vector2(x + int(e[3]) * p.node.muzzle.x, p.y + p.node.muzzle.y), float(e[5]), str(e[2]), str(e[2]), float(e[4]))
 	main.shot_voice(str(e[2]), str(e[2]), 0.95, -4.0)
 
 
@@ -749,14 +776,14 @@ func _shot(e: Array) -> void:
 func _round(x: float, face: int, mz: Vector2, s: float, id: String, art: String, far: float) -> void:
 	main.fxl.flash(mz.x, mz.y, float(face), id, art)
 	if id == "tesla":
-		main.fxl.bolt(mz, Vector2(x + face * maxf(far, 1.4), maxf(0.1, mz.y + s * far)), art)
+		main.fxl.bolt(mz, Vector2(x + face * maxf(far, 1.4), maxf(cellar_floor() + 0.1, mz.y + s * far)), art)
 		return
 	var t: Dictionary = main.tuning[id]
 	var n := int(t.get("pellets", 1))
 	for i in range(n):
 		var v := float(t.bullet_speed) * (randf_range(0.88, 1.12) if n > 1 else 1.0)
 		main.bullets.append({"x": x + face * 0.2, "x0": mz.x, "y": mz.y, "base": mz.y, "slope": s, "off": (randf() - 0.5) * 0.9 if n > 1 else 0.0, "v": face * v, "life": maxf(0.05, far / v), "age": 0.0, "gun": id, "dmg": 0.0,
-			"pierce": 1, "hit": main.enemies.duplicate(), "fake": true, "look": art})
+			"pierce": 1, "hit": main.enemies.duplicate(), "fake": true, "look": art, "floor": cellar_floor()})
 
 
 ## What a round from here would meet: [way, slope]. The same sum as Match.shoot on the server.
@@ -765,32 +792,204 @@ func ray(face: int, own: bool) -> Array:
 	var from := float(d.body.muzzle[low])
 	var line: Array = []
 	for e in main.enemies:
-		line.append([(e.x - main.hero_x) * face, float(d.foes[e.kind].tall), 0.8 if e.hpmax > 100.0 else 0.45, true])
+		line.append([(e.x - main.hero_x) * face, float(d.foes[e.kind].tall), 0.8 if e.hpmax > 100.0 else 0.45, true, e.y - y])
 	for p in people.values():
-		line.append([(p.x - main.hero_x) * face, float(d.body.tall[p.low]), 0.45, true])
+		line.append([(p.x - main.hero_x) * face, float(d.body.tall[p.low]), 0.45, true, p.y - y])
 	for x in nests:
-		line.append([(float(x) - main.hero_x) * face, 2.2, 0.8, true])
+		line.append([(float(x) - main.hero_x) * face, 2.2, 0.8, true, -y])
 	if not truck.is_empty():
-		line.append([(float(truck[0]) - main.hero_x) * face, 3.4, 2.4, true])
+		line.append([(float(truck[0]) - main.hero_x) * face, 3.4, 2.4, true, -y])
 	for x in covers:
-		line.append([(float(x) - main.hero_x) * face, float(d.cover.tall), float(d.cover.wide), false])
+		line.append([(float(x) - main.hero_x) * face, float(d.cover.tall), float(d.cover.wide), false, -y])
 	line.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var s := slope if own else 0.0
 	if not own:
 		for q in line:
 			if q[3] and q[0] > 0.0 and q[0] < float(w.range):
-				s = (q[1] * 0.62 - from) / maxf(0.8, q[0])
+				var up: float = (q[4] + q[1] * 0.62 - from) / maxf(0.8, q[0])
+				if absf(up) > float(d.aim.steep) or blocked(face, from, up, q[0]) < q[0]:
+					continue
+				s = up
 				break
+	var far := blocked(face, from, s, float(w.range))
 	for q in line:
-		if q[0] < (0.1 if not q[3] else -q[2]) or q[0] - q[2] > float(w.range):
+		if q[0] < (0.1 if not q[3] else -q[2]) or q[0] - q[2] > far:
 			continue
-		var y: float = from + s * maxf(0.0, q[0])
-		if y >= 0.0 and y <= q[1]:
+		var high: float = from + s * maxf(0.0, q[0]) - q[4]
+		if high >= 0.0 and high <= q[1]:
 			return [maxf(0.3, q[0] - (q[2] if not q[3] else 0.0)), s]
-	return [minf(float(w.range), from / -s) if s < 0.0 else float(w.range), s]
+	return [minf(far, (from + y - cellar_floor()) / -s) if s < 0.0 else far, s]
 
 
 # ---------------------------------------------------------------- a step of the fight
+## The height a thing on the ground lies at.
+static func ty(t: Array) -> float:
+	return float(t[4]) if t.size() > 4 else 0.0
+
+
+## Effects that stand on a floor of the height `at`.
+func fxl_at(at: float, what: Callable) -> void:
+	main.fxl.on_floor(at, what)
+
+
+func high_of(id: int) -> float:
+	return y if id == me else float(people[id].y) if people.has(id) else 0.0
+
+
+## How far the picture goes with me: a little up to a roof, all the way down into a cellar.
+func view_up() -> float:
+	return y * 0.5 if y >= 0.0 else y * 0.93
+
+
+## A slide is on one hip, leaning back.
+func lean_of(face: int, slides: bool) -> float:
+	return LEAN * face if slides else 0.0
+
+
+func _floors() -> Array:
+	return d.places[place].get("floors", []) if place != "" else []
+
+
+## The cellar at x, or nothing.
+func cellar(x: float) -> Dictionary:
+	for f in _floors():
+		if float(f.y) < 0.0 and absf(x - float(f.x)) < float(f.w) * 0.5 + 1.0:
+			return f
+	return {}
+
+
+## Where a round that goes down ends for me.
+func cellar_floor() -> float:
+	if y < -0.6:
+		for f in _floors():
+			if float(f.y) < 0.0:
+				return float(f.y)
+	return 0.0
+
+
+## The same sums as in server/royale.js: support, stair, barred, crammed, blocked, rise.
+func support(x: float, from: float) -> float:
+	var best := -99.0 if from < -0.6 else 0.0
+	for f in _floors():
+		var high := float(f.y)
+		if absf(x - float(f.x)) <= float(f.w) * 0.5 and high <= from + 0.06 and (from < -0.6) == (high < 0.0) and high > best:
+			best = high
+	return best if best > -50.0 else cellar_floor()
+
+
+func stair() -> Array:
+	for f in _floors():
+		if f.has("by") and absf(float(f.way) - main.hero_x) < float(d.climb.reach) and (absf(y) < 0.3 or absf(float(f.y) - y) < 0.3):
+			return [f, float(f.y) if absf(y) < 0.3 else 0.0]
+	return []
+
+
+func lift_at(x: float) -> Dictionary:
+	for f in _floors():
+		if f.get("by", "") == "lift" and absf(float(f.way) - x) < 1.2:
+			return f
+	return {}
+
+
+func _cage(x: float, at: float) -> void:
+	var f := lift_at(x)
+	if not f.is_empty():
+		lifts[f.way] = at
+
+
+func _mount(s: Array) -> void:
+	if s.is_empty():
+		return
+	climb = [s[1], float(d.climb[s[0].by])]
+	main.hero_x = float(s[0].way)
+	low = 0
+	_calm = maxf(_calm, absf(climb[0] - y) / climb[1] + lag * 2.0)
+
+
+func barred(to: float) -> float:
+	if y > 2.0 or y < -0.6:
+		return to
+	var x: float = main.hero_x
+	for b in d.places[place].get("bars", []):
+		var w := float(d.bar.wide[b[1]])
+		var s := signf(to - x)
+		if (y >= float(d.bar.over)) if b[1] == "low" else (_dash_t > 0.0 or low == 2):
+			continue
+		if (float(b[0]) - x) * s >= w - 0.001 and (float(b[0]) - to) * s < w:
+			return float(b[0]) - s * w
+	return to
+
+
+func crammed() -> bool:
+	if absf(y) >= 0.3 or place == "":
+		return false
+	for b in d.places[place].get("bars", []):
+		if b[1] == "high" and absf(float(b[0]) - main.hero_x) < float(d.bar.wide.high) - 0.01:
+			return true
+	return false
+
+
+func blocked(face: int, from: float, s: float, gap: float) -> float:
+	var far := gap
+	for f in _floors():
+		var h := float(f.y) - y
+		if float(f.y) < float(d.climb.solid) or s == 0.0:
+			continue
+		var g := (h - from) / s
+		if g > 0.0 and g < far and absf(main.hero_x + face * g - float(f.x)) < float(f.w) * 0.5:
+			far = g
+	return far
+
+
+## Can q on another floor be shot at from here?
+func clear(q: Dictionary) -> bool:
+	var from := float(d.body.muzzle[low])
+	var gap := absf(q.x - main.hero_x)
+	var s: float = (q.y - y + 1.3 - from) / maxf(0.8, gap)
+	return absf(s) <= float(d.aim.steep) and blocked(1 if q.x >= main.hero_x else -1, from, s, gap) >= gap
+
+
+func _rise(dt: float) -> void:
+	if not climb.is_empty():
+		y = move_toward(y, climb[0], climb[1] * dt)
+		_cage(main.hero_x, y)
+		if y == climb[0]:
+			climb = []
+		return
+	var s := support(main.hero_x, y)
+	if vy > 0.0 or y > s + 0.01:
+		var v := vy
+		vy -= float(d.jump.g) * dt
+		y += (v + vy) * 0.5 * dt
+		_air = true
+		if vy <= 0.0 and y <= s:
+			y = s
+			vy = 0.0
+	else:
+		y = s
+		vy = 0.0
+	if vy == 0.0 and _air:
+		_air = false
+		main.sfx.play("fall", 1.6, -9.0)
+		fxl_at(y, func() -> void:
+			for i in range(3):
+				main.fxl.dust(main.hero_x + randf_range(-0.4, 0.4), randf_range(-1.0, 1.0), 1.0))
+
+
+## The server's word about my height: small things are left to my own sum, a real difference is his.
+func _level(high: float, to: Variant) -> void:
+	if to != null:
+		if climb.is_empty():
+			y = high
+			climb = [float(to), 3.4]
+		return
+	if _ypath.is_empty():
+		y = high
+	elif absf(high - along(_ypath, now() - lag)) > 0.9 and vy == 0.0 and climb.is_empty():
+		y = high
+		_ypath.clear()
+
+
 func _slow() -> float:
 	return float(d.guns[main.sel].get("slow", 1.0)) * (0.45 if heal > 0.0 else 1.0)
 
@@ -802,11 +1001,11 @@ func _way() -> float:
 ## What can be done where I stand: [[wish, words, picture], ...], the nearest use first.
 func acts() -> Array:
 	var out: Array = []
-	if main.hp <= 0.0 or go != "" or place == "" or opening > 0.0:
+	if main.hp <= 0.0 or go != "" or place == "" or opening > 0.0 or not climb.is_empty():
 		return out
 	var near: Array = []
 	for t in things:
-		if (d.guns.has(t[1]) or d.chests.has(t[1])) and absf(float(t[2]) - main.hero_x) < 1.4 and (near.is_empty() or absf(float(t[2]) - main.hero_x) < absf(float(near[2]) - main.hero_x)):
+		if (d.guns.has(t[1]) or d.chests.has(t[1])) and absf(float(t[2]) - main.hero_x) < 1.4 and absf(ty(t) - y) < 0.8 and (near.is_empty() or absf(float(t[2]) - main.hero_x) < absf(float(near[2]) - main.hero_x)):
 			near = t
 	if not near.is_empty():
 		if d.chests.has(near[1]):
@@ -814,6 +1013,12 @@ func acts() -> Array:
 		else:
 			out.append(["take", Words.t("ВЗЯТЬ: %s") % thing(near[1]), String(near[1]), rare(int(near[3]))])
 	var p: Dictionary = d.places[place]
+	var s := stair()
+	if not s.is_empty() and vy == 0.0:
+		var up: bool = s[1] > y
+		out.append(["climb", Words.t("ЛИФТ") if s[0].by == "lift" else Words.t("НАВЕРХ") if up else Words.t("В ПОДВАЛ") if s[1] < -0.6 else Words.t("ВНИЗ"), "up" if up else "down", Color(0.75, 0.9, 1.0)])
+	if absf(y) > 0.3:
+		return out.slice(0, 2)
 	for e in p.exits:
 		if absf(float(e[1]) - main.hero_x) < float(d.pass.reach):
 			var shut: bool = zones.get(e[0], 0) > 2
@@ -848,8 +1053,18 @@ func _wishes() -> void:
 	for i in range(2):
 		if ui.consume("ract%d" % i) and i < can.size():
 			_say({"a": can[i][0]})
-			main.sfx.play({"go": "page", "hide": "wear"}.get(can[i][0], "click"), 0.9, -3.0)
-	if (ui.consume("rdash") or Input.is_physical_key_pressed(KEY_K)) and _dash_cd <= 0.0:
+			if can[i][0] == "climb":
+				_mount(stair())
+			main.sfx.play({"go": "page", "hide": "wear", "climb": "wear"}.get(can[i][0], "click"), 0.9, -3.0)
+	if (ui.consume("rjump") or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)) and _jump_cd <= 0.0 and vy == 0.0 and _dash_t <= 0.0 and climb.is_empty() and not crammed():
+		_say({"a": "jump"})
+		vy = float(d.jump.v)
+		_jump_cd = float(d.jump.every)
+		_calm = maxf(_calm, 0.75 + lag * 2.0)
+		low = 0
+		main.sfx.play("wear", 1.5, -2.0)
+		fxl_at(y, func() -> void: main.fxl.dust(main.hero_x, 0.0, 1.2))
+	if (ui.consume("rdash") or Input.is_physical_key_pressed(KEY_K)) and _dash_cd <= 0.0 and vy == 0.0 and climb.is_empty():
 		_say({"a": "dash"})
 		_dash_cd = float(d.dash.every)
 		_dash_t = float(d.dash.time)
@@ -857,7 +1072,7 @@ func _wishes() -> void:
 		low = 0
 		if _way() != 0.0:
 			main.hero_face = int(_way())
-		main.sfx.play("dash")
+		main.sfx.play("dash", 0.75)
 
 
 ## Called by main.step for every step of this mode.
@@ -886,6 +1101,7 @@ func step(dt: float) -> void:
 	_dash_cd = maxf(0.0, _dash_cd - dt)
 	_dash_t = maxf(0.0, _dash_t - dt)
 	_calm = maxf(0.0, _calm - dt)
+	_jump_cd = maxf(0.0, _jump_cd - dt)
 	go_cd = maxf(0.0, go_cd - dt)
 	_shot_t += dt
 	main.idle_t += dt
@@ -911,18 +1127,33 @@ func step(dt: float) -> void:
 			fire = main.fire_held()
 			aiming = fire
 	main.moving = way != 0.0 and _dash_t <= 0.0
-	if _dash_t > 0.0:
-		main.hero_x += main.hero_face * float(d.dash.speed) * dt
-		main.fxl.rush(main.hero_x, float(main.hero_face))
+	if vy != 0.0:
+		low = 0
+	elif crammed():
+		low = 2
+		if _dash_t > 0.0:                          # he slides on until he is through
+			_dash_t = maxf(_dash_t, dt * 1.5)
+	if not climb.is_empty():
+		main.moving = false
+	elif _dash_t > 0.0:
+		main.hero_x = barred(main.hero_x + main.hero_face * float(d.dash.speed) * dt)
+		fxl_at(y, func() -> void:
+			main.fxl.dust(main.hero_x - main.hero_face * 0.3, float(main.hero_face), 1.1))
 	elif way != 0.0:
 		main.hero_face = int(way)
-		main.hero_x += way * float(d.speed) * float(d.body.speed[low]) * _slow() * dt
+		main.hero_x = barred(main.hero_x + way * float(d.speed) * float(d.body.speed[low]) * _slow() * dt)
 	var some := _pull * (1.0 - exp(-dt * 7.0))      # evenly, not in jumps
 	_pull -= some
 	main.hero_x += some
 	for q in _path:
 		q[1] += some
 	main.hero_x = clampf(main.hero_x, 0.6, wide() - 0.6)
+	var pit := cellar(main.hero_x) if y < -0.6 else {}
+	if not pit.is_empty():
+		main.hero_x = clampf(main.hero_x, float(pit.x) - float(pit.w) * 0.5 + 0.6, float(pit.x) + float(pit.w) * 0.5 - 0.6)
+	_rise(dt)
+	tread(_ypath, now(), y)
+	under = move_toward(under, 1.0 if y < -0.6 else 0.0, dt * 4.0)
 	tread(_path, now(), main.hero_x)
 	_late = move_toward(_late, clampf(0.12 + _wob, 0.13, 0.4), dt * 0.1)
 	var side := 0
@@ -933,7 +1164,7 @@ func step(dt: float) -> void:
 		var near := _nearest()
 		if near != 0:
 			main.hero_face = near
-	if fire and _dash_t <= 0.0 and _cd <= 0.0 and main.reload_t <= 0.0:
+	if fire and _dash_t <= 0.0 and climb.is_empty() and _cd <= 0.0 and main.reload_t <= 0.0:
 		_fire()
 	_talk(int(way), fire, side, dt)
 	_bow = maxf(0.0, _bow - dt)
@@ -946,9 +1177,13 @@ func step(dt: float) -> void:
 		if _knock > 0.24 and opening > 0.0:
 			_knock = 0.0
 			main.sfx.play("rack", randf_range(0.7, 0.9), -8.0)
-			main.fxl.dust(main.hero_x + main.hero_face * 0.7, 0.0, 0.6)
-	main.gun.stance = low
-	main.gun.tilt = clampf(atan(slope if hand else 0.0), -0.6, 0.6) if aiming else 0.0
+			fxl_at(y, func() -> void: main.fxl.dust(main.hero_x + main.hero_face * 0.7, 0.0, 0.6))
+	main.gun.stance = 1 if _dash_t > 0.0 else low
+	main.gun.air = 0.12 if vy > 0.0 else 0.62 if vy < 0.0 else 0.0
+	main.gun.climb = not climb.is_empty() and climb[1] < 5.0
+	if main.gun.climb:
+		main.gun.phase = fposmod(y * 0.6, 1.0)
+	main.gun.tilt = clampf(atan(slope if hand else _tilt), -0.7, 0.6) if aiming else 0.0
 	var patch: bool = heal > 0.0 and way == 0.0 and not fire and _dash_t <= 0.0 and opening <= 0.0      # sees to his wounds on one knee
 	main.gun.busy = opening > 0.0 or _bow > 0.0 or patch
 	main.gun.aid = MEDKIT if patch else ""
@@ -963,7 +1198,7 @@ func _nearest() -> int:
 	var best := float(d.sight)
 	var out := 0
 	for q in main.enemies + people.values():
-		if absf(q.x - main.hero_x) < best:
+		if absf(q.x - main.hero_x) < best and (absf(q.y - y) < 1.0 or clear(q)):
 			best = absf(q.x - main.hero_x)
 			out = 1 if q.x >= main.hero_x else -1
 	return out
@@ -983,17 +1218,20 @@ func _fire() -> void:
 	if id == "katana":
 		main.slash_fx = main.SLASH_TIME
 		main.gun.blade_up = not main.gun.blade_up
-		main._arc_fx(main.hero_x, main.hero_face, main.gun.blade_up, art, low)
+		main._arc_fx(main.hero_x, main.hero_face, main.gun.blade_up, art, low, y)
 		return
 	_mag -= 1
 	main.clip[id] = _mag
+	var hit := ray(main.hero_face, hand)
+	_tilt = hit[1]
+	if not hand:
+		main.gun.tilt = clampf(atan(_tilt), -0.7, 0.6)
 	main._dress_gun()
 	main.gun.aim_now()
 	main.gun.solve()
 	main.gun.fired()
-	var hit := ray(main.hero_face, hand)
-	_round(main.hero_x, main.hero_face, Vector2(main.hero_x + main.hero_face * main.gun.muzzle.x, main.gun.muzzle.y), hit[1], id, art, hit[0])
-	main.fxl.brass(main.hero_x + main.hero_face * main.gun.eject.x, main.gun.eject.y, float(main.hero_face), main.gun.g.case)
+	_round(main.hero_x, main.hero_face, Vector2(main.hero_x + main.hero_face * main.gun.muzzle.x, y + main.gun.muzzle.y), hit[1], id, art, hit[0])
+	fxl_at(y, func() -> void: main.fxl.brass(main.hero_x + main.hero_face * main.gun.eject.x, main.gun.eject.y, float(main.hero_face), main.gun.g.case))
 	main.shake = maxf(main.shake, 0.3 if id == "shotgun" else 0.1)
 
 
@@ -1015,6 +1253,7 @@ func _crowd_step(dt: float) -> void:
 		e.walks = 0.18 if absf(x - e.x) > dt * 0.2 else maxf(0.0, e.walks - dt)      # his gait does not break off between two words
 		e.moving = e.walks > 0.0
 		e.x = x
+		e.y = along(e.ypath, c)
 		e.flash = maxf(0.0, e.flash - dt)
 		e.slam = maxf(0.0, e.slam - dt)
 		e.cd = maxf(0.0, e.cd - dt) if e.wind else 9.0
@@ -1053,7 +1292,7 @@ func _come(e: Dictionary, dt: float) -> void:
 				rig.strike = 0.0
 			elif was / float(d.director.rise.roof) < 0.5:
 				var near := absf(e.x - main.hero_x) < 9.0
-				main.fxl.slam(e.x, 2.2 if e.kind == "boss" else 1.1)
+				fxl_at(e.y, func() -> void: main.fxl.slam(e.x, 2.2 if e.kind == "boss" else 1.1))
 				if near:
 					main.sfx.play("slam", 1.0 if e.kind == "boss" else 1.5, 0.0 if e.kind == "boss" else -9.0)
 					main.shake = maxf(main.shake, 0.7 if e.kind == "boss" else 0.18)
@@ -1090,6 +1329,8 @@ func _came(e: Dictionary) -> void:
 ## Down behind a cover I do not see past it (the server does not tell me either).
 func behind(side: float) -> float:
 	var best := INF
+	if absf(y) > 0.8:
+		return best
 	for x in covers:
 		var off := (float(x) - float(main.hero_x)) * side
 		if low > 0 and off > 0.0 and off < float(d.cover.veil):
@@ -1124,17 +1365,25 @@ func _people_step(dt: float) -> void:
 		p.cut = maxf(0.0, p.cut - dt)
 		p.aim_t = maxf(0.0, p.aim_t - dt)
 		var g: Node3D = p.node
-		g.position = Vector3(p.x, 0.0, -0.03)
+		var was: float = p.y
+		p.y = along(p.ypath, c)
+		g.position = Vector3(p.x, p.y + (SLIP if p.dash else 0.0), -0.03)
+		g.rotation.z = lean_of(p.face, p.dash)
+		var flies: bool = not p.climb and absf(p.y - support(p.x, p.y + 0.1)) > 0.12
+		g.air = (0.12 if p.y > was else 0.62) if flies else 0.0
+		g.climb = p.climb and lift_at(p.x).is_empty()
+		if p.climb:
+			g.phase = fposmod(p.y * 0.6, 1.0)
+			_cage(p.x, p.y)
 		g.scale.x = float(p.face)
 		g.hold("" if p.gun == "katana" else p.gun)
 		g.hold_blade("katana" if p.gun == "katana" else "")
-		g.stance = p.low
+		g.stance = 1 if p.dash else p.low
 		g.busy = p.open or p.aid
 		g.aid = MEDKIT if p.aid else ""
 		g.tilt = clampf(atan(p.slope), -0.6, 0.6)
 		g.cut = 1.0 - p.cut / main.SLASH_TIME
 		g.aim = move_toward(g.aim, 1.0 if p.fire or p.aim_t > 0.0 else 0.0, dt * 8.0)
-		g.dash = move_toward(g.dash, 1.0 if p.dash else 0.0, dt * 9.0)
 		g.tick(dt, p.moving, (p.x - p.px) * p.face)
 		g.events.clear()
 		p.px = p.x
@@ -1146,7 +1395,7 @@ func _flights(dt: float) -> void:
 	for n in _flying:
 		n.t += dt
 		var u: float = minf(1.0, float(n.t) / 0.6)
-		main.nades.append({"x": lerpf(n.from, n.to, u), "y": 1.4 * (1.0 - u) + sin(u * PI) * 2.0, "t": n.t})
+		main.nades.append({"x": lerpf(n.from, n.to, u), "y": lerpf(n.y0, n.y1, u) + 1.4 * (1.0 - u) + sin(u * PI) * 2.0, "t": n.t})
 	_flying = _flying.filter(func(n: Dictionary) -> bool: return n.t < float(d.grenade.fuse) + 0.1)
 
 

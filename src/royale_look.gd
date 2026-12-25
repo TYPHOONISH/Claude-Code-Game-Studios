@@ -24,7 +24,8 @@ const FOOT := 0.76            # how much of the light is left at the ground
 const HIGH := {"stone": [1.95], "bin": [1.85], "tyres": [1.85], "bags": [1.85], "crate": [1.85], "block": [1.85], "cart": [2.0], "vend": [1.9],
 	"cargo": [1.85], "bed": [1.9], "ticket": [1.9], "pipe": [1.8], "gate": [3.7], "tunnel": [3.5], "bridge": [3.6], "metro": [3.3], "door": [3.5],
 	"shut": [2.9], "burst": [2.9], "bush": [2.5], "tarp": [2.6], "nest": [1.9], "radio": [2.6], "truck": [3.3], "parachute": [3.4], "supply": [1.25], "chest": [1.05], "chest_open": [1.45], "vault": [1.1], "vault_open": [1.5],
-	"hole": [0.62, -0.3], "growth": [1.5, 2.2]}
+	"hole": [0.62, -0.3], "growth": [1.5, 2.2],
+	"scaffold": [3.5], "roof": [3.5], "gallery": [3.5], "balcony": [3.5], "span": [3.4], "car": [1.62], "van": [2.55], "boxes": [1.5], "ladder": [3.9], "lift": [3.3], "hatch": [0.95, -0.12], "low": [1.2], "high": [2.45], "cellar": [4.42, -0.36], "basement": [4.42, -0.36]}
 
 var _shield := 0.0            # the light round whoever has just come
 var _c: CanvasItem
@@ -74,8 +75,8 @@ func _box(x: float, l: float, b: float, w: float, h: float, col: Color, line := 
 	_c.draw_rect(Rect2(at(x + l + w * 0.72, b + h - 0.04), Vector2(w * 0.28 - 0.04, h - 0.08) * U), Color(0, 0, 0, 0.18))
 
 
-func _shade(x: float, w: float) -> void:
-	_c.draw_texture_rect(Living.puff(), Rect2(at(x, 0.0) + Vector2(-w * U * 0.6, -16), Vector2(w * U * 1.2, 34)), false, Color(0, 0, 0, 0.6))
+func _shade(x: float, w: float, y := 0.0) -> void:
+	_c.draw_texture_rect(Living.puff(), Rect2(at(x, y) + Vector2(-w * U * 0.6, -16), Vector2(w * U * 1.2, 34)), false, Color(0, 0, 0, 0.6))
 
 
 ## Behind the fighters.
@@ -95,6 +96,8 @@ func behind(c: CanvasItem, r: Node, clock: float) -> void:
 		_c.draw_set_transform(Vector2.ZERO)
 	for x in p.doors:
 		_door(x, r, clock)
+	for f in p.get("floors", []):
+		_floor(f, r)
 	for e in p.exits:
 		_exit(e, r, clock)
 	for x in r.nests:
@@ -103,11 +106,62 @@ func behind(c: CanvasItem, r: Node, clock: float) -> void:
 		_radio(float(p.radio), r.radio, clock)
 	if not r.truck.is_empty():
 		_truck(r.truck, clock)
+	if r.under > 0.0:
+		_below(p, r)
 	for m in r.marks:
-		if m[0] == "open":
-			_opened(m[3], m[1], m[2], clock)
+		if m[0] == "open" and level(m[4], r):
+			_opened(m[3], m[1], m[2], clock, m[4])
 	for t in r.things:
-		_thing(t, r, clock)
+		if level(r.ty(t), r):
+			_thing(t, r, clock)
+
+
+## From the street nobody looks into a cellar, and from a cellar nobody sees the street.
+func level(y: float, r: Node) -> bool:
+	return (y < -0.6) == (r.under > 0.5)
+
+
+## A deck with its ladder or lift, a car, the hatch of a cellar.
+func _floor(f: Dictionary, r: Node) -> void:
+	var x := float(f.x)
+	if float(f.y) < 0.0:
+		_pic("hatch", float(f.way), 0.0, Color(1.35, 1.3, 1.25))
+		_way(float(f.way), 1.25, 1.0, r)
+		return
+	_shade(x, float(f.w))
+	_pic(f.k, x)
+	match f.get("by", ""):
+		"ladder":
+			_pic("ladder", float(f.way), 0.0, Color(1.7, 1.6, 1.5))
+			_way(float(f.way), 4.4, -1.0, r)
+		"lift":
+			var up := float(r.lifts.get(f.way, 0.0))
+			for q in [-0.62, 0.62]:                # its ropes
+				_c.draw_line(at(float(f.way) + q, 13.0), at(float(f.way) + q, up + 3.2), INK, 8.0)
+				_c.draw_line(at(float(f.way) + q, 13.0), at(float(f.way) + q, up + 3.2), Color(0.34, 0.32, 0.36), 4.0)
+			_pic("lift", float(f.way), up, Color(1.25, 1.25, 1.25))
+
+
+## A small arrow that says: here is a way up or down. It is seen from close by only.
+func _way(x: float, y: float, down: float, r: Node) -> void:
+	var a := clampf(1.6 - absf(x - r.main.hero_x) * 0.2, 0.0, 0.9)
+	if a <= 0.0 or absf(r.y) > 0.3:
+		return
+	var p := at(x, y) + Vector2(0, 7.0 * sin(r.clock * 4.0))
+	var tip := PackedVector2Array([p + Vector2(-17, -10 * down), p + Vector2(17, -10 * down), p + Vector2(0, 14 * down)])
+	_c.draw_colored_polygon(tip, Color(1.0, 0.82, 0.3, a))
+	tip.append(tip[0])
+	_c.draw_polyline(tip, Color(INK, a), 4.0, true)
+
+
+## The cellar I am in: the street over it goes dark, the room stands out of the earth.
+func _below(p: Dictionary, r: Node) -> void:
+	var cam: float = r.main.cam.position.x
+	_c.draw_rect(Rect2(at(cam - 16.0, 14.0), Vector2(32, 24) * U), Color(0.035, 0.03, 0.045, minf(1.0, r.under * 1.2)))
+	for f in p.get("floors", []):
+		if float(f.y) < 0.0:
+			_pic(f.k, float(f.x), float(f.y), Color(1.25, 1.25, 1.25, r.under))
+			_pic("ladder", float(f.way), float(f.y), Color(0.9, 0.9, 0.9, r.under))
 
 
 func _door(x: float, r: Node, clock: float) -> void:
@@ -249,25 +303,25 @@ func _bar(x: float, left: float) -> void:
 
 
 ## A closed chest; the rare one glows and now and then moves its lid.
-func _chest(id: String, x: float, r: Node, clock: float) -> void:
+func _chest(id: String, x: float, r: Node, clock: float, y := 0.0) -> void:
 	var fine := id != "chest"
 	var col := Color(0.45, 1.0, 0.5) if fine else Color(1.0, 0.8, 0.35)
 	var knock := maxf(0.0, sin(clock * 1.7 + x)) ** 24
 	var busy := 0.0                                # somebody is at it: the lid jumps, light comes out of the crack
-	if r.opening > 0.0 and absf(x - r.main.hero_x) < 1.6:
+	if r.opening > 0.0 and absf(x - r.main.hero_x) < 1.6 and absf(y - r.y) < 0.8:
 		busy = 0.3 + 0.7 * float(r.opening)
 	for q in r.people.values():
-		if q.open and absf(x - q.x) < 1.6:
+		if q.open and absf(x - q.x) < 1.6 and absf(y - q.y) < 0.8:
 			busy = maxf(busy, 0.6)
-	_shade(x, 1.3)
-	_c.draw_texture_rect(Living.puff(), Rect2(at(x, 0.6) - Vector2(120, 85) * (1.0 + 0.5 * busy), Vector2(240, 170) * (1.0 + 0.5 * busy)), false, Color(col, 0.3 + 0.1 * sin(clock * 2.4 + x) + 0.4 * busy))
+	_shade(x, 1.3, y)
+	_c.draw_texture_rect(Living.puff(), Rect2(at(x, y + 0.6) - Vector2(120, 85) * (1.0 + 0.5 * busy), Vector2(240, 170) * (1.0 + 0.5 * busy)), false, Color(col, 0.3 + 0.1 * sin(clock * 2.4 + x) + 0.4 * busy))
 	if busy > 0.0:
-		_rays(at(x, 0.72), col, busy * 0.55, 60.0 + 80.0 * busy, clock)
-	_pic(id, x, 0.05 * knock + 0.09 * busy * absf(sin(clock * 21.0)), LOOT, 0.05 * knock * sin(clock * 40.0) + 0.07 * busy * sin(clock * 34.0))
+		_rays(at(x, y + 0.72), col, busy * 0.55, 60.0 + 80.0 * busy, clock)
+	_pic(id, x, y + 0.05 * knock + 0.09 * busy * absf(sin(clock * 21.0)), LOOT, 0.05 * knock * sin(clock * 40.0) + 0.07 * busy * sin(clock * 34.0))
 
 
 ## The first moments of an open chest: the lid flies back, light shoots out, then it fades. left: seconds it still stands.
-func _opened(kind: String, x: float, left: float, clock: float) -> void:
+func _opened(kind: String, x: float, left: float, clock: float, y := 0.0) -> void:
 	var age := 2.6 - left
 	var fine := kind != "chest"
 	var col := Color(0.45, 1.0, 0.5) if fine else Color(1.0, 0.8, 0.35)
@@ -275,10 +329,10 @@ func _opened(kind: String, x: float, left: float, clock: float) -> void:
 	var pop := 1.0 + 0.35 * exp(-age * 7.0) * cos(age * 22.0)
 	var lit := maxf(0.0, 1.0 - age / 1.3)
 	if lit > 0.0:
-		_rays(at(x, 0.8), col, lit, 150.0 + 140.0 * minf(1.0, age * 4.0), clock)
-		_c.draw_texture_rect(Living.puff(), Rect2(at(x, 0.9) - Vector2(190, 160), Vector2(380, 320)), false, Color(col, 0.6 * lit))
-	_shade(x, 1.3)
-	_pic("vault_open" if fine else "chest_open", x, 0.0, Color(LOOT, a), 0.0, pop)
+		_rays(at(x, y + 0.8), col, lit, 150.0 + 140.0 * minf(1.0, age * 4.0), clock)
+		_c.draw_texture_rect(Living.puff(), Rect2(at(x, y + 0.9) - Vector2(190, 160), Vector2(380, 320)), false, Color(col, 0.6 * lit))
+	_shade(x, 1.3, y)
+	_pic("vault_open" if fine else "chest_open", x, y, Color(LOOT, a), 0.0, pop)
 
 
 ## Beams out of one point, upwards.
@@ -292,7 +346,7 @@ func _rays(p: Vector2, col: Color, a: float, far: float, clock: float) -> void:
 ## In front of everybody: the ring over the chest I am at, and what flies into my pocket.
 func _loot(r: Node) -> void:
 	if r.opening > 0.0:
-		var p := at(r.main.hero_x + r.main.hero_face * 0.7, 2.05)
+		var p := at(r.main.hero_x + r.main.hero_face * 0.7, r.y + 2.05)
 		_c.draw_circle(p, 27.0, Color(0.06, 0.04, 0.1, 0.8))
 		_c.draw_arc(p, 21.0, -PI * 0.5, -PI * 0.5 + TAU * float(r.opening), 32, Color(1.0, 0.82, 0.3), 9.0, true)
 	for q in r.grabs:
@@ -302,7 +356,7 @@ func _loot(r: Node) -> void:
 		var pic: Texture2D = r.main.ui._item_icon(id) if gun else HeroCast.picture("res://assets/sprites/icons/armor.png" if id == "armor" else PROPS + id + ".png")
 		if pic == null:
 			continue
-		var p := at(lerpf(q[1], r.main.hero_x, u * u), lerpf(0.45, 1.5, u) + sin(u * PI) * 0.8)
+		var p := at(lerpf(q[1], r.main.hero_x, u * u), r.y + lerpf(0.45, 1.5, u) + sin(u * PI) * 0.8)
 		var k := (110.0 if gun else 66.0) / maxf(pic.get_width(), pic.get_height()) * (1.15 - 0.75 * u * u)
 		_c.draw_set_transform(p, (-PI * 0.5 if gun else 0.0) + u * 2.6 * signf(r.main.hero_x - q[1] + 0.01), Vector2(k, k))
 		_c.draw_texture(pic, -pic.get_size() * 0.5, Color(1, 1, 1, 1.0 - maxf(0.0, u - 0.75) * 3.0))
@@ -313,19 +367,20 @@ func _thing(t: Array, r: Node, clock: float) -> void:
 	var id := String(t[1])
 	var x := float(t[2])
 	if r.d.chests.has(id):
-		_chest(id, x, r, clock)
+		_chest(id, x, r, clock, r.ty(t))
 		return
-	var y := 0.42 + 0.07 * sin(clock * 2.6 + x)
+	var base: float = r.ty(t)
+	var y := base + 0.42 + 0.07 * sin(clock * 2.6 + x)
 	if r.jumps.has(t[0]):
 		var u: float = minf(1.0, float(r.jumps[t[0]][1]) / 0.55)
 		x = lerpf(r.jumps[t[0]][0], x, u)
 		y += sin(u * PI) * 1.7 + 0.5 * (1.0 - u)
 	var gun: bool = r.d.guns.has(id)
 	var col: Color = r.rare(int(t[3])) if gun else {"medkit": Color(1.0, 0.4, 0.42), "armor": Color(0.4, 0.7, 1.0)}.get(id, Color(1.0, 0.8, 0.35))
-	_c.draw_texture_rect(Living.puff(), Rect2(at(x, 0.4) - Vector2(85, 70), Vector2(170, 140)), false, Color(col, 0.4))
+	_c.draw_texture_rect(Living.puff(), Rect2(at(x, base + 0.4) - Vector2(85, 70), Vector2(170, 140)), false, Color(col, 0.4))
 	if gun:
-		var high := 1.2 + 0.55 * int(t[3])
-		_c.draw_polygon(PackedVector2Array([at(x - 0.3, 0.05), at(x + 0.3, 0.05), at(x + 0.12, high), at(x - 0.12, high)]), PackedColorArray([Color(col, 0.5), Color(col, 0.5), Color(col, 0.0), Color(col, 0.0)]))
+		var high := base + 1.2 + 0.55 * int(t[3])
+		_c.draw_polygon(PackedVector2Array([at(x - 0.3, base + 0.05), at(x + 0.3, base + 0.05), at(x + 0.12, high), at(x - 0.12, high)]), PackedColorArray([Color(col, 0.5), Color(col, 0.5), Color(col, 0.0), Color(col, 0.0)]))
 		var tex: Texture2D = r.main.ui._item_icon(id)
 		if tex != null:
 			var k := minf(135.0 / tex.get_height(), 58.0 / tex.get_width())
@@ -346,10 +401,14 @@ func before(c: CanvasItem, r: Node, clock: float) -> void:
 	if r.place == "":
 		return
 	var p: Dictionary = r.d.places[r.place]
-	for x in r.covers:
-		_cover(float(x), COVER[r.place])
-	for x in p.hide:
-		_bush(float(x), r, clock)
+	if r.under < 0.5:
+		for x in r.covers:
+			_cover(float(x), COVER[r.place])
+		for b in p.get("bars", []):
+			_shade(float(b[0]), 1.8 if b[1] == "low" else 4.0)
+			_pic(b[1], float(b[0]))
+		for x in p.hide:
+			_bush(float(x), r, clock)
 	for q in r.marks:
 		if q[0] == "hole":
 			for i in range(5):
@@ -370,7 +429,7 @@ func before(c: CanvasItem, r: Node, clock: float) -> void:
 		_c.draw_arc(Vector2.ZERO, 95.0 + 12.0 * sin(clock * 6.0), 0.0, TAU, 40, Color(1.0, 0.8, 0.3, 0.9), 8.0)
 		_c.draw_set_transform(Vector2.ZERO)
 	for q in r.people.values():                    # the name and what is left of whoever I have hurt
-		var top := at(q.x, float(r.d.body.tall[q.low]) + 0.35)
+		var top := at(q.x, q.y + float(r.d.body.tall[q.low]) + 0.35)
 		var f: Font = r.main.ui.font
 		_c.draw_string_outline(f, top + Vector2(-120, 0), q.name, HORIZONTAL_ALIGNMENT_CENTER, 240, 24, 7, INK)
 		_c.draw_string(f, top + Vector2(-120, 0), q.name, HORIZONTAL_ALIGNMENT_CENTER, 240, 24, Color(1.0, 0.55, 0.5))
@@ -380,7 +439,7 @@ func before(c: CanvasItem, r: Node, clock: float) -> void:
 	_shield = move_toward(_shield, 1.0 if r.safe else 0.0, 0.06)
 	if _shield > 0.0 and r.main.hp > 0.0:
 		var tall: float = float(r.d.body.tall[r.low])
-		var mid := at(r.main.hero_x, tall * 0.5)
+		var mid := at(r.main.hero_x, r.y + tall * 0.5)
 		var size := absf(at(0.0, 0.0).y - at(0.0, tall).y) * 0.62
 		_c.draw_set_transform(mid, 0.0, Vector2(0.8 if r.low < 2 else 2.2, 1.0))
 		_c.draw_circle(Vector2.ZERO, size, Color(0.35, 0.85, 1.0, 0.10 * _shield))
@@ -471,9 +530,9 @@ func _fog(r: Node, clock: float) -> void:
 		if q[0] == "lost":
 			var u: float = clampf(q[2], 0.0, 1.0)
 			var f: Font = r.main.ui.font
-			_c.draw_texture_rect(Living.puff(), Rect2(at(q[1], 1.4) - Vector2(80, 150), Vector2(160, 300)), false, Color(1.0, 0.45, 0.4, 0.28 * u))
-			_c.draw_string_outline(f, at(q[1], 1.3) - Vector2(60, 0), "?", HORIZONTAL_ALIGNMENT_CENTER, 120, 86, 14, Color(INK, u))
-			_c.draw_string(f, at(q[1], 1.3) - Vector2(60, 0), "?", HORIZONTAL_ALIGNMENT_CENTER, 120, 86, Color(1.0, 0.62, 0.55, u))
+			_c.draw_texture_rect(Living.puff(), Rect2(at(q[1], q[4] + 1.4) - Vector2(80, 150), Vector2(160, 300)), false, Color(1.0, 0.45, 0.4, 0.28 * u))
+			_c.draw_string_outline(f, at(q[1], q[4] + 1.3) - Vector2(60, 0), "?", HORIZONTAL_ALIGNMENT_CENTER, 120, 86, 14, Color(INK, u))
+			_c.draw_string(f, at(q[1], q[4] + 1.3) - Vector2(60, 0), "?", HORIZONTAL_ALIGNMENT_CENTER, 120, 86, Color(1.0, 0.62, 0.55, u))
 
 
 ## Where my own round would go.
@@ -481,8 +540,8 @@ func _laser(r: Node, clock: float) -> void:
 	if not r.aiming or not r.hand or float(r.d.guns[r.main.sel].mag) <= 0.0:
 		return
 	var h: Array = r.ray(r.main.hero_face, true)
-	var from := at(r.main.hero_x + r.main.hero_face * r.main.gun.muzzle.x, r.main.gun.muzzle.y)
-	var to := at(r.main.hero_x + r.main.hero_face * h[0], maxf(0.05, float(r.d.body.muzzle[r.low]) + h[1] * h[0]))
+	var from := at(r.main.hero_x + r.main.hero_face * r.main.gun.muzzle.x, r.y + r.main.gun.muzzle.y)
+	var to := at(r.main.hero_x + r.main.hero_face * h[0], maxf(r.cellar_floor() + 0.05, r.y + float(r.d.body.muzzle[r.low]) + h[1] * h[0]))
 	_c.draw_line(from, to, Color(1.0, 0.2, 0.2, 0.32), 5.0)
 	_c.draw_circle(to, 9.0 + 2.0 * sin(clock * 12.0), Color(1.0, 0.3, 0.25, 0.9))
 

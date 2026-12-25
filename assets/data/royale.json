@@ -12,10 +12,11 @@
  "sight_fog": 7,
  "heard": 22,
  "dash": {
-  "speed": 14,
-  "time": 0.22,
+  "speed": 9.0,
+  "time": 0.42,
   "every": 2.5,
-  "safe": 0.25
+  "safe": 0.25,
+  "tall": 1.1
  },
  "pass": {
   "time": 0.9,
@@ -143,7 +144,8 @@
   "dmg": 62,
   "r": 2.6,
   "throw": 5.5,
-  "fuse": 0.8
+  "fuse": 0.8,
+  "high": 2.6
  },
  "medkit": {
   "heal": 45,
@@ -155,18 +157,41 @@
   "chest": {
    "share": 80,
    "least": 0,
-   "small": [["medkit", "ammo", "ammo", "armor", "grenade"]]
+   "small": [
+    [
+     "medkit",
+     "ammo",
+     "ammo",
+     "armor",
+     "grenade"
+    ]
+   ]
   },
   "vault": {
    "share": 20,
    "least": 2,
-   "small": ["medkit", ["armor", "grenade"]]
+   "small": [
+    "medkit",
+    [
+     "armor",
+     "grenade"
+    ]
+   ]
   },
   "supply": {
    "share": 0,
    "least": 2,
-   "guns": ["rifle", "minigun", "plasma", "tesla"],
-   "small": ["armor", "medkit", "ammo"]
+   "guns": [
+    "rifle",
+    "minigun",
+    "plasma",
+    "tesla"
+   ],
+   "small": [
+    "armor",
+    "medkit",
+    "ammo"
+   ]
   }
  },
  "most": {
@@ -185,7 +210,9 @@
    "dmg": 9,
    "every": 1.3,
    "reach": 1.2,
-   "tall": 2.75
+   "tall": 2.75,
+   "up": 1.7,
+   "climb": 1.3
   },
   "runner": {
    "hp": 28,
@@ -193,7 +220,9 @@
    "dmg": 7,
    "every": 1.0,
    "reach": 1.1,
-   "tall": 2.7
+   "tall": 2.7,
+   "up": 1.7,
+   "climb": 2.4
   },
   "hound": {
    "hp": 24,
@@ -201,7 +230,9 @@
    "dmg": 6,
    "every": 0.9,
    "reach": 1.1,
-   "tall": 1.85
+   "tall": 1.85,
+   "up": 0.8,
+   "low": true
   },
   "krasnukh": {
    "hp": 170,
@@ -210,7 +241,9 @@
    "every": 1.8,
    "reach": 1.6,
    "big": true,
-   "tall": 3.75
+   "tall": 3.75,
+   "up": 2.5,
+   "climb": 0.9
   },
   "boss": {
    "hp": 1700,
@@ -220,14 +253,19 @@
    "reach": 2.4,
    "big": true,
    "boss": true,
-   "tall": 4.7
+   "tall": 4.7,
+   "up": 3.8,
+   "low": true
   }
  },
  "director": {
   "all": 80,
   "place": 14,
   "look": 1.0,
-  "calm": [9, 16],
+  "calm": [
+   9,
+   16
+  ],
   "apart": 6.5,
   "rise": {
    "hole": 1.5,
@@ -240,7 +278,12 @@
   "base": 2,
   "per_player": 1.6,
   "per_min": 0.45,
-  "zone": [0, 1, 3, 4],
+  "zone": [
+   0,
+   1,
+   3,
+   4
+  ],
   "see": 9,
   "nest": {
    "hp": 130,
@@ -250,24 +293,68 @@
   "horde": {
    "n": 8,
    "every": 150
-  }
+  },
+  "deep": 22
  },
  "zone": {
-  "names": ["Безопасно", "Предупреждение", "Заражение", "Критическое заражение"],
-  "dmg": [0, 0, 2, 7],
-  "grace": [0, 0, 7, 2],
-  "angry": [1, 1, 1.2, 1.4],
+  "names": [
+   "Безопасно",
+   "Предупреждение",
+   "Заражение",
+   "Критическое заражение"
+  ],
+  "dmg": [
+   0,
+   0,
+   2,
+   7
+  ],
+  "grace": [
+   0,
+   0,
+   7,
+   2
+  ],
+  "angry": [
+   1,
+   1,
+   1.2,
+   1.4
+  ],
   "warn": 50,
   "worse": 60,
-  "times": [100, 165, 225, 285, 345, 400, 455, 510, 565, 620, 670],
+  "times": [
+   100,
+   165,
+   225,
+   285,
+   345,
+   400,
+   455,
+   510,
+   565,
+   620,
+   670
+  ],
   "final": 720,
-  "shrink": [48, 75],
+  "shrink": [
+   48,
+   75
+  ],
   "end": 810
  },
  "events": {
   "first": 75,
-  "every": [55, 85],
-  "kinds": ["drop", "convoy", "horde", "boss"],
+  "every": [
+   55,
+   85
+  ],
+  "kinds": [
+   "drop",
+   "convoy",
+   "horde",
+   "boss"
+  ],
   "drop": {
    "fall": 6,
    "n": 3
@@ -288,17 +375,54 @@
    "world": "cemetery",
    "danger": 1,
    "exits": [
-    ["hospital", 3, "tunnel"],
-    ["fair", 69, "gate"]
+    [
+     "hospital",
+     3,
+     "tunnel"
+    ],
+    [
+     "fair",
+     69,
+     "gate"
+    ]
    ],
-   "holes": [10, 26, 44, 58],
-   "doors": [33],
-   "roofs": [21, 50],
+   "holes": [
+    10,
+    26,
+    44,
+    58
+   ],
+   "doors": [
+    33
+   ],
+   "roofs": [
+    21,
+    50
+   ],
    "nests": [],
    "fog": true,
-   "hide": [14, 39, 62],
+   "hide": [
+    14,
+    39,
+    62
+   ],
    "radio": 0,
-   "loot": [6.25, 20, 35, 48.75, 64.5],
+   "loot": [
+    6.25,
+    [
+     16.7,
+     3.3
+    ],
+    [
+     42.24,
+     -3.5
+    ],
+    [
+     46.6,
+     3.3
+    ],
+    64.5
+   ],
    "table": {
     "katana": 5,
     "medkit": 5,
@@ -310,25 +434,125 @@
     "walker": 6,
     "hound": 2
    },
-   "cover": [8, 17, 23, 31, 40, 47, 53, 61]
+   "cover": [
+    8,
+    17,
+    23,
+    31,
+    40,
+    47,
+    53,
+    61
+   ],
+   "ground": [
+    6.25,
+    20,
+    35,
+    48.75,
+    64.5
+   ],
+   "floors": [
+    {
+     "k": "gallery",
+     "x": 18.5,
+     "y": 3.3,
+     "w": 6.4,
+     "way": 20.9,
+     "by": "ladder"
+    },
+    {
+     "k": "scaffold",
+     "x": 44.5,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 41.7,
+     "by": "ladder"
+    },
+    {
+     "k": "cellar",
+     "x": 48,
+     "y": -3.5,
+     "w": 18.0,
+     "way": 55.2,
+     "by": "hatch"
+    },
+    {
+     "k": "boxes",
+     "x": 51.0,
+     "y": 1.4,
+     "w": 5.0
+    }
+   ],
+   "bars": [
+    [
+     35.0,
+     "high"
+    ],
+    [
+     12.0,
+     "low"
+    ]
+   ]
   },
   "fair": {
    "name": "Парк аттракционов",
    "world": "fair",
    "danger": 1.1,
    "exits": [
-    ["cemetery", 3, "gate"],
-    ["city", 36, "bridge"],
-    ["mall", 69, "bridge"]
+    [
+     "cemetery",
+     3,
+     "gate"
+    ],
+    [
+     "city",
+     36,
+     "bridge"
+    ],
+    [
+     "mall",
+     69,
+     "bridge"
+    ]
    ],
-   "holes": [12, 50],
-   "doors": [22, 60],
-   "roofs": [7, 20, 34, 48, 63],
+   "holes": [
+    12,
+    50
+   ],
+   "doors": [
+    22,
+    60
+   ],
+   "roofs": [
+    7,
+    20,
+    34,
+    48,
+    63
+   ],
    "nests": [],
    "fog": true,
-   "hide": [16, 45],
+   "hide": [
+    16,
+    45
+   ],
    "radio": 28,
-   "loot": [7.25, 20, 33, 48, 63.25],
+   "loot": [
+    [
+     11.6,
+     3.3
+    ],
+    20,
+    33,
+    [
+     43.24,
+     -3.5
+    ],
+    [
+     57.6,
+     3.3
+    ]
+   ],
    "table": {
     "pistol+": 4,
     "grenade": 4,
@@ -341,25 +565,131 @@
     "runner": 3,
     "hound": 1
    },
-   "cover": [9, 18, 25, 31, 42, 51, 58, 65]
+   "cover": [
+    9,
+    18,
+    25,
+    31,
+    42,
+    51,
+    58,
+    65
+   ],
+   "ground": [
+    7.25,
+    20,
+    33,
+    48,
+    63.25
+   ],
+   "floors": [
+    {
+     "k": "roof",
+     "x": 9.5,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 6.7,
+     "by": "ladder"
+    },
+    {
+     "k": "scaffold",
+     "x": 55.5,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 52.7,
+     "by": "ladder"
+    },
+    {
+     "k": "cellar",
+     "x": 49,
+     "y": -3.5,
+     "w": 18.0,
+     "way": 56.2,
+     "by": "hatch"
+    },
+    {
+     "k": "boxes",
+     "x": 41.0,
+     "y": 1.4,
+     "w": 5.0
+    },
+    {
+     "k": "van",
+     "x": 47.0,
+     "y": 2.45,
+     "w": 5.0
+    }
+   ],
+   "bars": [
+    [
+     62.0,
+     "high"
+    ],
+    [
+     23.0,
+     "low"
+    ]
+   ]
   },
   "mall": {
    "name": "Торговый центр",
    "world": "mall",
    "danger": 1.3,
    "exits": [
-    ["fair", 3, "bridge"],
-    ["metro", 36, "metro"],
-    ["port", 69, "gate"]
+    [
+     "fair",
+     3,
+     "bridge"
+    ],
+    [
+     "metro",
+     36,
+     "metro"
+    ],
+    [
+     "port",
+     69,
+     "gate"
+    ]
    ],
    "holes": [],
-   "doors": [10, 24, 48, 62],
-   "roofs": [6, 20, 34, 50, 64],
+   "doors": [
+    10,
+    24,
+    48,
+    62
+   ],
+   "roofs": [
+    6,
+    20,
+    34,
+    50,
+    64
+   ],
    "nests": [],
    "fog": false,
-   "hide": [15, 43, 58],
+   "hide": [
+    15,
+    43,
+    58
+   ],
    "radio": 54,
-   "loot": [6.25, 19, 31, 49.75, 64],
+   "loot": [
+    6.25,
+    [
+     18.24,
+     -3.5
+    ],
+    [
+     22.95,
+     3.3
+    ],
+    [
+     43.95,
+     3.3
+    ],
+    64
+   ],
    "table": {
     "shotgun": 4,
     "medkit": 4,
@@ -371,24 +701,127 @@
     "walker": 6,
     "runner": 2
    },
-   "cover": [8, 17, 22, 29, 41, 46, 53, 60]
+   "cover": [
+    8,
+    17,
+    22,
+    29,
+    41,
+    46,
+    53,
+    60
+   ],
+   "ground": [
+    6.25,
+    19,
+    31,
+    49.75,
+    64
+   ],
+   "floors": [
+    {
+     "k": "balcony",
+     "x": 21.0,
+     "y": 3.3,
+     "w": 6.8,
+     "way": 18.4,
+     "by": "lift"
+    },
+    {
+     "k": "balcony",
+     "x": 42.0,
+     "y": 3.3,
+     "w": 6.8,
+     "way": 39.4,
+     "by": "ladder"
+    },
+    {
+     "k": "basement",
+     "x": 24,
+     "y": -3.5,
+     "w": 18.0,
+     "way": 31.2,
+     "by": "hatch"
+    },
+    {
+     "k": "boxes",
+     "x": 27.5,
+     "y": 1.4,
+     "w": 5.0
+    },
+    {
+     "k": "boxes",
+     "x": 51.0,
+     "y": 1.4,
+     "w": 5.0
+    }
+   ],
+   "bars": [
+    [
+     11.5,
+     "high"
+    ],
+    [
+     56.0,
+     "low"
+    ]
+   ]
   },
   "port": {
    "name": "Порт",
    "world": "port",
    "danger": 1.4,
    "exits": [
-    ["mall", 3, "gate"],
-    ["factory", 69, "gate"]
+    [
+     "mall",
+     3,
+     "gate"
+    ],
+    [
+     "factory",
+     69,
+     "gate"
+    ]
    ],
-   "holes": [18, 52],
-   "doors": [34],
-   "roofs": [8, 21, 36, 50, 64],
-   "nests": [62],
+   "holes": [
+    18,
+    52
+   ],
+   "doors": [
+    34
+   ],
+   "roofs": [
+    8,
+    21,
+    36,
+    50,
+    64
+   ],
+   "nests": [
+    62
+   ],
    "fog": true,
-   "hide": [25, 57],
+   "hide": [
+    25,
+    57
+   ],
    "radio": 0,
-   "loot": [8, 21, 36, 49, 64.5],
+   "loot": [
+    [
+     12.6,
+     3.3
+    ],
+    21,
+    [
+     42.1,
+     3.3
+    ],
+    [
+     46.24,
+     -3.5
+    ],
+    64.5
+   ],
    "table": {
     "rifle": 3,
     "ammo": 4,
@@ -401,25 +834,130 @@
     "krasnukh": 1,
     "hound": 2
    },
-   "cover": [10, 16, 23, 31, 39, 45, 54, 61]
+   "cover": [
+    10,
+    16,
+    23,
+    31,
+    39,
+    45,
+    54,
+    61
+   ],
+   "ground": [
+    8,
+    21,
+    36,
+    49,
+    64.5
+   ],
+   "floors": [
+    {
+     "k": "scaffold",
+     "x": 10.5,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 7.7,
+     "by": "ladder"
+    },
+    {
+     "k": "roof",
+     "x": 40.0,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 37.2,
+     "by": "ladder"
+    },
+    {
+     "k": "basement",
+     "x": 52,
+     "y": -3.5,
+     "w": 18.0,
+     "way": 59.2,
+     "by": "hatch"
+    },
+    {
+     "k": "boxes",
+     "x": 28.0,
+     "y": 1.4,
+     "w": 5.0
+    },
+    {
+     "k": "van",
+     "x": 33.5,
+     "y": 2.45,
+     "w": 5.0
+    }
+   ],
+   "bars": [
+    [
+     49.0,
+     "high"
+    ],
+    [
+     12.0,
+     "low"
+    ]
+   ]
   },
   "hospital": {
    "name": "Больница",
    "world": "hospital",
    "danger": 1.2,
    "exits": [
-    ["cemetery", 3, "tunnel"],
-    ["lab", 36, "door"],
-    ["city", 69, "gate"]
+    [
+     "cemetery",
+     3,
+     "tunnel"
+    ],
+    [
+     "lab",
+     36,
+     "door"
+    ],
+    [
+     "city",
+     69,
+     "gate"
+    ]
    ],
    "holes": [],
-   "doors": [12, 27, 46, 60],
-   "roofs": [7, 22, 34, 53, 65],
+   "doors": [
+    12,
+    27,
+    46,
+    60
+   ],
+   "roofs": [
+    7,
+    22,
+    34,
+    53,
+    65
+   ],
    "nests": [],
    "fog": false,
-   "hide": [20, 51],
+   "hide": [
+    20,
+    51
+   ],
    "radio": 0,
-   "loot": [7, 15.25, 33, 44.25, 64.75],
+   "loot": [
+    7,
+    [
+     8.24,
+     -3.5
+    ],
+    33,
+    [
+     44.6,
+     3.3
+    ],
+    [
+     60.55,
+     3.3
+    ]
+   ],
    "table": {
     "medkit": 7,
     "pistol+": 2,
@@ -432,25 +970,127 @@
     "runner": 2,
     "hound": 1
    },
-   "cover": [9, 17, 24, 30, 42, 49, 57, 63]
+   "cover": [
+    9,
+    17,
+    24,
+    30,
+    42,
+    49,
+    57,
+    63
+   ],
+   "ground": [
+    7,
+    15.25,
+    33,
+    44.25,
+    64.75
+   ],
+   "floors": [
+    {
+     "k": "balcony",
+     "x": 62.5,
+     "y": 3.3,
+     "w": 6.8,
+     "way": 65.1,
+     "by": "lift"
+    },
+    {
+     "k": "scaffold",
+     "x": 42.5,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 39.7,
+     "by": "ladder"
+    },
+    {
+     "k": "basement",
+     "x": 14,
+     "y": -3.5,
+     "w": 18.0,
+     "way": 21.2,
+     "by": "hatch"
+    },
+    {
+     "k": "boxes",
+     "x": 54.0,
+     "y": 1.4,
+     "w": 5.0
+    }
+   ],
+   "bars": [
+    [
+     13.0,
+     "high"
+    ],
+    [
+     44.5,
+     "low"
+    ]
+   ]
   },
   "city": {
    "name": "Город",
    "world": "street",
    "danger": 1.2,
    "exits": [
-    ["hospital", 3, "gate"],
-    ["fair", 36, "bridge"],
-    ["metro", 69, "metro"]
+    [
+     "hospital",
+     3,
+     "gate"
+    ],
+    [
+     "fair",
+     36,
+     "bridge"
+    ],
+    [
+     "metro",
+     69,
+     "metro"
+    ]
    ],
-   "holes": [18, 54],
-   "doors": [11, 27, 46, 61],
-   "roofs": [7, 21, 34, 48, 65],
+   "holes": [
+    18,
+    54
+   ],
+   "doors": [
+    11,
+    27,
+    46,
+    61
+   ],
+   "roofs": [
+    7,
+    21,
+    34,
+    48,
+    65
+   ],
    "nests": [],
    "fog": false,
-   "hide": [15, 50],
+   "hide": [
+    15,
+    50
+   ],
    "radio": 42,
-   "loot": [7, 21, 31.75, 47.75, 64.75],
+   "loot": [
+    7,
+    [
+     18.6,
+     3.3
+    ],
+    [
+     32.76,
+     -3.5
+    ],
+    [
+     53.1,
+     3.3
+    ],
+    64.75
+   ],
    "table": {
     "shotgun": 5,
     "pistol+": 4,
@@ -462,25 +1102,131 @@
     "walker": 6,
     "runner": 3
    },
-   "cover": [9, 17, 23, 30, 39, 46, 53, 63]
+   "cover": [
+    9,
+    17,
+    23,
+    30,
+    39,
+    46,
+    53,
+    63
+   ],
+   "ground": [
+    7,
+    21,
+    31.75,
+    47.75,
+    64.75
+   ],
+   "floors": [
+    {
+     "k": "roof",
+     "x": 51.0,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 48.2,
+     "by": "ladder"
+    },
+    {
+     "k": "scaffold",
+     "x": 16.5,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 13.7,
+     "by": "ladder"
+    },
+    {
+     "k": "cellar",
+     "x": 27,
+     "y": -3.5,
+     "w": 18.0,
+     "way": 19.8,
+     "by": "hatch"
+    },
+    {
+     "k": "car",
+     "x": 24.5,
+     "y": 1.55,
+     "w": 2.9
+    },
+    {
+     "k": "span",
+     "x": 30.0,
+     "y": 2.9,
+     "w": 7.6
+    }
+   ],
+   "bars": [
+    [
+     57.5,
+     "high"
+    ],
+    [
+     11.5,
+     "low"
+    ]
+   ]
   },
   "metro": {
    "name": "Метро",
    "world": "platform",
    "danger": 1.4,
    "exits": [
-    ["city", 3, "metro"],
-    ["mall", 36, "metro"],
-    ["sewer", 69, "tunnel"]
+    [
+     "city",
+     3,
+     "metro"
+    ],
+    [
+     "mall",
+     36,
+     "metro"
+    ],
+    [
+     "sewer",
+     69,
+     "tunnel"
+    ]
    ],
-   "holes": [22, 50],
-   "doors": [12, 60],
-   "roofs": [8, 20, 34, 52, 64],
+   "holes": [
+    22,
+    50
+   ],
+   "doors": [
+    12,
+    60
+   ],
+   "roofs": [
+    8,
+    20,
+    34,
+    52,
+    64
+   ],
    "nests": [],
    "fog": false,
-   "hide": [17, 46],
+   "hide": [
+    17,
+    46
+   ],
    "radio": 0,
-   "loot": [8, 20, 32, 51.75, 63.75],
+   "loot": [
+    8,
+    [
+     13.9,
+     3.3
+    ],
+    [
+     26.24,
+     -3.5
+    ],
+    [
+     47.05,
+     3.3
+    ],
+    63.75
+   ],
    "table": {
     "shotgun": 4,
     "rifle": 3,
@@ -493,24 +1239,121 @@
     "walker": 4,
     "hound": 1
    },
-   "cover": [10, 16, 24, 30, 41, 48, 54, 62]
+   "cover": [
+    10,
+    16,
+    24,
+    30,
+    41,
+    48,
+    54,
+    62
+   ],
+   "ground": [
+    8,
+    20,
+    32,
+    51.75,
+    63.75
+   ],
+   "floors": [
+    {
+     "k": "balcony",
+     "x": 49.0,
+     "y": 3.3,
+     "w": 6.8,
+     "way": 51.6,
+     "by": "lift"
+    },
+    {
+     "k": "scaffold",
+     "x": 16.0,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 18.8,
+     "by": "ladder"
+    },
+    {
+     "k": "basement",
+     "x": 32,
+     "y": -3.5,
+     "w": 18.0,
+     "way": 39.2,
+     "by": "hatch"
+    },
+    {
+     "k": "boxes",
+     "x": 27.0,
+     "y": 1.4,
+     "w": 5.0
+    }
+   ],
+   "bars": [
+    [
+     58.0,
+     "high"
+    ],
+    [
+     44.0,
+     "low"
+    ]
+   ]
   },
   "factory": {
    "name": "Фабрика",
    "world": "foundry",
    "danger": 1.8,
    "exits": [
-    ["port", 3, "gate"],
-    ["gas", 69, "gate"]
+    [
+     "port",
+     3,
+     "gate"
+    ],
+    [
+     "gas",
+     69,
+     "gate"
+    ]
    ],
-   "holes": [20, 48],
-   "doors": [36],
-   "roofs": [8, 22, 34, 49.5, 64],
-   "nests": [54],
+   "holes": [
+    20,
+    48
+   ],
+   "doors": [
+    36
+   ],
+   "roofs": [
+    8,
+    22,
+    34,
+    49.5,
+    64
+   ],
+   "nests": [
+    54
+   ],
    "fog": true,
-   "hide": [29, 60],
+   "hide": [
+    29,
+    60
+   ],
    "radio": 14,
-   "loot": [8, 22, 34, 43.25, 64],
+   "loot": [
+    8,
+    [
+     24.76,
+     -3.5
+    ],
+    [
+     31.1,
+     3.3
+    ],
+    [
+     45.45,
+     3.3
+    ],
+    64
+   ],
    "table": {
     "minigun": 4,
     "flamer": 3,
@@ -523,24 +1366,127 @@
     "krasnukh": 2,
     "runner": 2
    },
-   "cover": [10, 18, 25, 32, 39, 45, 51, 62]
+   "cover": [
+    10,
+    18,
+    25,
+    32,
+    39,
+    45,
+    51,
+    62
+   ],
+   "ground": [
+    8,
+    22,
+    34,
+    43.25,
+    64
+   ],
+   "floors": [
+    {
+     "k": "scaffold",
+     "x": 29.0,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 26.2,
+     "by": "ladder"
+    },
+    {
+     "k": "balcony",
+     "x": 43.5,
+     "y": 3.3,
+     "w": 6.8,
+     "way": 40.9,
+     "by": "lift"
+    },
+    {
+     "k": "basement",
+     "x": 19,
+     "y": -3.5,
+     "w": 18.0,
+     "way": 11.8,
+     "by": "hatch"
+    },
+    {
+     "k": "boxes",
+     "x": 57.0,
+     "y": 1.4,
+     "w": 5.0
+    },
+    {
+     "k": "van",
+     "x": 51.0,
+     "y": 2.45,
+     "w": 5.0
+    }
+   ],
+   "bars": [
+    [
+     21.5,
+     "high"
+    ],
+    [
+     43.0,
+     "low"
+    ]
+   ]
   },
   "lab": {
    "name": "Лаборатория",
    "world": "lab",
    "danger": 1.7,
    "exits": [
-    ["hospital", 3, "door"],
-    ["base", 69, "door"]
+    [
+     "hospital",
+     3,
+     "door"
+    ],
+    [
+     "base",
+     69,
+     "door"
+    ]
    ],
    "holes": [],
-   "doors": [16, 36, 58],
-   "roofs": [8, 21, 34.5, 50, 64],
-   "nests": [25, 52],
+   "doors": [
+    16,
+    36,
+    58
+   ],
+   "roofs": [
+    8,
+    21,
+    34.5,
+    50,
+    64
+   ],
+   "nests": [
+    25,
+    52
+   ],
    "fog": false,
-   "hide": [31, 47],
+   "hide": [
+    31,
+    47
+   ],
    "radio": 0,
-   "loot": [8, 20, 28.5, 49.5, 64],
+   "loot": [
+    8,
+    20,
+    [
+     45.05,
+     3.3
+    ],
+    [
+     55.76,
+     -3.5
+    ],
+    [
+     60.05,
+     3.3
+    ]
+   ],
    "table": {
     "plasma": 4,
     "tesla": 4,
@@ -552,24 +1498,119 @@
     "walker": 3,
     "krasnukh": 1
    },
-   "cover": [11, 18, 23, 33, 39, 45, 55, 62]
+   "cover": [
+    11,
+    18,
+    23,
+    33,
+    39,
+    45,
+    55,
+    62
+   ],
+   "ground": [
+    8,
+    20,
+    28.5,
+    49.5,
+    64
+   ],
+   "floors": [
+    {
+     "k": "balcony",
+     "x": 47.0,
+     "y": 3.3,
+     "w": 6.8,
+     "way": 49.6,
+     "by": "lift"
+    },
+    {
+     "k": "balcony",
+     "x": 62.0,
+     "y": 3.3,
+     "w": 6.8,
+     "way": 64.6,
+     "by": "ladder"
+    },
+    {
+     "k": "basement",
+     "x": 50,
+     "y": -3.5,
+     "w": 18.0,
+     "way": 42.8,
+     "by": "hatch"
+    },
+    {
+     "k": "boxes",
+     "x": 28.0,
+     "y": 1.4,
+     "w": 5.0
+    }
+   ],
+   "bars": [
+    [
+     14.0,
+     "high"
+    ],
+    [
+     60.0,
+     "low"
+    ]
+   ]
   },
   "base": {
    "name": "Военная база",
    "world": "armory",
    "danger": 1.6,
    "exits": [
-    ["lab", 3, "door"],
-    ["sewer", 69, "tunnel"]
+    [
+     "lab",
+     3,
+     "door"
+    ],
+    [
+     "sewer",
+     69,
+     "tunnel"
+    ]
    ],
    "holes": [],
-   "doors": [11, 29, 46, 60],
-   "roofs": [7, 19, 36, 50, 64],
+   "doors": [
+    11,
+    29,
+    46,
+    60
+   ],
+   "roofs": [
+    7,
+    19,
+    36,
+    50,
+    64
+   ],
    "nests": [],
    "fog": false,
-   "hide": [21, 52],
+   "hide": [
+    21,
+    52
+   ],
    "radio": 38,
-   "loot": [7, 15.25, 34, 49, 64],
+   "loot": [
+    7,
+    [
+     23.6,
+     3.3
+    ],
+    34,
+    [
+     49.76,
+     -3.5
+    ],
+    [
+     59.55,
+     3.3
+    ]
+   ],
    "table": {
     "rifle": 5,
     "armor": 5,
@@ -581,25 +1622,131 @@
     "runner": 3,
     "krasnukh": 1
    },
-   "cover": [9, 17, 24, 32, 41, 47, 55, 62]
+   "cover": [
+    9,
+    17,
+    24,
+    32,
+    41,
+    47,
+    55,
+    62
+   ],
+   "ground": [
+    7,
+    15.25,
+    34,
+    49,
+    64
+   ],
+   "floors": [
+    {
+     "k": "scaffold",
+     "x": 21.5,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 18.7,
+     "by": "ladder"
+    },
+    {
+     "k": "balcony",
+     "x": 61.5,
+     "y": 3.3,
+     "w": 6.8,
+     "way": 64.1,
+     "by": "lift"
+    },
+    {
+     "k": "basement",
+     "x": 44,
+     "y": -3.5,
+     "w": 18.0,
+     "way": 36.8,
+     "by": "hatch"
+    },
+    {
+     "k": "boxes",
+     "x": 49.0,
+     "y": 1.4,
+     "w": 5.0
+    },
+    {
+     "k": "van",
+     "x": 43.0,
+     "y": 2.45,
+     "w": 5.0
+    }
+   ],
+   "bars": [
+    [
+     13.0,
+     "high"
+    ],
+    [
+     27.0,
+     "low"
+    ]
+   ]
   },
   "sewer": {
    "name": "Канализация",
    "world": "sewer",
    "danger": 1.5,
    "exits": [
-    ["base", 3, "tunnel"],
-    ["metro", 36, "tunnel"],
-    ["gas", 69, "tunnel"]
+    [
+     "base",
+     3,
+     "tunnel"
+    ],
+    [
+     "metro",
+     36,
+     "tunnel"
+    ],
+    [
+     "gas",
+     69,
+     "tunnel"
+    ]
    ],
-   "holes": [14, 30, 52],
+   "holes": [
+    14,
+    30,
+    52
+   ],
    "doors": [],
-   "roofs": [8, 25, 34, 50, 64],
-   "nests": [46],
+   "roofs": [
+    8,
+    25,
+    34,
+    50,
+    64
+   ],
+   "nests": [
+    46
+   ],
    "fog": true,
-   "hide": [20, 57],
+   "hide": [
+    20,
+    57
+   ],
    "radio": 0,
-   "loot": [8, 24.75, 32, 49.75, 63.75],
+   "loot": [
+    8,
+    [
+     19.24,
+     -3.5
+    ],
+    [
+     31.6,
+     3.3
+    ],
+    [
+     54.3,
+     3.3
+    ],
+    63.75
+   ],
    "table": {
     "flamer": 3,
     "tesla": 2,
@@ -612,24 +1759,120 @@
     "walker": 4,
     "krasnukh": 1
    },
-   "cover": [10, 17, 23, 29, 40, 48, 54, 62]
+   "cover": [
+    10,
+    17,
+    23,
+    29,
+    40,
+    48,
+    54,
+    62
+   ],
+   "ground": [
+    8,
+    24.75,
+    32,
+    49.75,
+    63.75
+   ],
+   "floors": [
+    {
+     "k": "gallery",
+     "x": 52.5,
+     "y": 3.3,
+     "w": 6.4,
+     "way": 50.1,
+     "by": "ladder"
+    },
+    {
+     "k": "scaffold",
+     "x": 29.5,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 26.7,
+     "by": "ladder"
+    },
+    {
+     "k": "cellar",
+     "x": 25,
+     "y": -3.5,
+     "w": 18.0,
+     "way": 32.2,
+     "by": "hatch"
+    },
+    {
+     "k": "boxes",
+     "x": 42.5,
+     "y": 1.4,
+     "w": 5.0
+    }
+   ],
+   "bars": [
+    [
+     13.5,
+     "high"
+    ],
+    [
+     59.5,
+     "low"
+    ]
+   ]
   },
   "gas": {
    "name": "Заправка",
    "world": "gasstop",
    "danger": 1,
    "exits": [
-    ["sewer", 3, "tunnel"],
-    ["factory", 69, "gate"]
+    [
+     "sewer",
+     3,
+     "tunnel"
+    ],
+    [
+     "factory",
+     69,
+     "gate"
+    ]
    ],
-   "holes": [24, 51],
-   "doors": [14, 42],
-   "roofs": [7, 18, 35, 49, 64],
+   "holes": [
+    24,
+    51
+   ],
+   "doors": [
+    14,
+    42
+   ],
+   "roofs": [
+    7,
+    18,
+    35,
+    49,
+    64
+   ],
    "nests": [],
    "fog": true,
-   "hide": [20, 58],
+   "hide": [
+    20,
+    58
+   ],
    "radio": 0,
-   "loot": [7, 17.75, 34, 47, 64],
+   "loot": [
+    7,
+    17.75,
+    [
+     39.1,
+     3.3
+    ],
+    [
+     51.76,
+     -3.5
+    ],
+    [
+     60.9,
+     3.3
+    ]
+   ],
    "table": {
     "ammo": 5,
     "grenade": 5,
@@ -640,38 +1883,173 @@
     "walker": 5,
     "runner": 3
    },
-   "cover": [9, 16, 23, 31, 37, 45, 53, 61]
+   "cover": [
+    9,
+    16,
+    23,
+    31,
+    37,
+    45,
+    53,
+    61
+   ],
+   "ground": [
+    7,
+    17.75,
+    34,
+    47,
+    64
+   ],
+   "floors": [
+    {
+     "k": "roof",
+     "x": 37.0,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 34.2,
+     "by": "ladder"
+    },
+    {
+     "k": "scaffold",
+     "x": 63.0,
+     "y": 3.3,
+     "w": 7.2,
+     "way": 65.8,
+     "by": "ladder"
+    },
+    {
+     "k": "cellar",
+     "x": 46,
+     "y": -3.5,
+     "w": 18.0,
+     "way": 38.8,
+     "by": "hatch"
+    },
+    {
+     "k": "car",
+     "x": 47.5,
+     "y": 1.55,
+     "w": 2.9
+    },
+    {
+     "k": "span",
+     "x": 53.5,
+     "y": 2.9,
+     "w": 7.6
+    }
+   ],
+   "bars": [
+    [
+     27.0,
+     "high"
+    ],
+    [
+     11.5,
+     "low"
+    ]
+   ]
   }
  },
  "bots": {
-  "mercy": [0.35, 240],
-  "names": ["Ворон", "Сойка", "Мятный", "Гвоздь", "Туман", "Кира", "Лунатик", "Пепел", "Рысь", "Штиль", "Дрозд", "Искра", "Немой", "Хвоя", "Барсук", "Оникс"],
-  "heroes": ["vesper", "lisa", "mefody", "grom", "yuki"],
+  "mercy": [
+   0.35,
+   240
+  ],
+  "names": [
+   "Ворон",
+   "Сойка",
+   "Мятный",
+   "Гвоздь",
+   "Туман",
+   "Кира",
+   "Лунатик",
+   "Пепел",
+   "Рысь",
+   "Штиль",
+   "Дрозд",
+   "Искра",
+   "Немой",
+   "Хвоя",
+   "Барсук",
+   "Оникс"
+  ],
+  "heroes": [
+   "vesper",
+   "lisa",
+   "mefody",
+   "grom",
+   "yuki"
+  ],
   "think": 0.25,
   "aim": 0.5,
   "see": 10,
-  "brave": [0.1, 0.8],
-  "brave_at": [60, 600],
+  "brave": [
+   0.1,
+   0.8
+  ],
+  "brave_at": [
+   60,
+   600
+  ],
   "mood": 25,
   "recall": 5,
   "home": 45,
   "roam": 0.25,
-  "soft": [0.05, 0.4],
-  "soft_at": [60.0, 840.0],
+  "soft": [
+   0.05,
+   0.4
+  ],
+  "soft_at": [
+   60.0,
+   840.0
+  ],
   "hide": 0.3
  },
  "pay": {
-  "place": [900, 520, 380, 280, 230, 190, 160, 130, 110, 90, 75, 60],
+  "place": [
+   900,
+   520,
+   380,
+   280,
+   230,
+   190,
+   160,
+   130,
+   110,
+   90,
+   75,
+   60
+  ],
   "kill": 45,
   "foe": 2,
-  "gems": [6, 3, 2]
+  "gems": [
+   6,
+   3,
+   2
+  ]
  },
  "_note2": "body: height of a standing, crouching, lying hero, where the muzzle is, how fast he moves and from how far he is seen. cover: things on the lane a bullet does not pass below `tall`. aim: the two kinds of a match.",
  "body": {
-  "tall": [2.85, 2.2, 1.2],
-  "muzzle": [2.09, 1.48, 0.69],
-  "speed": [1, 0.5, 0.22],
-  "seen": [13, 9.5, 5.5],
+  "tall": [
+   2.85,
+   2.2,
+   1.2
+  ],
+  "muzzle": [
+   2.09,
+   1.48,
+   0.69
+  ],
+  "speed": [
+   1,
+   0.5,
+   0.22
+  ],
+  "seen": [
+   13,
+   9.5,
+   5.5
+  ],
   "loud": 3
  },
  "cover": {
@@ -686,6 +2064,29 @@
   "head": 0.78,
   "head_dmg": 1.6,
   "spread": 0.02,
-  "width": 0.45
- }
+  "width": 0.45,
+  "steep": 1.4
+ },
+ "jump": {
+  "v": 9.6,
+  "g": 23.5,
+  "every": 1.3,
+  "over": 0.45
+ },
+ "climb": {
+  "reach": 1.0,
+  "solid": 2.5,
+  "ladder": 3.2,
+  "lift": 5.5,
+  "hatch": 3.6
+ },
+ "bar": {
+  "wide": {
+   "low": 0.6,
+   "high": 2.1
+  },
+  "over": 0.85,
+  "slow": 0.4
+ },
+ "_note3": "floors: k what it is, x and w where, y the height; way and by: the ladder, lift or hatch that leads there (without them only a jump). bars: low is jumped over, high is slid or crawled under. jump: v speed off the ground, g the pull, every s between two, over: how high he has to be for a bite at his feet to miss. climb: units a second; solid: from this height on a floor stops a round. foes: up how far above himself he reaches, climb his speed on a ladder, low he goes for the feet. ground: the chests as they stood before the heights."
 }

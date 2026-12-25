@@ -76,6 +76,8 @@ var slain := false            # he will not sit up again
 var raised := 0.0             # 0..1: how far a friend has got him up
 var helping := false          # he kneels at a fallen friend
 var stance := 0               # 0 stands, 1 crouches, 2 lies on his belly (Dead Royale)
+var air := 0.0                 # in a jump: which moment of a stride the legs show, 0 on the ground
+var climb := false             # on a ladder
 var busy := false             # his empty hands are at a chest or at a wound: the weapon is put away
 var aid := ""                 # the picture of what lies in his open palm meanwhile
 var tilt := 0.0               # the slope of his own aim, up or down
@@ -552,6 +554,18 @@ func tick(dt: float, moving: bool, fwd: float) -> void:
 
 ## Places both pictures for the present state.
 func solve() -> void:
+	if not climb:
+		_solve()
+		return
+	var was := [id, blade]                         # both hands on the ladder
+	id = ""
+	blade = ""
+	_solve()
+	id = was[0]
+	blade = was[1]
+
+
+func _solve() -> void:
 	var lies := _down_pose()
 	_up.visible = lies < 0
 	_low.visible = true
@@ -578,7 +592,10 @@ func solve() -> void:
 	var cutting := blade != "" and cut < 0.72
 	var low := "stand"
 	var f := STAND
-	if dash > 0.4:
+	if air > 0.0:                                  # a leap: the legs of a long stride
+		low = "legs"
+		f = int(air * sheets.legs.size()) % sheets.legs.size()
+	elif dash > 0.4:
 		f = DASH
 	elif walk_w > 0.35:
 		low = "legs"

@@ -192,6 +192,7 @@ const BASE_OWNED := ["pistol", "rifle", "shotgun", "katana", "grenade"]
 var owned := {}             # bought items and skins (saved)
 var skin := {}              # item -> equipped skin id (saved)
 var end_t := 0.0
+var cam_up := 0.0              # how far the picture has gone up to a roof or down into a cellar (Dead Royale)
 var shake := 0.0             # screen shake, 0..1
 var floaters: Array = []      # damage numbers {node, t, life}
 const SLASH_TIME := 0.42      # s, one cut of the katana
@@ -2331,8 +2332,8 @@ func _slash() -> void:
 
 
 ## The white trail of a cut made at x.
-func _arc_fx(x: float, face: int, up: bool, look := "", stance := 0) -> void:
-	var high: float = [1.4, 0.95, 0.4][stance]
+func _arc_fx(x: float, face: int, up: bool, look := "", stance := 0, base := 0.0) -> void:
+	var high: float = [1.4, 0.95, 0.4][stance] + base
 	var wide: float = [1.0, 0.8, 0.32][stance]      # a cut of a lying one goes along the ground
 	var s := Shots.style(look)
 	if s.has("arc"):
@@ -2692,7 +2693,7 @@ func _bullets_update(dt: float) -> void:
 		b.life -= dt
 		b.age += dt
 		var way: float = maxf(0.0, (b.x - b.x0) * signf(b.v))
-		b.y = maxf(0.25, b.base + b.slope * way + float(b.get("off", 0.0)) * (1.0 - exp(-7.0 * b.age)) + (0.3 * (1.0 - exp(-2.0 * b.age)) if b.gun == "flamer" else 0.0))
+		b.y = maxf(0.25 + float(b.get("floor", 0.0)), b.base + b.slope * way + float(b.get("off", 0.0)) * (1.0 - exp(-7.0 * b.age)) + (0.3 * (1.0 - exp(-2.0 * b.age)) if b.gun == "flamer" else 0.0))
 		for e in enemies.duplicate():
 			if e.hp > 0.0 and not b.hit.has(e) and absf(b.x - e.x) < float(e.get("hit", tuning[e.kind].get("hit", 0.6))):
 				_paint_hit(e, b.look)
@@ -3237,7 +3238,8 @@ func _sync_nodes(dt: float) -> void:
 		return
 	dt = _owed
 	_owed = 0.0
-	hero.position = Vector3(hero_x, 0.0, 0.0)
+	hero.position = Vector3(hero_x, royale.y + (royale.SLIP if royale._dash_t > 0.0 else 0.0) if game_mode == "royale" else 0.0, 0.0)
+	hero.rotation.z = royale.lean_of(hero_face, royale._dash_t > 0.0) if game_mode == "royale" else 0.0
 	hero.scale.x = float(hero_face)
 	_animate_hero(dt)
 	coop.sync(dt)
@@ -3252,7 +3254,7 @@ func _sync_nodes(dt: float) -> void:
 		fxl.aura(hero_x - hero_face * 0.12, 2.35, aura, -hero_face if moving else 0)
 	for e in enemies:
 		var jump: float = sin(clampf(e.hop / float(tuning[e.kind].leap_time), 0.0, 1.0) * PI) * 0.75 if e.hop > 0.0 else 0.0
-		e.node.position = Vector3(e.x + (rng_fx.randf_range(-0.05, 0.05) if e.zap > 0.0 else 0.0), jump + float(e.get("lift", 0.0)), e.z)
+		e.node.position = Vector3(e.x + (rng_fx.randf_range(-0.05, 0.05) if e.zap > 0.0 else 0.0), jump + float(e.get("lift", 0.0)) + float(e.get("y", 0.0)), e.z)
 		_animate_enemy(e, dt)
 	shots.show_rounds(bullets + spits, elements.falls)
 	for f in fx:
@@ -3274,7 +3276,11 @@ func _sync_nodes(dt: float) -> void:
 	if not meta.s.set.shake:
 		shake = 0.0
 	var jolt := maxf(shake, bg_pic.rumble * 0.16)
-	cam.position.y = CAM_Y + sin(bg_pic.clock * 90.0) * jolt * 0.12
+	if game_mode == "royale":
+		cam_up = lerpf(cam_up, royale.view_up(), minf(1.0, dt * 5.0))
+	elif cam_up != 0.0:
+		cam_up = 0.0
+	cam.position.y = CAM_Y + cam_up + sin(bg_pic.clock * 90.0) * jolt * 0.12
 	cam.position.x += cos(bg_pic.clock * 70.0) * shake * 0.1
 	_lean(dt)
 	_place_pictures()

@@ -624,6 +624,35 @@ func _royale(s: String) -> void:
 		"e": [["zone", "gas", 1], ["zone", "lab", 2], ["zone", "factory", 3], ["zone", where, 2] if s == "royale_zone" else ["noise", "base"], ["event", "boss", "base", 20.0], ["fell", 7, 2, 7]]})
 	g.phase = "royale"
 	r.low = low
+	if s.begins_with("royale_high"):               # royale_high:<place>:<what he does>
+		var id := s.get_slice(":", 1)
+		var what := s.get_slice(":", 2)
+		var q: Dictionary = r.d.places[id]
+		var f: Dictionary = q.floors[{"cellar": 2, "car": 3, "span": 4, "lift": 0, "second": 1}.get(what, 0)]
+		var hx: float = float(f.way) if what in ["ladder", "lift"] else float(q.bars[1][0]) if what == "jump" else float(q.bars[0][0]) + 3.2 if what == "slide" else float(f.x)
+		var hy: float = float(f.y) if not what in ["ladder", "lift", "jump", "slide"] else 1.6 if what != "slide" else 0.0
+		var g0 := [["pistol", 0, 12, -1], ["rifle", 2, 21, 60], null]
+		var lot: Array = []
+		for i in range(q.loot.size()):
+			var l = q.loot[i]
+			lot.append([100 + i, "chest", l[0] if l is Array else l, 0, l[1] if l is Array else 0.0])
+		var here: Array = [[2, hx + 2.4, -1, "shotgun", 64, 0, 0, 0, 0.0, 0, hy, 0], [3, hx - 4.6, 1, "rifle", 100, 1, 0, 0, 0.0, 0, 0.0, 0], [4, hx + 5.5, -1, "pistol", 100, 0, 0, 0, 0.0, 0, 0.0, 0]]
+		if what == "cellar":
+			here = here.slice(0, 1)
+		r._got({"t": "s", "c": 262.0, "n": 7, "me": [hx, 1, 62.0, 30.0, 1, g0, 2, 1, 3, 0, 0, 0, 0, 0, 1, "", id, 0, 0, 0, hy, 3.3 if what in ["ladder", "lift"] else null, 0], "p": here,
+			"z": [[21, "walker", hx - 2.6, 1, 80, 0, hy if what != "jump" and what != "slide" and what != "car" else 0.0, 0]], "g": lot, "o": [], "r": 1, "v": q.cover, "k": [], "b": [], "w": []})
+		if what == "jump":
+			r.vy = 0.5
+		elif what == "slide":
+			r._dash_t = 99.0
+			r.d.dash.speed = 0.0
+			r.covers = []
+			r._pull = 0.0
+		for i in range(4):
+			r.step(0.0001 if what in ["jump", "slide", "ladder", "lift"] else 0.016)
+		r.under = 1.0 if hy < 0.0 else 0.0
+		g.cam_up = r.view_up()
+		g.cam.position.x = g.cam_goal()
 	if s.begins_with("royale_come"):               # the ways of the infected into a place, at the moment after the colon (0..1)
 		r._crowd([])
 		r.covers = []

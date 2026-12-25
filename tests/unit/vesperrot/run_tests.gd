@@ -1336,6 +1336,65 @@ func _test_quit(g: Node3D) -> void:
 	check(g.loadout == mine and g.loadout.size() <= int(g.tuning.loadout_max), "after a match the three chosen weapons are back")
 
 
+## The phone counts jumps, ladders and barriers as the server does (tests/unit/royale/match.test.mjs has the same cases).
+func _test_royale_heights(g: Node3D, r: Node) -> void:
+	var held := {"place": r.place, "hp": g.hp, "x": g.hero_x, "mode": g.mode, "sel": g.sel}
+	var made: Dictionary = {"floors": [{"k": "roof", "x": 20.0, "y": 3.3, "w": 7.0, "way": 17.3, "by": "ladder"}, {"k": "cellar", "x": 20.0, "y": -3.5, "w": 18.0, "way": 13.0, "by": "hatch"}, {"k": "car", "x": 30.0, "y": 1.55, "w": 3.0}], "bars": [[40.0, "low"], [50.0, "high"]], "exits": [], "hide": [], "radio": 0}
+	r.d.places["_try"] = made
+	r.place = "_try"
+	g.hp = 100.0
+	g.sel = "rifle"
+	r.low = 0
+	r.covers = []
+	r.nests = []
+	r.truck = []
+	r.y = 0.0
+	r.vy = 0.0
+	r.climb = []
+	g.hero_x = 17.3
+	check(r.acts().size() == 1 and r.acts()[0][0] == "climb", "a ladder is offered to whoever stands at it")
+	r._mount(r.stair())
+	for i in range(80):
+		r._rise(0.02)
+	check(r.y == 3.3 and r.climb.is_empty(), "the ladder leads onto the roof")
+	check(r.support(24.0, 3.3) == 0.0 and r.support(20.0, 0.0) == 0.0 and r.support(20.0, -3.5) == -3.5, "beside the roof is the street, under it too, in the cellar its floor")
+	g.hero_x = 20.0
+	check(r.blocked(1, 2.09, -0.9, 14.0) < 3.0, "nobody shoots through the roof he stands on")
+	g.hero_x = 23.0
+	check(r.blocked(1, 2.09, -0.9, 4.0) == 4.0, "from its edge the way down is free")
+	r.y = 0.0
+	g.hero_x = 39.0
+	check(absf(r.barred(39.9) - 39.4) < 0.01, "a barricade stops whoever walks")
+	r.y = 1.0
+	check(r.barred(39.9) == 39.9, "not whoever jumps")
+	r.y = 0.0
+	g.hero_x = 47.5
+	check(absf(r.barred(48.5) - 47.9) < 0.01, "a pipe stops whoever stands")
+	r.low = 2
+	check(r.barred(48.5) == 48.5, "not whoever crawls")
+	g.hero_x = 50.0
+	check(r.crammed(), "nobody stands up under a pipe")
+	r.low = 0
+	g.hero_x = 30.0
+	r.vy = float(r.d.jump.v)
+	var top := 0.0
+	var air := 0.0
+	while r.vy != 0.0 and air < 3.0:
+		r._rise(0.02)
+		air += 0.02
+		top = maxf(top, r.y)
+	check(r.y == 1.55 and top > 1.7 and top < 2.6 and air < 1.1, "a jump ends on the roof of a car: %.2f up, %.2f s" % [top, air])
+	r.d.places.erase("_try")
+	r.place = held.place
+	r.y = 0.0
+	r._air = false
+	r.lifts.clear()
+	g.hp = held.hp
+	g.hero_x = held.x
+	g.mode = held.mode
+	g.sel = held.sel
+
+
 ## Every place of Dead Royale has a picture, a seat on the map and something to hide behind.
 ## What a phone does with the words of the server: they come late and unevenly, and nobody on the screen may jump, blink or vanish for it.
 func _test_royale_words(g: Node3D) -> void:
@@ -1363,6 +1422,7 @@ func _test_royale_words(g: Node3D) -> void:
 	check(path.size() < 16, "old places are forgotten")
 	r._off = INF
 	var saved: Array = [r.me, r.who, r.state]
+	_test_royale_heights(g, r)
 	r.me = 1
 	r.who = {1: ["A", "vesper", ""], 2: ["B", "lisa", ""]}
 	r.state = r.WAIT

@@ -681,6 +681,7 @@
   "hp": 160
  },
  "aim": {
+  "close": 0.6,
   "slope": 1.2,
   "head": 0.78,
   "head_dmg": 1.6,

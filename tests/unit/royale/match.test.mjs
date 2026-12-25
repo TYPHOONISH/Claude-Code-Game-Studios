@@ -12,6 +12,10 @@ const duel = (hand, gap = 5) => {
   Object.assign(a, { place: 'city', x: 15, face: 1 }); Object.assign(b, { place: 'city', x: 15 + gap, face: -1 });
   return [m, a, b];
 };
+// an infected one that hugs him is hit wherever the barrel points
+{ const [m, a] = duel(false); m.players.forEach((p) => { if (p !== a) p.place = 'metro'; });
+  const z = m.born('city', 'hound', a.x - 0.2, 'gate'); z.rise = 0; z.hp = z.max = 1000; a.face = 1; a.aim = 1; a.fire = true; a.shot = 0; m.shoot(a);
+  check(z.hp < 1000, 'a hound at his very feet is hit'); }
 // the map
 const places = Object.keys(d.places);
 check(places.length === 12 && places.length === d.players, 'a place for each of the twelve');

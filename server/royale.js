@@ -327,7 +327,7 @@ export class Match {
 		for (const { gap, o, k, tall, wide } of line) {
 			if (gap < (k === "c" ? 0.1 : -wide) || gap - wide > w.range) continue;
 			const y = from + slope * Math.max(0, gap);
-			if (melee ? k === "p" && o.low === 2 && p.low === 0 : y < 0 || y > tall) continue;      // over it, or into the ground before it
+			if (melee ? k === "p" && o.low === 2 && p.low === 0 : (k !== "z" || gap > A.close) && (y < 0 || y > tall)) continue;      // over it, or into the ground before it
 			if (k === "p") {
 				const m = this.d.miss, miss = this.hand || melee || w.range < 6 ? 0 : clamp((gap - m.from) / (w.range - m.from), 0, 1) * m.far + (o.dir ? m.moving : 0);
 				if (o.safe > 0 || this.rnd() < miss) continue;

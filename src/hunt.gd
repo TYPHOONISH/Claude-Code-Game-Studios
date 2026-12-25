@@ -136,6 +136,40 @@ func on() -> bool:
 	return not b.is_empty()
 
 
+## Is he one of the titans, who stand behind the whole arena (src/titan.gd)?
+func vast() -> bool:
+	return false
+
+
+## The parts of the one fought now, in the order of their plates.
+func ids() -> Array:
+	return PARTS
+
+
+## The parts boss `q` is hunted by, and what the file says about one of them.
+func ids_of(_q: Dictionary) -> Array:
+	return PARTS
+
+
+func hint(_q: Dictionary, id: String) -> String:
+	return d.hints[id]
+
+
+## What his habits are, for the file.
+func habit(q: Dictionary) -> String:
+	return q.habit
+
+
+## The name on the plate of a part.
+func short(id: String) -> String:
+	return d.parts[id].short
+
+
+## What a hit on this part is worth now.
+func worth(id: String) -> float:
+	return float(d.parts[id].open) if id == "chest" and bared() else float(d.parts[id].mult)
+
+
 ## Is this enemy the hunted one?
 func owns(q: Dictionary) -> bool:
 	return not e.is_empty() and is_same(q, e)
@@ -574,7 +608,7 @@ func tick(dt: float) -> void:
 	supply -= dt
 	if supply <= 0.0 and change <= 0.0:              # a crate comes down between the hunter and the beast, or behind it
 		supply = float(d.supply)
-		main.loot.append({"x": clampf(main.hero_x + (3.0 if main.rng.randf() < 0.5 else -3.0), main.left_edge + 1.0, main.lane + main.CAM_OVER - 1.0), "kind": "ammo", "t": 0.0})
+		main.loot.append({"x": clampf(main.hero_x + (3.0 if main.rng.randf() < 0.5 else -3.0), main.left_edge + 1.0, main.lane + main.CAM_OVER - 1.0), "kind": _crate(), "t": 0.0})
 	_burn(dt)
 	if not falling.is_empty():
 		falling.t -= dt
@@ -586,6 +620,11 @@ func tick(dt: float) -> void:
 	_in = _in or float(e.x) < main.lane + main.CAM_OVER - 1.4
 	if _in:
 		e.x = clampf(float(e.x), main.left_edge + 1.4, main.lane + main.CAM_OVER - 1.4)
+
+
+## What the next crate holds.
+func _crate() -> String:
+	return "ammo"
 
 
 func _burn(dt: float) -> void:
@@ -739,6 +778,12 @@ func _strip(l: Node2D, x0: float, x1: float, U: float, half := 0.2) -> PackedVec
 func draw_on(c: CanvasItem, l: Node2D, U: float, clock: float) -> void:
 	if not on():
 		return
+	_floor(c, l, U, clock)
+	_reach(c, l, U, clock)
+
+
+## What lies on the floor of the arena.
+func _floor(c: CanvasItem, l: Node2D, U: float, clock: float) -> void:
 	for z in zones:
 		if z.k == "growth":
 			var a := clampf(float(z.t) * 0.8, 0.0, 1.0)
@@ -763,6 +808,10 @@ func draw_on(c: CanvasItem, l: Node2D, U: float, clock: float) -> void:
 		var by := float(d.close.by)
 		var x0: float = main.left_edge if falling.side == "l" else main.lane + main.CAM_OVER - by
 		c.draw_colored_polygon(_strip(l, x0, x0 + by, U), Color(1.0, 0.7, 0.2, 0.2 + 0.2 * sin(clock * 16.0)))
+
+
+## The band the coming blow will hit.
+func _reach(c: CanvasItem, l: Node2D, U: float, clock: float) -> void:
 	var q := band()
 	if q.is_empty() or move.t <= 0.0:
 		return
@@ -791,6 +840,11 @@ func draw_over(c: CanvasItem, l: Node2D, U: float, clock: float) -> void:
 			var hand := spot("arm_l")
 			var turn: float = clock * 11.0
 			_chain(c, l.at(hand.x, hand.y), l.at(hand.x + cos(turn) * 1.1, hand.y + sin(turn) * 1.1), U)
+	_blows(c, l, U, clock)
+
+
+## The traces of the blows, the rubble and the smoke.
+func _blows(c: CanvasItem, l: Node2D, U: float, clock: float) -> void:
 	for m in marks:
 		if m.t < 0.0:
 			continue

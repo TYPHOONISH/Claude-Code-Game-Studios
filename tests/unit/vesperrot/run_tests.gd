@@ -1311,6 +1311,87 @@ func _test_royale_places(g: Node3D) -> void:
 	check(first.size() < whole.size() and first.all(func(k: String) -> bool: return k in whole), "only the place he stands in is waited for")
 
 
+## The titans: arms first, then the head; out of everything they do there is a way; the dash goes where the hero runs.
+func _test_titans(g: Node3D) -> void:
+	var h: RefCounted = g.hunt
+	for q in h.d.bosses:
+		g.game_mode = "bosses"
+		g.hunt_id = q.id
+		g._set_mode("bosses")
+		g._start_run()
+		check(h.on() and h.vast(), q.id + " is a titan")
+		g._spawn(h.kind)
+		check(g.enemies.has(h.e) and not h.e.node.visible and h.parts.size() == 3, q.id + " comes with two arms and a head")
+		g.phase = "fight"
+		var share: float = h.parts.values().reduce(func(a: float, p: Dictionary) -> float: return a + float(p.max), 0.0)
+		check(absf(share - float(h.e.hpmax)) < 1.0, q.id + ": the parts make up the whole of him")
+		check(not h.ready("head") and h.worth("head") == 0.0, "the head is out of reach at first")
+		h.want = "arm_l"
+		check(h.aimed() == "arm_l", "a tapped arm is aimed at")
+		h.want = "head"
+		check(h.aimed() != "head", "the head is not, before its time")
+		h.want = ""
+		for m in h.b.moves:                          # shown first, and there is always somewhere to go
+			for x in [2.0, 9.0, 16.0]:
+				h.phase = 2
+				h.move = {}
+				h.globs.clear()
+				h.zones.clear()
+				for id in h.ARMS:
+					h.hands[id].lie = 0.0
+				h.head.lie = 0.0
+				g.hero_x = x
+				check(float(m.warn) >= 0.75, "%s %s is shown in time" % [q.id, m.id])
+				h._start(m)
+				if m.kind == "spit":
+					h._spit(m)
+					h.move = {}
+				if m.kind in ["sweep", "brood"]:
+					continue
+				var way: float = h.advice()
+				var far := 0.0
+				while way != 0.0 and h.danger(g.hero_x) and far < 9.0:
+					g.hero_x += way * 0.1
+					far += 0.1
+				check(not h.danger(g.hero_x) and far / float(g.tuning.hero.speed) < float(m.warn), "%s %s can be left on foot from %.0f (%.1f)" % [q.id, m.id, x, far])
+		h.phase = 0
+		h.move = {}
+		h.globs.clear()
+		h.zones.clear()
+		for id in h.ARMS:
+			h.hands[id].x = h.hands[id].gx
+			h.want = id
+			h.change = 0.0
+			while not h.broken(id):
+				h.e.hp -= h.strike(float(h.e.hpmax) * 0.05, "bullet")
+		check(h.phase == 2 and h.ready("head") and h.aimed() == "head", q.id + ": with both arms gone the head comes down")
+		check(h.b.moves.filter(func(m: Dictionary) -> bool: return m.kind in ["slam", "sweep"]).all(func(m: Dictionary) -> bool: return not h.able(m)), "no arm, no blow of an arm")
+		h.change = 0.0
+		h.head.lie = 1.0
+		check(h.worth("head") > 1.5, "while it lies it hurts more")
+		var n := 0
+		while h.fin <= 0.0 and n < 99:
+			h.e.hp -= h.strike(float(h.e.hpmax) * 0.05, "bullet")
+			n += 1
+		check(h.fin > 0.0 and float(h.e.hp) > 0.0, q.id + " falls with his head, not before")
+	g.hero_x = 9.0
+	g.hero_face = 1
+	g.dash_t = 0.0
+	g.dash_cd = 0.0
+	g.mode = "play"
+	g.ui._down["left"] = true
+	g.ui._edges["dash"] = true
+	g._hero_update(1.0 / 60.0)
+	g.hero_face = 1                                   # he shoots back while he runs
+	var was: float = g.hero_x
+	g._hero_update(1.0 / 60.0)
+	check(g.hero_x < was, "the dash goes where he runs, not where he shoots")
+	g.ui._down["left"] = false
+	g.dash_t = 0.0
+	g.enemies.clear()
+	g.hunt_id = "butcher"
+
+
 ## The boss hunt: the board, distance, parts that break, the arena and the pay.
 func _test_hunt(g: Node3D) -> void:
 	_test_quit(g)
@@ -1341,6 +1422,7 @@ func _test_hunt(g: Node3D) -> void:
 	g.ui._edges["prepare"] = true
 	s.board.act()
 	check(g.mode == "loadout" and g.game_mode == "bosses" and g.stage.m.hunt == "butcher", "then the preparation")
+	g.stage.m.small = true                       # the old fight against the walking one
 	g._start_run()
 	check(h.on() and g.is_boss(h.kind), "a hunt begins")
 	g._spawn(h.kind)
@@ -1504,6 +1586,7 @@ func _test_arena(g: Node3D) -> void:
 	_test_tower(g, a)
 	_test_royale_places(g)
 	_test_hunt(g)
+	_test_titans(g)
 	check(a.event(g.day).id != a.event(g.day + 7).id, "a new event every week")
 	check(a.event_left(g.day) >= 1 and a.event_left(g.day) <= 7, "a week has seven days")
 	for id in ["tower", "event"]:

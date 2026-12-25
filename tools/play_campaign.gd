@@ -232,11 +232,14 @@ func _stalk(d: Dictionary) -> void:
 	var h: RefCounted = g.hunt
 	if h.e.is_empty():
 		return
-	if not is_same(_blow, h.move):                   # each blow is read or not, and never at once
+	if not is_same(_blow, h.move) and not (h.vast() and h.move.is_empty()):      # each blow is read or not, and never at once
 		_blow = h.move
 		_reads = randf() < skill
 	var seen: bool = _reads and (h.move.is_empty() or h.move.full - h.move.t > 0.35)
 	var to: float = h.advice() if seen else 0.0
+	if h.vast():
+		_topple(d, h, seen)
+		return
 	var gap: float = absf(float(h.e.x) - g.hero_x)
 	var side := signf(float(h.e.x) - g.hero_x)
 	if to == 0.0 and (not seen or not h.danger(g.hero_x + side * (1.0 if gap > 5.6 else -1.0))):
@@ -250,6 +253,32 @@ func _stalk(d: Dictionary) -> void:
 		d["right" if side > 0.0 else "left"] = true
 	d.fire = to == 0.0 or to == side                 # running away the hero looks away
 	if h.open > 0.0:
+		g.gear.use()
+		if g.rage >= 1.0:
+			g.ui._edges["rage"] = true
+
+
+## A titan: out of what is shown on the floor, a dash through the sweeping hand, and fire at whatever is within reach.
+func _topple(d: Dictionary, h: RefCounted, seen: bool) -> void:
+	seen = seen or h.zones.any(func(z: Dictionary) -> bool: return z.k in ["fire", "acid"] and absf(float(z.x) - g.hero_x) < float(z.w))      # nobody stays in a fire
+	var to: float = h.advice() if seen else 0.0
+	if not h.move.is_empty() and h.move.d.kind == "sweep" and seen and h.must_dash():
+		d["left" if float(h.move.dir) > 0.0 else "right"] = true
+		if h.must_dash() and absf(g.hero_x - float(h.hands[h.move.arm].x)) < 2.2:
+			g.ui._edges["dash"] = true
+		return
+	if not h.move.is_empty() and h.move.d.kind == "sweep":
+		to = float(h.move.dir) if absf(g.hero_x - float(h.move.x)) < 3.0 and not h.move.on else 0.0      # away from where it comes down, then through
+	var side := signf(float(h.e.x) - g.hero_x)
+	if to == 0.0 and not g.loot.is_empty() and (int(g.ammo.get(g.loadout[0], 0)) < 60 or g.hp < g.hp_max * 0.7) and not h.danger(g.hero_x):
+		to = signf(float(g.loot[0].x) - g.hero_x)
+	if to == 0.0 and side != float(g.hero_face):
+		to = side
+	if to != 0.0:
+		d["right" if to > 0.0 else "left"] = true
+	g.sel = g.loadout[0] if int(g.ammo.get(g.loadout[0], 0)) > 0 else g.loadout[1] if int(g.ammo.get(g.loadout[1], 0)) > 0 else "katana"
+	d.fire = to == 0.0 or to == side
+	if h.bared():
 		g.gear.use()
 		if g.rage >= 1.0:
 			g.ui._edges["rage"] = true

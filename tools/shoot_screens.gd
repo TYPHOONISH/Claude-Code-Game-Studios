@@ -152,6 +152,9 @@ func _show(s: String) -> void:
 			g.ui.screens.spire.scroll = g.ui.screens.spire._to(15)
 			g.ui.screens.spire.aim = -1.0
 		return
+	if s.begins_with("titan"):
+		_titan(s)
+		return
 	if s.begins_with("hunt"):
 		_hunt(s)
 		return
@@ -458,6 +461,7 @@ func _hunt(s: String) -> void:
 	g.hunt_id = {"hunt_load": "bell", "hunt_toll": "bell", "hunt_back": "king", "hunt_last": "king", "hunt_fire": "stoker"}.get(s, "butcher")
 	g.loadout = ["rifle", "shotgun", "grenade"]
 	g._set_mode("bosses")
+	g.stage.m.small = true
 	g._start_run()
 	if s == "hunt_load":
 		g.load_all = 400
@@ -515,6 +519,49 @@ func _hunt(s: String) -> void:
 		"hunt_fin":
 			h.parts.arm_r.broken = true
 			h._end()
+
+
+## A titan in the middle of a blow: titan_<moment>[:<boss>].
+func _titan(s: String) -> void:
+	var h: RefCounted = g.hunt
+	g.meta.s.hunt = {}
+	g.game_mode = "bosses"
+	g.hunt_id = s.get_slice(":", 1) if ":" in s else "butcher"
+	s = s.get_slice(":", 0)
+	g.loadout = ["rifle", "shotgun", "grenade"]
+	g._set_mode("bosses")
+	g._start_run()
+	g.phase = "fight"
+	g.wave = 1
+	g.queue = []
+	g.hero_x = 7.0
+	h.enter()
+	h._next = 99.0
+	for q in h.hands.values() + [h.head]:
+		q.x = q.gx
+		q.y = q.gy
+	if s in ["titan_one", "titan_breath"]:
+		h._break("arm_r")
+	if s in ["titan_last", "titan_bite", "titan_end"]:
+		h._break("arm_r")
+		h._break("arm_l")
+	h.change = 0.0
+	for z in h.hands.values() + [h.head]:
+		z.x = z.gx
+		z.y = z.gy
+	var blow := func(kind: String, t: float) -> void:
+		h._start(h.b.moves.filter(func(q: Dictionary) -> bool: return q.kind == kind)[0] if h.b.moves.any(func(q: Dictionary) -> bool: return q.kind == kind) else {"id": "x", "kind": kind, "warn": 1.5, "dmg": 9, "rest": 2.0, "look": "fire", "n": 2, "r": 1.6})
+		h.move.t = 1.5 + t
+		h.move.full = h.move.t * 1.15
+	match s:
+		"titan_slam": blow.call("slam", 0.2)
+		"titan_lie": blow.call("slam", -1.0)
+		"titan_sweep": blow.call("sweep", -1.2)
+		"titan_spit": blow.call("spit", -1.0)
+		"titan_breath": blow.call("breath", 0.4)
+		"titan_columns": blow.call("columns", 0.3)
+		"titan_bite": blow.call("bite", -0.9)
+		"titan_end": h._end()
 
 
 ## Friends for the pictures: one of each kind.

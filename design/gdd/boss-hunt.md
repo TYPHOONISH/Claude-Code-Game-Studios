@@ -3,6 +3,20 @@
 Code: `src/hunt.gd` (the fight), `src/hunt_screen.gd` (board, file, approach, what stands over the fight).
 Numbers and words: `assets/data/hunt.json`. Tests: `_test_hunt`. Story: VESPERROT-HUNT.
 
+
+## Titans (the user's word, 2026-12-25; replaces the walking bosses in this mode)
+
+> "Голову видно на фоне, а 3D руки будут тебя бить... боссы, которые занимают всю локацию, и ты там уничтожаешь первую руку, потом вторую руку, а потом уже голову... Ты бегаешь, уворачиваешься там от рук, от плевков."
+
+- Head, shoulders and chest stand BEHIND the arena (18 units wide, about one picture); two arms reach from the shoulders to the floor. `src/titan.gd` (rules), `src/titan_art.gd` (picture), numbers `titan` in `assets/data/hunt.json`.
+- Order: both arms (28 % of his health each, whichever first), then the head (44 %), which cannot be hurt before. Each broken arm changes the arena, takes its blows away and drops a medkit.
+- A hand in the air takes 1.0, a hand lying on the floor after a blow 2.0; the head 1.2 and 2.0. The word over the fight says what to do: get away, dash through, hit it while it lies.
+- Blows: `slam` (ring that follows him for the first 20 % of the warning), `sweep` (the arm rakes 72 % of the floor: dash through it), `spit` (rings, the first one leaves a puddle), `breath` (half of the arena, the edge is safe), `columns` (every other strip, then the others), `brood`, `bite` (the head itself, after both arms).
+- Everything but the sweep can be left on foot within its warning; the unit test walks out of each blow from three places.
+- Every other supply crate heals.
+- Bot at skill 0.6 / 0.85: butcher 50 % / 100 % in 110 to 130 s; the later ones are meant to be harder.
+- The old fight against a walking boss stays for the campaign: a stage with `"hunt": id, "small": true`.
+
 ## Overview
 The mode "Охота на боссов": one huge boss, one fight, one arena. The player picks a target on the hunt board, reads the
 file of the infected, prepares weapons, walks up to the hunting ground and takes the boss apart. It is a test bed: every

@@ -181,8 +181,9 @@ func _dossier() -> void:
 	var k := minf(box.size.x / float(f.rect[2]), box.size.y / float(f.rect[3]))
 	var tall: float = float(screens.main.EnemyCast.data()[q.body].tall) * k
 	var foot := Vector2(box.get_center().x - float(f.rect[2]) * k * 0.5 + float(f.at[0]) * k, box.end.y - (float(f.rect[3]) - float(f.at[1])) * k)
-	for i in range(h.PARTS.size()):
-		var at: Array = q.at[h.PARTS[i]][0]
+	var known: Array = h.ids_of(q)
+	for i in range(known.size()):
+		var at: Array = q.at[known[i]][0]
 		var c := foot + Vector2(float(at[0]), -float(at[1])) * tall
 		var beat := 1.0 + 0.14 * sin(ui._t * 3.4 + i)
 		ui.Living.spot(ui, c, 30.0 * beat, Color(Color(String(q.tone)), 0.75))
@@ -200,13 +201,13 @@ func _dossier() -> void:
 	ui._para(q.about, Rect2(548, 142, 672, 56), 20, DIM)
 	ui._pill(Rect2(540, 204, 688, 66), Color(0.38, 0.08, 0.1, 0.75), 10.0)
 	ui._icon("skull", Vector2(570, 237), 19)
-	ui._para(q.habit, Rect2(600, 210, 616, 56), 20, Color.WHITE)
-	for i in range(h.PARTS.size()):
-		var y := 278.0 + i * 47.0
+	ui._para(h.habit(q), Rect2(600, 210, 616, 56), 20, Color.WHITE)
+	for i in range(known.size()):
+		var y := 278.0 + i * 47.0 * 5.0 / known.size()
 		ui._pill(Rect2(540, y, 688, 42), Color(0.17, 0.1, 0.18), 9.0)
 		ui.draw_circle(Vector2(564, y + 21), 15.0, Color(0.85, 0.12, 0.12))
 		ui._fit(str(i + 1), Vector2(564, y + 29), 21, 22, Color.WHITE)
-		ui._fit_left(h.d.hints[h.PARTS[i]], Vector2(592, y + 28), 20, 626, Color.WHITE)
+		ui._fit_left(h.hint(q, known[i]), Vector2(592, y + 28), 20, 626, Color.WHITE)
 	ui._fit_left(Words.t("НАГРАДА ЗА ГОЛОВУ"), Vector2(548, 544), 18, 250, DIM)
 	var x := 562.0
 	for it in [["coin", int(pay.coins), GOLD], ["gem", int(pay.gems), BLUE], ["scroll", int(pay.plans), Color.WHITE]]:
@@ -246,7 +247,7 @@ func approach(a: float) -> void:
 	if a > 0.5:
 		ui._face(ui.my_face(), Vector2(150.0 + road.size.x * u, 512 + 4.0 * sin(ui._t * 11.0)), 34.0)
 	ui._fit(Words.t("Подход к месту охоты: %d м") % int(ceil(120.0 * (1.0 - u))), Vector2(640, 634), 30, 900, Color(1.0, 0.82, 0.23, a))
-	ui._para(q.habit, Rect2(190, 646, 900, 62), 21, Color(1, 1, 1, 0.8 * a), true)
+	ui._para(_hunt().habit(q), Rect2(190, 646, 900, 62), 21, Color(1, 1, 1, 0.8 * a), true)
 
 
 # ---------------------------------------------------------------- over the fight
@@ -255,20 +256,21 @@ func spots(L: Dictionary) -> void:
 	var h: RefCounted = _hunt()
 	if h.e.is_empty() or h.fin > 0.0:
 		return
-	for id in h.PARTS:
+	for id in h.ids():
 		if h.broken(id) or id == "back":
 			continue
 		var p: Vector2 = _on_screen(h.spot(id))
 		if p.y > 80.0 and p.y < 560.0:
 			L["aim_" + id] = {"rect": Rect2(p - Vector2(44, 44), Vector2(88, 88)), "hidden": true}
-	for i in range(h.PARTS.size()):
-		if not h.broken(h.PARTS[i]):
-			L["plate_" + h.PARTS[i]] = {"rect": _plate(i).grow_individual(3, 2, 3, 12), "hidden": true}
+	for i in range(h.ids().size()):
+		if not h.broken(h.ids()[i]):
+			L["plate_" + h.ids()[i]] = {"rect": _plate(i).grow_individual(3, 2, 3, 12), "hidden": true}
 
 
 ## Where the plate of part number i lies.
 func _plate(i: int) -> Rect2:
-	return Rect2(BAR.position.x + i * 120.0, 58, 114, 50)
+	var wide: float = BAR.size.x / _hunt().ids().size()
+	return Rect2(BAR.position.x + i * wide, 58, wide - 6.0, 50)
 
 
 ## The middle of a part on the screen.
@@ -279,7 +281,7 @@ func _on_screen(at: Vector2) -> Vector2:
 ## Takes the taps; called every step of the fight.
 func take() -> void:
 	var h: RefCounted = _hunt()
-	for id in h.PARTS:
+	for id in h.ids():
 		var body: bool = screens.ui.consume("aim_" + id)
 		if not screens.ui.consume("plate_" + id) and not body:
 			continue
@@ -313,24 +315,48 @@ func hud() -> void:
 	# the parts: a plate for each, to be tapped; the one the rounds go to is golden
 	var icons := {"head": "skull", "arm_l": "target", "arm_r": "hand", "back": "armor", "chest": "heart"}
 	var now: String = h.aimed()
-	for i in range(h.PARTS.size()):
-		var id: String = h.PARTS[i]
+	for i in range(h.ids().size()):
+		var id: String = h.ids()[i]
 		var p: Dictionary = h.parts[id]
 		var q := _plate(i)
 		var lit: bool = id == now and not p.broken
 		ui._pill(q.grow(3.0), GOLD if lit else Color(0.03, 0.0, 0.02, 0.9), 10.0)
 		ui._pill(q, Color(0.42, 0.24, 0.02) if lit else Color(0.13, 0.05, 0.12, 0.95), 8.0)
-		var dim := Color(0.45, 0.4, 0.45) if p.broken or id == "back" and not h.behind() else Color.WHITE
+		var shut: bool = id == "back" and not h.behind() or h.vast() and not h.ready(id)
+		var dim := Color(0.45, 0.4, 0.45) if p.broken or shut else Color.WHITE
 		ui._icon(icons[id], q.position + Vector2(20, 19), 13, dim)
-		ui._fit(h.d.parts[id].short, q.position + Vector2(73, 26), 18, 76, dim)
+		ui._fit(h.short(id), q.position + Vector2(36.0 + (q.size.x - 38.0) * 0.5, 26), 18, q.size.x - 40.0, dim)
 		if p.broken:
 			ui.draw_line(q.position + Vector2(8, 25), q.end - Vector2(8, 25), Color(0.95, 0.1, 0.12), 5.0)
 			continue
-		ui._pill(Rect2(q.position + Vector2(8, 37), Vector2(98, 7)), Color(0, 0, 0, 0.7), 3.0)
-		ui._pill(Rect2(q.position + Vector2(8, 37), Vector2(maxf(4.0, 98.0 * clampf(p.hp / p.max, 0.0, 1.0)), 7)), GOLD if lit else Color(0.85, 0.15, 0.18), 3.0)
+		ui._pill(Rect2(q.position + Vector2(8, 37), Vector2(q.size.x - 16.0, 7)), Color(0, 0, 0, 0.7), 3.0)
+		ui._pill(Rect2(q.position + Vector2(8, 37), Vector2(maxf(4.0, (q.size.x - 16.0) * clampf(p.hp / p.max, 0.0, 1.0)), 7)), GOLD if lit else Color(0.85, 0.15, 0.18), 3.0)
 	if h.fin <= 0.0:
 		_sight(now)
-	# the distance
+	if h.vast():
+		_advice(h)
+	else:
+		_distance(h, r)
+	# until he has chosen a part for the first time: how it is done
+	if not h.chosen and h.beaten(h.b.id) == 0 and (not h.vast() or h.word() == "СЛОМАЙ ОБЕ РУКИ" and screens.main.play_time < 14.0):
+		ui._pill(Rect2(r.get_center().x - 330.0, 160, 660, 36), Color(0.03, 0.0, 0.05, 0.75), 10.0)
+		ui._fit(Words.t("Нажми на часть тела, и пули полетят в неё"), Vector2(r.get_center().x, 186), 24, 640, Color(1.0, 0.9, 0.5, 0.75 + 0.25 * sin(ui._t * 5.0)))
+
+
+## Over the fight with a titan: what has to be done now.
+func _advice(h: RefCounted) -> void:
+	var ui: Control = screens.ui
+	var word: String = h.word()
+	if word == "":
+		return
+	var hot: bool = h.advice() != 0.0
+	ui._pill(Rect2(BAR.get_center().x - 190.0, 118, 380, 34), Color(0.5, 0.04, 0.05, 0.85) if hot else Color(0.05, 0.01, 0.04, 0.75), 9.0)
+	ui._fit(Words.t(word), Vector2(BAR.get_center().x, 143), 22, 360, Color(1.0, 0.9, 0.4) if not hot or fposmod(ui._t, 0.3) < 0.18 else Color.WHITE)
+
+
+## How far away the hero stands.
+func _distance(h: RefCounted, r: Rect2) -> void:
+	var ui: Control = screens.ui
 	var here: String = h.zone()
 	var bar := Rect2(r.get_center().x - 137.0, 120, 274, 32)
 	ui._pill(bar, Color(0.05, 0.01, 0.04, 0.8), 8.0)
@@ -343,10 +369,6 @@ func hud() -> void:
 		if on and way != 0.0:
 			ui._pill(cell, Color(1.0, 0.85, 0.2, 0.35 + 0.35 * sin(ui._t * 16.0)), 6.0)
 		ui._fit(Words.t(ZONES[i][1]), cell.get_center() + Vector2(0, 6), 14, 82, Color.WHITE if on else Color(1, 1, 1, 0.5))
-	# until he has chosen a part for the first time: how it is done
-	if not h.chosen and h.beaten(h.b.id) == 0:
-		ui._pill(Rect2(r.get_center().x - 330.0, 160, 660, 36), Color(0.03, 0.0, 0.05, 0.75), 10.0)
-		ui._fit(Words.t("Нажми на часть тела, и пули полетят в неё"), Vector2(r.get_center().x, 186), 24, 640, Color(1.0, 0.9, 0.5, 0.75 + 0.25 * sin(ui._t * 5.0)))
 
 
 ## Where the next round goes: a dotted line from the gun, a cross-hair, the name of the part and what a hit there is worth.
@@ -368,11 +390,10 @@ func _sight(id: String) -> void:
 		var d := Vector2.from_angle(i * PI * 0.5)
 		ui.draw_line(p + d * (big - 8.0), p + d * (big + 14.0), Color(0.05, 0.02, 0.06), 9.0)
 		ui.draw_line(p + d * (big - 6.0), p + d * (big + 12.0), GOLD, 5.0)
-	var pd: Dictionary = h.d.parts[id]
-	var k: float = float(pd.open) if id == "chest" and h.bared() else float(pd.mult)
+	var k: float = h.worth(id)
 	var c := Vector2(p.x, p.y - big - 24.0)
 	if c.y < 176.0:                                # no room over it: beside it
 		c = Vector2(p.x + (150.0 if p.x < 900.0 else -150.0), p.y + 8.0)
 	var good := k >= 1.4
 	ui._pill(Rect2(c.x - 88, c.y - 24, 176, 34), Color(0.04, 0.01, 0.06, 0.85), 9.0)
-	ui._fit("%s x%s" % [pd.short, String.num(k, 1)], c, 22, 164, Color(0.6, 1.0, 0.6) if good else Color(1.0, 0.6, 0.5) if k < 0.8 else Color.WHITE)
+	ui._fit("%s x%s" % [h.short(id), String.num(k, 1)], c, 22, 164, Color(0.6, 1.0, 0.6) if good else Color(1.0, 0.6, 0.5) if k < 0.8 else Color.WHITE)

@@ -29,31 +29,36 @@
  "weak_arm": 0.4,
  "parts": {
   "head": {
-   "name": "ГОЛОВА", "short": "ГОЛОВА",
+   "name": "ГОЛОВА",
+   "short": "ГОЛОВА",
    "hp": 0.13,
    "mult": 1.45,
    "r": 0.3
   },
   "arm_l": {
-   "name": "ДАЛЬНЯЯ РУКА", "short": "ДАЛЬНЯЯ",
+   "name": "ДАЛЬНЯЯ РУКА",
+   "short": "ДАЛЬНЯЯ",
    "hp": 0.1,
    "mult": 0.9,
    "r": 0.28
   },
   "arm_r": {
-   "name": "РАБОЧАЯ РУКА", "short": "РАБОЧАЯ",
+   "name": "РАБОЧАЯ РУКА",
+   "short": "РАБОЧАЯ",
    "hp": 0.1,
    "mult": 0.9,
    "r": 0.28
   },
   "back": {
-   "name": "СПИНА", "short": "СПИНА",
+   "name": "СПИНА",
+   "short": "СПИНА",
    "hp": 0.12,
    "mult": 2.0,
    "r": 0.36
   },
   "chest": {
-   "name": "ГРУДЬ", "short": "ГРУДЬ",
+   "name": "ГРУДЬ",
+   "short": "ГРУДЬ",
    "hp": 0.3,
    "mult": 0.45,
    "open": 1.8,
@@ -269,7 +274,73 @@
    "coins": 400,
    "gems": 3,
    "plans": 1,
-   "trophy": "Тесак Третьего Цеха"
+   "trophy": "Тесак Третьего Цеха",
+   "titan": {
+    "habit": "Рубит пол тесаком и сметает всё рукой. После удара рука лежит на полу: бей по ней.",
+    "moves": [
+     {
+      "id": "chop",
+      "kind": "slam",
+      "name": "Тесак",
+      "warn": 1.2,
+      "dmg": 8,
+      "r": 1.6,
+      "rest": 2.4
+     },
+     {
+      "id": "sweep",
+      "kind": "sweep",
+      "name": "Замах",
+      "warn": 1.25,
+      "dmg": 6,
+      "speed": 9.5,
+      "rest": 1.2
+     },
+     {
+      "id": "spit",
+      "kind": "spit",
+      "name": "Плевок",
+      "warn": 0.8,
+      "dmg": 4,
+      "n": 3,
+      "r": 0.9,
+      "rest": 0.8
+     },
+     {
+      "id": "double",
+      "kind": "slam",
+      "name": "Два удара",
+      "warn": 1.05,
+      "dmg": 7,
+      "r": 1.6,
+      "rest": 2.2,
+      "n": 2,
+      "from": 1
+     },
+     {
+      "id": "bite",
+      "kind": "bite",
+      "name": "Пасть",
+      "warn": 1.25,
+      "dmg": 10,
+      "r": 1.6,
+      "rest": 2.8,
+      "from": 2
+     }
+    ],
+    "arena": [
+     [
+      {
+       "k": "fall"
+      }
+     ],
+     [
+      {
+       "k": "smoke"
+      }
+     ]
+    ]
+   }
   },
   {
    "id": "stoker",
@@ -440,7 +511,75 @@
    "coins": 700,
    "gems": 6,
    "plans": 1,
-   "trophy": "Лопата Последнего Рейса"
+   "trophy": "Лопата Последнего Рейса",
+   "titan": {
+    "habit": "Дышит огнём на половину арены и сыплет углём. Уходи под ним на другую сторону.",
+    "moves": [
+     {
+      "id": "shovel",
+      "kind": "slam",
+      "name": "Лопата",
+      "warn": 1.1,
+      "dmg": 5,
+      "r": 1.6,
+      "rest": 2.2
+     },
+     {
+      "id": "breath",
+      "kind": "breath",
+      "name": "Жар топки",
+      "warn": 1.9,
+      "dmg": 5,
+      "rest": 1.2,
+      "look": "fire",
+      "strong": true
+     },
+     {
+      "id": "coal",
+      "kind": "spit",
+      "name": "Уголь дождём",
+      "warn": 0.8,
+      "dmg": 2,
+      "n": 4,
+      "r": 0.9,
+      "rest": 0.8
+     },
+     {
+      "id": "sweep",
+      "kind": "sweep",
+      "name": "Кочерга",
+      "warn": 1.2,
+      "dmg": 3,
+      "speed": 10.0,
+      "rest": 1.2,
+      "from": 1
+     },
+     {
+      "id": "bite",
+      "kind": "bite",
+      "name": "Топка раскрыта",
+      "warn": 1.2,
+      "dmg": 6,
+      "r": 1.6,
+      "rest": 2.7,
+      "from": 2
+     }
+    ],
+    "arena": [
+     [
+      {
+       "k": "fire",
+       "n": 2
+      }
+     ],
+     [
+      {
+       "k": "fire",
+       "n": 2
+      }
+     ]
+    ]
+   }
   },
   {
    "id": "king",
@@ -630,7 +769,88 @@
    "coins": 1100,
    "gems": 10,
    "plans": 2,
-   "trophy": "Корона Под Корнями"
+   "trophy": "Корона Под Корнями",
+   "titan": {
+    "habit": "Корни бьют через один: встань туда, где пол не светится. Руки у него быстрые.",
+    "moves": [
+     {
+      "id": "claws",
+      "kind": "slam",
+      "name": "Когти",
+      "warn": 1.0,
+      "dmg": 5,
+      "r": 1.5,
+      "rest": 2.1
+     },
+     {
+      "id": "roots",
+      "kind": "columns",
+      "name": "Корни",
+      "warn": 1.5,
+      "dmg": 4,
+      "rest": 0.8,
+      "look": "root",
+      "n": 2
+     },
+     {
+      "id": "sweep",
+      "kind": "sweep",
+      "name": "Взмах",
+      "warn": 1.1,
+      "dmg": 3,
+      "speed": 10.5,
+      "rest": 1.1
+     },
+     {
+      "id": "double",
+      "kind": "slam",
+      "name": "Две лапы",
+      "warn": 0.95,
+      "dmg": 4,
+      "r": 1.5,
+      "rest": 2.0,
+      "n": 2,
+      "from": 1
+     },
+     {
+      "id": "brood",
+      "kind": "brood",
+      "name": "Подданные",
+      "warn": 1.0,
+      "dmg": 0,
+      "n": 2,
+      "rest": 0.8,
+      "from": 1
+     },
+     {
+      "id": "bite",
+      "kind": "bite",
+      "name": "Корона",
+      "warn": 1.15,
+      "dmg": 5,
+      "r": 1.6,
+      "rest": 2.6,
+      "from": 2
+     }
+    ],
+    "arena": [
+     [
+      {
+       "k": "growth",
+       "n": 2
+      }
+     ],
+     [
+      {
+       "k": "growth",
+       "n": 2
+      },
+      {
+       "k": "smoke"
+      }
+     ]
+    ]
+   }
   },
   {
    "id": "bell",
@@ -848,9 +1068,146 @@
    "coins": 1800,
    "gems": 18,
    "plans": 3,
-   "trophy": "Язык Колокола"
+   "trophy": "Язык Колокола",
+   "titan": {
+    "habit": "Каждый удар колокола накрывает своё место. Слушай порядок, ходи между ними и держи рывок наготове.",
+    "moves": [
+     {
+      "id": "toll",
+      "kind": "columns",
+      "name": "Три удара",
+      "warn": 1.25,
+      "dmg": 4,
+      "rest": 0.9,
+      "look": "bell",
+      "n": 3,
+      "strong": true
+     },
+     {
+      "id": "swing",
+      "kind": "slam",
+      "name": "Колокол",
+      "warn": 1.0,
+      "dmg": 5,
+      "r": 1.8,
+      "rest": 2.2
+     },
+     {
+      "id": "chainp",
+      "kind": "sweep",
+      "name": "Цепь",
+      "warn": 1.1,
+      "dmg": 4,
+      "speed": 11.0,
+      "rest": 1.1
+     },
+     {
+      "id": "dome",
+      "kind": "spit",
+      "name": "Купол сыплется",
+      "warn": 0.8,
+      "dmg": 4,
+      "n": 5,
+      "r": 0.9,
+      "rest": 0.8
+     },
+     {
+      "id": "double",
+      "kind": "slam",
+      "name": "Обратный звон",
+      "warn": 0.9,
+      "dmg": 4,
+      "r": 1.7,
+      "rest": 2.0,
+      "n": 3,
+      "from": 1
+     },
+     {
+      "id": "breath",
+      "kind": "breath",
+      "name": "Последний вздох",
+      "warn": 1.8,
+      "dmg": 5,
+      "rest": 1.2,
+      "look": "steam",
+      "strong": true,
+      "from": 1
+     },
+     {
+      "id": "bite",
+      "kind": "bite",
+      "name": "Язык Колокола",
+      "warn": 1.1,
+      "dmg": 6,
+      "r": 1.7,
+      "rest": 2.5,
+      "from": 2
+     }
+    ],
+    "arena": [
+     [
+      {
+       "k": "smoke"
+      }
+     ],
+     [
+      {
+       "k": "fire",
+       "n": 2
+      }
+     ]
+    ]
+   }
   }
  ],
  "supply": 13,
- "try": 0.3
+ "try": 0.3,
+ "_titan": "src/titan.gd. A titan stands behind the arena: head, two arms. share: how much of his health each part holds. Arms first, then the head. hand: x from the middle and height at rest. A stage with \"small\": true is the old fight against the walking one.",
+ "titan": {
+  "wide": 18.0,
+  "hp": 0.5,
+  "share": {
+   "arm_l": 0.28,
+   "arm_r": 0.28,
+   "head": 0.44
+  },
+  "hand": [
+   5.6,
+   2.1
+  ],
+  "high": 3.6,
+  "low": 2.7,
+  "first": 2.6,
+  "gap": [
+   1.2,
+   2.0
+  ],
+  "lie_worth": 2.0,
+  "air_worth": 1.0,
+  "head_worth": 1.2,
+  "track": 0.2,
+  "sweep": 1.0,
+  "hit": {
+   "arm": 1.25,
+   "head": 1.5
+  },
+  "acid": {
+   "w": 1.0,
+   "burn": 2.6,
+   "dmg": 4,
+   "every": 0.7
+  },
+  "columns": 8,
+  "breath": 6.6,
+  "short": {
+   "arm_l": "ЛЕВАЯ РУКА",
+   "arm_r": "ПРАВАЯ РУКА",
+   "head": "ГОЛОВА"
+  },
+  "hints": {
+   "arm_l": "Левая рука: сломай её, и слева станет безопасно",
+   "arm_r": "Правая рука: когда лежит на полу, урон по ней вдвое больше",
+   "head": "Голова: откроется, когда обе руки сломаны"
+  }
+ }
 }

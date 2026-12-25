@@ -31,6 +31,7 @@ const Stage := preload("res://src/stage.gd")
 const Arena := preload("res://src/arena.gd")
 const Trail := preload("res://src/trail.gd")
 const Hunt := preload("res://src/hunt.gd")
+const Titan := preload("res://src/titan.gd")
 const Royale := preload("res://src/royale.gd")
 const Weather := preload("res://src/weather.gd")
 const Quality := preload("res://src/quality.gd")
@@ -65,6 +66,7 @@ var hp := 100.0
 var hp_max := 100.0
 var inv := 0.0
 var dash_t := 0.0
+var dash_way := 1.0               # the side the dash goes to
 var dash_cd := 0.0
 var fire_cd := 0.0
 var walk_t := 0.0
@@ -212,7 +214,7 @@ func _ready() -> void:
 	arena = Arena.new(self)
 	meta.arena = arena
 	trail = Trail.new(self)
-	hunt = Hunt.new(self)
+	hunt = Titan.new(self)
 	day = meta.today()
 	account = Account.new()
 	account.main = self
@@ -2065,13 +2067,14 @@ func _hero_update(dt: float) -> void:
 	moving = absf(a) > 0.1
 	if dash_pressed() and dash_cd <= 0.0 and dash_t <= 0.0:
 		dash_t = th.dash_time
+		dash_way = signf(a) if moving else float(hero_face)      # where he runs, not where he shoots
 		web_t = 0.0                              # a dash tears the web
 		dash_cd = dash_cd_full()
 		sfx.play("dash")
 		for i in range(5):
 			fxl.dust(hero_x, float(hero_face), 1.3)
 	if dash_t > 0.0:
-		hero_x += float(hero_face) * th.dash_speed * dt
+		hero_x += dash_way * th.dash_speed * dt
 		fxl.rush(hero_x, float(hero_face))
 		fxl.rush(hero_x, float(hero_face))
 	else:
@@ -2759,7 +2762,9 @@ func _damage(e: Dictionary, d: float, how := "bullet", weapon := "") -> void:
 func _killed(e: Dictionary, how: String, weapon: String) -> void:
 	var kd: Dictionary = tuning[e.kind]
 	coop.tell(["die", e.id, how, weapon])
-	if not _farewell(e, weapon):
+	if hunt.vast() and hunt.owns(e):             # what is left of him sinks behind the arena
+		sfx.play("gore")
+	elif not _farewell(e, weapon):
 		_dismember(e, how)
 		sfx.play("gore")
 	if is_boss(e.kind):

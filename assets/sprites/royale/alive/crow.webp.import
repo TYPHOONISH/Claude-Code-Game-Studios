@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ctilbhpndwbma"
-path="res://.godot/imported/frost.webp-3f8cc3d3bfe17230c3a38e26195b4602.ctex"
+uid="uid://dhf0k8x88gc75"
+path="res://.godot/imported/crow.webp-352081ef12076f99614c10c662efcd7a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/royale/near/frost.webp"
-dest_files=["res://.godot/imported/frost.webp-3f8cc3d3bfe17230c3a38e26195b4602.ctex"]
+source_file="res://assets/sprites/royale/alive/crow.webp"
+dest_files=["res://.godot/imported/crow.webp-352081ef12076f99614c10c662efcd7a.ctex"]
 
 [params]
 

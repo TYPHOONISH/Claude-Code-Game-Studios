@@ -15,7 +15,7 @@ const FILES := ["ammo", "bats", "big1", "big2", "boom1", "boom2", "brass1", "bra
 	"bark1", "bark2", "fire1", "fire2", "flamer1", "flamer2", "ice1", "ice2", "ice3", "pop1", "pop2", "steam", "tesla1", "tesla2", "void1", "zap1", "zap2"]
 ## Loaded when they are first heard (tools/make_shot_sounds.py): the voices of the painted weapons, scenes, rewards.
 const LATER := ["gun_ice", "gun_dragon", "gun_kraken", "gun_kitty", "gun_bolt", "gun_moss", "gun_octo", "gun_shark", "gun_abyss", "cut_crystal", "cut_wave", "cut_abyss",
-	"talk", "radio", "star", "reward", "chest", "heart", "rage", "wear", "page", "horn", "tink", "combo", "engine"]
+	"talk", "radio", "star", "reward", "chest", "heart", "rage", "wear", "page", "horn", "tink", "combo", "engine", "far_siren", "far_blast"]
 const LOOPS := ["amb_metro", "amb_night", "amb_street", "mus_menu", "mus_fight", "mus_boss"]
 ## Shortest pause between two sounds of one kind, s: a crowd must not turn into noise.
 const GAP := {"gun_octo": 0.07, "gun_shark": 0.07, "gun_dragon": 0.06, "gun_kraken": 0.06, "tink": 0.08, "reward": 0.4, "page": 0.15, "hit": 0.05, "gore": 0.09, "zdie": 0.3, "brass": 0.07, "coin": 0.05, "gem": 0.08, "hurt": 0.3, "fall": 0.12, "boom": 0.08, "splash": 0.1, "ice": 0.07, "fire": 0.12, "pop": 0.06, "zap": 0.09, "void": 0.15, "flamer": 0.09, "steam": 0.2, "bark": 0.6}

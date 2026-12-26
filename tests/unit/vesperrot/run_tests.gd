@@ -1354,13 +1354,55 @@ func _test_depth(r: Node) -> void:
 			var b: Rect2 = f.box(q, eye, vs)
 			if q[0] == "low":
 				check(b.position.y > vs.y * 0.5 + 2.3 * vs.y / 7.2 - 12.0, "%s: %s stays below the feet" % [id, q[1].resource_path.get_file()])
-			elif q[0] == "hang":
-				check(b.end.y < vs.y * 0.3, "%s: %s stays over the heads" % [id, q[1].resource_path.get_file()])
 			else:
-				check(f.clear_of(q, b, [[eye.x, 0.0, 2.85]], eye, vs) < 0.2, id + ": a pillar fades before a fighter")
-				check(f.clear_of(q, b, [[eye.x + 6.0, 0.0, 2.85]], eye, vs) == 1.0, id + ": and stands there otherwise")
-		check(kinds.size() == 3, id + " has things above, below and across")
+				var up: Rect2 = f.box(q, eye + Vector2(0, 0.6), vs)
+				check(up.position.y - b.position.y > 55.0, "%s: %s stays where it is when somebody jumps" % [id, q[1].resource_path.get_file()])
+				check(b.end.y < vs.y * 0.3, "%s: %s stays over the heads" % [id, q[1].resource_path.get_file()])
+		check(kinds.size() == 2, id + " has things above and below, and no pillars")
 		f.free()
+
+
+## The living places: everything has its picture, glass breaks after so many rounds and stays broken, bits have a limit.
+func _test_alive(g: Node3D, r: Node) -> void:
+	var made: GDScript = load("res://src/alive.gd")
+	var held: String = r.place
+	var mode: String = g.game_mode
+	g.game_mode = "royale"
+	made.broken.clear()
+	for id in made.spec().places:
+		check(r.d.places.has(id), id + " is a place of the city")
+		r.place = id
+		g._build_background(r.d.places[id].world)
+		var a: Node2D = g.alive
+		check(a != null, id + " lives")
+		for t in a.things:
+			for art in {"fan": ["rotor", "cage"], "window": ["window", "window_broken"], "cabinet": ["cabinet", "cabinet_broken"], "tank": ["tank", "tank_broken"]}.get(t.k, [t.k]):
+				check(a._tex(art) != null, "%s: %s is painted" % [id, art])
+			check(float(t.z) <= -2.0, "%s: %s stands behind the fight" % [id, t.k])
+		var tank: Dictionary = a.things.filter(func(t: Dictionary) -> bool: return t.k == "tank")[0]
+		g.cam.position.x = float(tank.x)
+		for i in range(int(a.rules().shots) - 1):
+			a.shot(float(tank.x) - 5.0, 1, 1.5, 0.0, 14.0, 14.0, 60.0)
+		for i in range(20):
+			a._process(0.05)
+		check(not tank.broke, id + ": a few rounds do not burst a tank")
+		a.shot(float(tank.x) - 5.0, -1, 1.5, 0.0, 14.0, 14.0, 60.0)
+		a.shot(float(tank.x) - 5.0, 1, 1.5, 0.0, 14.0, 14.0, 60.0)
+		for l in a._late.duplicate():
+			l[1].call()
+		check(tank.broke, id + ": one more does")
+		for i in range(30):
+			a.blast(float(tank.x))
+			a.happen("breath")
+		check(a.bits.size() == int(a.rules().most), id + ": never more bits than allowed")
+		g._build_background(r.d.places[id].world)
+		check(g.alive.things[tank.n].broke, id + ": what is broken stays so when he comes back")
+	made.broken.clear()
+	r.place = "port"
+	g._build_background(r.d.places.port.world)
+	check(g.alive == null, "the other places are as they were")
+	r.place = held
+	g.game_mode = mode
 
 
 ## The phone counts jumps, ladders and barriers as the server does (tests/unit/royale/match.test.mjs has the same cases).
@@ -1509,6 +1551,7 @@ func _test_royale_words(g: Node3D) -> void:
 	r._off = INF
 	var saved: Array = [r.me, r.who, r.state]
 	_test_depth(r)
+	_test_alive(g, r)
 	_test_royale_heights(g, r)
 	r.me = 1
 	r.who = {1: ["A", "vesper", ""], 2: ["B", "lisa", ""]}

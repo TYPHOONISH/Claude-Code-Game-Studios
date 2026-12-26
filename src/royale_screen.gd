@@ -223,8 +223,8 @@ func _act(b: Dictionary, what: Array, on: bool, i: int) -> void:
 			words = Words.t("ПЕРЕЙТИ: %s") % words
 			ui._arrow(c, r * 0.42, 1.0, 1.0)
 	ui._pop()
-	var w := 236.0 if i == 0 else 200.0
-	var box := Rect2(c.x - r - 12.0 - w, c.y - 37.0 if i == 0 else c.y - 14.0, w, 34)
+	var w := 250.0 if i == 0 else 170.0            # over the button: beside it the words lay on the fighter's face
+	var box := Rect2(c.x - w * 0.5 if i == 0 else c.x + r + 8.0 - w, c.y - r - 50.0, w, 34)
 	ui._pill(box, Color(0.07, 0.04, 0.15, 0.88), 12.0, 3.0, col)
 	ui._fit(words, box.get_center() + Vector2(0, 7), 20, w - 22.0, Color.WHITE)
 

@@ -20,6 +20,7 @@ const LivingPicture := preload("res://src/living_picture.gd")
 const TitleScene := preload("res://src/title_scene.gd")
 const Place3D := preload("res://src/world_3d.gd")
 const Foreground := preload("res://src/foreground.gd")
+const Alive := preload("res://src/alive.gd")
 const STEP_NAMES := ["banner", "fight", "gap"]
 const Meta := preload("res://src/meta.gd")
 const Shots := preload("res://src/shots.gd")
@@ -148,6 +149,7 @@ var bg := ""                # the mission's place (assets/data/world.json)
 var _sky := ""               # its weather, for building it once more
 var bg_pic: Place3D         # the 3D place behind the fight
 var bg_layer: CanvasLayer
+var alive: Node2D              # what moves and breaks in it by itself (src/alive.gd), null where nothing does
 var front: Node2D              # and before that what the fight itself goes on behind (src/foreground.gd)
 var near_layer: CanvasLayer    # what stands between the player and the fight
 var menu_layer: CanvasLayer
@@ -1256,6 +1258,9 @@ func _build_background(place: String, sky := "") -> void:
 	if front != null:
 		front.queue_free()
 		front = null
+	if alive != null:
+		alive.queue_free()
+		alive = null
 	bg_pic = Place3D.new()
 	lane = royale.wide() if game_mode == "royale" else goal_target + 8.0 if goal == "reach" else WORLD_W
 	bg_pic.right = lane + 14.0
@@ -1274,6 +1279,13 @@ func _build_background(place: String, sky := "") -> void:
 		front.main = self
 		near_layer.add_child(front)
 		front.setup(place, lane, royale.d.places[royale.place].exits.map(func(e: Array) -> float: return float(e[1])) if royale.d.places.has(royale.place) else [])
+		if Alive.has(royale.place):
+			alive = Alive.new()
+			alive.main = self
+			alive.bg = bg_pic
+			bg_layer.add_child(alive)
+			bg_layer.move_child(alive, 1)
+			alive.setup(royale.place)
 	if bg_pic.car != null:
 		near_layer.add_child(bg_pic.car)
 		near_layer.move_child(bg_pic.car, 0)
@@ -1281,6 +1293,8 @@ func _build_background(place: String, sky := "") -> void:
 	bg_layer.move_child(air[0], -1)
 	if quality != null:
 		bg_pic.set_quality(quality.now())
+		if alive != null:
+			alive.set_quality(quality.now())
 	bg_pic.heard.connect(func(what: String) -> void: sfx.play(what))
 
 

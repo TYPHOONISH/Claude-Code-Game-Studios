@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://de8tvrfnudmf1"
-path="res://.godot/imported/tree.webp-e301fc0ced7f7c5c6fab558d2f8ad71d.ctex"
+uid="uid://cst6bc1xjgo2d"
+path="res://.godot/imported/tank_broken.webp-ca13c8b8211d2abd778d9f15e2428d93.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/royale/near/tree.webp"
-dest_files=["res://.godot/imported/tree.webp-e301fc0ced7f7c5c6fab558d2f8ad71d.ctex"]
+source_file="res://assets/sprites/royale/alive/tank_broken.webp"
+dest_files=["res://.godot/imported/tank_broken.webp-ca13c8b8211d2abd778d9f15e2428d93.ctex"]
 
 [params]
 

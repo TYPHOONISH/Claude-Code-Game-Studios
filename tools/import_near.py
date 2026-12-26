@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cuts the foreground of the Dead City (design/art/sources/near_{hang,low,post}.webp, flat magenta) into
+"""Cuts the foreground of the Dead City (design/art/sources/near_{hang,low}.webp, flat magenta) into
 assets/sprites/royale/near/<id>.webp for src/foreground.gd: a little out of focus, as things right before the eye are.
 
     python3 tools/import_near.py"""
@@ -12,16 +12,15 @@ from make_hero import key, figures
 SRC = "design/art/sources/near_"
 OUT = "assets/sprites/royale/near/"
 SHEETS = {"hang": ["wires", "pipes", "hook", "branch", "icicles", "tarp"],
-          "low": ["rubble", "grass", "rail", "snowbags", "pipe", "crates", "junk", "tyres"],
-          "post": ["lamp", "tree", "iron", "pillar", "tubes", "frost"]}
-TALL = {"hang": 230, "low": 150, "post": 760}        # px
+          "low": ["rubble", "grass", "rail", "snowbags", "pipe", "crates", "junk", "tyres"]}
+TALL = {"hang": 230, "low": 150}        # px
 SOFT = 1.3
 
 os.makedirs(OUT, exist_ok=True)
 for sheet, names in SHEETS.items():
     a = key(SRC + sheet + ".webp")
     figs = list(zip(figures(a.copy(), len(names), row=True), figures(a.copy(), len(names), corners=True, row=True)))
-    rows = {"hang": 3, "low": 4, "post": 1}[sheet]
+    rows = {"hang": 3, "low": 4}[sheet]
     figs.sort(key=lambda f: (int((f[1][1] + 0.5 * f[0].shape[0]) * rows / a.shape[0]), f[1][0]))
     for name, (f, _) in zip(names, figs):
         rgb = f[..., :3].astype(float)                  # the background shines through the thin parts

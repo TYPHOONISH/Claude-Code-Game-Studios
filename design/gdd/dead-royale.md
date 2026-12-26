@@ -76,3 +76,13 @@ Picture only: nobody's place, shot, collision or message is touched. Data `asset
 - Fight: as it was, in full light; the cellar entrance is sunk into the ground in the perspective of the street.
 - Near: things hang from the upper edge, lie at the lower edge and now and then a pillar runs from edge to edge. They are nearer to the eye, so they are larger, darker, a little out of focus and go by faster.
 - A near thing fades to `fade.*` as soon as it would hide somebody in sight or the name over a way out. Whoever is hidden does not make it fade: that would give him away.
+
+## Living places
+
+Picture and sound only: nothing here changes the map, the depth, the controls, the rules or what the phones tell each other. First place: the factory; the others wait for the user's word. Code `src/alive.gd`, data `assets/data/alive.json`.
+
+- **By itself:** cog wheels, wall fans, a ladle that rides and pours, lamps and hooks that swing, two lamps with a bad contact.
+- **Answers the fight:** rounds throw sparks from iron; glass, cabinets and tanks behind the street break after 4 rounds that go past or by a blast within 6 units, and stay broken till the end of the match; a blast swings the chains and lets the lights sink; dust falls where the infected come out, and rises as they run.
+- **Far away, one every 9-17 s:** a shadow behind a lit window, a crow, a flash with a late thud, a siren, a dip of the current, a breath of steam. They bear no mark, are dark and quiet, so that nobody takes them for a goal.
+- **Limits:** 48 flying bits in all, used again and again, fewer on slow phones; only what is near the eye is counted and drawn.
+- There are no pillars before the street any more: they stood before it and behind its things at once, and rode along with every jump.

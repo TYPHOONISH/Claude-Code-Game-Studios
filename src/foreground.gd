@@ -1,11 +1,12 @@
-## What stands between the eye and the fight in the Dead City: wires and pipes above, rubble and grass at the lower edge,
-## now and then a pillar. A picture only: it goes by faster than the street because it is nearer, and it fades
+## What stands between the eye and the fight in the Dead City: wires and pipes above, rubble and grass at the lower edge.
+## A picture only: it goes by faster than the street because it is nearer, and it fades
 ## as soon as it would hide somebody who can be seen. Data: assets/data/depth.json.
 extends Node2D
 
 const ART := "res://assets/sprites/royale/near/"
 const EYE := 12.0              # as in src/world_3d.gd
 const HIGH := 7.2
+const REST := 2.3              # the height of the eye when nobody jumps
 
 static var _all := {}
 
@@ -29,7 +30,7 @@ func setup(place: String, wide: float, signs: Array = []) -> void:
 	tone = Color(String(here.tone))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(place) + 5
-	for kind in ["post", "hang", "low"]:            # far to near
+	for kind in ["hang", "low"]:            # far to near
 		var l: Dictionary = spec().layers[kind]
 		var ids: Array = here.near[kind]
 		var x := -4.0 + rng.randf() * float(l.gap[0])
@@ -48,8 +49,7 @@ func box(q: Array, eye: Vector2, vs: Vector2) -> Rect2:
 	var size := Vector2((q[1] as Texture2D).get_size().aspect(), 1.0) * float(q[4]) * s
 	var x := vs.x * 0.5 + (float(q[2]) - eye.x) * s
 	match str(q[0]):
-		"hang": return Rect2(x - size.x * 0.5, -6.0, size.x, size.y)
-		"post": return Rect2(x - size.x * 0.5, vs.y * 0.5 - size.y * 0.5, size.x, size.y)
+		"hang": return Rect2(x - size.x * 0.5, -6.0 + (eye.y - REST) * s, size.x, size.y)
 	return Rect2(x - size.x * 0.5, vs.y * 0.5 + (eye.y + 0.12) * s - size.y, size.x, size.y)
 
 
@@ -66,7 +66,6 @@ func clear_of(q: Array, r: Rect2, folk: Array, eye: Vector2, vs: Vector2) -> flo
 		if foot < r.position.y or top > r.end.y:
 			continue
 		match str(q[0]):
-			"post": return float(f.fighter)
 			"hang": return float(f.above)
 			"low":
 				if float(p[2]) < 1.5:
@@ -82,7 +81,7 @@ func _process(dt: float) -> void:
 	var vs := get_viewport_rect().size
 	var tall: Array = r.d.body.tall
 	var folk: Array = [[main.hero_x, r.y, float(tall[r.low])]]
-	for p in r.people.values():                     # only those who can be seen: a pillar that fades must not give anybody away
+	for p in r.people.values():                     # only those who can be seen: what fades must not give anybody away
 		if p.node.visible:
 			folk.append([p.x, p.y, float(tall[p.low])])
 	for e in r.d.places[r.place].exits if r.d.places.has(r.place) else []:      # the names over the ways out
@@ -113,4 +112,7 @@ func _draw() -> void:
 		if q[6]:
 			b = Rect2(b.end.x, b.position.y, -b.size.x, b.size.y)
 		var up := 1.0 - clampf(float(main.cam_up) * 0.4, 0.0, 0.7) if q[0] == "hang" else 1.0
-		draw_texture_rect(q[1], b, false, Color(tone, float(q[5]) * out * up))
+		var c := Color(tone, float(q[5]) * out * up)
+		draw_texture_rect(q[1], b, false, c)
+		if q[0] == "hang" and b.position.y > 0.0:      # it goes on upwards, out of the picture
+			draw_texture_rect_region(q[1], Rect2(b.position.x, -1.0, b.size.x, b.position.y + 1.5), Rect2(0, 1, q[1].get_width(), 1), c)

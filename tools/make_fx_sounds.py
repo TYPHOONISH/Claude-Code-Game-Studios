@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The sounds of the elements, made from noise and sines (no recordings, nobody's rights): ice, fire, flamer, tesla, zap,
 pop, void, bark. Output: assets/audio/*.ogg. usage: python3 tools/make_fx_sounds.py"""
-import os
+import sys, os
 import subprocess
 import numpy as np
 from scipy.signal import butter, sosfilt
@@ -75,10 +75,27 @@ def bark(k):
 def steam(k): return mix(.9, (0, band(noise(.9), 1800 * k, 9000) * env(.9, .02, .22)))
 
 
+
+def far_siren(k):                                   # an old hand siren some streets away
+    s = 6.0
+    f = 300 + 190 * np.sin(np.pi * np.clip(t(s) / 5.4, 0, 1)) ** .7
+    x = np.sin(2 * np.pi * np.cumsum(f * k) / SR) + .3 * np.sin(4 * np.pi * np.cumsum(f * k) / SR)
+    x = band(x, 200, 900) * np.minimum(1, t(s) / 1.6) * np.minimum(1, (s - t(s)) / 2.2)
+    for d in (.23, .41, .67):
+        n = int(d * SR); x[n:] += .4 * x[:-n]
+    return x
+
+
+def far_blast(k): return band(noise(2.6), 30, 170 * k) * env(2.6, .05, .6) + .5 * sweep(2.6, 60 * k, 28) * env(2.6, .03, .5)
+
+
 S = {"ice1": (ice, 1, -17), "ice2": (ice, 1.15, -17), "ice3": (ice, .88, -17), "fire1": (fire, 1, -16), "fire2": (fire, 1.2, -16),
      "flamer1": (flamer, 1, -19), "flamer2": (flamer, 1.15, -19), "zap1": (zap, 1, -20), "zap2": (zap, 1.25, -20), "tesla1": (tesla, 1, -13), "tesla2": (tesla, 1.12, -13),
-     "pop1": (pop, 1, -20), "pop2": (pop, 1.2, -20), "void1": (void, 1, -15), "bark1": (bark, 1, -15), "bark2": (bark, .85, -15), "steam": (steam, 1, -17)}
+     "pop1": (pop, 1, -20), "pop2": (pop, 1.2, -20), "void1": (void, 1, -15), "bark1": (bark, 1, -15), "bark2": (bark, .85, -15), "steam": (steam, 1, -17), "far_siren": (far_siren, 1, -20), "far_blast": (far_blast, 1, -14)}
+only = sys.argv[1:]                                 # names, or all of them
 for name, (f, k, db) in S.items():
+    if only and name not in only:
+        continue
     x = f(k)
     x = x - x.mean()
     x[-300:] *= np.linspace(1, 0, 300)

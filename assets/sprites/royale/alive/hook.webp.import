@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://doi7tx1hm4yrf"
-path="res://.godot/imported/tubes.webp-26501099f6794e6dfeab2d703f7325ba.ctex"
+uid="uid://hcrnf4si76qw"
+path="res://.godot/imported/hook.webp-76bf83b1802630d169a910f309704083.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/royale/near/tubes.webp"
-dest_files=["res://.godot/imported/tubes.webp-26501099f6794e6dfeab2d703f7325ba.ctex"]
+source_file="res://assets/sprites/royale/alive/hook.webp"
+dest_files=["res://.godot/imported/hook.webp-76bf83b1802630d169a910f309704083.ctex"]
 
 [params]
 

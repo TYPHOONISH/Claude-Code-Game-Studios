@@ -260,8 +260,8 @@ func _hunter() -> void:
 	var now: int = _arena().next_floor()
 	var u := smoothstep(0.0, 1.0, _hop)
 	var at := _at(lerpf(_from, now, u)) + Vector2(-_half(now) - 34.0, -14.0 + 3.0 * sin(ui._t * 2.6) - 26.0 * sin(u * PI))
-	ui._face(ui.my_face(), at, 33.0)
-	_part("ring", at.x + 18.5, at.y + 38.5, 101.0)   # its arrow points at the floor
+	ui._face(ui.my_face(), at, 29.0)
+	_part("ring", at.x + 11.1, at.y + 38.5, 101.0)   # its arrow points at the floor
 
 
 ## The whole climb at a glance: a thin line with the floors that pay most.

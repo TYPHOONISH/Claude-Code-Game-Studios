@@ -120,6 +120,7 @@ var trains := {}               # picture -> {cars, w, x, dir, on}: the trains of
 var _rush: Array = []          # layers that rush past: [material, width, height, share of the speed]
 var _twins: Array[MeshInstance3D] = []   # reflections under the floor
 var _near: Array = []
+var dip := 0.0                 # 0..1: the current fails, the lamps go down; it comes back by itself
 var bolt := 0.0                # lightning, 0..1
 var _k := 100.0                # screen px per world unit at z = 0
 var _mid := Vector2.ZERO
@@ -623,6 +624,7 @@ func _process(dt: float) -> void:
 		a.t += dt
 		_live(a, dt)
 	burst.v = maxf(0.0, burst.v - dt * burst.fade * maxf(burst.v, 0.3))
+	dip = maxf(0.0, dip - dt * 0.9)
 	_light_up()
 	queue_redraw()
 	_glow.queue_redraw()
@@ -670,7 +672,7 @@ func _light_up() -> void:
 		col[0] = _rgb(burst.c) * burst.v
 		n = 1
 	for l in _near:
-		l.v = _lamp(l.kind, l.n)
+		l.v = _lamp(l.kind, l.n) * (1.0 - dip * (0.75 + 0.25 * sin(clock * 60.0)))
 		if n < LIGHTS:
 			pos[n] = Vector4(l.p.x, l.p.y, l.p.z, l.r)
 			col[n] = _rgb(l.c) * float(l.power) * float(l.v) * clampf((14.0 - absf(l.p.x - cx)) / 3.0, 0.0, 1.0)

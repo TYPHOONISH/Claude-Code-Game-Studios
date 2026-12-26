@@ -1,19 +1,19 @@
 {
- "_note": "The depth of the Dead City (picture only: nobody walks into it). By the place of world.json. relief: pieces of the wall picture [from, to, how far they stand back]; haze: colour and strength of the mist before the far wall; fog: from what distance, till where and how much things fade; back: a second row of the middle ground [z, height, shift]; floor: how far the ground goes; near: what stands before the fight: hang from above, low at the lower edge, post from edge to edge; tone: its light. z of the near things: see layers. src/world_3d.gd, src/foreground.gd.",
- "layers": {"hang": {"z": 3.6, "h": 1.35, "gap": [7.0, 12.0]}, "low": {"z": 4.2, "h": 0.8, "gap": [4.5, 9.0]}, "post": {"z": 2.6, "h": 7.4, "gap": [22.0, 32.0]}},
- "fade": {"fighter": 0.12, "above": 0.2, "lying": 0.3, "speed": 4.0, "room": 0.7},
+ "_note": "The depth of the Dead City (picture only: nobody walks into it). By the place of world.json. relief: pieces of the wall picture [from, to, how far they stand back]; haze: colour and strength of the mist before the far wall; fog: from what distance, till where and how much things fade; back: a second row of the middle ground [z, height, shift]; floor: how far the ground goes; near: what stands before the fight: hang from above, low at the lower edge (no pillars: they stood before the street and behind its things at once); tone: its light. z of the near things: see layers. src/world_3d.gd, src/foreground.gd.",
+ "layers": {"hang": {"z": 3.6, "h": 1.35, "gap": [7.0, 12.0]}, "low": {"z": 4.2, "h": 0.8, "gap": [4.5, 9.0]}},
+ "fade": {"above": 0.2, "lying": 0.3, "speed": 4.0, "room": 0.7},
  "places": {
-  "cemetery": {"haze": ["#8aa0d8", 0.30], "near": {"hang": ["branch"], "low": ["grass", "rubble", "rail"], "post": ["tree"]}, "tone": "#aab4e0"},
-  "fair": {"back": [-14.0, 9.5, 6.0], "floor": -22.0, "haze": ["#c09ae8", 0.28], "near": {"hang": ["tarp", "wires"], "low": ["rail", "crates", "grass"], "post": ["lamp"]}, "tone": "#c0b0e0"},
-  "mall": {"relief": [[0.0, 0.27, 0.0], [0.27, 0.625, 2.4], [0.625, 1.0, 0.0]], "haze": ["#b8a878", 0.20], "near": {"hang": ["branch", "wires", "tarp"], "low": ["rubble", "junk", "grass"], "post": ["pillar"]}, "tone": "#c8c0b8"},
-  "port": {"back": [-14.0, 9.0, 7.0], "floor": -22.0, "haze": ["#78b0b0", 0.30], "near": {"hang": ["hook", "wires"], "low": ["crates", "pipe", "rail"], "post": ["iron", "lamp"]}, "tone": "#a8c4c4"},
-  "hospital": {"relief": [[0.0, 0.42, 0.0], [0.42, 0.69, 1.9], [0.69, 1.0, 0.0]], "haze": ["#90c8e8", 0.20], "near": {"hang": ["icicles", "wires"], "low": ["junk", "rubble"], "post": ["tubes"]}, "tone": "#b0c8dc"},
-  "street": {"haze": ["#e08a90", 0.26], "near": {"hang": ["wires", "branch"], "low": ["rubble", "tyres", "rail", "grass"], "post": ["lamp"]}, "tone": "#d0b0c0"},
-  "platform": {"relief": [[0.0, 0.295, 0.0], [0.295, 0.755, 1.7], [0.755, 1.0, 0.0]], "haze": ["#90b8a8", 0.20], "near": {"hang": ["pipes", "wires"], "low": ["rubble", "pipe"], "post": ["tubes", "iron"]}, "tone": "#b8c4c0"},
-  "foundry": {"relief": [[0.0, 0.355, 0.0], [0.355, 0.645, 2.4], [0.645, 1.0, 0.0]], "haze": ["#e89060", 0.22], "near": {"hang": ["hook", "pipes"], "low": ["pipe", "crates", "tyres"], "post": ["iron"]}, "tone": "#d8b0a0"},
-  "lab": {"relief": [[0.0, 0.3, 0.0], [0.3, 0.75, 1.7], [0.75, 1.0, 0.0]], "haze": ["#70c0b0", 0.20], "near": {"hang": ["pipes", "wires"], "low": ["junk", "pipe", "rubble"], "post": ["tubes"]}, "tone": "#a8c0c0"},
-  "armory": {"relief": [[0.0, 0.24, 1.5], [0.24, 0.37, 0.0], [0.37, 0.62, 1.5], [0.62, 0.78, 0.0], [0.78, 1.0, 1.5]], "haze": ["#80a8f0", 0.22], "near": {"hang": ["icicles", "hook"], "low": ["snowbags", "crates"], "post": ["frost"]}, "tone": "#a8b8e8"},
-  "sewer": {"relief": [[0.0, 0.31, 1.5], [0.31, 0.36, 0.0], [0.36, 0.66, 1.5], [0.66, 0.705, 0.0], [0.705, 1.0, 1.5]], "haze": ["#60c0a0", 0.22], "near": {"hang": ["pipes", "branch"], "low": ["pipe", "rubble", "grass"], "post": ["tubes", "pillar"]}, "tone": "#a0c0b0"},
-  "gasstop": {"haze": ["#e0a080", 0.20], "near": {"hang": ["wires", "tarp"], "low": ["tyres", "grass", "crates"], "post": ["pillar", "lamp"]}, "tone": "#c8b0b8"}
+  "cemetery": {"haze": ["#8aa0d8", 0.30], "near": {"hang": ["branch"], "low": ["grass", "rubble", "rail"]}, "tone": "#aab4e0"},
+  "fair": {"back": [-14.0, 9.5, 6.0], "floor": -22.0, "haze": ["#c09ae8", 0.28], "near": {"hang": ["tarp", "wires"], "low": ["rail", "crates", "grass"]}, "tone": "#c0b0e0"},
+  "mall": {"relief": [[0.0, 0.27, 0.0], [0.27, 0.625, 2.4], [0.625, 1.0, 0.0]], "haze": ["#b8a878", 0.20], "near": {"hang": ["branch", "wires", "tarp"], "low": ["rubble", "junk", "grass"]}, "tone": "#c8c0b8"},
+  "port": {"back": [-14.0, 9.0, 7.0], "floor": -22.0, "haze": ["#78b0b0", 0.30], "near": {"hang": ["hook", "wires"], "low": ["crates", "pipe", "rail"]}, "tone": "#a8c4c4"},
+  "hospital": {"relief": [[0.0, 0.42, 0.0], [0.42, 0.69, 1.9], [0.69, 1.0, 0.0]], "haze": ["#90c8e8", 0.20], "near": {"hang": ["icicles", "wires"], "low": ["junk", "rubble"]}, "tone": "#b0c8dc"},
+  "street": {"haze": ["#e08a90", 0.26], "near": {"hang": ["wires", "branch"], "low": ["rubble", "tyres", "rail", "grass"]}, "tone": "#d0b0c0"},
+  "platform": {"relief": [[0.0, 0.295, 0.0], [0.295, 0.755, 1.7], [0.755, 1.0, 0.0]], "haze": ["#90b8a8", 0.20], "near": {"hang": ["pipes", "wires"], "low": ["rubble", "pipe"]}, "tone": "#b8c4c0"},
+  "foundry": {"relief": [[0.0, 0.355, 0.0], [0.355, 0.645, 2.4], [0.645, 1.0, 0.0]], "haze": ["#e89060", 0.22], "near": {"hang": ["hook", "pipes"], "low": ["pipe", "crates", "tyres"]}, "tone": "#d8b0a0"},
+  "lab": {"relief": [[0.0, 0.3, 0.0], [0.3, 0.75, 1.7], [0.75, 1.0, 0.0]], "haze": ["#70c0b0", 0.20], "near": {"hang": ["pipes", "wires"], "low": ["junk", "pipe", "rubble"]}, "tone": "#a8c0c0"},
+  "armory": {"relief": [[0.0, 0.24, 1.5], [0.24, 0.37, 0.0], [0.37, 0.62, 1.5], [0.62, 0.78, 0.0], [0.78, 1.0, 1.5]], "haze": ["#80a8f0", 0.22], "near": {"hang": ["icicles", "hook"], "low": ["snowbags", "crates"]}, "tone": "#a8b8e8"},
+  "sewer": {"relief": [[0.0, 0.31, 1.5], [0.31, 0.36, 0.0], [0.36, 0.66, 1.5], [0.66, 0.705, 0.0], [0.705, 1.0, 1.5]], "haze": ["#60c0a0", 0.22], "near": {"hang": ["pipes", "branch"], "low": ["pipe", "rubble", "grass"]}, "tone": "#a0c0b0"},
+  "gasstop": {"haze": ["#e0a080", 0.20], "near": {"hang": ["wires", "tarp"], "low": ["tyres", "grass", "crates"]}, "tone": "#c8b0b8"}
  }
 }

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://vfqkjspkban5"
-path="res://.godot/imported/iron.webp-4c0bce0b16ba0da860501660fa552c6f.ctex"
+uid="uid://d1ombxqj7roi4"
+path="res://.godot/imported/cabinet.webp-743232e4660d66960cce92b3cf746c48.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/royale/near/iron.webp"
-dest_files=["res://.godot/imported/iron.webp-4c0bce0b16ba0da860501660fa552c6f.ctex"]
+source_file="res://assets/sprites/royale/alive/cabinet.webp"
+dest_files=["res://.godot/imported/cabinet.webp-743232e4660d66960cce92b3cf746c48.ctex"]
 
 [params]
 

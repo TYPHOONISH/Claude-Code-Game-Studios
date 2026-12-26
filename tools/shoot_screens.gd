@@ -723,6 +723,22 @@ func _royale(s: String) -> void:
 			z.x = g.hero_x + 4.0
 		if g.front != null:
 			g.front._process(10.0)
+		if g.alive != null:                        # royale_deep:<place>:<x>:fight: after rounds and a blast, a shadow behind the glass
+			g.alive.wait = 99.0
+			g.bg_pic.look(g.cam.position.x, g.cam.position.y)
+			if s.get_slice_count(":") > 3:
+				for k in range(4):
+					g.alive.shot(g.hero_x, 1, 1.5, 0.0, 16.0, 16.0, 60.0)
+				g.alive.blast(g.hero_x + 7.0)
+				for k in range(12):
+					g.alive._process(0.02)
+				g.alive.happen("breath")
+				for k in range(5):
+					g.alive._process(0.04)
+			else:
+				g.alive.happen("zombie")
+				for k in range(60):
+					g.alive._process(0.05)
 	if s.begins_with("royale_leaps"):              # royale_leaps:<look,look…>: each climbs above, leaps and slides below
 		var looks := s.get_slice(":", 1).split(",")
 		for i in range(looks.size() * 2):

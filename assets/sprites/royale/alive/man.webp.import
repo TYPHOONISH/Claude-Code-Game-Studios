@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bgqcnb8h54nd2"
-path="res://.godot/imported/lamp.webp-9ef6b8fa11b77ba9048e14cd96487753.ctex"
+uid="uid://bhg4n82dgmeoy"
+path="res://.godot/imported/man.webp-9033eccad2589d8c83074bc83c269d76.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/royale/near/lamp.webp"
-dest_files=["res://.godot/imported/lamp.webp-9ef6b8fa11b77ba9048e14cd96487753.ctex"]
+source_file="res://assets/sprites/royale/alive/man.webp"
+dest_files=["res://.godot/imported/man.webp-9033eccad2589d8c83074bc83c269d76.ctex"]
 
 [params]
 

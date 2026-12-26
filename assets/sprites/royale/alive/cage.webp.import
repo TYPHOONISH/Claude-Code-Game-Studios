@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bpqikf1xacfvx"
-path="res://.godot/imported/pillar.webp-029242dc2fcea2959f35854195328b60.ctex"
+uid="uid://btoyburxiefg4"
+path="res://.godot/imported/cage.webp-f74f97729548d387b85cf62ed88f4d78.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/royale/near/pillar.webp"
-dest_files=["res://.godot/imported/pillar.webp-029242dc2fcea2959f35854195328b60.ctex"]
+source_file="res://assets/sprites/royale/alive/cage.webp"
+dest_files=["res://.godot/imported/cage.webp-f74f97729548d387b85cf62ed88f4d78.ctex"]
 
 [params]
 

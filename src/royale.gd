@@ -376,6 +376,7 @@ func _enter(id: String, x: float, first: bool) -> void:
 		if _pockets.is_empty():
 			_pockets = main.loadout.duplicate()
 		main.game_mode = "royale"
+		main.Alive.broken.clear()                    # a new match: all glass is whole
 		main.stage.take({})
 		main.mod = ""
 		main.dark = false
@@ -594,6 +595,8 @@ func _event(e: Array) -> void:
 			sfx.play("boom")
 			main.shake = maxf(main.shake, 0.8)
 			main.bg_pic.flare(float(e[1]), 1.0, Color(1.0, 0.6, 0.2), 14.0, 6.0, 3.0)
+			if main.alive != null:
+				main.alive.blast(float(e[1]))
 		"crash":
 			for i in range(5):
 				fxl.splinters(float(e[1]) + randf_range(-0.4, 0.4), randf_range(0.4, 1.4))
@@ -743,6 +746,8 @@ func _born(e: Array) -> void:
 			z.age = 0.0
 			_come(z, 0.0001)
 	marks.append([how, x, 1.6])
+	if main.alive != null:
+		main.alive.risen(x)
 	if absf(x - main.hero_x) < 12.0:
 		main.sfx.play("growl" if main.sfx.has("growl") else "wave", 1.0, -6.0)
 	if how == "nest":
@@ -791,6 +796,8 @@ func _shot(e: Array) -> void:
 ## The flight of a round that has already been decided.
 func _round(x: float, face: int, mz: Vector2, s: float, id: String, art: String, far: float) -> void:
 	main.fxl.flash(mz.x, mz.y, float(face), id, art)
+	if main.alive != null:
+		main.alive.shot(x, face, mz.y, s, far, float(d.guns[id].range), maxf(1.0, float(main.tuning[id].get("bullet_speed", 60.0))))
 	if id == "tesla":
 		main.fxl.bolt(mz, Vector2(x + face * maxf(far, 1.4), maxf(cellar_floor() + 0.1, mz.y + s * far)), art)
 		return

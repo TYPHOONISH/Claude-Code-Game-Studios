@@ -1,22 +1,20 @@
 {
- "_note": "What moves by itself in the places of the Dead City and what answers the fight (picture and sound only, every phone shows its own; nothing here is told to the server or stands in anybody's way). By the place of royale.json. x along the street, y up from the ground, z away from the eye (the fight is at 0). things: gear, fan, lamp, hook, ladle, window, cabinet, tank; glass and tanks break after `shots` rounds that went past, or by a blast nearer than `blast`. far: rare things in the distance, one every `every` s; they never bear a mark and never sound near. most: flying bits at once. src/alive.gd.",
+ "_note": "What moves by itself in the places of the Dead City and what answers the fight (picture and sound only, every phone shows its own; nothing here is told to the server or stands in anybody's way). By the place of royale.json. x along the street, y up from the ground, z away from the eye (the fight is at 0). things: gear, fan, lamp, hook, ladle, cabinet, tank; glass and tanks break after `shots` rounds that went past, or by a blast nearer than `blast`. far: rare things in the distance, one every `every` s; they never bear a mark and never sound near. most: flying bits at once. src/alive.gd.",
  "rules": {"every": [9.0, 17.0], "shots": 4, "blast": 6.0, "most": 48, "leak": 7.0, "swing": 0.05, "ricochet": 0.3, "trot": 0.4, "dark": 0.55},
  "places": {
   "factory": {
    "tone": "#b79a98",
    "things": [
-    {"k": "window", "x": 5.5, "y": 4.15, "z": -4.9, "h": 1.7},
-    {"k": "gear", "x": 13.2, "y": 4.7, "z": -4.6, "r": 1.25, "turn": 0.5},
-    {"k": "cog", "x": 15.0, "y": 3.65, "z": -4.6, "r": 0.85, "turn": -0.75},
-    {"k": "fan", "x": 20.6, "y": 5.0, "z": -4.8, "r": 1.0, "turn": 5.0},
-    {"k": "window", "x": 27.0, "y": 4.15, "z": -4.9, "h": 1.7},
-    {"k": "gear", "x": 41.0, "y": 4.8, "z": -4.6, "r": 1.35, "turn": -0.45},
-    {"k": "cog", "x": 42.95, "y": 3.75, "z": -4.6, "r": 0.85, "turn": 0.72},
-    {"k": "window", "x": 48.5, "y": 4.15, "z": -4.9, "h": 1.7},
-    {"k": "fan", "x": 55.0, "y": 5.0, "z": -4.8, "r": 1.0, "turn": -4.4},
-    {"k": "gear", "x": 60.5, "y": 4.6, "z": -4.6, "r": 1.2, "turn": 0.55},
-    {"k": "cog", "x": 62.25, "y": 5.6, "z": -4.6, "r": 0.85, "turn": -0.8},
-    {"k": "window", "x": 68.0, "y": 4.15, "z": -4.9, "h": 1.7},
+    {"k": "fan", "x": 4.35, "y": 4.9, "z": -5.2, "r": 0.72, "turn": 5.0},
+    {"k": "gear", "x": 14.4, "y": 4.7, "z": -5.2, "r": 0.95, "turn": 0.5},
+    {"k": "cog", "x": 15.72, "y": 3.9, "z": -5.2, "r": 0.64, "turn": -0.75},
+    {"k": "fan", "x": 21.9, "y": 4.9, "z": -5.2, "r": 0.72, "turn": -4.4},
+    {"k": "fan", "x": 28.5, "y": 4.9, "z": -5.2, "r": 0.72, "turn": 4.7},
+    {"k": "gear", "x": 38.55, "y": 4.7, "z": -5.2, "r": 0.95, "turn": -0.5},
+    {"k": "cog", "x": 39.87, "y": 3.9, "z": -5.2, "r": 0.64, "turn": 0.75},
+    {"k": "fan", "x": 52.7, "y": 4.9, "z": -5.2, "r": 0.72, "turn": -5.0},
+    {"k": "gear", "x": 58.1, "y": 4.7, "z": -5.2, "r": 0.95, "turn": 0.5},
+    {"k": "cog", "x": 56.78, "y": 3.9, "z": -5.2, "r": 0.64, "turn": -0.75},
     {"k": "ladle", "x": 33.0, "y": 6.6, "z": -4.0, "h": 2.7, "way": 4.0},
     {"k": "lamp", "x": 9.4, "y": 6.8, "z": -2.4, "h": 1.7},
     {"k": "hook", "x": 17.8, "y": 6.8, "z": -3.0, "h": 2.4},
@@ -31,7 +29,7 @@
     {"k": "cabinet", "x": 43.6, "y": 0.0, "z": -2.0, "h": 1.75},
     {"k": "tank", "x": 53.1, "y": 0.0, "z": -2.0, "h": 1.7}
    ],
-   "far": ["zombie", "man", "crow", "flash", "siren", "dip", "breath"]
+   "far": ["crow", "flash", "siren", "dip", "breath"]
   }
  }
 }

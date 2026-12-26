@@ -1376,7 +1376,7 @@ func _test_alive(g: Node3D, r: Node) -> void:
 		var a: Node2D = g.alive
 		check(a != null, id + " lives")
 		for t in a.things:
-			for art in {"fan": ["rotor", "cage"], "window": ["window", "window_broken"], "cabinet": ["cabinet", "cabinet_broken"], "tank": ["tank", "tank_broken"]}.get(t.k, [t.k]):
+			for art in {"fan": ["rotor", "cage"], "cabinet": ["cabinet", "cabinet_broken"], "tank": ["tank", "tank_broken"]}.get(t.k, [t.k]):
 				check(a._tex(art) != null, "%s: %s is painted" % [id, art])
 			check(float(t.z) <= -2.0, "%s: %s stands behind the fight" % [id, t.k])
 		var tank: Dictionary = a.things.filter(func(t: Dictionary) -> bool: return t.k == "tank")[0]

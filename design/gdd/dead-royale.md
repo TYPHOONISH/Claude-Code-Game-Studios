@@ -83,6 +83,6 @@ Picture and sound only: nothing here changes the map, the depth, the controls, t
 
 - **By itself:** cog wheels, wall fans, a ladle that rides and pours, lamps and hooks that swing, two lamps with a bad contact.
 - **Answers the fight:** rounds throw sparks from iron; glass, cabinets and tanks behind the street break after 4 rounds that go past or by a blast within 6 units, and stay broken till the end of the match; a blast swings the chains and lets the lights sink; dust falls where the infected come out, and rises as they run.
-- **Far away, one every 9-17 s:** a shadow behind a lit window, a crow, a flash with a late thud, a siren, a dip of the current, a breath of steam. They bear no mark, are dark and quiet, so that nobody takes them for a goal.
+- **Far away, one every 9-17 s:** a crow, a flash with a late thud, a siren, a dip of the current, a breath of steam. They bear no mark, are dark and quiet, so that nobody takes them for a goal.
 - **Limits:** 48 flying bits in all, used again and again, fewer on slow phones; only what is near the eye is counted and drawn.
 - There are no pillars before the street any more: they stood before it and behind its things at once, and rode along with every jump.

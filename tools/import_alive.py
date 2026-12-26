@@ -11,7 +11,7 @@ from make_hero import key
 
 OUT = "assets/sprites/royale/alive/"
 IDS = ["gear", "cog", "rotor", "cage", "lamp", "hook", "ladle", "window", "window_broken", "cabinet", "cabinet_broken", "tank", "tank_broken", "zombie", "man", "crow"]
-TALL = {"gear": 260, "cog": 190, "rotor": 200, "cage": 230, "ladle": 300, "window": 210, "window_broken": 210, "zombie": 150, "man": 150, "crow": 60}
+TALL = {"gear": 260, "cog": 190, "rotor": 200, "cage": 230, "ladle": 300, "crow": 60}
 ROUND = ("gear", "cog", "rotor", "cage")
 
 os.makedirs(OUT, exist_ok=True)
@@ -30,6 +30,8 @@ for y0, y1 in runs((a[..., 3] > 60).sum(1) > 2, 4):
         f = a[y0:y1, x0:x1]
         ys = np.flatnonzero((f[..., 3] > 60).any(1)); f = f[ys[0]:ys[-1] + 1]
         name = IDS[i]; i += 1
+        if name in ("window", "window_broken", "zombie", "man"):      # painted, not used
+            continue
         im = Image.fromarray(f.astype("uint8"))
         if name in ROUND:                            # a square about the hub
             s = max(im.size); q = Image.new("RGBA", (s, s)); q.paste(im, ((s - im.width) // 2, (s - im.height) // 2)); im = q

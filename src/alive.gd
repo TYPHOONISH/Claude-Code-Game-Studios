@@ -1,4 +1,4 @@
-## A place of the Dead City that lives: works that turn, lamps and chains that swing, shadows behind the glass, and glass,
+## A place of the Dead City that lives: works that turn, lamps and chains that swing, and glass,
 ## tanks and light that answer shots and blasts. Picture and sound only: every phone shows its own, nobody walks into it
 ## and the server knows nothing of it. Everything stands behind the fight. Data: assets/data/alive.json.
 extends Node2D
@@ -15,7 +15,7 @@ var here := {}
 var things: Array = []         # the lines of the data, each with t (its own clock), sway, push, hits, broke, since
 var bits: Array = []           # [pos, speed, s left, s in all, kind, size, turn]: made once and used again
 var clock := 0.0
-var walker := []               # the shadow on its way: [kind, x, y, z, speed, tall, s left]
+var walker := []               # the crow on its way: [kind, x, y, z, speed, tall, s left]
 var flash := 0.0
 var wait := 6.0
 var _place := ""
@@ -152,7 +152,7 @@ func shot(x: float, face: int, y: float, slope: float, far: float, reach: float,
 
 ## Can this thing be broken, and is it still whole?
 func breaks(t: Dictionary) -> bool:
-	return not t.broke and t.k in ["window", "cabinet", "tank"]
+	return not t.broke and t.k in ["cabinet", "tank"]
 
 
 ## Does a round that is `at` high pass before it, as the eye sees it?
@@ -287,12 +287,6 @@ func happen(what: String) -> void:
 	var ex := _eye()
 	var way := 1.0 if _rng.randf() < 0.5 else -1.0
 	match what:
-		"zombie", "man":                              # past the inside of a lit window
-			var panes := things.filter(func(t: Dictionary) -> bool: return t.k == "window" and not t.broke and absf(float(t.x) - ex) < 9.0)
-			if not panes.is_empty():
-				var w: Dictionary = panes[_rng.randi() % panes.size()]
-				var v := 0.55 if what == "zombie" else 1.0
-				walker = [what, float(w.x) - way * 1.7, float(w.y) + 0.12, float(w.z) + 0.05, way * v, float(w.h) * 0.74, 3.4 / v, w]
 		"crow":
 			walker = ["crow", ex - way * 12.0, 5.7, -4.2, way * 4.2, 0.5, 6.0, {}]
 			_play("crow", 0.9, -24.0)
@@ -356,10 +350,6 @@ func _draw() -> void:
 				draw_circle(bg.at(p), float(t.r) * 0.92 * bg._scale_at(p.z), Color(0.13, 0.05, 0.06))
 				_pic("rotor", p, float(t.r) * 1.62, t.t * float(t.turn), 0.5, tone)
 				_pic("cage", p, float(t.r) * 2.0, 0.0, 0.5, tone)
-			"window":
-				_pic("window_broken" if t.broke else "window", p, float(t.h), 0.0, 0.5, tone if t.broke else tone.lightened(0.25 + 0.5 * flash))
-				if not walker.is_empty() and walker[7].get("n", -1) == t.n and not t.broke:
-					_shadow(t)
 			"cabinet", "tank":
 				var foot: Vector2 = bg.at(p)
 				draw_set_transform(foot, 0.0, Vector2(1.0, 0.2))
@@ -370,7 +360,7 @@ func _draw() -> void:
 			"ladle":
 				p.x = _ladle_x(t)
 				_pic("ladle", p, float(t.h), _sway(t), 0.0, tone.lightened(0.2))
-	if not walker.is_empty() and walker[0] == "crow":
+	if not walker.is_empty():
 		_pic("crow", Vector3(walker[1], walker[2] + 0.25 * sin(clock * 3.0), walker[3]), float(walker[5]) * (0.72 + 0.28 * absf(sin(clock * 9.0))), 0.0, 0.5, Color(0.05, 0.02, 0.05, 0.9), walker[4] < 0.0)
 	for b in bits:
 		if b[2] <= 0.0 or b[4] == "spark" or absf(b[0].x - ex) > SEEN:
@@ -390,31 +380,6 @@ func _draw() -> void:
 
 func _sway(t: Dictionary) -> float:
 	return float(t.sway) + 0.028 * sin(t.t * 1.1) + 0.012 * sin(t.t * 2.3)
-
-
-## Whoever goes past behind the glass, cut off by its frame.
-func _shadow(t: Dictionary) -> void:
-	var tex := _tex(walker[0])
-	var pane := _tex("window")
-	if tex == null or pane == null:
-		return
-	var k: float = bg._scale_at(float(t.z))
-	var mid: Vector2 = bg.at(Vector3(float(t.x), float(t.y), float(t.z)))
-	var room := Vector2(pane.get_size().aspect(), 1.0) * float(t.h) * k * Vector2(0.86, 0.74)
-	var glass := Rect2(mid - room * 0.5, room)
-	var h: float = float(walker[5]) * k
-	var bob: float = 0.03 * k * absf(sin(clock * (3.0 if walker[0] == "zombie" else 5.0)))
-	var r := Rect2(mid.x + (float(walker[1]) - float(t.x)) * k - h * tex.get_size().aspect() * 0.5, glass.end.y - h * 0.94 + bob, h * tex.get_size().aspect(), h)
-	var cut := r.intersection(glass)
-	if cut.size.x < 1.0 or cut.size.y < 1.0:
-		return
-	var s := tex.get_size() / r.size
-	var src := Rect2((cut.position - r.position) * s, cut.size * s)
-	if walker[4] < 0.0:
-		src = Rect2(Vector2(tex.get_width() - src.end.x, src.position.y), src.size)
-		draw_set_transform(Vector2(cut.position.x * 2.0 + cut.size.x, 0), 0.0, Vector2(-1, 1))
-	draw_texture_rect_region(tex, cut, src, Color(0.08, 0.03, 0.05, 0.78))
-	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_light() -> void:
@@ -450,9 +415,6 @@ func _draw_light() -> void:
 					for w in [[0.16, 0.35], [0.06, 0.9]]:
 						_light.draw_line(top, end, Color(1.0, 0.55, 0.16, w[1]), float(w[0]) * k)
 					bg._blob(_light, end, Vector2(1.6, 0.7) * k, Color(1.0, 0.5, 0.15, 0.7))
-			"window":
-				if not t.broke:
-					bg._blob(_light, p, Vector2(1.9, 1.2) * k, Color(1.0, 0.72, 0.4, 0.12 * lit + 0.4 * flash))
 			"cabinet":
 				if not t.broke:
 					bg._blob(_light, bg.at(Vector3(float(t.x), float(t.h) * 0.62, float(t.z))), Vector2.ONE * 0.45 * k, Color(1.0, 0.65, 0.2, (0.16 + 0.1 * sin(t.t * 3.0)) * lit))

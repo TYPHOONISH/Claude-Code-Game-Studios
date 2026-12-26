@@ -1,20 +1,14 @@
 {
- "_note": "What moves by itself in the places of the Dead City and what answers the fight (picture and sound only, every phone shows its own; nothing here is told to the server or stands in anybody's way). By the place of royale.json. x along the street, y up from the ground, z away from the eye (the fight is at 0). things: gear, fan, lamp, hook, ladle, cabinet, tank; glass and tanks break after `shots` rounds that went past, or by a blast nearer than `blast`. far: rare things in the distance, one every `every` s; they never bear a mark and never sound near. most: flying bits at once. src/alive.gd.",
+ "_note": "What moves by itself in the places of the Dead City and what answers the fight (picture and sound only, every phone shows its own; nothing here is told to the server or stands in anybody's way). By the place of royale.json. x along the street, y up from the ground, z away from the eye (the fight is at 0). wall: what is painted on the wall and glows or smokes there, at u and v of its picture (nothing is hung on the wall that is not painted on it). things: lamp, hook, ladle, cabinet, tank; glass and tanks break after `shots` rounds that went past, or by a blast nearer than `blast`. far: rare things in the distance, one every `every` s; they never bear a mark and never sound near. most: flying bits at once. src/alive.gd.",
  "rules": {"every": [9.0, 17.0], "shots": 4, "blast": 6.0, "most": 48, "leak": 7.0, "swing": 0.05, "ricochet": 0.3, "trot": 0.4, "dark": 0.55},
  "places": {
   "factory": {
    "tone": "#b79a98",
+   "wall": [
+    {"k": "furnace", "at": [0.5, 0.735], "top": [0.5, 0.3], "r": 1.7},
+    {"k": "beacon", "at": [0.0186, 0.22]}, {"k": "beacon", "at": [0.192, 0.22]}, {"k": "beacon", "at": [0.808, 0.22]}, {"k": "beacon", "at": [0.982, 0.22]}
+   ],
    "things": [
-    {"k": "fan", "x": 4.35, "y": 4.9, "z": -5.2, "r": 0.72, "turn": 5.0},
-    {"k": "gear", "x": 14.4, "y": 4.7, "z": -5.2, "r": 0.95, "turn": 0.5},
-    {"k": "cog", "x": 15.72, "y": 3.9, "z": -5.2, "r": 0.64, "turn": -0.75},
-    {"k": "fan", "x": 21.9, "y": 4.9, "z": -5.2, "r": 0.72, "turn": -4.4},
-    {"k": "fan", "x": 28.5, "y": 4.9, "z": -5.2, "r": 0.72, "turn": 4.7},
-    {"k": "gear", "x": 38.55, "y": 4.7, "z": -5.2, "r": 0.95, "turn": -0.5},
-    {"k": "cog", "x": 39.87, "y": 3.9, "z": -5.2, "r": 0.64, "turn": 0.75},
-    {"k": "fan", "x": 52.7, "y": 4.9, "z": -5.2, "r": 0.72, "turn": -5.0},
-    {"k": "gear", "x": 58.1, "y": 4.7, "z": -5.2, "r": 0.95, "turn": 0.5},
-    {"k": "cog", "x": 56.78, "y": 3.9, "z": -5.2, "r": 0.64, "turn": -0.75},
     {"k": "ladle", "x": 33.0, "y": 6.6, "z": -4.0, "h": 2.7, "way": 4.0},
     {"k": "lamp", "x": 9.4, "y": 6.8, "z": -2.4, "h": 1.7},
     {"k": "hook", "x": 17.8, "y": 6.8, "z": -3.0, "h": 2.4},

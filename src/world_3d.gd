@@ -120,6 +120,7 @@ var trains := {}               # picture -> {cars, w, x, dir, on}: the trains of
 var _rush: Array = []          # layers that rush past: [material, width, height, share of the speed]
 var _twins: Array[MeshInstance3D] = []   # reflections under the floor
 var _near: Array = []
+var walls: Array = []          # the pieces of the painted wall: [left x, width, height, z, mirrored, from u, to u]
 var dip := 0.0                 # 0..1: the current fails, the lamps go down; it comes back by itself
 var bolt := 0.0                # lightning, 0..1
 var _k := 100.0                # screen px per world unit at z = 0
@@ -393,7 +394,7 @@ func _build() -> void:
 		car.build(self)
 	else:
 		_put(_plane(0.0, 6.0, far, spec_.floor.tile, false), spec_.floor.tex, Vector3.ZERO, -40, true, false, {"kind": 1.0})
-	var on_wall: Array = []                       # [left x, width, height, z, mirrored]
+	var on_wall: Array = walls                       # [left x, width, height, z, mirrored]
 	if spec_.has("wall"):
 		var wl: Dictionary = spec_.wall
 		var w: float = float(wl.h) * _size(wl.tex).aspect()

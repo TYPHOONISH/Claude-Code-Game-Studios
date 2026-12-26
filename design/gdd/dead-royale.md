@@ -79,9 +79,9 @@ Picture only: nobody's place, shot, collision or message is touched. Data `asset
 
 ## Living places
 
-Picture and sound only: nothing here changes the map, the depth, the controls, the rules or what the phones tell each other. First place: the factory; the others wait for the user's word. Code `src/alive.gd`, data `assets/data/alive.json`.
+Picture and sound only: nothing here changes the map, the depth, the controls, the rules or what the phones tell each other. Nothing is hung on a wall that is not painted there. First place: the factory; the others wait for the user's word. Code `src/alive.gd`, data `assets/data/alive.json`.
 
-- **By itself:** cog wheels, wall fans, a ladle that rides and pours, lamps and hooks that swing, two lamps with a bad contact.
+- **By itself:** the painted furnace breathes, throws sparks and smokes, its warning lamps blink, a ladle that rides and pours, lamps and hooks that swing, two lamps with a bad contact.
 - **Answers the fight:** rounds throw sparks from iron; glass, cabinets and tanks behind the street break after 4 rounds that go past or by a blast within 6 units, and stay broken till the end of the match; a blast swings the chains and lets the lights sink; dust falls where the infected come out, and rises as they run.
 - **Far away, one every 9-17 s:** a crow, a flash with a late thud, a siren, a dip of the current, a breath of steam. They bear no mark, are dark and quiet, so that nobody takes them for a goal.
 - **Limits:** 48 flying bits in all, used again and again, fewer on slow phones; only what is near the eye is counted and drawn.

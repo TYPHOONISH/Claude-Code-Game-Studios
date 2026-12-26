@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Cuts the moving and breaking things of the Dead City (design/art/sources/alive.webp, 4 x 4 on flat magenta) into
-assets/sprites/royale/alive/<id>.webp for src/alive.gd. Wheels are centred on their hubs.
+assets/sprites/royale/alive/<id>.webp for src/alive.gd.
 
     python3 tools/import_alive.py"""
 import os, sys
@@ -11,8 +11,8 @@ from make_hero import key
 
 OUT = "assets/sprites/royale/alive/"
 IDS = ["gear", "cog", "rotor", "cage", "lamp", "hook", "ladle", "window", "window_broken", "cabinet", "cabinet_broken", "tank", "tank_broken", "zombie", "man", "crow"]
-TALL = {"gear": 260, "cog": 190, "rotor": 200, "cage": 230, "ladle": 300, "crow": 60}
-ROUND = ("gear", "cog", "rotor", "cage")
+TALL = {"ladle": 300, "crow": 60}
+UNUSED = ("gear", "cog", "rotor", "cage", "window", "window_broken", "zombie", "man")   # painted, but they looked strange on the wall
 
 os.makedirs(OUT, exist_ok=True)
 a = key("design/art/sources/alive.webp").copy()
@@ -30,11 +30,9 @@ for y0, y1 in runs((a[..., 3] > 60).sum(1) > 2, 4):
         f = a[y0:y1, x0:x1]
         ys = np.flatnonzero((f[..., 3] > 60).any(1)); f = f[ys[0]:ys[-1] + 1]
         name = IDS[i]; i += 1
-        if name in ("window", "window_broken", "zombie", "man"):      # painted, not used
+        if name in UNUSED:
             continue
         im = Image.fromarray(f.astype("uint8"))
-        if name in ROUND:                            # a square about the hub
-            s = max(im.size); q = Image.new("RGBA", (s, s)); q.paste(im, ((s - im.width) // 2, (s - im.height) // 2)); im = q
         h = min(TALL.get(name, 230), im.height)
         im = im.resize((round(im.width * h / im.height), h), Image.LANCZOS)
         im.save(OUT + name + ".webp", quality=86, method=6)

@@ -1,4 +1,4 @@
-## A place of the Dead City that lives: works that turn, lamps and chains that swing, and glass,
+## A place of the Dead City that lives: the furnace and the warning lamps of the painted wall, lamps and chains that swing, and glass,
 ## tanks and light that answer shots and blasts. Picture and sound only: every phone shows its own, nobody walks into it
 ## and the server knows nothing of it. Everything stands behind the fight. Data: assets/data/alive.json.
 extends Node2D
@@ -13,6 +13,7 @@ var main: Node
 var bg: Node2D                 # the 3D place it hangs in
 var here := {}
 var things: Array = []         # the lines of the data, each with t (its own clock), sway, push, hits, broke, since
+var fires: Array = []          # what glows on the painted wall: [kind, place, place of the smoke, reach, own clock]
 var bits: Array = []           # [pos, speed, s left, s in all, kind, size, turn]: made once and used again
 var clock := 0.0
 var walker := []               # the crow on its way: [kind, x, y, z, speed, tall, s left]
@@ -61,6 +62,11 @@ func setup(place: String) -> void:
 		t["since"] = 99.0
 		t["n"] = i
 		things.append(t)
+	for w in bg.walls:
+		for q in here.get("wall", []):
+			var u: float = q.at[0]
+			if w.size() < 7 or (u >= float(w[5]) and u <= float(w[6])):
+				fires.append([q.k, _on_wall(w, q.at), _on_wall(w, q.get("top", q.at)), float(q.get("r", 0.5)), _rng.randf() * 9.0])
 	for i in range(int(rules().most)):
 		bits.append([Vector3.ZERO, Vector3.ZERO, 0.0, 1.0, "", 0.0, 0.0])
 	_light = Node2D.new()
@@ -69,6 +75,11 @@ func setup(place: String) -> void:
 	_light.material = add
 	_light.draw.connect(_draw_light)
 	add_child(_light)
+
+
+## The point u, v of the wall picture on the piece w of the wall.
+func _on_wall(w: Array, uv: Array) -> Vector3:
+	return Vector3(float(w[0]) + (1.0 - float(uv[0]) if w[4] else float(uv[0])) * float(w[1]), (1.0 - float(uv[1])) * float(w[2]), float(w[3]) + 0.1)
 
 
 func rules() -> Dictionary:
@@ -240,6 +251,13 @@ func _process(dt: float) -> void:
 			bit("spark", Vector3(_ladle_x(t), 0.4, float(t.z)), Vector3(_rng.randf_range(-2, 2), _rng.randf_range(1.5, 3.5), 0), 0.5, 1.2)
 		if t.k == "cabinet" and t.broke and fmod(t.t, 5.3) < dt:
 			_spray("spark", Vector3(float(t.x), 1.1, float(t.z) + 0.1), 6, 2.0, 0.35, 1.0)
+	for f in fires:
+		if f[0] == "furnace" and absf(f[1].x - ex) < SEEN:
+			f[4] += dt
+			if fmod(f[4], 0.22) < dt:
+				bit("spark", f[1] + Vector3(_rng.randf_range(-0.3, 0.3), -0.7, 0), Vector3(_rng.randf_range(-1.6, 1.6), _rng.randf_range(1.0, 3.2), 0), 0.6, 0.9)
+			if fmod(f[4], 0.5) < dt:
+				bit("steam", f[2] + Vector3(_rng.randf_range(-0.5, 0.5), 0, 0), Vector3(_rng.randf_range(-0.2, 0.3), 0.9, 0), 2.4, 0.6)
 	for b in bits:
 		if b[2] > 0.0:
 			_fly(b, dt)
@@ -343,13 +361,6 @@ func _draw() -> void:
 			continue
 		var p := Vector3(float(t.x), float(t.y), float(t.z))
 		match str(t.k):
-			"gear", "cog":
-				_pic(t.k, p + Vector3(0.09, -0.09, 0), float(t.r) * 2.0, t.t * float(t.turn), 0.5, Color(0, 0, 0, 0.45))
-				_pic(t.k, p, float(t.r) * 2.0, t.t * float(t.turn), 0.5, tone)
-			"fan":
-				draw_circle(bg.at(p), float(t.r) * 0.92 * bg._scale_at(p.z), Color(0.13, 0.05, 0.06))
-				_pic("rotor", p, float(t.r) * 1.62, t.t * float(t.turn), 0.5, tone)
-				_pic("cage", p, float(t.r) * 2.0, 0.0, 0.5, tone)
 			"cabinet", "tank":
 				var foot: Vector2 = bg.at(p)
 				draw_set_transform(foot, 0.0, Vector2(1.0, 0.2))
@@ -387,6 +398,18 @@ func _draw_light() -> void:
 		return
 	var ex := _eye()
 	var lit: float = 1.0 - bg.dip
+	for f in fires:
+		if absf(f[1].x - ex) > SEEN:
+			continue
+		var c: Vector2 = bg.at(f[1])
+		var k: float = bg._scale_at(f[1].z)
+		if f[0] == "furnace":                       # it breathes; its fire does not care for the current
+			var v := 0.6 + 0.25 * sin(clock * 1.3 + f[4] * 0.01) + 0.15 * sin(clock * 7.1)
+			bg._blob(_light, c, Vector2(1.3, 1.0) * float(f[3]) * k, Color(1.0, 0.42, 0.12, 0.34 * v))
+			bg._blob(_light, c + Vector2(0, 0.1 * k), Vector2(0.22, 0.75) * k, Color(1.0, 0.78, 0.35, 0.5 * v))
+		else:                                       # a warning lamp: short, then dark
+			var u := fposmod(clock * 0.7 + float(f[1].x) * 0.13, 1.0)
+			bg._blob(_light, c, Vector2.ONE * float(f[3]) * k, Color(1.0, 0.16, 0.08, 0.75 * lit * maxf(0.0, 1.0 - u * 3.0)))
 	for t in things:
 		if absf(float(t.x) - ex) > SEEN + float(t.get("way", 0.0)):
 			continue

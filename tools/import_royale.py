@@ -15,12 +15,13 @@ SHEETS = {
     "cover1": ["stone", "bin", "tyres", "bags"], "cover2": ["crate", "block", "cart", "vend"], "cover3": ["cargo", "bed", "ticket", "pipe"],
     "exit1": ["gate", "tunnel", "bridge"], "exit2": ["metro", "door", "shut", "burst"],
     "things1": ["bush", "tarp", "nest", "radio"], "things2": ["truck", "parachute", "supply", "hole", "growth"],
-    "chests": ["chest", "chest_open", "vault", "vault_open"],
-    "decks": ["scaffold", "roof", "gallery", "balcony"], "steps": ["span", "car", "van", "boxes"], "tools": ["ladder", "lift", "hatch", "low", "high"], "cellars": ["cellar", "basement"],
+    "chests": ["chest", "chest_open", "vault", "vault_open"], "legend": ["legend", "legend_open"],
+    "hatches": ["hatch", "hatch_iron", "hatch_snow"],
+    "decks": ["scaffold", "roof", "gallery", "balcony"], "steps": ["span", "car", "van", "boxes"], "tools": ["ladder", "lift", "hatch_old", "low", "high"], "cellars": ["cellar", "basement"],
 }
-PX = {"scaffold": 340, "roof": 340, "gallery": 340, "balcony": 340, "span": 360, "car": 170, "van": 250, "boxes": 150, "ladder": 400, "lift": 420, "hatch": 130, "low": 130, "high": 300, "cellar": 390, "basement": 390,
+PX = {"scaffold": 340, "roof": 340, "gallery": 340, "balcony": 340, "span": 360, "car": 170, "van": 250, "boxes": 150, "ladder": 400, "lift": 420, "hatch": 200, "hatch_iron": 200, "hatch_snow": 200, "low": 130, "high": 300, "cellar": 390, "basement": 390,
       "truck": 460, "gate": 520, "tunnel": 520, "bridge": 520, "metro": 480, "door": 500, "shut": 420, "burst": 420, "bush": 360, "tarp": 380,
-      "nest": 300, "radio": 380, "parachute": 420, "supply": 210, "hole": 120, "growth": 240, "chest": 190, "chest_open": 260, "vault": 190, "vault_open": 260}      # height, px; everything else 300
+      "nest": 300, "radio": 380, "parachute": 420, "supply": 210, "hole": 120, "growth": 240, "chest": 190, "chest_open": 260, "vault": 190, "vault_open": 260, "legend": 220, "legend_open": 280}      # height, px; everything else 300
 
 
 CUT = {"span": [[0.66, 0.84], [0.16, 0.36]], "cellar": [[0.44, 0.74]], "basement": [[0.30, 0.60]]}
@@ -55,6 +56,8 @@ def main(names):
                 im = im.crop((0, round(TOP[name] * im.height), im.width, im.height))
             k = min(1.0, PX.get(name, 300) / im.height)
             im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+            if name == "hatch_old":                    # the wooden box of the first days: "hatches" has better ones
+                continue
             im.save(OUT + name + ".webp", quality=88, method=6)
             print("%-10s %s %d KB" % (name, im.size, os.path.getsize(OUT + name + ".webp") // 1024))
 

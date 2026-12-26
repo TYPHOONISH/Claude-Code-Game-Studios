@@ -56,3 +56,23 @@ one pipe (slide under it). `tools/make_royale_floors.py` writes them into `asset
 - Whoever stays longer than `director.deep` seconds in a cellar of a lair or of an infected place gets a hound: a hiding place, not a home.
 - Pictures: sheet `leap` of every look (`tools/make_hero.py`): three of climbing seen from behind with the weapon across
   the back, over the edge, knees bent, leap, fall, slide. A look without the sheet falls back to the legs of a stride.
+
+## Pace of a match (2026-12-26)
+
+- Quiet at the start lasts `bots.home` 20 s; the first people meet after about 40-50 s. The infection closes in at `zone.times`.
+- Two who do not finish each other part after `bots.bout` seconds, unless a person is in the place: a fight with a player goes on.
+- Whoever moves on weighs the neighbours (`bots.choose`): places not seen yet, thinly peopled ones, and what the city talks about (`lure`).
+- Shots where at least two people are show the place on everybody's map, at most once per `body.noise` 8 s.
+- Events are held near people (`events.near`), never in a place about to be infected; the crate is announced `events.drop.fall` 25-30 s before it lands.
+- Once a match, at `events.hot.at` seconds, a legendary chest appears and all the city is told where. A gun out of it is legendary.
+- A slide begun under a pipe always goes on to the other side, and then the hero stands up by himself. Only whoever lay down with the button crawls.
+- Everything that can be done here (take, open, climb, pass on, hide, radio) is one round button at the right, with its name beside it; a second, smaller one appears if there are two things. Its place stays faintly visible.
+
+## Depth of the world (2026-12-26)
+
+Picture only: nobody's place, shot, collision or message is touched. Data `assets/data/depth.json`, code `src/world_3d.gd` (`deep`), `src/foreground.gd`.
+
+- Far: niches in the walls that stand back with real flanks, a second row of buildings, a longer floor, mist before the far end.
+- Fight: as it was, in full light; the cellar entrance is sunk into the ground in the perspective of the street.
+- Near: things hang from the upper edge, lie at the lower edge and now and then a pillar runs from edge to edge. They are nearer to the eye, so they are larger, darker, a little out of focus and go by faster.
+- A near thing fades to `fade.*` as soon as it would hide somebody in sight or the name over a way out. Whoever is hidden does not make it fade: that would give him away.

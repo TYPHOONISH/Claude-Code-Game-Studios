@@ -97,6 +97,7 @@ var _pinged := 0.0
 var _sent_t := 0.0
 var _cd := 0.0
 var _dash_t := 0.0
+var _bent := false             # he lies only because there is no room to stand: he did not ask for it
 var _dash_cd := 0.0
 var _calm := 0.0               # s in which the server's word about my place is old news
 var _mag := 0
@@ -663,7 +664,9 @@ func _event(e: Array) -> void:
 				pings[str(e[1])] = ["star", 40.0]
 			tell(text, Color(0.6, 1.0, 0.75), 8.0)
 			sfx.play("radio")
-		"noise": pings[str(e[1])] = ["sound", 8.0]
+		"noise":                                   # shots somewhere else; what is known to lie there matters more
+			if str(e[1]) != place and (not pings.has(str(e[1])) or pings[str(e[1])][0] == "sound"):
+				pings[str(e[1])] = ["sound", 8.0]
 		"lairs":
 			for id in e[1]:
 				lairs[str(id)] = true
@@ -682,8 +685,8 @@ func _event(e: Array) -> void:
 				main.buzz(120)
 		"event":
 			var kind := str(e[1])
-			pings[str(e[2])] = [{"drop": "gift", "convoy": "wings", "horde": "horde", "boss": "king"}[kind], 30.0]
-			tell(Words.t({"drop": "Сброс припасов: %s", "convoy": "Заражённый конвой: %s", "horde": "Орда идёт сюда: %s", "boss": "Мутант вышел на охоту: %s"}[kind]) % d.places[e[2]].name, Color(1.0, 0.82, 0.3), 6.0)
+			pings[str(e[2])] = [{"drop": "gift", "convoy": "wings", "horde": "horde", "boss": "king", "hot": "crown"}[kind], {"drop": 60.0, "hot": 90.0}.get(kind, 40.0)]
+			tell(Words.t({"drop": "Сброс припасов: %s", "convoy": "Заражённый конвой: %s", "horde": "Орда идёт сюда: %s", "boss": "Мутант вышел на охоту: %s", "hot": "Легендарный сундук: %s"}[kind]) % d.places[e[2]].name, Color(1.0, 0.82, 0.3), 6.0)
 			sfx.play("horn" if kind != "boss" else "roar")
 		"land":
 			fxl.slam(float(e[1]), 1.6)
@@ -719,7 +722,7 @@ func tell(text: String, col: Color, time := 4.5) -> void:
 
 
 func thing(id: String) -> String:
-	return Words.t({"ammo": "Патроны", "armor": "Броня", "medkit": "Аптечка", "grenade": "Граната", "chest": "Сундук", "vault": "Редкий сундук", "supply": "Сундук с парашюта"}.get(id, main.ITEM_NAMES.get(id, id)))
+	return Words.t({"ammo": "Патроны", "armor": "Броня", "medkit": "Аптечка", "grenade": "Граната", "chest": "Сундук", "vault": "Редкий сундук", "supply": "Сундук с парашюта", "legend": "Легендарный сундук"}.get(id, main.ITEM_NAMES.get(id, id)))
 
 
 func rare(q: int) -> Color:
@@ -995,6 +998,20 @@ func crammed() -> bool:
 	return false
 
 
+## Under a pipe: whoever did not lie down himself slides on until he is through, and then he stands again.
+func squeeze() -> void:
+	if crammed():
+		if low < 2:
+			_bent = true
+			low = 2
+		if _bent and climb.is_empty():
+			_dash_t = maxf(_dash_t, 0.05)
+			_calm = maxf(_calm, 0.05 + lag * 2.0)
+	elif _bent:
+		_bent = false
+		low = 0
+
+
 func blocked(face: int, from: float, s: float, gap: float) -> float:
 	var far := gap
 	var pit := cellar(main.hero_x) if y < -0.6 else {}
@@ -1146,6 +1163,7 @@ func _wishes() -> void:
 	for k in [1, 2]:
 		if ui.consume("rlow%d" % k):
 			low = 0 if low == k else k
+			_bent = false
 			main.sfx.play("fall" if low == 2 else "wear", 1.3, -6.0)
 	var can := acts()
 	for i in range(2):
@@ -1227,10 +1245,8 @@ func step(dt: float) -> void:
 	main.moving = way != 0.0 and _dash_t <= 0.0
 	if vy != 0.0:
 		low = 0
-	elif crammed():
-		low = 2
-		if _dash_t > 0.0:                          # he slides on until he is through
-			_dash_t = maxf(_dash_t, dt * 1.5)
+	else:
+		squeeze()
 	if not climb.is_empty():
 		main.moving = false
 	elif _dash_t > 0.0:
@@ -1257,7 +1273,8 @@ func step(dt: float) -> void:
 	var side := 0
 	if hand and aiming:
 		side = main.ui.screens.royal.thumb()[1]
-		main.hero_face = side
+		if _dash_t <= 0.0:                         # a slide goes on the way it began
+			main.hero_face = side
 	elif fire and _dash_t <= 0.0:
 		var near := _nearest()
 		if near != 0:
@@ -1340,7 +1357,7 @@ func _fire() -> void:
 ## Tells the server what the thumbs want: at once when it changes, else once a second.
 func _talk(way: int, fire: bool, side: int, dt: float) -> void:
 	_sent_t += dt
-	var now := [way, int(fire), low, side, snappedf(slope, 0.04) if side != 0 else 0.0]
+	var now := [way, int(fire), 0 if _bent else low, side, snappedf(slope, 0.04) if side != 0 else 0.0]
 	var turned := _sent.is_empty() or now.slice(0, 4) != _sent.slice(0, 4)
 	if turned and _sent_t > 0.04 or _sent_t > 1.0 or not _sent.is_empty() and now[4] != _sent[4] and _sent_t > 0.1:
 		_sent = now

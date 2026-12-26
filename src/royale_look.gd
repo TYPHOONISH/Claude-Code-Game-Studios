@@ -27,9 +27,9 @@ const FOOT := 0.76            # how much of the light is left at the ground
 ## How high the painted things stand, world units (a picture with a second number hangs or lies that far above the ground).
 const HIGH := {"stone": [1.95], "bin": [1.85], "tyres": [1.85], "bags": [1.85], "crate": [1.85], "block": [1.85], "cart": [2.0], "vend": [1.9],
 	"cargo": [1.85], "bed": [1.9], "ticket": [1.9], "pipe": [1.8], "gate": [3.7], "tunnel": [3.5], "bridge": [3.6], "metro": [3.3], "door": [3.5],
-	"shut": [2.9], "burst": [2.9], "bush": [2.5], "tarp": [2.6], "nest": [1.9], "radio": [2.6], "truck": [3.3], "parachute": [3.4], "supply": [1.25], "chest": [1.05], "chest_open": [1.45], "vault": [1.1], "vault_open": [1.5],
+	"shut": [2.9], "burst": [2.9], "bush": [2.5], "tarp": [2.6], "nest": [1.9], "radio": [2.6], "truck": [3.3], "parachute": [3.4], "supply": [1.25], "chest": [1.05], "chest_open": [1.45], "vault": [1.1], "vault_open": [1.5], "legend": [1.3], "legend_open": [1.7],
 	"hole": [0.62, -0.3], "growth": [1.5, 2.2],
-	"scaffold": [3.5], "roof": [3.5], "gallery": [3.5], "balcony": [3.5], "span": [3.4], "car": [1.62], "van": [2.55], "boxes": [1.5], "ladder": [3.9], "lift": [3.3], "hatch": [0.95, -0.12], "low": [1.2], "high": [2.45], "cellar": [4.42, -0.36], "basement": [4.42, -0.36]}
+	"scaffold": [3.5], "roof": [3.5], "gallery": [3.5], "balcony": [3.5], "span": [3.4], "car": [1.62], "van": [2.55], "boxes": [1.5], "ladder": [3.9], "lift": [3.3], "hatch": [1.25, -0.34], "hatch_iron": [1.25, -0.34], "hatch_snow": [1.25, -0.34], "low": [1.2], "high": [2.45], "cellar": [4.42, -0.36], "basement": [4.42, -0.36]}
 
 var _shield := 0.0            # the light round whoever has just come
 var _c: CanvasItem
@@ -164,12 +164,16 @@ func _sign(x: float, top: float, move: String, r: Node, clock: float, arrow := t
 		_c.draw_string(f, p, word, HORIZONTAL_ALIGNMENT_CENTER, 300, 30, Color(col, near))
 
 
+const HATCH := {"factory": "hatch_iron", "lab": "hatch_iron", "metro": "hatch_iron", "hospital": "hatch_iron", "port": "hatch_iron", "base": "hatch_snow", "fair": "hatch_snow"}
+
+
 ## A deck with its ladder or lift, a car, the hatch of a cellar.
 func _floor(f: Dictionary, r: Node) -> void:
 	var x := float(f.x)
 	if float(f.y) < 0.0:
-		_pic("hatch", float(f.way), 0.0, Color(1.35, 1.3, 1.25))
-		_way(float(f.way), 1.25, 1.0, r)
+		_c.draw_texture_rect(Living.puff(), Rect2(at(float(f.way), -0.05) - Vector2(1.75, 0.42) * U, Vector2(3.5, 0.84) * U), false, Color(0.02, 0.01, 0.04, 0.75))      # it lies in the ground
+		_pic(HATCH.get(r.place, "hatch"), float(f.way), 0.0, Color(1.2, 1.18, 1.18))
+		_way(float(f.way), 1.35, 1.0, r)
 		return
 	_shade(x, float(f.w))
 	_pic(f.k, x)
@@ -355,7 +359,7 @@ func _bar(x: float, left: float) -> void:
 ## A closed chest; the rare one glows and now and then moves its lid.
 func _chest(id: String, x: float, r: Node, clock: float, y := 0.0) -> void:
 	var fine := id != "chest"
-	var col := Color(0.45, 1.0, 0.5) if fine else Color(1.0, 0.8, 0.35)
+	var col := Color(1.0, 0.66, 0.15) if id == "legend" else Color(0.45, 1.0, 0.5) if fine else Color(1.0, 0.8, 0.35)
 	var knock := maxf(0.0, sin(clock * 1.7 + x)) ** 24
 	var busy := 0.0                                # somebody is at it: the lid jumps, light comes out of the crack
 	if r.opening > 0.0 and absf(x - r.main.hero_x) < 1.6 and absf(y - r.y) < 0.8:
@@ -365,6 +369,8 @@ func _chest(id: String, x: float, r: Node, clock: float, y := 0.0) -> void:
 			busy = maxf(busy, 0.6)
 	_shade(x, 1.3, y)
 	_c.draw_texture_rect(Living.puff(), Rect2(at(x, y + 0.6) - Vector2(120, 85) * (1.0 + 0.5 * busy), Vector2(240, 170) * (1.0 + 0.5 * busy)), false, Color(col, 0.3 + 0.1 * sin(clock * 2.4 + x) + 0.4 * busy))
+	if id == "legend":                              # seen from afar
+		_rays(at(x, y + 0.8), col, 0.35 + 0.12 * sin(clock * 2.0), 230.0, clock)
 	if busy > 0.0:
 		_rays(at(x, y + 0.72), col, busy * 0.55, 60.0 + 80.0 * busy, clock)
 	_pic(id, x, y + 0.05 * knock + 0.09 * busy * absf(sin(clock * 21.0)), LOOT, 0.05 * knock * sin(clock * 40.0) + 0.07 * busy * sin(clock * 34.0))
@@ -374,7 +380,7 @@ func _chest(id: String, x: float, r: Node, clock: float, y := 0.0) -> void:
 func _opened(kind: String, x: float, left: float, clock: float, y := 0.0) -> void:
 	var age := 2.6 - left
 	var fine := kind != "chest"
-	var col := Color(0.45, 1.0, 0.5) if fine else Color(1.0, 0.8, 0.35)
+	var col := Color(1.0, 0.66, 0.15) if kind == "legend" else Color(0.45, 1.0, 0.5) if fine else Color(1.0, 0.8, 0.35)
 	var a := minf(1.0, left * 1.6)
 	var pop := 1.0 + 0.35 * exp(-age * 7.0) * cos(age * 22.0)
 	var lit := maxf(0.0, 1.0 - age / 1.3)
@@ -382,7 +388,7 @@ func _opened(kind: String, x: float, left: float, clock: float, y := 0.0) -> voi
 		_rays(at(x, y + 0.8), col, lit, 150.0 + 140.0 * minf(1.0, age * 4.0), clock)
 		_c.draw_texture_rect(Living.puff(), Rect2(at(x, y + 0.9) - Vector2(190, 160), Vector2(380, 320)), false, Color(col, 0.6 * lit))
 	_shade(x, 1.3, y)
-	_pic("vault_open" if fine else "chest_open", x, y, Color(LOOT, a), 0.0, pop)
+	_pic("legend_open" if kind == "legend" else "vault_open" if fine else "chest_open", x, y, Color(LOOT, a), 0.0, pop)
 
 
 ## Beams out of one point, upwards.

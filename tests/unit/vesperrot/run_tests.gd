@@ -1336,6 +1336,33 @@ func _test_quit(g: Node3D) -> void:
 	check(g.loadout == mine and g.loadout.size() <= int(g.tuning.loadout_max), "after a match the three chosen weapons are back")
 
 
+## The foreground of the Dead City is only a picture: it must be there in every place and never hide anybody in sight.
+func _test_depth(r: Node) -> void:
+	var fore: GDScript = load("res://src/foreground.gd")
+	var spec: Dictionary = fore.spec()
+	var vs := Vector2(1560, 720)
+	for id in r.d.places:
+		var world := String(r.d.places[id].world)
+		check(spec.places.has(world), id + " has its depth")
+		var f: Node2D = fore.new()
+		var ways: Array = r.d.places[id].exits.map(func(e: Array) -> float: return float(e[1]))
+		f.setup(world, 72.0, ways)
+		var kinds := {}
+		for q in f.list:
+			kinds[q[0]] = true
+			var eye := Vector2(float(q[2]), 2.3)
+			var b: Rect2 = f.box(q, eye, vs)
+			if q[0] == "low":
+				check(b.position.y > vs.y * 0.5 + 2.3 * vs.y / 7.2 - 12.0, "%s: %s stays below the feet" % [id, q[1].resource_path.get_file()])
+			elif q[0] == "hang":
+				check(b.end.y < vs.y * 0.3, "%s: %s stays over the heads" % [id, q[1].resource_path.get_file()])
+			else:
+				check(f.clear_of(q, b, [[eye.x, 0.0, 2.85]], eye, vs) < 0.2, id + ": a pillar fades before a fighter")
+				check(f.clear_of(q, b, [[eye.x + 6.0, 0.0, 2.85]], eye, vs) == 1.0, id + ": and stands there otherwise")
+		check(kinds.size() == 3, id + " has things above, below and across")
+		f.free()
+
+
 ## The phone counts jumps, ladders and barriers as the server does (tests/unit/royale/match.test.mjs has the same cases).
 func _test_royale_heights(g: Node3D, r: Node) -> void:
 	var held := {"place": r.place, "hp": g.hp, "x": g.hero_x, "mode": g.mode, "sel": g.sel}
@@ -1374,6 +1401,29 @@ func _test_royale_heights(g: Node3D, r: Node) -> void:
 	check(r.barred(48.5) == 48.5, "not whoever crawls")
 	g.hero_x = 50.0
 	check(r.crammed(), "nobody stands up under a pipe")
+	r._dash_t = 0.0
+	r.squeeze()
+	check(r._dash_t == 0.0 and r.low == 2 and not r._bent, "whoever lay down himself is left to crawl")
+	r.low = 0
+	r.squeeze()
+	check(r._dash_t > 0.0 and r._bent, "a slide goes on until he is through")
+	g.hero_x = 53.0
+	r.squeeze()
+	check(r.low == 0 and not r._bent, "and then he stands up by himself")
+	r._dash_t = 0.0
+	g.hero_x = 17.3
+	var L: Dictionary = {}
+	g.ui.screens.royal.pad(L, 0.0, 1.0)
+	check(L.has("ract0") and L.ract0.c.x > 900.0 and L.keys().all(func(k: String) -> bool: return k == "ract0" or not L[k].has("c") or L[k].c.distance_to(L.ract0.c) > L[k].r + L.ract0.r), "one button at the right does what can be done here, and lies over no other")
+	r.pings.erase("gas")
+	r._event(["event", "hot", "gas", 20.0])
+	check(r.pings.gas[0] == "crown", "the legendary chest is on the map")
+	r._event(["noise", "gas", "shots"])
+	check(r.pings.gas[0] == "crown", "shots do not wipe it off")
+	r.pings.erase("gas")
+	r._event(["noise", "gas", "shots"])
+	check(r.pings.gas[0] == "sound", "a fight elsewhere is heard")
+	r.pings.erase("gas")
 	r.low = 0
 	g.hero_x = 30.0
 	r.vy = float(r.d.jump.v)
@@ -1458,6 +1508,7 @@ func _test_royale_words(g: Node3D) -> void:
 	check(path.size() < 16, "old places are forgotten")
 	r._off = INF
 	var saved: Array = [r.me, r.who, r.state]
+	_test_depth(r)
 	_test_royale_heights(g, r)
 	r.me = 1
 	r.who = {1: ["A", "vesper", ""], 2: ["B", "lisa", ""]}

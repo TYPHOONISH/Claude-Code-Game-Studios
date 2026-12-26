@@ -192,6 +192,22 @@
     "medkit",
     "ammo"
    ]
+  },
+  "legend": {
+   "share": 0,
+   "least": 3,
+   "guns": [
+    "rifle",
+    "shotgun",
+    "minigun",
+    "plasma",
+    "tesla"
+   ],
+   "small": [
+    "armor",
+    "medkit",
+    "grenade"
+   ]
   }
  },
  "most": {
@@ -327,17 +343,17 @@
   "warn": 50,
   "worse": 60,
   "times": [
-   100,
-   165,
-   225,
-   285,
-   345,
-   400,
-   455,
-   510,
-   565,
-   620,
-   670
+   95,
+   125,
+   160,
+   200,
+   245,
+   295,
+   350,
+   410,
+   475,
+   545,
+   620
   ],
   "final": 720,
   "shrink": [
@@ -360,7 +376,10 @@
    "boss"
   ],
   "drop": {
-   "fall": 6,
+   "fall": [
+    25,
+    30
+   ],
    "n": 3
   },
   "convoy": {
@@ -371,6 +390,15 @@
   "boss": {
    "after": 300,
    "n": 4
+  },
+  "stay": 60,
+  "near": 1.5,
+  "hot": {
+   "at": [
+    170,
+    240
+   ],
+   "stay": 90
   }
  },
  "places": {
@@ -1952,7 +1980,7 @@
   ],
   "mood": 25,
   "recall": 5,
-  "home": 40,
+  "home": 20,
   "roam": 0.4,
   "gather": 90,
   "soft": [
@@ -1963,7 +1991,24 @@
    60.0,
    840.0
   ],
-  "hide": 0.3
+  "hide": 0.3,
+  "bout": [
+   12,
+   26
+  ],
+  "choose": {
+   "fresh": 0.6,
+   "whim": 0.6,
+   "people": [
+    0,
+    1.4,
+    0.3,
+    -1.5
+   ],
+   "lure": 3,
+   "brave": 0.45,
+   "near": 2
+  }
  },
  "pay": {
   "place": [
@@ -2010,7 +2055,8 @@
    9.5,
    5.5
   ],
-  "loud": 3
+  "loud": 3,
+  "noise": 8
  },
  "cover": {
   "veil": 1.8,
@@ -2048,5 +2094,5 @@
   "over": 0.85,
   "slow": 0.4
  },
- "_note3": "floors: k what it is, x and w where, y the height; way and by: the ladder, lift or hatch that leads there (without them only a jump). bars: low is jumped over, high is slid or crawled under. jump: v speed off the ground, g the pull, every s between two, over: how high he has to be for a bite at his feet to miss. climb: units a second; solid: from this height on a floor stops a round. foes: up how far above himself he reaches, climb his speed on a ladder, low he goes for the feet. was: the doors and holes the place had, to draw one of each from."
+ "_note3": "floors: k what it is, x and w where, y the height; way and by: the ladder, lift or hatch that leads there (without them only a jump). bars: low is jumped over, high is slid or crawled under. jump: v speed off the ground, g the pull, every s between two, over: how high he has to be for a bite at his feet to miss. climb: units a second; solid: from this height on a floor stops a round. foes: up how far above himself he reaches, climb his speed on a ladder, low he goes for the feet. was: the doors and holes the place had, to draw one of each from. choose: what makes one of the others go to a neighbouring place: new to him, chance, 0 1 2 3 people there, what the city talks about (brave: how many of them want it, near: from how many passages away). bout: s after which two of them who do not finish each other part. events: stay s an event is worth the way, near how much likelier it comes where people are; hot: the legendary chest, once a match."
 }

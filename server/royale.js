@@ -43,6 +43,8 @@ export class Match {
 		this.boss = false;
 		this.truck = null;
 		this.crate = null;
+		this.lure = null;                             // where something is to be had just now: { place, x, t: until when }
+		this.spot = this.between(data.events.hot.at);  // when the legendary chest of the match is put on the map
 		this.ranks = [];
 		// The infected live in a few places only: the match is about people. The more dangerous a place, the likelier it is a lair.
 		const L = data.director.lair, odds = Object.fromEntries(Object.entries(data.places).map(([id, p]) => [id, p.danger ** 2]));
@@ -300,6 +302,12 @@ export class Match {
 	tell(p, ev) { if (!p.bot) p.ev.push(ev); }
 	/** What happens before the eyes of those who are there. */
 	show(place, ev, x = null) { for (const p of this.players.values()) if (!p.bot && p.place === place && (x === null || Math.abs(p.x - x) < 16)) p.ev.push(ev); }
+	/** A fight is heard all over the city, now and then. */
+	heard(h) {
+		if (this.t < (h.heard ?? 0)) return;
+		h.heard = this.t + this.d.body.noise;
+		this.news(["noise", h.id, "shots"]);
+	}
 	/** What everybody hears of. */
 	news(ev) { for (const p of this.players.values()) this.tell(p, ev); }
 
@@ -310,6 +318,7 @@ export class Match {
 			p.dir = Math.sign(Number(m.i[0]) || 0);
 			p.fire = !!m.i[1];
 			p.low = clamp(Math.floor(Number(m.i[2]) || 0), 0, 2);
+			p.bent = false;
 			p.aim = this.hand ? Math.sign(Number(m.i[3]) || 0) : 0;      // the side he aims at, whichever way he walks
 			p.slope = this.hand ? clamp(Number(m.i[4]) || 0, -this.d.aim.slope, this.d.aim.slope) : 0;
 		}
@@ -475,6 +484,7 @@ export class Match {
 		}
 		if (slope < 0) far = Math.min(far, (from + (p.y < -0.6 ? 0 : p.y)) / -slope);
 		this.show(p.place, ["shot", p.id, g.id, p.face, r2(far), r2(slope), hits]);
+		if (!melee && this.in(p.place).length > 1) this.heard(h);
 		if (!melee) for (const z of this.foes) if (z.place === p.place && Math.abs(z.x - p.x) < this.d.heard) z.wake = 6;      // the noise brings them
 		if (w.mag && g.mag <= 0) this.reload(p);
 	}
@@ -681,21 +691,46 @@ export class Match {
 		const E = this.d.events;
 		if (this.t < this.next || this.t > this.d.zone.final) return;
 		this.next = this.t + this.between(E.every);
-		const good = Object.values(this.places).filter((h) => h.zone < 2);
-		const h = this.pick(good.length ? good : [this.places[this.end]]);
+		const h = this.stage(E.stay);
 		let kind = this.pick(E.kinds);
 		if (kind === "boss" && (this.boss || this.t < E.boss.after)) kind = "drop";
 		if (kind === "drop" && this.crate) kind = "convoy";
 		if (kind === "convoy" && this.truck) kind = "horde";
 		const x = 6 + this.rnd() * (this.d.wide - 12);
-		if (kind === "drop") this.crate = { place: h.id, x, t: E.drop.fall };
+		if (kind === "drop") this.crate = { place: h.id, x, t: this.between(E.drop.fall) };
 		if (kind === "convoy") this.truck = { place: h.id, x: 0, hp: E.convoy.hp, max: E.convoy.hp };
 		if (kind === "boss") { this.boss = true; this.born(h.id, "boss", this.far(h, h.p.roofs), "roof"); }
 		if (kind === "horde") {
 			const D = this.d.director, gate = this.far(h, h.p.exits.map((e) => e[1]));
 			for (let i = 0; i < D.horde.n && this.foes.length + this.coming.length < D.all && this.crowd(h.id) < D.place + 8; i++) this.send(h.id, i % 3 ? "walker" : "runner", gate, "gate", 0.01 + i * D.gap);
 		}
+		if (kind === "drop" || kind === "convoy") this.lure = { place: h.id, x: kind === "drop" ? x : this.d.wide / 2, t: this.t + E.stay };
 		this.news(["event", kind, h.id, r2(x)]);
+	}
+
+	/** A place for what everybody hears of: near people, and not one the infection takes at once. */
+	stage(time) {
+		const Z = this.d.zone, near = this.d.events.near, odds = {};
+		this.order.forEach((id, i) => {
+			if (this.places[id].zone > 0 || id !== this.end && Z.times[i] - this.t < time) return;
+			const by = this.d.places[id].exits.reduce((n, e) => n + this.in(e[0]).length, 0);
+			odds[id] = 1 + near * Math.min(4, by + this.in(id).length);
+		});
+		return this.places[Object.keys(odds).length ? this.weighed(odds) : this.end];
+	}
+
+	/** Once a match: a legendary chest, and all the city knows where. */
+	hotspot() {
+		const H = this.d.events.hot;
+		if (this.t < this.spot || this.t > this.d.zone.final) return;
+		this.spot = Infinity;
+		const h = this.stage(H.stay), xs = h.p.loot.map((q) => [q].flat()).filter((q) => !(q[1] < 0));
+		const free = xs.filter((q) => !this.items.some((i) => i.place === h.id && Math.abs(i.x - q[0]) < 1.5)), at = this.pick(free.length ? free : xs);
+		const near = this.items.find((i) => i.place === h.id && this.d.chests[i.kind] && Math.abs(i.x - at[0]) < 1.5);
+		if (near) this.away(near);                     // it stands in the place of an ordinary one
+		this.stow(h.id, at[0], "legend", at[1] || 0);
+		this.lure = { place: h.id, x: at[0], t: this.t + H.stay };
+		this.news(["event", "hot", h.id, r2(at[0])]);
 	}
 
 	/** How many infected are in a place or about to come out there. */
@@ -732,6 +767,7 @@ export class Match {
 				if (h.zone === 3 && !this.in(h.id).length) this.foes = this.foes.filter((z) => z.place !== h.id);      // nobody sees them any more
 			}
 			this.happen();
+			this.hotspot();
 			for (const i of [...this.items]) if ((i.left -= 1) <= 0) this.away(i);
 		}
 		this.infect(dt);
@@ -771,7 +807,12 @@ export class Match {
 			else if ((p.open.t -= dt) <= 0) { const i = p.open.item; p.open = null; this.take(p, i); }
 		}
 		const g = p.guns[p.slot], w = this.d.guns[g.id];
-		if (p.vy) p.low = 0; else if (this.crammed(p)) p.low = 2;
+		if (p.vy) p.low = 0;
+		else if (this.crammed(p)) {                    // whoever did not lie down himself slides on until he is through, and then he stands again
+			if (p.low < 2) p.bent = true;
+			p.low = 2;
+			if (p.bent && !p.climb) p.dash = Math.max(p.dash, dt * 1.5);
+		} else if (p.bent) { p.bent = false; p.low = 0; }
 		const pit = p.y < -0.6 && this.cellar(p.place, p.x);
 		p.deep = pit ? p.deep + dt : 0;
 		if (p.climb) p.dash = 0;
@@ -827,6 +868,7 @@ export class Match {
 		if (w.mag && !g.mag && w.ammo && !g.ammo || w.range < 6 && !p.guns.some((o, i) => i && o)) this.wish(p, { a: "slot", v: 0 });
 		const seen = this.in(p.place).filter((o) => o !== p && this.sees(p, o) && Math.abs(o.x - p.x) < B.see).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
 		const bad = this.foes.filter((z) => z.place === p.place && z.rise <= 0 && this.together(z, p) && Math.abs(z.y - p.y) < 2.6).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+		this.part(p, m);
 		const flee = h.zone > 1 || h.zone === 1 && this.rnd() < 0.1 || m.goal === "out";
 		const pit = p.y < -0.6;
 		if (pit && (flee || bad || this.t > this.d.zone.final - 20)) { this.floorward(p, p.x, 0); if (!bad) return; }
@@ -895,8 +937,10 @@ export class Match {
 		if (pit) { this.floorward(p, p.x, 0); return; }
 		if (!m.walk || Math.abs(m.walk - p.x) < 1) {
 			const dry = p.guns.every((o, i) => !i || !o || this.spent(o));      // nothing to shoot with: off to where there may be something
+			const lure = this.lured(p);
+			if (lure && lure.place !== p.place && this.t < this.d.zone.final) m.goal = "out";
 			if (this.t > B.home && (dry || this.rnd() < B.roam) && this.t < this.d.zone.final) m.goal = "out";
-			m.walk = this.rnd() < 0.3 ? 0 : 2 + this.rnd() * (this.d.wide - 4);
+			m.walk = lure && lure.place === p.place ? clamp(lure.x + (this.rnd() - 0.5) * 8, 2, this.d.wide - 2) : this.rnd() < 0.3 ? 0 : 2 + this.rnd() * (this.d.wide - 4);
 		}
 		if (m.walk) p.dir = Math.sign(m.walk - p.x);
 	}
@@ -925,14 +969,44 @@ export class Match {
 		if (!safe.length) return p.place === this.end ? null : this.way(p.place);
 		let to = safe.find((e) => m.to && m.to[0] === p.place && m.to[1] === e[0]);
 		if (!to) {
-			const fresh = safe.filter((e) => !m.been[e[0]]);
-			to = this.pick(fresh.length ? fresh : safe);
+			const C = this.d.bots.choose, lure = this.lured(p), far = lure && this.steps(lure.place);
+			const worth = (e) => (m.been[e[0]] ? 0 : C.fresh) + this.rnd() * C.whim + C.people[Math.min(3, this.in(e[0]).length)] + (lure && far[e[0]] < far[p.place] ? C.lure : 0);
+			to = safe.map((e) => [worth(e), e]).sort((a, b) => b[0] - a[0])[0][1];
 			m.to = [p.place, to[0]];
 		}
 		return to;
 	}
 
 	/** The exit that leads to where one can live longest. */
+	/** From every place: how many passages away `to` is. */
+	steps(to) {
+		const far = { [to]: 0 }, open = [to];
+		while (open.length) {
+			const a = open.shift();
+			for (const e of this.d.places[a].exits) if (far[e[0]] === undefined && this.places[e[0]].zone < 2) { far[e[0]] = far[a] + 1; open.push(e[0]); }
+		}
+		return far;
+	}
+
+	/** Does he want what the city talks about? Decided once for each thing; only from near. */
+	lured(p) {
+		const l = this.lure, m = p.mind, B = this.d.bots.choose;
+		if (!l || this.t > l.t || this.places[l.place].zone > 1) return null;
+		if (m.want?.[0] !== l) m.want = [l, this.rnd() < B.brave];
+		return m.want[1] && (this.steps(l.place)[p.place] ?? 9) <= B.near ? l : null;
+	}
+
+	/** Two who do not finish each other go different ways after a while; a fight a person is in goes on. */
+	part(p, m) {
+		const B = this.d.bots, here = this.in(p.place).filter((o) => o !== p && this.sees(p, o));
+		const on = here.length && here.every((o) => o.bot) && !this.in(p.place).some((o) => !o.bot) && this.t < this.d.zone.final - B.gather;
+		m.bout = Math.max(0, (m.bout || 0) + (on ? m.t : -m.t));
+		if (m.bout < (m.enough ??= this.between(B.bout))) return;
+		m.bout = 0;
+		m.enough = m.eye = m.foe = m.last = null;
+		m.goal = "out";
+	}
+
 	way(from) {
 		const life = (id) => this.order.indexOf(id);
 		const far = { [this.end]: 0 }, open = [this.end];

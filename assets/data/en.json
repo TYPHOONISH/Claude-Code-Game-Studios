@@ -536,6 +536,8 @@
  "Логова заражённых отмечены на карте": "The lairs of the infected are marked on the map",
  "Логово зачищено: %s": "Lair cleared: %s",
  "Главный враг это другие охотники. Черепа на карте: логова заражённых, там лучшие сундуки.": "Your main enemy is the other hunters. Skulls on the map: lairs of the infected with the best chests.",
+ "Легендарный сундук": "Legendary chest",
+ "Легендарный сундук: %s": "Legendary chest: %s",
  "комбо держится дольше на 0,%d с": "combo lasts 0.%d s longer",
  "Багровый гнев": "Crimson Wrath",
  "ярость копится на %d%% быстрее": "rage builds %d%% faster",

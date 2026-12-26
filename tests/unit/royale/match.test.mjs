@@ -51,7 +51,7 @@ for (let s = 1; s <= 20; s++) {
   check(all.length === 12 && all.every((p) => p.guns[0].id === 'pistol' && !p.guns[1]), 'twelve with the same pistol');
   check(new Set(all.map((p) => p.place)).size === 12, 'everybody starts alone in a place of his own');
   check(all.every((p) => [...d.places[p.place].cover, ...d.places[p.place].exits.map((e) => e[1]), ...d.places[p.place].hide].every((o) => Math.abs(o - p.x) > 1.8)), 'nobody begins inside a crate or a gate');
-  run(m, 40); check(all.filter((p) => p.alive).every((p) => m.in(p.place).length === 1), 'and has time to look round');
+  run(m, 35); check(all.filter((p) => p.alive).every((p) => m.in(p.place).length === 1), 'and has time to look round');
 }
 // whole matches
 const lens = [];
@@ -140,6 +140,23 @@ for (const [id, p] of Object.entries(d.places)) {
 }
 { let climbs = 0, jumps = 0, slides = 0, deep = 0; for (let s = 1; s <= 3; s++) { const m = new Match(d, s); m.fill(); m.begin(); const old = m.wish.bind(m); m.wish = (p, w) => { const c = p.climb, v = p.vy, k = p.dash; old(p, w); if (p.climb && !c) climbs++; if (p.vy && !v) jumps++; if (p.dash > 0 && !k) slides++; }; for (let i = 0; i < 4000; i++) { m.step(d.step); for (const p of m.alive()) { if (p.y < -1) deep++; if (!Number.isFinite(p.y + p.x) || p.y < -3.6 || p.y > 7) check(false, 'a player is somewhere impossible'); } } }
   check(climbs > 10 && jumps > 10 && slides > 5, `the others use the heights: ${climbs} climbs, ${jumps} jumps, ${slides} slides, ${deep} steps below`); }
+// a slide under a pipe always comes out on the other side, and he stands up by himself
+{ for (const [from, why] of [[46.2, 'begun early'], [47.9, 'begun at the pipe'], [49.8, 'caught under it']]) { const [m, a, b] = flat(); b.place = 'metro'; a.x = from; go(m, a, [1, 0, 0], 0.05);
+    if (from < 48) m.wish(a, { a: 'dash' }); m.wish(a, { i: [0, 0, 0] }); run(m, 1.2); check(a.x > 52 && a.low === 0 && a.dash <= 0, `${why}: through and on his feet (${a.x.toFixed(1)}, ${a.low})`); }
+  const [m, a, b] = flat(); b.place = 'metro'; a.x = 47; go(m, a, [1, 0, 2], 3); check(a.low === 2 && a.x > 47.5 && a.x < 51, 'whoever lay down himself crawls as he likes'); a.x = 50; go(m, a, [0, 0, 2], 1); check(a.x === 50 && a.low === 2, 'and may stay there'); }
+
+// the pace of a match: fights are heard, everybody hears of an event before it comes, once a match a legendary chest
+{ const [m, a, b] = duel(false); a.ev = []; b.hp = 1e6; for (let i = 0; i < 40; i++) { a.shot = 0; a.load = 0; a.guns[0].mag = 9; m.shoot(a); m.t += 0.25; }
+  const heard = a.ev.filter((e) => e[0] === 'noise').length; check(heard === 2, 'ten seconds of shooting are two words on the map: ' + heard); b.place = 'metro'; m.t += 60; a.ev = []; a.guns[0].mag = 9; m.shoot(a); check(!a.ev.some((e) => e[0] === 'noise'), 'one alone shoots at nothing'); }
+for (let s = 1; s <= 4; s++) { const m = new Match(d, s), w = m.join({ name: 'w', hero: 'vesper' }); m.fill(); m.begin(); const hot = [], drops = [], legend = new Set(); let fell = 0;
+  while (!m.over && m.t < d.events.hot.at[1] + 30) { w.hp = 1e6; w.alive = true; w.ev = []; const was = m.crate; m.step(d.step);
+    for (const e of w.ev) if (e[0] === 'event') { if (e[1] === 'hot') hot.push([m.t, e[2]]); if (e[1] === 'drop') drops.push(m.crate.t); }
+    if (was && !m.crate) fell++; for (const i of m.items) if (i.kind === 'legend') legend.add(i); }
+  if (m.over) continue;
+  check(hot.length === 1 && legend.size === 1 && hot[0][0] >= d.events.hot.at[0] - 0.1, 'one legendary chest a match, told to all: ' + hot.length + ' ' + legend.size);
+  check(drops.every((t) => t >= d.events.drop.fall[0] - 0.1), 'a crate is announced long before it lands: ' + drops); }
+{ const [m, a, b] = duel(false, 25); const c = m.stow('city', a.x, 'legend', 0); m.items.filter((i) => i.kind === 'legend').forEach((i) => m.take(a, i)); check(a.guns.concat(m.items.map((i) => ({ id: i.kind, q: i.q }))).some((g) => g && d.guns[g.id] && g.q === 3), 'a legendary gun lies in it'); }
+
 // the match is about people: the infected keep to a few lairs until the infection spreads
 for (let s = 1; s <= 6; s++) { const m = new Match(d, s); const w = m.join({ name: 'w', hero: 'vesper' }); m.fill(); m.begin(); m.next = 1e9;
   check(m.lairs.length === d.director.lair.places && w.ev.some((e) => e[0] === 'lairs'), 'a few lairs, and everybody is told');

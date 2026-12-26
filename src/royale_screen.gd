@@ -4,6 +4,8 @@ extends RefCounted
 
 const Words := preload("res://src/words.gd")
 const Look := preload("res://src/royale_look.gd")
+const ACT := Vector2(1000, 384)      # the button of whatever can be done here, and the second one if there are two
+const ACT2 := Vector2(884, 446)
 const GOLD := Color(1.0, 0.82, 0.23)
 const DIM := Color(0.75, 0.75, 0.88)
 const BLUE := Color(0.45, 0.8, 1.0)
@@ -196,6 +198,37 @@ func thumb() -> Array:
 	return [true, int(main.hero_face), _keys_slope, fire]
 
 
+## The button of what can be done here: its picture, and beside it what it is.
+func _act(b: Dictionary, what: Array, on: bool, i: int) -> void:
+	var ui: Control = screens.ui
+	var c: Vector2 = b.c
+	var r: float = b.r
+	var col: Color = what[3]
+	var words: String = what[1]
+	var u := fposmod(ui._t * 1.1, 1.0)
+	ui._push(c, ui._btn_scale("ract%d" % i))
+	ui.draw_arc(c, r + 3.0 + 9.0 * u, 0.0, TAU, 44, Color(col, 1.0 - u), 4.0)
+	ui._disc("ring", c, r)
+	ui.Living.spot(ui, c, r * 0.79, Color(col, 0.75 if on else 0.5))
+	match str(what[0]):
+		"take":
+			if what[2] == "":
+				ui._icon("hand", c, r * 0.5)
+			else:
+				ui._pic(what[2], c, Vector2(r * 1.45, r * 0.8), Color.WHITE, 0.0)
+		"climb": ui._icon(what[2], c, r * 0.55)
+		"hide": ui._icon("hide", c, r * 0.5)
+		"radio": ui._icon("gramophone", c, r * 0.5)
+		"go":
+			words = Words.t("ПЕРЕЙТИ: %s") % words
+			ui._arrow(c, r * 0.42, 1.0, 1.0)
+	ui._pop()
+	var w := 236.0 if i == 0 else 200.0
+	var box := Rect2(c.x - r - 12.0 - w, c.y - 37.0 if i == 0 else c.y - 14.0, w, 34)
+	ui._pill(box, Color(0.07, 0.04, 0.15, 0.88), 12.0, 3.0, col)
+	ui._fit(words, box.get_center() + Vector2(0, 7), 20, w - 22.0, Color.WHITE)
+
+
 ## The buttons over the fight.
 func pad(L: Dictionary, side: float, big: float) -> void:
 	var r := _r()
@@ -216,9 +249,8 @@ func pad(L: Dictionary, side: float, big: float) -> void:
 	for i in range(3):
 		L["rslot%d" % i] = {"rect": Rect2(640.0 - 235.0 + i * 160.0, 636, 150, 76), "label": "", "hidden": true, "col": Color.WHITE}
 	var can: Array = r.acts()
-	for i in range(can.size()):
-		var w := 300.0
-		L["ract%d" % i] = {"rect": Rect2(640.0 - (w * can.size() + 12.0 * (can.size() - 1)) * 0.5 + i * (w + 12.0), 556, w, 70), "label": "", "hidden": true, "col": Color.WHITE}
+	for i in range(can.size()):                      # one place under the right thumb for everything that can be done here
+		L["ract%d" % i] = {"c": (ACT if i == 0 else ACT2) + Vector2(side, 0), "r": (54.0 if i == 0 else 44.0) * big, "label": "", "hidden": true, "col": can[i][3]}
 
 
 func hud() -> void:
@@ -333,18 +365,13 @@ func _buttons(ui: Control, main: Node3D, r: Node) -> void:
 			ui._pill(Rect2(rc.position.x + 8, rc.end.y - 7, (rc.size.x - 16.0) * (1.0 - main.reload_t / main.reload_d), 5), GOLD, 2.0)
 	var can: Array = r.acts()
 	for i in range(can.size()):
-		if not L.has("ract%d" % i):
-			continue
-		var rc: Rect2 = L["ract%d" % i].rect
-		var c: Array = can[i]
-		ui._pill(rc, Color(0.07, 0.04, 0.15, 0.92), 14.0, 4.0, c[3])
-		var words: String = c[1]
-		if c[0] == "go":
-			words = Words.t("ПЕРЕЙТИ: %s") % words
-		var pic: bool = c[2] in ["up", "down"]
-		if pic:
-			ui._icon(c[2], rc.position + Vector2(42, 35), 34.0)
-		ui._fit(words, rc.get_center() + Vector2(26 if pic else 0, 9), 25, rc.size.x - (96.0 if pic else 28.0), Color.WHITE)
+		if L.has("ract%d" % i):
+			_act(L["ract%d" % i], can[i], ui._down.get("ract%d" % i, false), i)
+	if can.is_empty() and main.hp > 0.0:             # its place stays in sight, so that the thumb knows it
+		var big := 1.18 if main.meta.s.set.big else 1.0
+		var c: Vector2 = ACT + Vector2(ui._ox * 0.85, 0)
+		ui._disc("ring", c, 54.0 * big, Color(1, 1, 1, 0.3))
+		ui._icon("hand", c, 24.0 * big, Color(1, 1, 1, 0.3))
 	if r.heal > 0.0:
 		var u: float = 1.0 - r.heal / float(r.d.medkit.time)
 		ui._pill(Rect2(500, 524, 280, 16), INK, 8.0)

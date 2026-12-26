@@ -19,6 +19,7 @@ const FxLayer := preload("res://src/fx_layer.gd")
 const LivingPicture := preload("res://src/living_picture.gd")
 const TitleScene := preload("res://src/title_scene.gd")
 const Place3D := preload("res://src/world_3d.gd")
+const Foreground := preload("res://src/foreground.gd")
 const STEP_NAMES := ["banner", "fight", "gap"]
 const Meta := preload("res://src/meta.gd")
 const Shots := preload("res://src/shots.gd")
@@ -147,6 +148,7 @@ var bg := ""                # the mission's place (assets/data/world.json)
 var _sky := ""               # its weather, for building it once more
 var bg_pic: Place3D         # the 3D place behind the fight
 var bg_layer: CanvasLayer
+var front: Node2D              # and before that what the fight itself goes on behind (src/foreground.gd)
 var near_layer: CanvasLayer    # what stands between the player and the fight
 var menu_layer: CanvasLayer
 var menu_pics := {}         # title and missions screens -> living picture
@@ -1213,11 +1215,10 @@ func _build_world() -> void:
 		air.append(Weather.new())
 		air[i].near = i == 1
 	bg_layer.add_child(air[0])
-	var front := CanvasLayer.new()
-	front.layer = 0
-	add_child(front)
-	front.add_child(air[1])
-	near_layer = front
+	near_layer = CanvasLayer.new()
+	near_layer.layer = 0
+	add_child(near_layer)
+	near_layer.add_child(air[1])
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = CAM_SIZE
@@ -1252,6 +1253,9 @@ func _build_background(place: String, sky := "") -> void:
 		if bg_pic.car != null:
 			bg_pic.car.queue_free()
 		bg_pic.queue_free()
+	if front != null:
+		front.queue_free()
+		front = null
 	bg_pic = Place3D.new()
 	lane = royale.wide() if game_mode == "royale" else goal_target + 8.0 if goal == "reach" else WORLD_W
 	bg_pic.right = lane + 14.0
@@ -1262,7 +1266,14 @@ func _build_background(place: String, sky := "") -> void:
 	bg_pic.snow = float(air[0].spec.get("snow", 0.0))
 	if rule() == "ride":
 		bg_pic.exit_x = finish_x()
+	if game_mode == "royale":
+		bg_pic.deep = Foreground.spec().places.get(place, {})
 	bg_pic.setup(place)
+	if game_mode == "royale":
+		front = Foreground.new()
+		front.main = self
+		near_layer.add_child(front)
+		front.setup(place, lane, royale.d.places[royale.place].exits.map(func(e: Array) -> float: return float(e[1])) if royale.d.places.has(royale.place) else [])
 	if bg_pic.car != null:
 		near_layer.add_child(bg_pic.car)
 		near_layer.move_child(bg_pic.car, 0)

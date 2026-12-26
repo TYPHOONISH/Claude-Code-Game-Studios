@@ -115,6 +115,7 @@ var gone := Vector2.ZERO       # how far the ground under a moving place has gon
 var go := 1.0                  # how fast a riding place rides, share of its usual speed
 var car: TrainCar              # what a train is made of inside, when this place is one
 var exit_x := INF              # a door out of the train; set before setup()
+var deep := {}                 # a place of assets/data/depth.json: niches in the wall, mist, a second row; set before setup()
 var trains := {}               # picture -> {cars, w, x, dir, on}: the trains of this place
 var _rush: Array = []          # layers that rush past: [material, width, height, share of the speed]
 var _twins: Array[MeshInstance3D] = []   # reflections under the floor
@@ -143,6 +144,8 @@ func setup(key: String, _side := 0.0) -> void:
 		key = STAND_IN
 	shown = key
 	spec_ = places()[key]
+	if not deep.is_empty() and shown == key:
+		spec_ = _deeper(spec_)
 	cfg = {}
 	for old in [_a, lamps, trains, _rush, posts, spots]:
 		old.clear()
@@ -198,6 +201,68 @@ func setup(key: String, _side := 0.0) -> void:
 
 
 # ---------------------------------------------------------------- building
+## The same place with more room behind the fight. Nothing of the street itself moves.
+func _deeper(plain: Dictionary) -> Dictionary:
+	var s: Dictionary = plain.duplicate(true)
+	if deep.has("floor"):
+		s.floor.far = float(deep.floor)
+	if deep.has("back") and s.has("mid"):
+		s.mid.back = deep.back
+	if deep.has("relief") and s.has("wall"):
+		var most := 0.0
+		for c in deep.relief:
+			most = maxf(most, float(c[2]))
+		s.floor.far = minf(float(s.floor.far), float(s.wall.z) - most)
+		s.wall.relief = deep.relief
+	return s
+
+
+## Mist before the far end of the place: what is behind it is far away.
+func _haze(z: float) -> void:
+	var c := Color(String(deep.haze[0]))
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(c, 0.12 * float(deep.haze[1])), Color(c, 0.55 * float(deep.haze[1])), Color(c, float(deep.haze[1]))])
+	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 4
+	t.height = 64
+	t.fill_from = Vector2(0, 0)
+	t.fill_to = Vector2(0, 1)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = t
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.render_priority = 0
+	var mi := MeshInstance3D.new()
+	mi.mesh = _card(right - LEFT + 30.0, 9.0)
+	mi.material_override = mat
+	mi.position = Vector3((LEFT + right) * 0.5, 0, z)
+	room.add_child(mi)
+
+
+## The wall in pieces that stand back by turns: the flanks between them show how deep a niche is.
+func _relief(wl: Dictionary, on_wall: Array) -> void:
+	var w: float = float(wl.h) * _size(wl.tex).aspect()
+	var most := 0.0
+	for c in wl.relief:
+		most = maxf(most, float(c[2]))
+	for i in range(floori(LEFT / w), ceili(right / w)):
+		var turned := posmod(i, 2) == 1
+		for c in wl.relief:
+			var a := float(c[0])
+			var b := float(c[1])
+			var wide := (b - a) * w
+			var x := i * w + (1.0 - b if turned else a) * w + wide * 0.5
+			var front := Rect2(b, 0, a - b, 1) if turned else Rect2(a, 0, b - a, 1)
+			var z := float(wl.z) - float(c[2])
+			if float(c[2]) < most:                  # the flank: a strip of the wall from its own edge
+				_put(_block(wide, wl.h, most - float(c[2]), front, Rect2(b - 0.05, 0, 0.05, 1)), wl.tex, Vector3(x, 0, z), 0, false, true, {"half": wide})
+			else:
+				_put(_card(wide, wl.h, front), wl.tex, Vector3(x, 0, z), 0, false, true, {"half": wide, "dark": 0.86})
+			on_wall.append([i * w, w, float(wl.h), z, turned, a, b])
+
+
 ## prio orders the see-through layers, far to near; mirror adds the reflection under the floor.
 func _put(mesh: Mesh, tex: String, at: Vector3, prio: int, clear: bool, mirror: bool, more := {}) -> MeshInstance3D:
 	var first: MeshInstance3D
@@ -335,7 +400,11 @@ func _build() -> void:
 		var glass: bool = spec_.has("behind")
 		if glass:
 			_layer(spec_.behind, false)
-		var wall := _layer(wl, glass or bool(wl.get("clear", false)))
+		var wall: MeshInstance3D = null
+		if wl.has("relief"):
+			_relief(wl, on_wall)
+		else:
+			wall = _layer(wl, glass or bool(wl.get("clear", false)))
 		if spec_.has("move") and not glass:
 			_rush.append([wall.material_override, w, float(wl.h), 1.0])
 		var from := floori(LEFT / w)
@@ -343,7 +412,7 @@ func _build() -> void:
 		if not _rush.is_empty() and not glass:       # whole pairs, so a lamp that leaves on one side comes in on the other
 			from -= posmod(from, 2)
 			to += posmod(to, 2)
-		for i in range(from, to):
+		for i in range(from, to if wall != null else from):
 			on_wall.append([i * w, w, float(wl.h), float(wl.z), posmod(i, 2) == 1, 0.0, 1.0, low])
 	if spec_.has("mid"):
 		var md: Dictionary = spec_.mid
@@ -369,6 +438,8 @@ func _build() -> void:
 			on_wall.append([x - float(c[0]) * full, full, float(bl.h), float(bl.z), false, c[0], c[1]])
 			x += w + float(bl.gaps[i % bl.gaps.size()])
 			i += 1
+	if deep.has("haze"):
+		_haze(float((spec_.get("wall", spec_.get("mid", spec_.get("blocks")))).z) + 0.4)
 	if spec_.has("ceiling"):
 		var ce: Dictionary = spec_.ceiling
 		var y: float = spec_.wall.h

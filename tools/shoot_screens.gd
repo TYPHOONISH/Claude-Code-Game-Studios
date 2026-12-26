@@ -606,7 +606,7 @@ func _royale(s: String) -> void:
 		for i in range(12):
 			r.table.append([i + 1, "", "vesper", i + 1, 5 - i / 3, 40 - i * 3, 900 - i * 60, i > 3])
 		return
-	var where: String = {"royale_gas": "gas", "royale_base": "base", "royale_lab": "lab", "royale_factory": "factory", "royale_hand": "city", "royale_zone": "city"}.get(s, s.trim_prefix("royale_") if r.d.places.has(s.trim_prefix("royale_")) else "cemetery")
+	var where: String = {"royale_gas": "gas", "royale_base": "base", "royale_lab": "lab", "royale_factory": "factory", "royale_hand": "city", "royale_zone": "city"}.get(s, s.get_slice(":", 1) if s.begins_with("royale_deep") else s.trim_prefix("royale_") if r.d.places.has(s.trim_prefix("royale_")) else "cemetery")
 	var x := 14.0
 	var p: Dictionary = r.d.places[where]
 	if s == "royale_exit":
@@ -686,7 +686,7 @@ func _royale(s: String) -> void:
 				r._come(e, k * float(r.d.director.rise[e.way]) / 20.0)
 	if s.begins_with("royale_chests"):
 		r.covers = []
-		r.things = [[1, "chest", x - 5.0, 0], [2, "vault", x + 2.2, 2], [3, "supply", x + 5.0, 2], [4, "rifle", x - 2.0, 2], [5, "medkit", x - 0.9, 0]]
+		r.things = [[1, "chest", x - 5.0, 0], [6, "legend", x + 0.6, 3], [2, "vault", x + 2.6, 2], [3, "supply", x + 5.0, 2], [4, "rifle", x - 2.0, 2], [5, "medkit", x - 0.9, 0]]
 		r.marks.append(["open", x - 2.0, 2.45, "chest", 0.0])
 		if ":" in s:                                # at the chest, before it gives way
 			r.marks.clear()
@@ -714,6 +714,15 @@ func _royale(s: String) -> void:
 		r.covers = []
 		r.things = []
 		r.people.clear()
+	if s.begins_with("royale_deep"):               # royale_deep:<place>:<x>: the street itself, without buttons and with few people
+		g.ui.visible = false
+		g.hero_x = s.get_slice(":", 2).to_float()
+		g.hero_px = g.hero_x
+		g.cam.position.x = g.cam_goal()
+		for z in g.enemies:
+			z.x = g.hero_x + 4.0
+		if g.front != null:
+			g.front._process(10.0)
 	if s.begins_with("royale_leaps"):              # royale_leaps:<look,look…>: each climbs above, leaps and slides below
 		var looks := s.get_slice(":", 1).split(",")
 		for i in range(looks.size() * 2):

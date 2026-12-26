@@ -714,6 +714,21 @@ func _royale(s: String) -> void:
 		r.covers = []
 		r.things = []
 		r.people.clear()
+	if s.begins_with("royale_leaps"):              # royale_leaps:<look,look…>: each climbs above, leaps and slides below
+		var looks := s.get_slice(":", 1).split(",")
+		for i in range(looks.size() * 2):
+			var h: Node3D = load("res://src/hero_cast.gd").new()
+			h.setup(looks[i / 2], float(g.tuning.hero.height))
+			g.add_child(h)
+			h.position = Vector3(x - 6.6 + 13.2 * i / maxf(1.0, looks.size() * 2 - 1.0), 0.0 if i % 2 == 0 else 2.2, 0.4)
+			h.hold("rifle")
+			h.slide = i % 4 == 0
+			h.air = 0.12 if i % 4 == 2 else 0.0
+			h.climb = i % 2 == 1
+			for k in range(9):
+				h.tick(0.016, false, 0.0)
+		r.covers = []
+		r.things = []
 	if s.begins_with("royale_poses"):              # low, with every kind of weapon, to both sides, after a painted sword has been in the hands
 		var i := 0
 		for q in [["pistol", 1, -1.0], ["katana_wave", 1, 1.0], ["pistol", 1, 0.5], ["rifle", 2, -1.0], ["katana_wave", 2, -1.0], ["shotgun", 2, 0.5], ["minigun", 1, -1.0]]:

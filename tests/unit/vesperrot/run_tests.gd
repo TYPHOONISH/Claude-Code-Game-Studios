@@ -1880,6 +1880,11 @@ func _test_tower(g: Node3D, a: RefCounted) -> void:
 		sp.scroll = maxf(sp.scroll, sp.reach() + 50.0) if i == 0 else sp.scroll
 		sp.tick(0.033)
 	check(sp.scroll <= sp.reach() + 1.0, "and it never glides past its top")
+	for part in ["sky", "roof", "balcony", "gate", "pole", "stop", "stop_won", "ring", "arrow", "wall%d" % (sp._band(1) + 1), "wall%d" % (sp._band(a.top()) + 1)]:
+		check(ResourceLoader.exists(sp.ART + part + ".webp"), "the Tower is painted, not drawn with shapes: " + part)
+	for n in range(1, a.top() + 1):
+		sp.scroll = sp._to(n)
+		check(sp._at(n).y > 170.0 and sp._at(n).y < 500.0, "floor %d can be brought before the eyes" % n)
 	sp.sel = 6
 	check(not g.ui.screens.layout().has("climb") and g.ui.screens.layout().has("mine"), "a floor above it is closed")
 	sp.sel = 5

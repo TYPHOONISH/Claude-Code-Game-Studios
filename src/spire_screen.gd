@@ -1,4 +1,4 @@
-## The Tower as a building one climbs: thirty floors above each other behind lit windows, the finger drags it up and down,
+## The Tower as a building one climbs: thirty floors above each other behind painted windows, the finger drags it up and down,
 ## the hunter stands at the floor to be won next. Rules and rewards of the floors: src/arena.gd, assets/data/arena.json.
 extends RefCounted
 
@@ -8,7 +8,10 @@ const DIM := Color(0.72, 0.72, 0.86)
 const BLUE := Color(0.45, 0.8, 1.0)
 const TALL := 142.0             # a floor from ledge to ledge
 const MID := 488.0              # the axis of the tower
-const FOOT := 612.0             # where the street is when nothing is scrolled
+const FOOT := 520.0             # where the gate begins when nothing is scrolled
+const EYE := 98.0               # px the floor looked at stands above that: in the middle of the screen
+const ART := "res://assets/ui/spire/"   # painted parts, tools/import_spire.py
+const HOLE := Rect2(0.193, 0.27, 0.614, 0.55)   # the empty window in the picture of a storey
 const RAIL := Vector2(136, 604) # the thin line on the left: x, and y of the street
 const RAIL_TALL := 452.0
 
@@ -43,12 +46,12 @@ func open() -> void:
 
 ## How far the tower can go down.
 func reach() -> float:
-	return _arena().top() * TALL - 330.0
+	return _arena().top() * TALL - 232.0
 
 
 ## The scroll that brings a floor to the middle of the screen.
 func _to(n: int) -> float:
-	return clampf((n - 1) * TALL - 190.0, 0.0, reach())
+	return clampf((n - 1) * TALL - EYE, 0.0, reach())
 
 
 ## The middle of a floor on the screen (n may lie between two).
@@ -56,9 +59,23 @@ func _at(n: float) -> Vector2:
 	return Vector2(MID, FOOT + scroll - (n - 0.5) * TALL)
 
 
-## Half the width of the tower at floor n: it narrows towards the sky.
+## Half the width of the tower at floor n: every fifth floor it narrows a little.
 func _half(n: int) -> float:
-	return 212.0 - 46.0 * n / _arena().top()
+	return 218.0 - 6.0 * _band(n)
+
+
+## Which of the six painted storeys floor n has: 0 to 5.
+func _band(n: int) -> int:
+	return clampi((n - 1) / 5, 0, 5)
+
+
+## A painted part, `w` wide around x, its lower edge at y; `h` 0 keeps the picture's own shape.
+func _part(id: String, x: float, y: float, w: float, h := 0.0, tone := Color.WHITE) -> Rect2:
+	var tex: Texture2D = screens.ui._bg_tex(ART + id + ".webp")
+	var tall := h if h > 0.0 else w * tex.get_height() / tex.get_width()
+	var r := Rect2(x - w * 0.5, y - tall, w, tall)
+	screens.ui.draw_texture_rect(tex, r, false, tone)
+	return r
 
 
 ## May the finger drag the tower from here?
@@ -153,35 +170,25 @@ func _fade(r: Rect2, a: Color, b: Color) -> void:
 	screens.ui.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), PackedColorArray([a, a, b, b]))
 
 
-## The street at dusk below, clouds in the middle, stars and the red moon at the top.
+## The dead city below, stars and the red moon at the top: one tall picture that goes by slower than the tower.
 func _sky() -> void:
 	var ui: Control = screens.ui
 	var full: Rect2 = ui.whole()
-	var u := clampf(scroll / reach(), 0.0, 1.0)
-	var hi := Color(0.13, 0.05, 0.27).lerp(Color(0.02, 0.01, 0.07), u)
-	var lo := Color(0.52, 0.17, 0.42).lerp(Color(0.12, 0.05, 0.28), u)
-	_fade(full, hi, lo)
-	for i in range(60):                              # stars: more of them the higher
+	var tex: Texture2D = ui._bg_tex(ART + "sky.webp")
+	var size := Vector2(full.size.x, full.size.x * tex.get_height() / tex.get_width())
+	var way := maxf(1.0, size.y - full.size.y)
+	var u := (1.0 - exp(-0.5 * scroll / way)) / (1.0 - exp(-0.5 * reach() / way))
+	ui.draw_texture_rect(tex, Rect2(full.position.x, full.end.y - size.y + way * clampf(u, 0.0, 1.0), size.x, size.y), false)
+	for i in range(40):                              # stars that twinkle: more of them the higher
 		var a := fposmod(sin(i * 12.99) * 43758.5, 1.0)
 		var b := fposmod(sin(i * 78.23) * 12345.7, 1.0)
-		var y := full.position.y + fposmod(a * full.size.y + scroll * 0.06, full.size.y)
-		ui.Living.spot(ui, Vector2(full.position.x + b * full.size.x, y), 1.4 + 1.8 * b, Color(1, 1, 1, (0.15 + 0.65 * u) * (0.6 + 0.4 * sin(ui._t * (1.0 + a) + i))))
-	var moon := Vector2(700, 210 - (1.0 - u) * 420.0)
-	for k in range(4):
-		ui.draw_circle(moon, 96.0 + k * 22.0, Color(1.0, 0.25, 0.3, 0.07))
-	ui.draw_circle(moon, 92.0, Color(0.86, 0.25, 0.3))
-	ui.draw_circle(moon + Vector2(-26, -20), 17.0, Color(0.7, 0.16, 0.24))
-	ui.draw_circle(moon + Vector2(30, 24), 24.0, Color(0.7, 0.16, 0.24))
-	ui.draw_circle(moon + Vector2(26, -36), 10.0, Color(0.7, 0.16, 0.24))
-	for i in range(14):                              # clouds hang at their own height and drift
-		var h := 1700.0 + i * 170.0
-		var y := 640.0 + scroll * 0.8 - h * 0.8
-		if y < -60.0 or y > 780.0:
-			continue
-		var x := full.position.x + fposmod(i * 397.0 + ui._t * (6.0 + i % 3 * 4.0), full.size.x + 400.0) - 200.0
-		ui._pill(Rect2(x - 150.0, y, 300, 34), Color(0.82, 0.72, 1.0, 0.13))
-		ui._pill(Rect2(x - 80.0, y - 24.0, 130, 46), Color(0.82, 0.72, 1.0, 0.11))
-		ui._pill(Rect2(x - 10.0, y - 14.0, 110, 40), Color(0.82, 0.72, 1.0, 0.11))
+		var y := full.position.y + fposmod(a * full.size.y + scroll * 0.06, full.size.y * 0.8)
+		ui.Living.spot(ui, Vector2(full.position.x + b * full.size.x, y), 1.4 + 1.6 * b, Color(1, 1, 1, 0.7 * clampf(u, 0.0, 1.0) * (0.5 + 0.5 * sin(ui._t * (1.0 + a) + i))))
+
+
+## A soft light around c.
+func _glow(on: Control, c: Vector2, r: float, col: Color) -> void:
+	on.draw_texture_rect(on.Living.soft_dot(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
 
 
 func _floor(n: int) -> void:
@@ -192,69 +199,59 @@ func _floor(n: int) -> void:
 	var done: bool = n <= int(screens.main.meta.s.tower)
 	var open := _open(n)
 	var master: bool = _arena().master(n)
-	var stone := Color(0.2, 0.13, 0.35) if n % 2 == 0 else Color(0.23, 0.15, 0.39)
-	ui.draw_rect(Rect2(c.x - w, c.y - TALL * 0.5, w * 2.0, TALL + 1.0), stone)
-	for k in range(4):                               # bricks at both edges
-		var y := c.y - TALL * 0.5 + 22.0 + k * 30.0
-		for side in [-1.0, 1.0]:
-			ui._pill(Rect2(c.x + side * (w - 15.0 - (k % 2) * 6.0) - 10.0, y, 20, 12), stone.lightened(0.12), 4.0)
-	_fade(Rect2(c.x + w * 0.55, c.y - TALL * 0.5, w * 0.45, TALL + 1.0), Color(0, 0, 0, 0.22), Color(0, 0, 0, 0.22))
-	var glass := Rect2(c.x - w + 34.0, c.y - TALL * 0.5 + 12.0, w * 2.0 - 68.0, TALL - 32.0)
-	var edge := GOLD if n == sel else Color(1.0, 0.45, 0.4) if master else Color(0.55, 0.43, 0.85)
-	ui._pill(glass.grow(5.0), Color(0.06, 0.03, 0.13), 16.0, 4.0 if n == sel else 3.0, edge, 16.0 if n == sel else 0.0)
-	ui._thumb(f.place, glass, n)
+	var low := c.y + TALL * 0.5
+	var wall := Rect2(c.x - w, low - TALL - 7.0, w * 2.0, TALL + 7.0)
+	var glass := Rect2(wall.position + HOLE.position * wall.size, HOLE.size * wall.size)
+	ui.draw_rect(Rect2(c.x - w * 0.95, wall.position.y + 8.0, w * 1.9, TALL), Color(0.07, 0.04, 0.13))
+	ui._thumb(f.place, glass.grow(4.0), n)
 	if not open:
-		ui._pill(glass, Color(0.05, 0.02, 0.14, 0.66), 8.0)
+		ui.draw_rect(glass.grow(4.0), Color(0.05, 0.02, 0.14, 0.45))
 	elif done:
-		ui._pill(glass, Color(0.05, 0.02, 0.14, 0.3), 8.0)
-	var foot := glass.end.y - 4.0
+		ui.draw_rect(glass.grow(4.0), Color(0.05, 0.02, 0.14, 0.25))
 	if master:
 		var who: String = f.get("body", f.get("foe", "boss"))
 		if not done and screens.main.Packs.has("".join(screens.main.Packs.of_foes([who]).slice(0, 1))):
-			ui._walker(who, Vector2(c.x + 46.0, foot), 98.0, -1.0, Color.WHITE if open else Color(0.03, 0.01, 0.08), 170.0)
-	ui._pill(Rect2(glass.position + Vector2(6, 6), Vector2(58, 34)), Color(0.05, 0.02, 0.12, 0.85), 10.0)
-	ui._fit(str(n), glass.position + Vector2(35, 32), 25, 50, GOLD if open else DIM)
-	if done:
-		ui._icon("done", Vector2(glass.end.x - 28, glass.position.y + 26), 20)
-	elif not open:
-		ui._lock(Vector2(glass.end.x - 28, glass.position.y + 26), 15)
-	# the ledge below; a floor with a master has a wide one with torches
-	var ledge := Rect2(c.x - w - (18.0 if master else 7.0), c.y + TALL * 0.5 - 12.0, (w + (18.0 if master else 7.0)) * 2.0, 15.0)
-	ui._pill(ledge, Color(0.44, 0.2, 0.34) if master else Color(0.34, 0.25, 0.55), 5.0)
-	if master:
+			ui._walker(who, Vector2(c.x + 46.0, glass.end.y + 3.0), 82.0, -1.0, Color.WHITE if open else Color(0.03, 0.01, 0.08), 150.0)
+	# behind a locked floor the lamps are out
+	_part("wall%d" % (_band(n) + 1), c.x, low, w * 2.0, TALL + 7.0, Color.WHITE if open else Color(0.62, 0.58, 0.74))
+	if n == sel:
+		ui._pill(glass.grow(3.0), Color(0, 0, 0, 0), 14.0, 4.0, GOLD)
+	if master:                                       # a master's floor stands on a balcony with fires
+		var b := _part("balcony", c.x, low + 26.0, w * 2.0 + 44.0)
 		for side in [-1.0, 1.0]:
-			var at := Vector2(c.x + side * (w + 8.0), c.y + TALL * 0.5 - 32.0)
-			var beat := 1.0 + 0.12 * sin(ui._t * 9.0 + n + side)
-			ui.Living.spot(ui, at, 30.0 * beat, Color(1.0, 0.5, 0.15, 0.25))
-			ui._icon("flame", at, 17.0 * beat)
+			_glow(ui, Vector2(c.x + side * b.size.x * 0.455, b.position.y + 14.0), 48.0 + 6.0 * sin(ui._t * 9.0 + n + side), Color(1.0, 0.55, 0.2, 0.6))
+	ui._pill(Rect2(glass.position + Vector2(5, 5), Vector2(50, 30)), Color(0.05, 0.02, 0.12, 0.88), 9.0)
+	ui._fit(str(n), glass.position + Vector2(30, 28), 23, 44, GOLD if open else Color.WHITE)
+	if done:
+		ui._icon("done", Vector2(glass.end.x - 22, glass.position.y + 21), 17)
+	elif not open:
+		ui._lock(Vector2(glass.end.x - 22, glass.position.y + 22), 13)
 
 
-## The roof and the great prize above the last floor.
+## The roof with the throne and the great prize on it.
 func _roof() -> void:
 	var ui: Control = screens.ui
 	var n: int = _arena().top()
 	var y := _at(n).y - TALL * 0.5
 	if y < -40.0:
 		return
-	var w := _half(n)
-	for k in range(6):
-		ui._pill(Rect2(MID - w - 12.0 + k * ((w * 2.0 + 24.0 - 38.0) / 5.0), y - 26.0, 38, 34), Color(0.44, 0.2, 0.34), 5.0)
-	ui._pill(Rect2(MID - w - 18.0, y - 6.0, w * 2.0 + 36.0, 16), Color(0.52, 0.25, 0.4), 5.0)
+	var r := _part("roof", MID, y + 6.0, _half(n) * 2.0 + 20.0)
+	for side in [-1.0, 1.0]:
+		_glow(ui, r.get_center() + Vector2(side * r.size.x * 0.3, r.size.y * 0.2), 62.0 + 8.0 * sin(ui._t * 8.0 + side), Color(1.0, 0.5, 0.15, 0.5))
+	var seat := Vector2(MID, r.position.y + r.size.y * 0.55)
 	if int(screens.main.meta.s.tower) >= n:
-		ui._icon("king", Vector2(MID, y - 66.0 + 4.0 * sin(ui._t * 2.0)), 46)
+		ui._icon("king", seat + Vector2(0, 4.0 * sin(ui._t * 2.0)), 34)
 		return
-	for g in [[-58.0, -34.0, 24.0], [58.0, -34.0, 24.0], [-30.0, -52.0, 30.0], [32.0, -52.0, 30.0], [0.0, -74.0, 40.0]]:
-		ui._gem(Vector2(MID + g[0], y + g[1] + 3.0 * sin(ui._t * 2.0 + g[0])), g[2] * 0.75)
+	_glow(ui, seat, 70.0, Color(0.4, 0.8, 1.0, 0.5))
+	for g in [[-27.0, 14.0, 20.0], [27.0, 14.0, 20.0], [0.0, -4.0, 32.0]]:
+		ui._gem(seat + Vector2(g[0], g[1] + 3.0 * sin(ui._t * 2.0 + g[0])), g[2] * 0.75)
 
 
+## The gate at the foot, on the street.
 func _street() -> void:
-	var ui: Control = screens.ui
 	var y := FOOT + scroll
-	var full: Rect2 = ui.whole()
-	if y > full.end.y:
-		return
-	ui.draw_rect(Rect2(full.position.x, y, full.size.x, full.end.y - y + 1.0), Color(0.1, 0.05, 0.18))
-	ui.draw_rect(Rect2(full.position.x, y, full.size.x, 6), Color(0.3, 0.18, 0.42))
+	if y < screens.ui.whole().end.y:
+		_part("gate", MID, y + 134.0, _half(1) * 2.0 + 24.0)
 
 
 ## The player's face beside the floor to be won next, on its way up after a victory.
@@ -263,9 +260,8 @@ func _hunter() -> void:
 	var now: int = _arena().next_floor()
 	var u := smoothstep(0.0, 1.0, _hop)
 	var at := _at(lerpf(_from, now, u)) + Vector2(-_half(now) - 34.0, -14.0 + 3.0 * sin(ui._t * 2.6) - 26.0 * sin(u * PI))
-	ui.draw_colored_polygon(PackedVector2Array([at + Vector2(30, -12), at + Vector2(30, 12), at + Vector2(47, 0)]), GOLD)
-	ui.draw_circle(at, 37.0, GOLD)
 	ui._face(ui.my_face(), at, 33.0)
+	_part("ring", at.x + 18.5, at.y + 38.5, 101.0)   # its arrow points at the floor
 
 
 ## The whole climb at a glance: a thin line with the floors that pay most.
@@ -273,18 +269,17 @@ func _rail() -> void:
 	var ui: Control = screens.ui
 	var top: int = _arena().top()
 	var step := RAIL_TALL / top
-	ui._pill(Rect2(RAIL.x - 5, RAIL.y - RAIL_TALL, 10, RAIL_TALL), Color(0.05, 0.02, 0.12, 0.85), 5.0)
+	_part("pole", RAIL.x, RAIL.y + 16.0, 24.0, RAIL_TALL + 22.0)
 	var won := int(screens.main.meta.s.tower)
 	if won > 0:
-		ui._pill(Rect2(RAIL.x - 5, RAIL.y - step * won, 10, step * won), GOLD, 5.0)
+		ui._pill(Rect2(RAIL.x - 5, RAIL.y - step * won, 10, step * won), Color(GOLD, 0.75), 5.0)
 	for n in range(1, top):
 		if _arena().master(n):
 			var c := Vector2(RAIL.x, RAIL.y - step * n)
-			ui.draw_circle(c, 17.0, GOLD if n <= won else Color(0.42, 0.34, 0.72))
-			ui.draw_circle(c, 14.0, Color(0.1, 0.06, 0.2))
+			_part("stop_won" if n <= won else "stop", c.x, c.y + 20.0, 40.0)
 			ui._fit(str(n), c + Vector2(0, 7), 18, 26, GOLD if n <= won else Color.WHITE)
-	var here := Vector2(RAIL.x - 15.0, RAIL.y - step * (clampf((scroll + 190.0) / TALL + 1.0, 0.5, top) - 0.5))
-	ui.draw_colored_polygon(PackedVector2Array([here, here + Vector2(-15, -9), here + Vector2(-15, 9)]), Color.WHITE)
+	var here := Vector2(RAIL.x - 15.0, RAIL.y - step * (clampf((scroll + EYE) / TALL + 1.0, 0.5, top) - 0.5))
+	_part("arrow", here.x - 18.0, here.y + 12.0, 34.0)
 	ui._gem(Vector2(RAIL.x, 104.0 + 2.0 * sin(ui._t * 2.2)), 17)
 	ui._fit(str(int(_arena().tower_pay(top).gems)), Vector2(RAIL.x, 144), 22, 100, BLUE)
 
